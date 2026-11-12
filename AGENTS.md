@@ -15,7 +15,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Framework : Next.js 16 / React 19 / Tailwind CSS v4
 - `npm run dev` · `npm run build` · `npm run lint`
 - Produit : DataClira
-- Base : Prisma + Supabase Postgres (`docs/PRISMA.md`)
+- Phase actuelle : local-first sans compte (`NEXT_PUBLIC_AUTH_ENABLED=false`)
+- Base cloud (prévue) : Prisma + Supabase (`docs/PRISMA.md`)
 - Règles détaillées : `.cursor/rules/omnidata-product.mdc` (toujours) et `.cursor/rules/ui-ux-anti-ia.mdc` (fichiers UI)
 
 Le bloc Next.js ci-dessus est réécrit par `next dev` — ne pas le supprimer. Ajouter le reste **en dessous**.

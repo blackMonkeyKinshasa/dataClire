@@ -55,28 +55,29 @@ export default function HomePage() {
           <div className="bg-grid pointer-events-none absolute inset-0 opacity-40" />
           <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
             <div className="space-y-6">
-              <Badge tone="cyan">SaaS no-code · chercheurs · science ouverte</Badge>
+              <Badge tone="cyan">No-code · local-first · science ouverte</Badge>
               <h1 className="text-4xl font-black tracking-tight text-foreground sm:text-5xl">
                 Le studio statistique visuel pour les données de terrain.
               </h1>
               <p className="max-w-xl text-lg leading-8 text-muted-foreground">
                 DataClira permet d&apos;importer, auditer, nettoyer et documenter un jeu de
-                données — puis de générer le script reproductible — sans compétence en programmation.
+                données — puis de générer le script reproductible — sans compte et sans cloud
+                obligatoire. Tout reste dans votre navigateur.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button asChild size="lg" variant="accent">
-                  <Link href="/signup">Commencer l&apos;essai gratuit</Link>
+                  <Link href="/app">Essayer sans compte</Link>
                 </Button>
                 <Button asChild size="lg" variant="outline">
-                  <Link href="/app">Ouvrir le projet démo</Link>
+                  <Link href="/app/onboarding">Importer un fichier</Link>
                 </Button>
               </div>
               <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="size-4 text-emerald-500" /> RGPD · suppression des données
+                  <ShieldCheck className="size-4 text-emerald-500" /> Sauvegarde locale · pas de compte
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Globe className="size-4 text-indigo-400" /> Kobo · ODK · REDCap · CSV
+                  <Globe className="size-4 text-indigo-400" /> CSV · Excel · démo Kobo
                 </span>
               </div>
             </div>

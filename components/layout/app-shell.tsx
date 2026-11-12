@@ -82,7 +82,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-header px-4 backdrop-blur-md sm:px-6">
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Sparkles className="size-4 text-cyan-500" />
-            {user ? user.fullName : "Mode démo chercheur"}
+            <span>{user ? user.fullName : "Mode démo chercheur"}</span>
+            <Badge tone="cyan">Mode local</Badge>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -95,11 +96,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }}
               >
                 <LogOut className="size-4" />
-                Déconnexion
+                Quitter la session locale
               </Button>
             ) : (
-              <Button asChild size="sm">
-                <Link href="/login">Connexion</Link>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/app/onboarding">Nouveau projet</Link>
               </Button>
             )}
           </div>

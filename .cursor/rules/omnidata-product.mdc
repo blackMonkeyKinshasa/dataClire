@@ -12,8 +12,9 @@ SaaS no-code/low-code d’analyse de données de recherche. UI en français. Mot
 - Next.js 16 App Router, React 19, TypeScript, Tailwind v4
 - UI : composants locaux (`components/ui`), Lucide, Sonner, Recharts, CVA, Radix Slot
 - Données : PapaParse, SheetJS (`xlsx`), Zustand persist
-- Base : Prisma + Postgres Supabase (`DATABASE_URL` pooler, `DIRECT_URL` directe). RLS/triggers dans `supabase/*.sql` — Prisma côté serveur uniquement (`lib/prisma.ts`)
-- Auth DataClira : email + OTP Supabase (`signInWithOtp` / `verifyOtp` type `email`). Pas de mot de passe, pas Google sauf demande explicite. Modèle Magic Link : `{{ .Token }}`
+- Base (prévue) : Prisma + Postgres Supabase — **en pause** tant que le focus est local-first
+- Auth cloud : **désactivée** (`NEXT_PUBLIC_AUTH_ENABLED=false`). Sauvegarde locale Zustand (`dataclera-workbench`), pas de compte requis. Réactiver OTP via `NEXT_PUBLIC_AUTH_ENABLED=true` + clés Supabase
+- Objectif phase actuelle : mettre en valeur les fonctionnalités (import, règles, EDA, rapport, export)
 - Lire `node_modules/next/dist/docs/` avant d’utiliser une API Next — cette version casse les habitudes
 - `npm run dev` (Turbopack, port 3000) · `npm run build` · `npm run lint`
 

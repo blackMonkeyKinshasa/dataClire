@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "DataClira — Analyse no-code pour chercheurs",
   description:
-    "Importez, nettoyez, explorez et exportez vos données de recherche. Générez des scripts R, Stata, Python et SPSS prêts pour la science ouverte.",
+    "Studio no-code local-first : importez, nettoyez et exportez vos données de recherche sans compte. Scripts R, Stata, Python et SPSS pour la science ouverte.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

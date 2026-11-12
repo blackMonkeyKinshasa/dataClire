@@ -27,12 +27,16 @@ export default function AccountPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-black">Compte & conformité RGPD</h1>
+      <h1 className="text-2xl font-black">Profil local & données</h1>
+      <p className="text-sm text-muted-foreground">
+        Pas de compte cloud pour l&apos;instant : le profil et les projets sont stockés dans ce
+        navigateur (Zustand). Vous pouvez les exporter ou les effacer à tout moment.
+      </p>
       <Card className="p-6">
         <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit}>
           <div className="md:col-span-2">
-            <Label htmlFor="email">Email</Label>
-            <Input id="email" value={user?.email ?? "demo@dataclera.local"} disabled />
+            <Label htmlFor="email">Identifiant local</Label>
+            <Input id="email" value={user?.email ?? "local@dataclera.demo"} disabled />
           </div>
           <div>
             <Label htmlFor="fullName">Nom</Label>
@@ -78,7 +82,7 @@ export default function AccountPage() {
               router.push("/");
             }}
           >
-            Supprimer mon compte
+            Effacer les données locales
           </Button>
         </div>
       </Card>

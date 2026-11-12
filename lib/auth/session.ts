@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { profileFromAuthUser } from "@/lib/auth/profile";
+import { createClient } from "@/lib/supabase/client";
 import { useAppStore } from "@/lib/store/app-store";
 
 export async function applyAuthUser(user: Parameters<typeof profileFromAuthUser>[0]) {
@@ -9,7 +9,7 @@ export async function applyAuthUser(user: Parameters<typeof profileFromAuthUser>
 
 export async function signOutWorkbench() {
   useAppStore.getState().signOut();
-  if (!isSupabaseConfigured()) return;
+  if (!isCloudAuthEnabled()) return;
   const supabase = createClient();
   await supabase.auth.signOut();
 }

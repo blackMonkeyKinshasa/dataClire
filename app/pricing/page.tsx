@@ -19,8 +19,8 @@ export default function PricingPage() {
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-500">Tarifs modulaires</p>
         <h1 className="mt-2 text-4xl font-black">Un plan pour chaque laboratoire.</h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
-          Stripe Billing gère les abonnements réels en production. Ici, le changement de plan est
-          simulé localement pour explorer les plafonds (lignes, projets, langages).
+          Pour l&apos;instant, les plans sont simulés en local afin d&apos;explorer les plafonds
+          (lignes, projets, langages). Aucun paiement ni compte cloud requis.
         </p>
         <div className="mt-10 grid gap-5 lg:grid-cols-3">
           {(Object.keys(PLAN_LIMITS) as Array<keyof typeof PLAN_LIMITS>).map((id) => {
@@ -62,16 +62,13 @@ export default function PricingPage() {
                   className="mt-6 w-full"
                   variant={featured ? "accent" : "outline"}
                   onClick={() => {
-                    if (!user) return;
                     changePlan(id);
                   }}
-                  asChild={!user}
+                  asChild
                 >
-                  {user ? (
-                    <span>Choisir {plan.label}</span>
-                  ) : (
-                    <Link href="/signup">Commencer</Link>
-                  )}
+                  <Link href="/app">
+                    {user ? `Choisir ${plan.label}` : "Essayer en local"}
+                  </Link>
                 </Button>
               </Card>
             );

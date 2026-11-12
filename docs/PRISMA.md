@@ -81,7 +81,7 @@ Ne jamais importer `@/lib/prisma` dans un Client Component : la clé DB resterai
 
 | Couche | Outil |
 | --- | --- |
-| Auth email + OTP | Supabase Auth (`@supabase/ssr`) |
-| Tables métier | Prisma |
-| RLS / triggers / check HTTPS | `supabase/*.sql` |
-| Workbench local-first | Zustand (navigateur) |
+| Workbench + sauvegarde | Zustand (navigateur) — **actif** |
+| Auth email + OTP | Supabase Auth — **en pause** (`NEXT_PUBLIC_AUTH_ENABLED`) |
+| Tables métier | Prisma — prévu |
+| RLS / triggers / check HTTPS | `supabase/*.sql` — prévu |

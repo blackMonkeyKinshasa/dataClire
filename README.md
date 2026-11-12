@@ -19,12 +19,16 @@ Ouvrez [http://localhost:3000](http://localhost:3000). Le projet démo Kobo est 
 4. Explorer (complétude, histogrammes, tableaux croisés)
 5. Télécharger les scripts R / Stata / Python / SPSS et le rapport d'audit
 
-## Production
+## Mode actuel (local-first)
+
+Auth cloud et Supabase sont **en pause**. Tout tourne dans le navigateur : import, règles, EDA, scripts, rapport — avec sauvegarde Zustand (`dataclera-workbench`), **sans compte**.
+
+Pour réactiver l’OTP plus tard : `NEXT_PUBLIC_AUTH_ENABLED=true` + clés dans `.env.example`.
+
+## Production (prévue)
 
 - Schéma PostgreSQL + RLS : `supabase/schema.sql` puis `supabase/connexions.sql`
 - ORM serveur : Prisma (`docs/PRISMA.md`) — `npm run prisma:studio`
-- Authentification : email + OTP (pas de mot de passe)
-- Variables : `.env.example` (Supabase Auth + `DATABASE_URL` / `DIRECT_URL` + Stripe)
+- Auth (optionnelle) : email + OTP Supabase
+- Variables : `.env.example`
 - Architecture : `docs/ARCHITECTURE.md`
-
-Le mode actuel fonctionne entièrement côté client (science ouverte locale) pour rester utilisable sans clés cloud.

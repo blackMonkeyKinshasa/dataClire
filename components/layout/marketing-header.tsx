@@ -27,20 +27,12 @@ export function MarketingHeader() {
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          {user ? (
-            <Button asChild size="sm">
-              <Link href="/app">Ouvrir le studio</Link>
-            </Button>
-          ) : (
-            <>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/login">Connexion</Link>
-              </Button>
-              <Button asChild size="sm">
-                <Link href="/signup">Essai gratuit</Link>
-              </Button>
-            </>
-          )}
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/app/onboarding">Nouveau projet</Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/app">{user ? "Ouvrir le studio" : "Essayer sans compte"}</Link>
+          </Button>
         </div>
       </div>
     </header>
@@ -54,8 +46,8 @@ export function MarketingFooter() {
         <p>© {new Date().getFullYear()} DataClira — science ouverte, données maîtrisées.</p>
         <div className="flex gap-4">
           <Link href="/pricing">Tarifs</Link>
-          <Link href="/login">Connexion</Link>
-          <span>RGPD · Open Science</span>
+          <Link href="/app">Studio local</Link>
+          <span>Sauvegarde navigateur · Open Science</span>
         </div>
       </div>
     </footer>

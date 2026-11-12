@@ -1,37 +1,25 @@
 "use client";
 
 import { useEffect } from "react";
+import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { applyAuthUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { useAppStore } from "@/lib/store/app-store";
 
+/** Sync Supabase uniquement si l’auth cloud est explicitement activée. */
 export function SessionSync() {
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
+    if (!isCloudAuthEnabled()) return;
 
     const supabase = createClient();
 
     void supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        void applyAuthUser(data.user);
-        return;
-      }
-      if (useAppStore.getState().user) {
-        useAppStore.getState().signOut();
-      }
+      if (data.user) void applyAuthUser(data.user);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
-      if (session?.user) {
-        void applyAuthUser(session.user);
-        return;
-      }
-      if (event === "SIGNED_OUT") {
-        useAppStore.getState().signOut();
-      }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) void applyAuthUser(session.user);
     });
 
     return () => subscription.unsubscribe();

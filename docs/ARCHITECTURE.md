@@ -28,7 +28,7 @@ Connexions terrain (`supabase/connexions.sql`) :
 
 Row Level Security : chaque chercheur ne lit/écrit que ses lignes. La colonne `identifiants_chiffres` est retirée du rôle `authenticated`. Les fichiers bruts vont dans **Supabase Storage** (`datasets.storage_path`).
 
-Auth DataClira : email + OTP (`signInWithOtp` / `verifyOtp` type `email`). Pas de mot de passe applicatif. Le modèle Magic Link du dashboard doit contenir `{{ .Token }}`. Les identifiants Kobo/ODK restent à part (jeton ou email/mot de passe API, chiffrés).
+**Phase actuelle** : auth cloud désactivée (`NEXT_PUBLIC_AUTH_ENABLED=false`). Sauvegarde locale Zustand, sans compte. Auth prévue : email + OTP (`signInWithOtp` / `verifyOtp` type `email`), modèle Magic Link `{{ .Token }}`. Identifiants Kobo/ODK à part (jeton ou email/mot de passe API, chiffrés).
 
 Plafonds SaaS : plan Gratuit = 1 projet / 5 000 lignes / R uniquement ; Pro et Institution déverrouillent Stata, Python, SPSS et le volume.
 
@@ -54,4 +54,4 @@ Le moteur tourne **dans le navigateur** (fichiers moyens) :
 5. `codegen.ts` — traduction des règles actives vers R / Stata / Python / SPSS
 6. `report.ts` — rapport d'audit Markdown
 
-Zustand persiste projets et session en local. Côté serveur : **Prisma** (`prisma/schema.prisma`, `lib/prisma.ts`) lit/écrit Postgres ; Auth reste Supabase OTP. Guide : `docs/PRISMA.md`. Branchement futur : synchroniser le store avec Prisma + webhooks Stripe (`customer.subscription.updated` → rétrogradation `free` si `past_due`).
+Zustand persiste projets et session en local (source de vérité actuelle). Prisma + Postgres / Auth OTP restent préparés mais hors chemin critique tant que `NEXT_PUBLIC_AUTH_ENABLED` n’est pas `true`. Guide : `docs/PRISMA.md`. Branchement futur : sync store ↔ Prisma + webhooks Stripe.
