@@ -5,7 +5,14 @@ import { Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
+import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Label } from "@/components/ui/input";
+import {
+  DERIVED_KIND_HELP,
+  HELP,
+  RULE_ACTION_HELP,
+  RULE_KIND_HELP,
+} from "@/lib/help/copy";
 import {
   buildEngine,
   COMPARE_OPS,
@@ -140,7 +147,13 @@ export function RulesPanel({
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-base font-bold">Moteur de règles de nettoyage</h3>
+            <HeadingWithHelp
+              as="h3"
+              className="text-base"
+              help={HELP.engines.catalog}
+            >
+              Moteur de règles de nettoyage
+            </HeadingWithHelp>
             <p className="text-xs text-muted-foreground">
               Cherchez un moteur (tension, dates, skip, OMS…), appliquez-le, puis ajustez l&apos;action.
             </p>
@@ -155,11 +168,18 @@ export function RulesPanel({
           <Input
             id="engine-search"
             aria-label="Rechercher un moteur de règles"
+            aria-describedby="engine-search-help"
             className="pl-9"
             placeholder="Rechercher : z-score OMS, RUTF, EI, patches ID, tension…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <span id="engine-search-help" className="sr-only">
+            {HELP.engines.search}
+          </span>
+          <span className="absolute right-2 top-1/2 -translate-y-1/2">
+            <FieldHelp text={HELP.engines.search} label="Aide recherche moteurs" />
+          </span>
         </div>
       </Card>
 
@@ -266,15 +286,29 @@ function EngineCatalog({
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <h3 className="text-sm font-bold">Catalogue de moteurs</h3>
+        <HeadingWithHelp help={HELP.engines.catalog}>Catalogue de moteurs</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
           Les moteurs déjà choisis restent en tête. Rien n&apos;est appliqué tant que vous n&apos;avez
           pas cliqué sur « Ajouter ».
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <FieldSelect id="panel-id" label="Identifiant sujet (suivi)" value={idVar} onChange={onIdVar} options={vars} />
-        <FieldSelect id="panel-order" label="Visite ou date" value={orderVar} onChange={onOrderVar} options={vars} />
+        <FieldSelect
+          id="panel-id"
+          label="Identifiant sujet (suivi)"
+          help={HELP.engines.idVar}
+          value={idVar}
+          onChange={onIdVar}
+          options={vars}
+        />
+        <FieldSelect
+          id="panel-order"
+          label="Visite ou date"
+          help={HELP.engines.orderVar}
+          value={orderVar}
+          onChange={onOrderVar}
+          options={vars}
+        />
       </div>
       {chosen.length > 0 && (
         <EngineList title="Moteurs choisis" engines={chosen} chosen onApply={onApply} />
@@ -413,7 +447,7 @@ function PatchCard({
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <h3 className="text-sm font-bold">Corrections ID / recodages ciblés</h3>
+        <HeadingWithHelp help={HELP.patches.section}>Corrections ID / recodages ciblés</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
           Équivalent générique des milliers de <span className="font-mono">replace</span> Stata : si
           une clé (uuid, ID, visite) égale une valeur, alors corriger une autre colonne. Rien n&apos;est
@@ -421,9 +455,18 @@ function PatchCard({
         </p>
       </div>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={addPatch}>
-        <FieldSelect id="patch-match-var" label="Si cette variable…" value={matchVar} onChange={setMatchVar} options={vars} />
+        <FieldSelect
+          id="patch-match-var"
+          label="Si cette variable…"
+          help={HELP.patches.matchVar}
+          value={matchVar}
+          onChange={setMatchVar}
+          options={vars}
+        />
         <div>
-          <Label htmlFor="patch-match-value">vaut</Label>
+          <LabelWithHelp htmlFor="patch-match-value" help={HELP.patches.matchValue}>
+            vaut
+          </LabelWithHelp>
           <Input
             id="patch-match-value"
             value={matchValue}
@@ -431,9 +474,18 @@ function PatchCard({
             placeholder="uuid ou ID erroné"
           />
         </div>
-        <FieldSelect id="patch-set-var" label="alors corriger" value={setVar} onChange={setSetVar} options={vars} />
+        <FieldSelect
+          id="patch-set-var"
+          label="alors corriger"
+          help={HELP.patches.setVar}
+          value={setVar}
+          onChange={setSetVar}
+          options={vars}
+        />
         <div>
-          <Label htmlFor="patch-set-value">Nouvelle valeur</Label>
+          <LabelWithHelp htmlFor="patch-set-value" help={HELP.patches.setValue}>
+            Nouvelle valeur
+          </LabelWithHelp>
           <Input
             id="patch-set-value"
             value={setValue}
@@ -442,7 +494,9 @@ function PatchCard({
           />
         </div>
         <div>
-          <Label htmlFor="patch-note">Note (optionnel)</Label>
+          <LabelWithHelp htmlFor="patch-note" help={HELP.patches.note}>
+            Note (optionnel)
+          </LabelWithHelp>
           <Input id="patch-note" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="flex items-end gap-2">
@@ -452,6 +506,7 @@ function PatchCard({
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs">
             <Upload className="size-4" />
             CSV
+            <FieldHelp text={HELP.patches.csv} label="Aide import CSV corrections" />
             <input
               type="file"
               accept=".csv,text/csv"
@@ -587,7 +642,9 @@ function DerivedCard({
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <h3 className="text-sm font-bold">Variables de suivi (admission, sortie, lag, tranches)</h3>
+        <HeadingWithHelp help={HELP.derived.section}>
+          Variables de suivi (admission, sortie, lag, tranches)
+        </HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
           Équivalent générique de <span className="font-mono">bysort id:</span> dans Stata : écart
           vs visite précédente, valeur à la 1re / dernière visite, découpage en classes.
@@ -595,11 +652,15 @@ function DerivedCard({
       </div>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={addDerived}>
         <div>
-          <Label htmlFor="drv-name">Nom</Label>
+          <LabelWithHelp htmlFor="drv-name" help={HELP.derived.name}>
+            Nom
+          </LabelWithHelp>
           <Input id="drv-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="wgain_w" />
         </div>
         <div>
-          <Label htmlFor="drv-label">Libellé</Label>
+          <LabelWithHelp htmlFor="drv-label" help={HELP.derived.label}>
+            Libellé
+          </LabelWithHelp>
           <Input
             id="drv-label"
             value={label}
@@ -610,6 +671,7 @@ function DerivedCard({
         <FieldSelect
           id="drv-kind"
           label="Calcul"
+          help={`${HELP.derived.kind} ${DERIVED_KIND_HELP[kind]}`}
           value={kind}
           onChange={(value) => {
             const next = value as DerivedKind;
@@ -627,6 +689,7 @@ function DerivedCard({
         <FieldSelect
           id="drv-source"
           label={kind === "who_zscore" ? "Âge" : "Variable source"}
+          help={kind === "who_zscore" ? HELP.derived.whoAge : HELP.derived.source}
           value={sourceVar}
           onChange={setSourceVar}
           options={project.codebook.map((variable) => ({
@@ -636,10 +699,18 @@ function DerivedCard({
         />
         {kind === "who_zscore" && (
           <>
-            <FieldSelect id="drv-sex" label="Sexe" value={sexVar} onChange={setSexVar} options={varOptions.filter((o) => o.value)} />
+            <FieldSelect
+              id="drv-sex"
+              label="Sexe"
+              help={HELP.derived.whoSex}
+              value={sexVar}
+              onChange={setSexVar}
+              options={varOptions.filter((o) => o.value)}
+            />
             <FieldSelect
               id="drv-age-unit"
               label="Unité d'âge"
+              help={HELP.derived.whoAgeUnit}
               value={ageUnit}
               onChange={(value) => setAgeUnit(value as "days" | "months" | "years")}
               options={[
@@ -648,14 +719,37 @@ function DerivedCard({
                 { value: "years", label: "Années" },
               ]}
             />
-            <FieldSelect id="drv-weight" label="Poids (kg)" value={weightVar} onChange={setWeightVar} options={varOptions} />
-            <FieldSelect id="drv-height" label="Taille (cm)" value={heightVar} onChange={setHeightVar} options={varOptions} />
-            <FieldSelect id="drv-muac" label="PB / MUAC" value={muacVar} onChange={setMuacVar} options={varOptions} />
+            <FieldSelect
+              id="drv-weight"
+              label="Poids (kg)"
+              help={HELP.derived.whoWeight}
+              value={weightVar}
+              onChange={setWeightVar}
+              options={varOptions}
+            />
+            <FieldSelect
+              id="drv-height"
+              label="Taille (cm)"
+              help={HELP.derived.whoHeight}
+              value={heightVar}
+              onChange={setHeightVar}
+              options={varOptions}
+            />
+            <FieldSelect
+              id="drv-muac"
+              label="PB / MUAC"
+              help={HELP.derived.whoMuac}
+              value={muacVar}
+              onChange={setMuacVar}
+              options={varOptions}
+            />
           </>
         )}
         {kind === "lag_delta" && (
           <div>
-            <Label htmlFor="drv-scale">Échelle (ex. 1000 pour kg → g)</Label>
+            <LabelWithHelp htmlFor="drv-scale" help={HELP.derived.scale}>
+              Échelle (ex. 1000 pour kg → g)
+            </LabelWithHelp>
             <Input id="drv-scale" value={scale} onChange={(e) => setScale(e.target.value)} />
           </div>
         )}
@@ -664,12 +758,15 @@ function DerivedCard({
             <FieldSelect
               id="drv-gain-date"
               label="Date (si la visite n'est pas une date)"
+              help={HELP.derived.gainDate}
               value={sourceVar2}
               onChange={setSourceVar2}
               options={varOptions}
             />
             <div>
-              <Label htmlFor="drv-gain-days">Jours par visite si date absente</Label>
+              <LabelWithHelp htmlFor="drv-gain-days" help={HELP.derived.gainDays}>
+                Jours par visite si date absente
+              </LabelWithHelp>
               <Input
                 id="drv-gain-days"
                 value={scale}
@@ -681,7 +778,9 @@ function DerivedCard({
         )}
         {kind === "cut_bin" && (
           <div>
-            <Label htmlFor="drv-cuts">Seuils (virgules)</Label>
+            <LabelWithHelp htmlFor="drv-cuts" help={HELP.derived.cuts}>
+              Seuils (virgules)
+            </LabelWithHelp>
             <Input id="drv-cuts" value={cuts} onChange={(e) => setCuts(e.target.value)} />
           </div>
         )}
@@ -690,6 +789,7 @@ function DerivedCard({
             <FieldSelect
               id="drv-source-2"
               label="Date de fin"
+              help="Date de fin de l’intervalle (ex. sortie, date de mesure 2)."
               value={sourceVar2}
               onChange={setSourceVar2}
               options={project.codebook.map((variable) => ({
@@ -700,6 +800,7 @@ function DerivedCard({
             <FieldSelect
               id="drv-unit"
               label="Unité"
+              help="Unité d’affichage de la durée calculée (années, mois ou jours)."
               value={unit}
               onChange={(value) => setUnit(value as "years" | "months" | "days")}
               options={[
@@ -880,14 +981,24 @@ function RuleModal({
         </div>
         <form className="space-y-4 overflow-y-auto p-6" onSubmit={onSubmit}>
           <div>
-            <Label htmlFor="rule-name">Nom</Label>
+            <LabelWithHelp htmlFor="rule-name" help={HELP.rule.name}>
+              Nom
+            </LabelWithHelp>
             <Input id="rule-name" required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <FieldSelect id="target" label="Variable" value={targetVar} onChange={setTargetVar} options={vars} />
+            <FieldSelect
+              id="target"
+              label="Variable"
+              help={HELP.rule.target}
+              value={targetVar}
+              onChange={setTargetVar}
+              options={vars}
+            />
             <FieldSelect
               id="kind"
               label="Type de règle"
+              help={`${HELP.rule.kind} ${RULE_KIND_HELP[kind]}`}
               value={kind}
               onChange={(value) => setKind(value as RuleKind)}
               options={(Object.keys(RULE_KIND_LABEL) as RuleKind[]).map((item) => ({
@@ -897,7 +1008,9 @@ function RuleModal({
             />
           </div>
           <div>
-            <Label htmlFor="action">Action</Label>
+            <LabelWithHelp htmlFor="action" help={`${HELP.rule.action} ${RULE_ACTION_HELP[action]}`}>
+              Action
+            </LabelWithHelp>
             <select
               id="action"
               className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
@@ -913,25 +1026,33 @@ function RuleModal({
           </div>
           {kind === "sentinel" && (
             <div>
-              <Label htmlFor="values">Valeurs sentinelles</Label>
+              <LabelWithHelp htmlFor="values" help={HELP.rule.sentinel}>
+                Valeurs sentinelles
+              </LabelWithHelp>
               <Input id="values" value={values} onChange={(e) => setValues(e.target.value)} />
             </div>
           )}
           {kind === "range" && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="min">Min</Label>
+                <LabelWithHelp htmlFor="min" help={HELP.rule.range}>
+                  Min
+                </LabelWithHelp>
                 <Input id="min" value={min} onChange={(e) => setMin(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="max">Max</Label>
+                <LabelWithHelp htmlFor="max" help={HELP.rule.range}>
+                  Max
+                </LabelWithHelp>
                 <Input id="max" value={max} onChange={(e) => setMax(e.target.value)} />
               </div>
             </div>
           )}
           {(kind === "equals" || kind === "consent") && (
             <div>
-              <Label htmlFor="equals">Valeur cible</Label>
+              <LabelWithHelp htmlFor="equals" help={HELP.rule.equals}>
+                Valeur cible
+              </LabelWithHelp>
               <Input id="equals" value={equals} onChange={(e) => setEquals(e.target.value)} />
             </div>
           )}
@@ -940,41 +1061,59 @@ function RuleModal({
               <FieldSelect
                 id="variable2"
                 label="Seconde mesure"
+                help="Deuxième colonne du même item (retest / double saisie)."
                 value={variable2}
                 onChange={setVariable2}
                 options={vars}
               />
               <div>
-                <Label htmlFor="threshold">Écart max toléré</Label>
+                <LabelWithHelp htmlFor="threshold" help={HELP.rule.threshold}>
+                  Écart max toléré
+                </LabelWithHelp>
                 <Input id="threshold" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
               </div>
             </div>
           )}
           {kind === "panel_delta" && (
             <div className="grid grid-cols-2 gap-3">
-              <FieldSelect id="panel-id-rule" label="Identifiant" value={panelId} onChange={setPanelId} options={vars} />
+              <FieldSelect
+                id="panel-id-rule"
+                label="Identifiant"
+                help={HELP.engines.idVar}
+                value={panelId}
+                onChange={setPanelId}
+                options={vars}
+              />
               <FieldSelect
                 id="panel-order-rule"
                 label="Visite / date"
+                help={HELP.engines.orderVar}
                 value={panelOrder}
                 onChange={setPanelOrder}
                 options={vars}
               />
               <div>
-                <Label htmlFor="min-delta">Delta min</Label>
+                <LabelWithHelp htmlFor="min-delta" help={HELP.rule.panelDelta}>
+                  Delta min
+                </LabelWithHelp>
                 <Input id="min-delta" value={minDelta} onChange={(e) => setMinDelta(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="max-delta">Delta max</Label>
+                <LabelWithHelp htmlFor="max-delta" help={HELP.rule.panelDelta}>
+                  Delta max
+                </LabelWithHelp>
                 <Input id="max-delta" value={maxDelta} onChange={(e) => setMaxDelta(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="scale">Échelle</Label>
+                <LabelWithHelp htmlFor="scale" help={HELP.derived.scale}>
+                  Échelle
+                </LabelWithHelp>
                 <Input id="scale" value={scale} onChange={(e) => setScale(e.target.value)} />
               </div>
               <FieldSelect
                 id="mode"
                 label="Mode"
+                help="Absolu = différence brute ; % = variation relative entre deux visites."
                 value={mode}
                 onChange={(value) => setMode(value as "abs" | "percent")}
                 options={[
@@ -1099,7 +1238,9 @@ function RuleModal({
               />
               {ifOp !== "missing" && ifOp !== "not_missing" && (
                 <div className="col-span-2">
-                  <Label htmlFor="skip-if-value">Valeur filtre (le détail doit alors être vide)</Label>
+                  <LabelWithHelp htmlFor="skip-if-value" help={HELP.rule.skipLogic}>
+                    Valeur filtre (le détail doit alors être vide)
+                  </LabelWithHelp>
                   <Input id="skip-if-value" value={ifValue} onChange={(e) => setIfValue(e.target.value)} />
                 </div>
               )}
@@ -1107,13 +1248,17 @@ function RuleModal({
           )}
           {kind === "digit_heaping" && (
             <div>
-              <Label htmlFor="digits">Chiffres à signaler</Label>
+              <LabelWithHelp htmlFor="digits" help={HELP.rule.digits}>
+                Chiffres à signaler
+              </LabelWithHelp>
               <Input id="digits" value={digits} onChange={(e) => setDigits(e.target.value)} />
             </div>
           )}
           {kind === "below_lod" && (
             <div>
-              <Label htmlFor="lod">Seuil de détection</Label>
+              <LabelWithHelp htmlFor="lod" help={HELP.rule.lod}>
+                Seuil de détection
+              </LabelWithHelp>
               <Input id="lod" value={lodThreshold} onChange={(e) => setLodThreshold(e.target.value)} />
             </div>
           )}
@@ -1135,16 +1280,24 @@ function FieldSelect({
   value,
   onChange,
   options,
+  help,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: Array<{ value: string; label: string }>;
+  help?: string;
 }) {
   return (
     <div>
-      <Label htmlFor={id}>{label}</Label>
+      {help ? (
+        <LabelWithHelp htmlFor={id} help={help}>
+          {label}
+        </LabelWithHelp>
+      ) : (
+        <Label htmlFor={id}>{label}</Label>
+      )}
       <select
         id={id}
         className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"

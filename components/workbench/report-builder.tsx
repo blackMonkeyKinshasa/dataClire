@@ -17,7 +17,9 @@ import { toast } from "sonner";
 import { ReportBlockView } from "@/components/workbench/report-charts";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
-import { Input, Label, Textarea } from "@/components/ui/input";
+import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
+import { Input, Textarea } from "@/components/ui/input";
+import { HELP } from "@/lib/help/copy";
 import {
   defaultReport,
   draftNarrative,
@@ -237,7 +239,7 @@ export function ReportBuilder({
     <div className="grid gap-4 lg:grid-cols-[240px_1fr] animate-fade-in">
       <aside className="no-print space-y-3 lg:sticky lg:top-20 lg:self-start">
         <Card className="p-4">
-          <h3 className="text-sm font-bold">Blocs à glisser</h3>
+          <HeadingWithHelp help={HELP.report.blocks}>Blocs à glisser</HeadingWithHelp>
           <p className="mt-1 text-[11px] text-muted-foreground">
             Glissez un graphique ou un paragraphe dans le rapport, ou utilisez Ajouter.
           </p>
@@ -286,7 +288,9 @@ export function ReportBuilder({
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             <div>
-              <Label htmlFor="rep-title">Titre du rapport</Label>
+              <LabelWithHelp htmlFor="rep-title" help={HELP.report.title}>
+                Titre du rapport
+              </LabelWithHelp>
               <Input
                 id="rep-title"
                 value={report.title}
@@ -294,7 +298,9 @@ export function ReportBuilder({
               />
             </div>
             <div>
-              <Label htmlFor="rep-sub">Sous-titre</Label>
+              <LabelWithHelp htmlFor="rep-sub" help={HELP.report.subtitle}>
+                Sous-titre
+              </LabelWithHelp>
               <Input
                 id="rep-sub"
                 value={report.subtitle}
@@ -302,7 +308,9 @@ export function ReportBuilder({
               />
             </div>
             <div>
-              <Label htmlFor="rep-auth">Auteur·es</Label>
+              <LabelWithHelp htmlFor="rep-auth" help={HELP.report.authors}>
+                Auteur·es
+              </LabelWithHelp>
               <Input
                 id="rep-auth"
                 placeholder="Équipe, laboratoire"
@@ -317,11 +325,12 @@ export function ReportBuilder({
               rapport.
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="button" onClick={report.groups.length ? addGroup : inviteCondense}>
               <Sparkles className="size-4" />
               {report.groups.length ? "Ajouter un groupe condensé" : "Condenser des variables"}
             </Button>
+            <FieldHelp text={HELP.report.groups} label="Aide condensation" />
             <Button type="button" variant="outline" onClick={regenerateIntro}>
               <Type className="size-4" />
               Générer la synthèse
@@ -354,14 +363,19 @@ export function ReportBuilder({
         {(editingGroups || report.groups.length > 0) && (
           <Card className="no-print space-y-4 p-4">
             <div>
-              <h3 className="text-sm font-bold">Groupes condensés</h3>
+              <HeadingWithHelp help={HELP.report.groups}>Groupes condensés</HeadingWithHelp>
               <p className="mt-1 text-xs text-muted-foreground">
                 Donnez un nom à chaque groupe, puis cochez les variables qu&apos;il représente. Les variables non
                 cochées restent listées une à une dans le rapport.
               </p>
             </div>
             <div>
-              <Label htmlFor="grp-filter">Filtrer les variables</Label>
+              <LabelWithHelp
+                htmlFor="grp-filter"
+                help="Filtre la liste pour cocher plus vite les variables à regrouper."
+              >
+                Filtrer les variables
+              </LabelWithHelp>
               <Input
                 id="grp-filter"
                 value={variableFilter}
@@ -381,9 +395,12 @@ export function ReportBuilder({
                 <div key={group.id} className="space-y-3 rounded-xl border border-border bg-background p-4">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div className="min-w-[12rem] flex-1">
-                      <Label htmlFor={`grp-name-${group.id}`}>
+                      <LabelWithHelp
+                        htmlFor={`grp-name-${group.id}`}
+                        help="Nom affiché dans le rapport à la place de la liste longue de variables."
+                      >
                         Nom du groupe condensé {report.groups.length > 1 ? index + 1 : ""}
-                      </Label>
+                      </LabelWithHelp>
                       <Input
                         id={`grp-name-${group.id}`}
                         value={group.name}

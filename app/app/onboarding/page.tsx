@@ -6,8 +6,10 @@ import { toast } from "sonner";
 import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FieldHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { parseSpreadsheet } from "@/lib/engine/parse";
+import { HELP } from "@/lib/help/copy";
 import { createSampleProject } from "@/lib/sample-data";
 import { useAppStore } from "@/lib/store/app-store";
 
@@ -79,11 +81,15 @@ export default function OnboardingPage() {
       <Card className="p-6">
         <form className="space-y-4" onSubmit={onSubmit}>
           <div>
-            <Label htmlFor="name">Nom du projet</Label>
+            <LabelWithHelp htmlFor="name" help={HELP.onboarding.name}>
+              Nom du projet
+            </LabelWithHelp>
             <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
-            <Label htmlFor="discipline">Discipline</Label>
+            <LabelWithHelp htmlFor="discipline" help={HELP.onboarding.discipline}>
+              Discipline
+            </LabelWithHelp>
             <Input
               id="discipline"
               value={discipline}
@@ -92,7 +98,9 @@ export default function OnboardingPage() {
             />
           </div>
           <div>
-            <Label htmlFor="description">Objectif de l&apos;étude</Label>
+            <LabelWithHelp htmlFor="description" help={HELP.onboarding.description}>
+              Objectif de l&apos;étude
+            </LabelWithHelp>
             <Textarea
               id="description"
               value={description}
@@ -102,9 +110,12 @@ export default function OnboardingPage() {
           </div>
           <div className="rounded-2xl border border-dashed border-cyan-500/40 bg-cyan-500/5 p-6 text-center">
             <Upload className="mx-auto size-6 text-cyan-500" />
-            <Label htmlFor="file" className="mt-3 cursor-pointer text-sm font-semibold text-foreground">
-              Déposer un CSV ou un classeur Excel
-            </Label>
+            <div className="mt-3 flex items-center justify-center gap-1.5">
+              <Label htmlFor="file" className="mb-0 cursor-pointer text-sm font-semibold text-foreground">
+                Déposer un CSV ou un classeur Excel
+              </Label>
+              <FieldHelp text={HELP.onboarding.file} label="Aide fichier" />
+            </div>
             <Input id="file" name="file" type="file" accept=".csv,.tsv,.xlsx,.xls" className="mt-3" />
             <p className="mt-2 text-xs text-muted-foreground">
               Sans fichier, le projet démo KoboToolbox est utilisé.

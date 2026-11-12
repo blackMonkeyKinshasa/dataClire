@@ -4,8 +4,10 @@ import { Download, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
+import { FieldHelp, HeadingWithHelp } from "@/components/ui/field-help";
 import { generateCodebookMarkdown } from "@/lib/engine/codegen";
 import { mappingTemplateCsv, parseColumnMappingFile } from "@/lib/engine/column-map";
+import { HELP, VARIABLE_ROLE_HELP, VARIABLE_TYPE_HELP } from "@/lib/help/copy";
 import { patchCodebook, patchColumnMap } from "@/lib/store/app-store";
 import { downloadText } from "@/lib/utils";
 import type { CodebookVariable, Project, VariableRole, VariableType } from "@/types";
@@ -70,7 +72,9 @@ export function CodebookPanel({
     <div className="space-y-4 animate-fade-in">
       <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h3 className="text-base font-bold">Dictionnaire des variables</h3>
+          <HeadingWithHelp as="h3" className="text-base" help={HELP.codebook.section}>
+            Dictionnaire des variables
+          </HeadingWithHelp>
           <p className="text-xs text-muted-foreground">
             Types, rôles, plages de validité et sentinelles. Chaque modification relance le pipeline.
           </p>
@@ -90,10 +94,12 @@ export function CodebookPanel({
           >
             <Download className="size-4" />
             Modèle de mapping
+            <FieldHelp text={HELP.codebook.mapping} label="Aide modèle mapping" />
           </Button>
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs font-semibold hover:bg-muted">
             <Upload className="size-4" />
             Importer un mapping
+            <FieldHelp text={HELP.codebook.mapping} label="Aide import mapping" />
             <input
               type="file"
               accept=".csv,.tsv,.xlsx,.xls,text/csv"
@@ -119,7 +125,9 @@ export function CodebookPanel({
         </div>
       </Card>
       <Card className="space-y-2 p-4">
-        <h4 className="text-sm font-bold">Renommer les colonnes en lot</h4>
+        <HeadingWithHelp as="h4" help={HELP.codebook.mapping}>
+          Renommer les colonnes en lot
+        </HeadingWithHelp>
         <p className="text-xs text-muted-foreground">
           CSV ou Excel à deux colonnes : <span className="font-mono">actuel,nouveau</span> (aliases
           acceptés : from/to, old/new, kobo/cible). Les noms cibles gardent la casse (
@@ -132,11 +140,42 @@ export function CodebookPanel({
           <thead className="border-b border-border bg-background text-muted-foreground">
             <tr>
               <th className="px-4 py-3.5 font-mono">Variable</th>
-              <th className="px-4 py-3.5">Libellé</th>
-              <th className="px-4 py-3.5">Type</th>
-              <th className="px-4 py-3.5">Rôle</th>
-              <th className="px-4 py-3.5">Min / Max</th>
-              <th className="px-4 py-3.5">Sentinelles</th>
+              <th className="px-4 py-3.5">
+                <span className="inline-flex items-center gap-1">
+                  Libellé
+                  <FieldHelp text={HELP.codebook.label} side="bottom" />
+                </span>
+              </th>
+              <th className="px-4 py-3.5">
+                <span className="inline-flex items-center gap-1">
+                  Type
+                  <FieldHelp
+                    text={`${HELP.codebook.type} Ex. : ${VARIABLE_TYPE_HELP.numeric}`}
+                    side="bottom"
+                  />
+                </span>
+              </th>
+              <th className="px-4 py-3.5">
+                <span className="inline-flex items-center gap-1">
+                  Rôle
+                  <FieldHelp
+                    text={`${HELP.codebook.role} Ex. : ${VARIABLE_ROLE_HELP.Outcome}`}
+                    side="bottom"
+                  />
+                </span>
+              </th>
+              <th className="px-4 py-3.5">
+                <span className="inline-flex items-center gap-1">
+                  Min / Max
+                  <FieldHelp text={HELP.codebook.minMax} side="bottom" />
+                </span>
+              </th>
+              <th className="px-4 py-3.5">
+                <span className="inline-flex items-center gap-1">
+                  Sentinelles
+                  <FieldHelp text={HELP.codebook.sentinels} side="bottom" />
+                </span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">

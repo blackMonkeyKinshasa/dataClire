@@ -21,20 +21,27 @@ import { KpiStrip } from "@/components/workbench/kpi-strip";
 import { RulesPanel } from "@/components/workbench/rules-panel";
 import { ScriptPanel } from "@/components/workbench/script-panel";
 import { Badge } from "@/components/ui/card";
+import { FieldHelp } from "@/components/ui/field-help";
+import { HELP } from "@/lib/help/copy";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
 
-const TABS: Array<{ id: WorkbenchTab; label: string; icon: typeof Table }> = [
-  { id: "eda", label: "Exploration (EDA)", icon: BarChart3 },
-  { id: "data", label: "Matrice", icon: Table },
-  { id: "codebook", label: "Dictionnaire", icon: Database },
-  { id: "rules", label: "Moteur de règles", icon: SlidersHorizontal },
-  { id: "script", label: "Traducteur code", icon: Code2 },
-  { id: "audit", label: "Audit trail", icon: History },
-  { id: "report", label: "Rédacteur", icon: FileText },
-  { id: "export", label: "Export", icon: FileCheck2 },
-  { id: "import", label: "Sources", icon: Upload },
+const TABS: Array<{
+  id: WorkbenchTab;
+  label: string;
+  icon: typeof Table;
+  help: string;
+}> = [
+  { id: "eda", label: "Exploration (EDA)", icon: BarChart3, help: HELP.workbench.eda },
+  { id: "data", label: "Matrice", icon: Table, help: HELP.workbench.data },
+  { id: "codebook", label: "Dictionnaire", icon: Database, help: HELP.workbench.codebook },
+  { id: "rules", label: "Moteur de règles", icon: SlidersHorizontal, help: HELP.workbench.rules },
+  { id: "script", label: "Traducteur code", icon: Code2, help: HELP.workbench.script },
+  { id: "audit", label: "Audit trail", icon: History, help: HELP.workbench.audit },
+  { id: "report", label: "Rédacteur", icon: FileText, help: HELP.workbench.report },
+  { id: "export", label: "Export", icon: FileCheck2, help: HELP.workbench.export },
+  { id: "import", label: "Sources", icon: Upload, help: HELP.workbench.import },
 ];
 
 export function Workbench({ projectId }: { projectId: string }) {
@@ -47,7 +54,7 @@ export function Workbench({ projectId }: { projectId: string }) {
     () =>
       TABS.map((item) =>
         item.id === "data" && project
-          ? { ...item, label: `Matrice (${project.rows.length})` }
+          ? { ...item, label: `Matrice (${project.rows.length})`, help: item.help }
           : item,
       ),
     [project],
@@ -75,20 +82,26 @@ export function Workbench({ projectId }: { projectId: string }) {
 
       <nav className="no-print flex gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs">
         {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={cn(
-              "flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 font-medium",
-              tab === item.id
-                ? "bg-cyan-500 font-bold text-slate-950 shadow-md"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <item.icon className="size-4" />
-            {item.label}
-          </button>
+          <span key={item.id} className="flex shrink-0 items-center">
+            <button
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={cn(
+                "flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium",
+                tab === item.id
+                  ? "bg-cyan-500 font-bold text-slate-950 shadow-md"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <item.icon className="size-4" />
+              {item.label}
+            </button>
+            <FieldHelp
+              text={item.help}
+              label={`Aide onglet ${item.label}`}
+              className={tab === item.id ? "text-slate-950" : undefined}
+            />
+          </span>
         ))}
       </nav>
 
