@@ -1,0 +1,517 @@
+import { uid } from "@/lib/utils";
+import type {
+  CellValue,
+  CleaningRule,
+  CodebookVariable,
+  CompareOp,
+  DataRow,
+  DerivedKind,
+  DerivedVariable,
+  LogicOp,
+} from "@/types";
+
+export const WHO_LIMITS = {
+  haz: { min: -6, max: 6, label: "HAZ (taille-âge)" },
+  waz: { min: -6, max: 5, label: "WAZ (poids-âge)" },
+  whz: { min: -5, max: 5, label: "WHZ (poids-taille)" },
+  bmiz: { min: -5, max: 5, label: "BMIZ (IMC-âge)" },
+  acaz: { min: -5, max: 5, label: "ACAZ (PB-âge)" },
+} as const;
+
+export const WHO_Z_COLUMNS: Array<{ name: keyof typeof WHO_LIMITS; label: string }> = [
+  { name: "haz", label: "HAZ (taille-âge OMS 2006)" },
+  { name: "waz", label: "WAZ (poids-âge OMS 2006)" },
+  { name: "whz", label: "WHZ (poids-taille OMS 2006)" },
+  { name: "bmiz", label: "BMIZ (IMC-âge OMS 2006)" },
+  { name: "acaz", label: "ACAZ (PB-âge OMS 2006)" },
+];
+
+export function scalarParam(
+  value: string | number | boolean | Array<string | number> | undefined,
+): string | number | boolean | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
+export function numericCell(value: CellValue | number | string[]): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "boolean") return value ? 1 : 0;
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value.replace(",", "."));
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
+export function isMissingCell(value: CellValue | number | string[]) {
+  return value === null || value === undefined || value === "";
+}
+
+export function orderCell(value: CellValue | number | string[]): number {
+  const n = numericCell(value);
+  if (n !== null) return n;
+  if (typeof value === "string") {
+    const time = Date.parse(value);
+    if (!Number.isNaN(time)) return time;
+  }
+  return Number.NaN;
+}
+
+export function matchLogic(
+  value: CellValue | number | string[],
+  op: LogicOp,
+  expected?: string | number | boolean,
+) {
+  if (op === "missing") return isMissingCell(value);
+  if (op === "not_missing") return !isMissingCell(value);
+  const left = numericCell(value);
+  const right = numericCell(expected as CellValue);
+  if (op === "eq") return String(value ?? "") === String(expected ?? "");
+  if (op === "neq") return String(value ?? "") !== String(expected ?? "");
+  if (left === null || right === null) return false;
+  if (op === "lt") return left < right;
+  if (op === "gt") return left > right;
+  if (op === "lte") return left <= right;
+  if (op === "gte") return left >= right;
+  return false;
+}
+
+export function groupSorted(rows: DataRow[], idVar: string, orderVar: string) {
+  const groups = new Map<string, DataRow[]>();
+  for (const row of rows) {
+    const key = String(row[idVar] ?? "");
+    const list = groups.get(key) ?? [];
+    list.push(row);
+    groups.set(key, list);
+  }
+  for (const list of groups.values()) {
+    list.sort(
+      (a, b) => orderCell(a[orderVar]) - orderCell(b[orderVar]) || a._id - b._id,
+    );
+  }
+  return groups;
+}
+
+export function previousInGroup(
+  groups: Map<string, DataRow[]>,
+  row: DataRow,
+  idVar: string,
+) {
+  const list = groups.get(String(row[idVar] ?? "")) ?? [];
+  const index = list.findIndex((item) => item._id === row._id);
+  return index > 0 ? list[index - 1] : null;
+}
+
+export function pick(codebook: CodebookVariable[], aliases: string[]) {
+  const lower = aliases.map((alias) => alias.toLowerCase());
+  for (const alias of lower) {
+    const exact = codebook.find((variable) => variable.name.toLowerCase() === alias);
+    if (exact) return exact.name;
+  }
+  for (const alias of lower) {
+    if (alias.length < 4) continue;
+    const partial = codebook.find((variable) => variable.name.toLowerCase().includes(alias));
+    if (partial) return partial.name;
+  }
+  return undefined;
+}
+
+export function nutritionPresets(
+  codebook: CodebookVariable[],
+  idVar: string,
+  orderVar: string,
+): { rules: CleaningRule[]; derived: DerivedVariable[] } {
+  const weight = pick(codebook, ["weight", "poids"]);
+  const height = pick(codebook, ["height", "taille"]);
+  const muac = pick(codebook, ["muac", "pb", "perimetre_brachial"]);
+  const weight1 = pick(codebook, ["weight1st", "poids1", "weight_1"]);
+  const weight2 = pick(codebook, ["weight2nd", "poids2", "weight_2"]);
+  const height1 = pick(codebook, ["height1st", "taille1", "height_1"]);
+  const height2 = pick(codebook, ["height2nd", "taille2", "height_2"]);
+  const muac1 = pick(codebook, ["muac1st", "pb1", "muac_1"]);
+  const muac2 = pick(codebook, ["muac2nd", "pb2", "muac_2"]);
+  const presence = pick(codebook, ["presence"]);
+  const absence = pick(codebook, ["absence"]);
+  const reason = pick(codebook, ["rsn_abs", "raison_abs", "absence_reason"]);
+  const haz = pick(codebook, ["haz", "haz06"]);
+  const waz = pick(codebook, ["waz", "waz06"]);
+  const whz = pick(codebook, ["whz", "whz06"]);
+  const bmiz = pick(codebook, ["bmiz", "bmiz06"]);
+
+  const rules: CleaningRule[] = [];
+  const derived: DerivedVariable[] = [];
+
+  function panelRule(
+    name: string,
+    target: string,
+    minDelta: number,
+    maxDelta: number,
+    scale: number,
+    mode: "abs" | "percent",
+  ) {
+    rules.push({
+      id: uid("RULE"),
+      name,
+      kind: "panel_delta",
+      targetVar: target,
+      action: "flag",
+      params: { idVar, orderVar, minDelta, maxDelta, scale, mode },
+      active: true,
+    });
+  }
+
+  if (weight1 && weight2) {
+    rules.push({
+      id: uid("RULE"),
+      name: "Double pesée : |poids1 − poids2| > 0,2 kg",
+      kind: "repeat_diff",
+      targetVar: weight1,
+      action: "flag",
+      params: { variable2: weight2, threshold: 0.2 },
+      active: true,
+    });
+  }
+  if (height1 && height2) {
+    rules.push({
+      id: uid("RULE"),
+      name: "Double toise : |taille1 − taille2| > 0,4 cm",
+      kind: "repeat_diff",
+      targetVar: height1,
+      action: "flag",
+      params: { variable2: height2, threshold: 0.4 },
+      active: true,
+    });
+  }
+  if (muac1 && muac2) {
+    rules.push({
+      id: uid("RULE"),
+      name: "Double PB : |MUAC1 − MUAC2| > 4 mm",
+      kind: "repeat_diff",
+      targetVar: muac1,
+      action: "flag",
+      params: { variable2: muac2, threshold: 4 },
+      active: true,
+    });
+  }
+
+  if (weight) {
+    panelRule("Gain/perte de poids implausible (>700 g ou <−500 g / visite)", weight, -500, 700, 1000, "abs");
+    panelRule("Variation de poids > 20 % entre visites", weight, -20, 20, 1, "percent");
+    derived.push({
+      id: uid("drv"),
+      name: "wgain_g",
+      label: "Gain de poids depuis la visite précédente (g)",
+      kind: "lag_delta",
+      sourceVar: weight,
+      idVar,
+      orderVar,
+      scale: 1000,
+    });
+    derived.push({
+      id: uid("drv"),
+      name: "wgain_w",
+      label: "Gain de poids (g/kg/jour)",
+      kind: "gain_kgd",
+      sourceVar: weight,
+      idVar,
+      orderVar,
+      scale: 7,
+    });
+    derived.push({
+      id: uid("drv"),
+      name: `${weight}_adm`,
+      label: "Poids à l'admission (1re visite)",
+      kind: "first_by_id",
+      sourceVar: weight,
+      idVar,
+      orderVar,
+    });
+    derived.push({
+      id: uid("drv"),
+      name: `${weight}_exit`,
+      label: "Poids à la sortie (dernière visite)",
+      kind: "last_by_id",
+      sourceVar: weight,
+      idVar,
+      orderVar,
+    });
+  }
+  if (muac) {
+    panelRule("Gain/perte de PB implausible (>15 mm ou <−10 mm / visite)", muac, -10, 15, 1, "abs");
+    derived.push({
+      id: uid("drv"),
+      name: "mgain_w",
+      label: "Gain de PB depuis la visite précédente (mm)",
+      kind: "lag_delta",
+      sourceVar: muac,
+      idVar,
+      orderVar,
+      scale: 1,
+    });
+    derived.push({
+      id: uid("drv"),
+      name: `${muac}_adm`,
+      label: "PB à l'admission",
+      kind: "first_by_id",
+      sourceVar: muac,
+      idVar,
+      orderVar,
+    });
+  }
+  if (height) {
+    panelRule("Variation de taille implausible (>1,5 cm ou <−1 cm / visite)", height, -1, 1.5, 1, "abs");
+    derived.push({
+      id: uid("drv"),
+      name: "hgain_w",
+      label: "Gain de taille depuis la visite précédente (cm)",
+      kind: "lag_delta",
+      sourceVar: height,
+      idVar,
+      orderVar,
+      scale: 1,
+    });
+    derived.push({
+      id: uid("drv"),
+      name: `${height}_adm`,
+      label: "Taille à l'admission",
+      kind: "first_by_id",
+      sourceVar: height,
+      idVar,
+      orderVar,
+    });
+  }
+
+  if (presence && reason) {
+    rules.push({
+      id: uid("RULE"),
+      name: "Absent sans motif d'absence",
+      kind: "logic_if",
+      targetVar: presence,
+      action: "flag",
+      params: { ifOp: "eq", ifValue: 0, thenVar: reason, thenOp: "missing" },
+      active: true,
+    });
+  } else if (absence && reason) {
+    rules.push({
+      id: uid("RULE"),
+      name: "Absent sans motif d'absence",
+      kind: "logic_if",
+      targetVar: absence,
+      action: "flag",
+      params: { ifOp: "eq", ifValue: 1, thenVar: reason, thenOp: "missing" },
+      active: true,
+    });
+  }
+
+  const acaz = pick(codebook, ["acaz", "acaz06", "acfa"]);
+  const zscores: Array<[keyof typeof WHO_LIMITS, string | undefined]> = [
+    ["haz", haz],
+    ["waz", waz],
+    ["whz", whz],
+    ["bmiz", bmiz],
+    ["acaz", acaz],
+  ];
+  for (const [index, variable] of zscores) {
+    if (!variable) continue;
+    const limits = WHO_LIMITS[index];
+    rules.push({
+      id: uid("RULE"),
+      name: `Flag OMS ${limits.label} hors [${limits.min} ; ${limits.max}]`,
+      kind: "who_flag",
+      targetVar: variable,
+      action: "flag",
+      params: { index },
+      active: true,
+    });
+  }
+
+  return { rules, derived };
+}
+
+export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataRow[] {
+  if (!derived.length) return rows;
+  let next = rows;
+
+  for (const item of derived) {
+    if (item.kind === "who_zscore") continue;
+
+    if (item.kind === "cut_bin") {
+      const cuts = [...(item.cuts ?? [])].sort((a, b) => a - b);
+      next = next.map((row) => {
+        const value = numericCell(row[item.sourceVar]);
+        if (value === null) return { ...row, [item.name]: null };
+        let bin = 1;
+        for (const cut of cuts) {
+          if (value >= cut) bin += 1;
+        }
+        return { ...row, [item.name]: bin };
+      });
+      continue;
+    }
+
+    if (item.kind === "date_diff") {
+      const other = item.sourceVar2;
+      next = next.map((row) => {
+        if (!other) return { ...row, [item.name]: null };
+        const start = orderCell(row[item.sourceVar]);
+        const end = orderCell(row[other]);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return { ...row, [item.name]: null };
+        const days = (end - start) / 86_400_000;
+        const value =
+          item.unit === "months" ? days / 30.4375 : item.unit === "days" ? days : days / 365.25;
+        return { ...row, [item.name]: Number.isFinite(value) ? Number(value.toFixed(3)) : null };
+      });
+      continue;
+    }
+
+    if (item.kind === "gain_kgd") {
+      const idVar = item.idVar;
+      const orderVar = item.orderVar;
+      if (!idVar || !orderVar) continue;
+      const groups = groupSorted(next, idVar, orderVar);
+      const fallbackDays = item.scale && item.scale > 0 ? item.scale : 7;
+      const dateVar = item.sourceVar2 || orderVar;
+      next = next.map((row) => {
+        const prev = previousInGroup(groups, row, idVar);
+        const current = numericCell(row[item.sourceVar]);
+        const before = prev ? numericCell(prev[item.sourceVar]) : null;
+        if (!prev || current === null || before === null || before === 0) {
+          return { ...row, [item.name]: null };
+        }
+        const days = intervalDays(prev, row, dateVar, fallbackDays);
+        if (days === null || days <= 0) return { ...row, [item.name]: null };
+        const value = ((current - before) * 1000) / before / days;
+        return { ...row, [item.name]: Number.isFinite(value) ? Number(value.toFixed(3)) : null };
+      });
+      continue;
+    }
+
+    const idVar = item.idVar;
+    const orderVar = item.orderVar;
+    if (!idVar || !orderVar) continue;
+    const groups = groupSorted(next, idVar, orderVar);
+
+    if (item.kind === "lag_delta" || item.kind === "lag_pct") {
+      const scale = item.scale ?? 1;
+      next = next.map((row) => {
+        const prev = previousInGroup(groups, row, idVar);
+        const current = numericCell(row[item.sourceVar]);
+        const before = prev ? numericCell(prev[item.sourceVar]) : null;
+        if (current === null || before === null) return { ...row, [item.name]: null };
+        const delta =
+          item.kind === "lag_pct" ? ((current - before) / before) * 100 : (current - before) * scale;
+        return { ...row, [item.name]: Number.isFinite(delta) ? delta : null };
+      });
+    }
+
+    if (item.kind === "first_by_id" || item.kind === "last_by_id") {
+      const values = new Map<string, CellValue>();
+      for (const [key, list] of groups) {
+        const pickRow = item.kind === "first_by_id" ? list[0] : list[list.length - 1];
+        values.set(key, pickRow?.[item.sourceVar] as CellValue);
+      }
+      next = next.map((row) => ({
+        ...row,
+        [item.name]: values.get(String(row[idVar] ?? "")) ?? null,
+      }));
+    }
+  }
+
+  return next;
+}
+
+export function derivedOutputNames(item: DerivedVariable) {
+  if (item.kind === "who_zscore") return WHO_Z_COLUMNS.map((column) => column.name);
+  return [item.name];
+}
+
+export function codebookForDerived(codebook: CodebookVariable[], derived: DerivedVariable[]) {
+  const names = new Set(codebook.map((variable) => variable.name));
+  const extra: CodebookVariable[] = [];
+  for (const item of derived) {
+    if (item.kind === "who_zscore") {
+      for (const column of WHO_Z_COLUMNS) {
+        if (names.has(column.name)) continue;
+        extra.push({
+          name: column.name,
+          label: column.label,
+          type: "numeric",
+          role: "Outcome",
+          missingValues: [],
+        });
+        names.add(column.name);
+      }
+      continue;
+    }
+    if (names.has(item.name)) continue;
+    extra.push({
+      name: item.name,
+      label: item.label || item.name,
+      type: "numeric",
+      role: "Outcome",
+      missingValues: [],
+    });
+    names.add(item.name);
+  }
+  return extra.length ? [...codebook, ...extra] : codebook;
+}
+
+export function intervalDays(prev: DataRow, current: DataRow, dateVar: string, fallback: number) {
+  const start = orderCell(prev[dateVar]);
+  const end = orderCell(current[dateVar]);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return fallback;
+  const delta = end - start;
+  if (delta <= 0) return fallback;
+  if (delta > 10_000) return delta / 86_400_000;
+  if (Math.abs(start) <= 200 && Math.abs(end) <= 200) return delta * fallback;
+  return delta;
+}
+
+export function derivedKindLabel(kind: DerivedKind) {
+  if (kind === "lag_delta") return "Écart vs visite précédente";
+  if (kind === "lag_pct") return "Variation % vs visite précédente";
+  if (kind === "first_by_id") return "Valeur à l'admission (1re visite)";
+  if (kind === "last_by_id") return "Valeur à la sortie (dernière visite)";
+  if (kind === "date_diff") return "Écart entre deux dates (âge, durée)";
+  if (kind === "who_zscore") return "Z-scores OMS 2006 (LMS officielles)";
+  if (kind === "gain_kgd") return "Gain pondéral (g/kg/jour)";
+  return "Trancher (catégories d'âge, etc.)";
+}
+
+export function compareNumbers(left: number, op: CompareOp, right: number) {
+  if (op === "eq") return left === right;
+  if (op === "neq") return left !== right;
+  if (op === "lt") return left < right;
+  if (op === "gt") return left > right;
+  if (op === "lte") return left <= right;
+  return left >= right;
+}
+
+export function lastDigit(value: number) {
+  return Math.abs(Math.trunc(value)) % 10;
+}
+
+export function isBelowLod(value: CellValue | number | string[], threshold: number) {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.startsWith("<") || trimmed.startsWith("≤") || trimmed.startsWith("<=")) return true;
+  }
+  const n = numericCell(value);
+  if (n === null) return false;
+  return n < threshold;
+}
+
+export function guessPanelVars(codebook: CodebookVariable[]) {
+  const idVar =
+    codebook.find((variable) => variable.role === "ID" || variable.type === "id")?.name ??
+    codebook.find((variable) => /id|uuid|code/i.test(variable.name))?.name ??
+    codebook[0]?.name ??
+    "";
+  const orderVar =
+    codebook.find((variable) => variable.type === "date")?.name ??
+    codebook.find((variable) => /date|visit|semaine|week|time|ordre/i.test(variable.name))?.name ??
+    codebook.find((variable) => variable.type === "numeric")?.name ??
+    codebook[0]?.name ??
+    "";
+  return { idVar, orderVar };
+}

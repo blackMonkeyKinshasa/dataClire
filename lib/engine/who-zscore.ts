@@ -1,0 +1,197 @@
+import type { CellValue, DataRow } from "@/types";
+import { numericCell } from "@/lib/engine/panel";
+import wfaJson from "@/lib/engine/who-lms/day_wfa.json";
+import lhfaJson from "@/lib/engine/who-lms/day_lhfa.json";
+import bmiJson from "@/lib/engine/who-lms/day_bmi.json";
+import wflJson from "@/lib/engine/who-lms/day_wfl.json";
+import wfhJson from "@/lib/engine/who-lms/day_wfh.json";
+import acfaJson from "@/lib/engine/who-lms/day_acfa.json";
+
+type LmsRow = { L: number; M: number; S: number; loh: string | null };
+type LmsTable = {
+  i: number[];
+  l: number[];
+  m: number[];
+  s: number[];
+  loh?: string[];
+};
+type SexTables = { M: LmsTable; F: LmsTable };
+
+const DAYS_PER_MONTH = 365.25 / 12;
+const MEASURE_CORRECTION = 0.7;
+const MAX_AGE_DAYS = 1826;
+
+const wfa = wfaJson as SexTables;
+const lhfa = lhfaJson as SexTables;
+const bmi = bmiJson as SexTables;
+const wfl = wflJson as SexTables;
+const wfh = wfhJson as SexTables;
+const acfa = acfaJson as SexTables;
+
+const maps = new WeakMap<LmsTable, Map<number, LmsRow>>();
+
+function asTable(table: LmsTable) {
+  let cached = maps.get(table);
+  if (!cached) {
+    cached = new Map();
+    for (let i = 0; i < table.i.length; i += 1) {
+      const raw = Number(table.i[i]);
+      const row: LmsRow = {
+        L: table.l[i],
+        M: table.m[i],
+        S: table.s[i],
+        loh: table.loh?.[i] ?? null,
+      };
+      cached.set(raw, row);
+      cached.set(Math.round(raw * 10) / 10, row);
+    }
+    maps.set(table, cached);
+  }
+  return cached;
+}
+
+function lookupAge(table: LmsTable, days: number) {
+  return asTable(table).get(Math.round(days)) ?? null;
+}
+
+function lookupCm(table: LmsTable, cm: number) {
+  return asTable(table).get(Math.round(cm * 10) / 10) ?? null;
+}
+
+export function lmsZ(value: number, L: number, M: number, S: number) {
+  if (!(value > 0) || !(M > 0) || !Number.isFinite(L) || !Number.isFinite(S)) return null;
+  let z =
+    Math.abs(L) < 1e-10 ? Math.log(value / M) / S : (Math.pow(value / M, L) - 1) / (L * S);
+  if (!Number.isFinite(z)) return null;
+  if (z > 3) {
+    const sd3 = M * Math.pow(1 + L * S * 3, 1 / L);
+    const sd2 = M * Math.pow(1 + L * S * 2, 1 / L);
+    if (sd3 !== sd2) z = 3 + (value - sd3) / (sd3 - sd2);
+  } else if (z < -3) {
+    const t3 = 1 + L * S * -3;
+    const t2 = 1 + L * S * -2;
+    const sd3 = M * Math.pow(t3 > 1e-9 ? t3 : 1e-9, 1 / L);
+    const sd2 = M * Math.pow(t2 > 1e-9 ? t2 : 1e-9, 1 / L);
+    if (sd2 !== sd3) z = -3 + (value - sd3) / (sd2 - sd3);
+  }
+  return Number.isFinite(z) ? Number(z.toFixed(2)) : null;
+}
+
+export function normSex(value: CellValue | number | string[]): "M" | "F" | null {
+  if (value === 1 || value === "1" || value === true) return "M";
+  if (value === 2 || value === "2") return "F";
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (["m", "male", "garcon", "boy", "h", "homme", "masculin", "masc"].includes(text)) return "M";
+  if (["f", "female", "fille", "girl", "femme", "feminin"].includes(text)) return "F";
+  return null;
+}
+
+function ageInDays(value: CellValue | number | string[], unit: "days" | "months" | "years") {
+  const n = numericCell(value);
+  if (n === null || n < 0) return null;
+  if (unit === "days") return Math.round(n);
+  if (unit === "months") return Math.round(n * DAYS_PER_MONTH);
+  return Math.round(n * 365.25);
+}
+
+function heightCm(value: CellValue | number | string[]) {
+  const n = numericCell(value);
+  if (n === null || n <= 0) return null;
+  return n > 140 ? n / 10 : n;
+}
+
+export function computeWhoZscores(input: {
+  sex: CellValue | number | string[];
+  age: CellValue | number | string[];
+  ageUnit: "days" | "months" | "years";
+  weight?: CellValue | number | string[];
+  height?: CellValue | number | string[];
+  muac?: CellValue | number | string[];
+  measure?: CellValue | number | string[];
+  oedema?: CellValue | number | string[];
+}) {
+  const sex = normSex(input.sex);
+  const days = ageInDays(input.age, input.ageUnit);
+  const weight = numericCell(input.weight ?? null);
+  const height = heightCm(input.height ?? null);
+  let muac = numericCell(input.muac ?? null);
+  if (muac !== null && muac > 50) muac = muac / 10;
+  const oedemaOn = ["1", "true", "yes", "oui"].includes(String(input.oedema ?? "").toLowerCase());
+  const result: Record<"haz" | "waz" | "whz" | "bmiz" | "acaz", number | null> = {
+    haz: null,
+    waz: null,
+    whz: null,
+    bmiz: null,
+    acaz: null,
+  };
+  if (!sex || days === null || days > MAX_AGE_DAYS) return result;
+
+  const measureRaw = String(input.measure ?? "").toUpperCase();
+  const measure = measureRaw.startsWith("H") ? "H" : measureRaw.startsWith("L") ? "L" : days < 731 ? "L" : "H";
+
+  if (height !== null) {
+    const row = lookupAge(lhfa[sex], days);
+    if (row) {
+      const expected = row.loh === "H" || row.loh === "L" ? row.loh : days < 731 ? "L" : "H";
+      let adjusted = height;
+      if (expected === "L" && measure === "H") adjusted = height + MEASURE_CORRECTION;
+      if (expected === "H" && measure === "L") adjusted = height - MEASURE_CORRECTION;
+      result.haz = lmsZ(adjusted, row.L, row.M, row.S);
+      if (weight !== null && weight > 0) {
+        const bmiRow = lookupAge(bmi[sex], days);
+        const bmiVal = weight / Math.pow(adjusted / 100, 2);
+        if (bmiRow) result.bmiz = lmsZ(bmiVal, bmiRow.L, bmiRow.M, bmiRow.S);
+      }
+    }
+  }
+
+  if (weight !== null && weight > 0 && !oedemaOn) {
+    const wfaRow = lookupAge(wfa[sex], days);
+    if (wfaRow) result.waz = lmsZ(weight, wfaRow.L, wfaRow.M, wfaRow.S);
+    if (height !== null) {
+      const primary = days < 731 ? wfl[sex] : wfh[sex];
+      const secondary = days < 731 ? wfh[sex] : wfl[sex];
+      const row = lookupCm(primary, height) ?? lookupCm(secondary, height);
+      if (row) result.whz = lmsZ(weight, row.L, row.M, row.S);
+    }
+  }
+
+  if (muac !== null && muac > 0 && days >= 91) {
+    const row = lookupAge(acfa[sex], days);
+    if (row) result.acaz = lmsZ(muac, row.L, row.M, row.S);
+  }
+
+  return result;
+}
+
+export function applyWhoZscores(
+  rows: DataRow[],
+  spec: {
+    sexVar: string;
+    ageVar: string;
+    ageUnit: "days" | "months" | "years";
+    weightVar?: string;
+    heightVar?: string;
+    muacVar?: string;
+    measureVar?: string;
+    oedemaVar?: string;
+  },
+) {
+  return rows.map((row) => {
+    const z = computeWhoZscores({
+      sex: row[spec.sexVar],
+      age: row[spec.ageVar],
+      ageUnit: spec.ageUnit,
+      weight: spec.weightVar ? row[spec.weightVar] : null,
+      height: spec.heightVar ? row[spec.heightVar] : null,
+      muac: spec.muacVar ? row[spec.muacVar] : null,
+      measure: spec.measureVar ? row[spec.measureVar] : null,
+      oedema: spec.oedemaVar ? row[spec.oedemaVar] : null,
+    });
+    return { ...row, haz: z.haz, waz: z.waz, whz: z.whz, bmiz: z.bmiz, acaz: z.acaz };
+  });
+}

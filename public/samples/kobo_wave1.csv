@@ -1,0 +1,7 @@
+uuid,subject_id,country,age,gender,income_usd,education_years,score_satisfaction,treatment_group,consent_given,survey_date
+a8f92b31-4c12-4e89-9a21-8271a001102f,PART-1001,Kenya,34,Female,450.5,12,4.2,Control,1,2026-01-10
+c3d4e5f6-7a8b-9c0d-1e2f-3a4b5c6d7e8f,PART-1002,Senegal,-99,Male,1250,16,4.8,Treatment A,1,2026-01-12
+f1e2d3c4-b5a6-9f8e-7d6c-5b4a3f2e1d0c,PART-1003,Colombia,142,Non-binary,99999,8,1.5,Treatment B,1,2026-01-15
+9a8b7c6d-5e4f-3a2b-1c0d-9e8f7a6b5c4d,PART-1004,India,28,Female,620,14,3.9,Control,0,2026-01-20
+2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e,PART-1005,Kenya,45,Male,510,10,3.5,Treatment A,1,2026-01-22
+7e6d5c4b-3a2f-1e0d-9c8b-7a6f5e4d3c2b,PART-1005,Kenya,45,Male,510,10,3.5,Treatment A,1,2026-01-22

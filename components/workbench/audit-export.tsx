@@ -1,0 +1,199 @@
+"use client";
+
+import { Download, FileCheck2, History } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge, Card } from "@/components/ui/card";
+import { downloadDataset, rowsForExport } from "@/lib/engine/dataset-export";
+import { qualityReportMarkdown } from "@/lib/engine/report";
+import { applyRecommendedTreatments } from "@/lib/store/app-store";
+import { downloadText, uid } from "@/lib/utils";
+import type { Project } from "@/types";
+
+export function AuditPanel({ project }: { project: Project }) {
+  return (
+    <div className="space-y-4 animate-fade-in">
+      <Card className="p-5">
+        <h3 className="flex items-center gap-2 text-base font-bold">
+          <History className="size-5 text-cyan-500" />
+          Journal de traçabilité (provenance Open Science)
+        </h3>
+        <p className="text-xs text-muted-foreground">
+          Historique immuable des imports, règles, traitements et exports de ce projet.
+        </p>
+      </Card>
+      <Card className="space-y-3 p-4">
+        {project.auditLog.map((entry) => (
+          <div
+            key={entry.id}
+            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background p-3 text-xs"
+          >
+            <div>
+              <p className="font-bold">{entry.action}</p>
+              <p className="text-[11px] text-muted-foreground">{entry.details}</p>
+            </div>
+            <div className="text-right font-mono text-[10px] text-muted-foreground">
+              <div>{entry.timestamp.replace("T", " ").slice(0, 16)}</div>
+              <div className="font-semibold text-cyan-500">{entry.user}</div>
+            </div>
+          </div>
+        ))}
+      </Card>
+    </div>
+  );
+}
+
+export function ExportPanel({
+  project,
+  onChange,
+  onOpenReport,
+}: {
+  project: Project;
+  onChange: (project: Project) => void;
+  onOpenReport?: () => void;
+}) {
+  const remaining = project.rows.filter((row) => row._anomalies.length > 0).length;
+  const treatedCount = rowsForExport(project, "treated").length;
+  const compliantCount = rowsForExport(project, "compliant").length;
+  const ethics = project.rows.filter((row) =>
+    row._anomalies.some((item) => item.toLowerCase().includes("consent")),
+  ).length;
+
+  function track(format: string, filename: string, rows: number) {
+    onChange({
+      ...project,
+      exportHistory: [
+        {
+          id: uid("exp"),
+          format,
+          filename,
+          rows,
+          createdAt: new Date().toISOString(),
+        },
+        ...project.exportHistory,
+      ],
+      auditLog: [
+        {
+          id: uid("log"),
+          timestamp: new Date().toISOString(),
+          user: "Research_User",
+          action: `Export ${format}`,
+          details: `${filename} · ${rows} lignes`,
+        },
+        ...project.auditLog,
+      ],
+    });
+  }
+
+  function exportFile(mode: "treated" | "compliant", format: "csv" | "xlsx") {
+    const result = downloadDataset(project, mode, format);
+    track(format, result.filename, result.rows);
+    toast.success(`${result.filename} prêt (${result.rows} lignes).`);
+  }
+
+  return (
+    <div className="grid gap-6 md:grid-cols-2 animate-fade-in">
+      <Card className="space-y-4 p-6">
+        <h3 className="flex items-center gap-2 text-base font-bold">
+          <FileCheck2 className="size-5 text-emerald-500" />
+          Qualité avant extraction
+        </h3>
+        <div className="space-y-2 rounded-xl border border-border bg-background p-4 text-xs">
+          <Row label="Lignes après pipeline" value={String(treatedCount)} tone="text-cyan-500" />
+          <Row label="Lignes sans anomalie restante" value={String(compliantCount)} tone="text-emerald-500" />
+          <Row
+            label="Incohérences encore ouvertes"
+            value={`${remaining} cas`}
+            tone={remaining ? "text-amber-500" : "text-emerald-500"}
+          />
+          <Row label="Incohérences éthiques ouvertes" value={`${ethics} cas`} tone="text-rose-400" />
+        </div>
+        {remaining > 0 && (
+          <Button
+            className="w-full"
+            onClick={() => {
+              onChange(applyRecommendedTreatments(project));
+              toast.success("Incohérences traitées. Vous pouvez extraire le fichier propre.");
+            }}
+          >
+            Traiter puis préparer l&apos;export
+          </Button>
+        )}
+        {onOpenReport && (
+          <Button className="w-full" onClick={onOpenReport}>
+            Ouvrir le rédacteur de rapport
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => {
+            const markdown = qualityReportMarkdown(project);
+            downloadText(`${project.dataset.name}_quality_report.md`, markdown, "text/markdown");
+            track("markdown", `${project.dataset.name}_quality_report.md`, project.rows.length);
+            toast.success("Rapport Markdown généré.");
+          }}
+        >
+          Télécharger le rapport d&apos;audit (.md)
+        </Button>
+      </Card>
+      <Card className="space-y-4 p-6">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-base font-bold">
+            <Download className="size-5 text-cyan-500" />
+            Extraire le fichier nettoyé
+          </h3>
+          <Badge tone={remaining ? "amber" : "emerald"}>
+            {remaining ? "Traitement conseillé" : "Prêt"}
+          </Badge>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Le CSV/Excel exporté ne contient que les variables du codebook (sans colonnes internes). Les
+          sentinelles déjà recodées apparaissent en cellules vides (NA).
+        </p>
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted"
+          onClick={() => exportFile("treated", "csv")}
+        >
+          <span>
+            <span className="block font-bold">CSV traité ({treatedCount} lignes)</span>
+            <span className="text-muted-foreground">Valeurs corrigées, y compris lignes encore flaguées</span>
+          </span>
+          <Download className="size-4 text-cyan-500" />
+        </button>
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted"
+          onClick={() => exportFile("treated", "xlsx")}
+        >
+          <span>
+            <span className="block font-bold">Excel traité (.xlsx)</span>
+            <span className="text-muted-foreground">Même contenu, ouverture directe dans Excel</span>
+          </span>
+          <Download className="size-4 text-cyan-500" />
+        </button>
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3 text-left text-xs hover:bg-cyan-500/10"
+          onClick={() => exportFile("compliant", "csv")}
+        >
+          <span>
+            <span className="block font-bold">CSV conforme ({compliantCount} lignes)</span>
+            <span className="text-muted-foreground">Uniquement les lignes sans anomalie restante</span>
+          </span>
+          <Download className="size-4 text-cyan-500" />
+        </button>
+      </Card>
+    </div>
+  );
+}
+
+function Row({ label, value, tone }: { label: string; value: string; tone: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <span>{label}</span>
+      <strong className={`font-mono ${tone}`}>{value}</strong>
+    </div>
+  );
+}

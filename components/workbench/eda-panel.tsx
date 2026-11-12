@@ -1,0 +1,234 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { BarChart3, Globe } from "lucide-react";
+import { Badge, Card } from "@/components/ui/card";
+import { completeness, crosstab, describeNumeric, frequencyTable, histogramBins } from "@/lib/engine/stats";
+import { formatNumber } from "@/lib/utils";
+import type { Project, WorkbenchTab } from "@/types";
+
+export function EdaPanel({
+  project,
+  onOpenTab,
+}: {
+  project: Project;
+  onOpenTab: (tab: WorkbenchTab) => void;
+}) {
+  const numericVars = project.codebook.filter((variable) => variable.type === "numeric");
+  const factorVars = project.codebook.filter(
+    (variable) => variable.type === "categorical" || variable.type === "binary",
+  );
+  const [numeric, setNumeric] = useState(numericVars[0]?.name ?? "");
+  const [rowVar, setRowVar] = useState(factorVars[0]?.name ?? "");
+  const [colVar, setColVar] = useState(factorVars[1]?.name ?? factorVars[0]?.name ?? "");
+
+  const hist = useMemo(() => histogramBins(project.rows, numeric), [project.rows, numeric]);
+  const desc = useMemo(() => (numeric ? describeNumeric(project.rows, numeric) : null), [project.rows, numeric]);
+  const freqs = useMemo(() => (rowVar ? frequencyTable(project.rows, rowVar) : []), [project.rows, rowVar]);
+  const table = useMemo(
+    () => (rowVar && colVar ? crosstab(project.rows, rowVar, colVar) : null),
+    [project.rows, rowVar, colVar],
+  );
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card className="p-6 lg:col-span-2">
+          <h3 className="mb-4 flex items-center gap-2 text-sm font-bold">
+            <BarChart3 className="size-5 text-cyan-500" />
+            Matrice de complétude des variables
+          </h3>
+          <div className="space-y-4">
+            {project.codebook.map((variable) => {
+              const pct = completeness(project.rows, variable);
+              return (
+                <div key={variable.name} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-mono font-semibold">
+                      {variable.name}{" "}
+                      <span className="font-sans font-normal text-muted-foreground">({variable.label})</span>
+                    </span>
+                    <span className={`font-mono font-bold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}>
+                      {pct}% complétude
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={`h-full ${pct < 80 ? "bg-amber-500" : "bg-cyan-500"}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+        <Card className="flex flex-col justify-between p-6">
+          <div>
+            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
+              <Globe className="size-5 text-indigo-400" />
+              Sources d&apos;importation
+            </h3>
+            <p className="mb-4 text-xs text-muted-foreground">
+              Fichier actuel : {project.dataset.originalFilename || project.dataset.name} ({project.dataset.source})
+            </p>
+            <div className="space-y-2">
+              {["KoboToolbox Server API", "ODK Central", "REDCap", "CSV / XLSX / Stata"].map((src) => (
+                <div
+                  key={src}
+                  className="flex items-center justify-between rounded-xl border border-border bg-background p-3 text-xs"
+                >
+                  <span>{src}</span>
+                  <Badge tone="emerald">Prêt</Badge>
+                </div>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenTab("data")}
+            className="mt-6 min-h-11 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-xs font-bold text-slate-950"
+          >
+            Explorer les données brutes
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenTab("report")}
+            className="mt-2 min-h-11 rounded-xl border border-border text-xs font-bold"
+          >
+            Rédiger un rapport illustré
+          </button>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="text-sm font-bold">Distribution numérique</h3>
+            <select
+              className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
+              value={numeric}
+              onChange={(e) => setNumeric(e.target.value)}
+            >
+              {numericVars.map((variable) => (
+                <option key={variable.name} value={variable.name}>
+                  {variable.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={hist}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip />
+                <Bar dataKey="count" fill="#06b6d4" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          {desc && (
+            <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
+              <Stat label="Moyenne" value={formatNumber(desc.mean ?? NaN)} />
+              <Stat label="Médiane" value={formatNumber(desc.median ?? NaN)} />
+              <Stat label="Écart-type" value={formatNumber(desc.sd ?? NaN)} />
+              <Stat
+                label="Boîte"
+                value={`${formatNumber(desc.q1 ?? NaN)} · ${formatNumber(desc.q3 ?? NaN)}`}
+              />
+            </div>
+          )}
+        </Card>
+        <Card className="p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h3 className="text-sm font-bold">Fréquences catégorielles</h3>
+            <select
+              className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
+              value={rowVar}
+              onChange={(e) => setRowVar(e.target.value)}
+            >
+              {factorVars.map((variable) => (
+                <option key={variable.name} value={variable.name}>
+                  {variable.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={freqs} layout="vertical">
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis type="number" tick={{ fontSize: 10 }} />
+                <YAxis type="category" dataKey="label" width={90} tick={{ fontSize: 10 }} />
+                <Tooltip />
+                <Bar dataKey="count" fill="#6366f1" radius={[0, 6, 6, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      </div>
+
+      {table && (
+        <Card className="overflow-x-auto p-6">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <h3 className="text-sm font-bold">Tableau croisé dynamique</h3>
+            <select
+              className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
+              value={colVar}
+              onChange={(e) => setColVar(e.target.value)}
+            >
+              {factorVars.map((variable) => (
+                <option key={variable.name} value={variable.name}>
+                  {variable.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <table className="w-full text-left text-xs">
+            <thead className="text-muted-foreground">
+              <tr>
+                <th className="p-2">{rowVar} \ {colVar}</th>
+                {table.columns.map((col) => (
+                  <th key={col} className="p-2 font-mono">
+                    {col}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {table.data.map((row) => (
+                <tr key={String(row.row)} className="border-t border-border">
+                  <td className="p-2 font-semibold">{row.row}</td>
+                  {table.columns.map((col) => (
+                    <td key={col} className="p-2 font-mono">
+                      {row[col]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-muted/60 p-2">
+      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="font-mono font-bold">{value}</p>
+    </div>
+  );
+}

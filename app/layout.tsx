@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner";
+import { StoreProvider } from "@/components/store-provider";
+import { ThemeProvider } from "@/components/theme-provider";
+import "./globals.css";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "DataClira — Analyse no-code pour chercheurs",
+  description:
+    "Importez, nettoyez, explorez et exportez vos données de recherche. Générez des scripts R, Stata, Python et SPSS prêts pour la science ouverte.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="fr"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} h-full`}
+    >
+      <body className="min-h-full bg-background font-sans text-foreground antialiased">
+        <ThemeProvider>
+          <StoreProvider>
+            {children}
+            <Toaster richColors position="top-right" />
+          </StoreProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

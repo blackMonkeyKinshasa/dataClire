@@ -1,0 +1,21 @@
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+# Instructions du projet
+
+## Stack & commandes
+
+- Framework : Next.js 16 / React 19 / Tailwind CSS v4
+- `npm run dev` · `npm run build` · `npm run lint`
+- Produit : DataClira
+- Base : Prisma + Supabase Postgres (`docs/PRISMA.md`)
+- Règles détaillées : `.cursor/rules/omnidata-product.mdc` (toujours) et `.cursor/rules/ui-ux-anti-ia.mdc` (fichiers UI)
+
+Le bloc Next.js ci-dessus est réécrit par `next dev` — ne pas le supprimer. Ajouter le reste **en dessous**.

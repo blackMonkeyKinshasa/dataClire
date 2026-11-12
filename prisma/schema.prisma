@@ -1,0 +1,340 @@
+// DataClira — schéma Prisma (miroir de supabase/schema.sql + connexions.sql)
+// RLS, triggers et auth.users restent gérés dans Supabase SQL.
+// DATABASE_URL = pooler (6543) · DIRECT_URL = connexion directe (5432)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum PlanId {
+  free
+  pro
+  team
+
+  @@map("plan_id")
+}
+
+enum BillingInterval {
+  monthly
+  annual
+
+  @@map("billing_interval")
+}
+
+enum SubscriptionStatus {
+  active
+  trialing
+  past_due
+  canceled
+  expired
+
+  @@map("subscription_status")
+}
+
+enum VariableType {
+  numeric
+  categorical
+  text
+  date
+  id
+  binary
+
+  @@map("variable_type")
+}
+
+enum DataSource {
+  csv
+  xlsx
+  kobo
+  odk
+  redcap
+  qualtrics
+  sample
+
+  @@map("data_source")
+}
+
+enum PlateformeCollecte {
+  kobo
+  odk
+
+  @@map("plateforme_collecte")
+}
+
+enum StatutConnexion {
+  en_attente
+  connectee
+  erreur
+  deconnectee
+
+  @@map("statut_connexion")
+}
+
+enum StatutSync {
+  en_cours
+  reussie
+  echec
+  annulee
+
+  @@map("statut_sync")
+}
+
+/// Profil chercheur (id = auth.users.id côté Supabase Auth)
+model User {
+  id           String    @id @db.Uuid
+  email        String    @unique
+  fullName     String?   @map("full_name")
+  institution  String?
+  country      String?
+  discipline   String?
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  subscription     Subscription?
+  invoices         Invoice[]
+  projects         Project[]
+  auditLogs        AuditLog[]
+  exportHistory    ExportHistory[]
+  connexions       Connexion[]
+  connexionEssais  ConnexionEssai[]
+
+  @@map("users")
+}
+
+model Subscription {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String             @unique @map("user_id") @db.Uuid
+  plan                 PlanId             @default(free)
+  interval             BillingInterval    @default(monthly)
+  status               SubscriptionStatus @default(active)
+  seats                Int                @default(1)
+  stripeCustomerId     String?            @map("stripe_customer_id")
+  stripeSubscriptionId String?            @map("stripe_subscription_id")
+  flutterwaveTxRef     String?            @map("flutterwave_tx_ref")
+  currentPeriodEnd     DateTime?          @map("current_period_end") @db.Timestamptz(6)
+  createdAt            DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoices Invoice[]
+
+  @@map("subscriptions")
+}
+
+model Invoice {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  subscriptionId    String?  @map("subscription_id") @db.Uuid
+  provider          String   @default("stripe")
+  providerInvoiceId String?  @map("provider_invoice_id")
+  amountCents       Int      @default(0) @map("amount_cents")
+  currency          String   @default("eur")
+  status            String   @default("paid")
+  hostedInvoiceUrl  String?  @map("hosted_invoice_url")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@map("invoices")
+}
+
+model Project {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  name        String
+  discipline  String?
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  datasets         Dataset[]
+  auditLogs        AuditLog[]
+  exportHistory    ExportHistory[]
+  projetsConnectes ProjetConnecte[]
+
+  @@map("projects")
+}
+
+model Dataset {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId        String     @map("project_id") @db.Uuid
+  name             String
+  source           DataSource @default(csv)
+  originalFilename String?    @map("original_filename")
+  storagePath      String?    @map("storage_path")
+  rowCount         Int        @default(0) @map("row_count")
+  columnCount      Int        @default(0) @map("column_count")
+  rawPayload       Json       @default("[]") @map("raw_payload")
+  cleanPayload     Json       @default("[]") @map("clean_payload")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  codebooks     Codebook[]
+  cleaningRules CleaningRule[]
+
+  @@map("datasets")
+}
+
+model Codebook {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  datasetId String   @map("dataset_id") @db.Uuid
+  variables Json     @default("[]")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@map("codebooks")
+}
+
+model CleaningRule {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  datasetId String   @map("dataset_id") @db.Uuid
+  name      String
+  kind      String
+  targetVar String   @map("target_var")
+  action    String
+  params    Json     @default("{}")
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@map("cleaning_rules")
+}
+
+model AuditLog {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  action    String
+  details   String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model ExportHistory {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projectId   String   @map("project_id") @db.Uuid
+  userId      String?  @map("user_id") @db.Uuid
+  format      String
+  filename    String
+  rows        Int?
+  storagePath String?  @map("storage_path")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("export_history")
+}
+
+model Connexion {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId               String             @map("user_id") @db.Uuid
+  plateforme           PlateformeCollecte
+  urlServeur           String             @map("url_serveur")
+  /// Blob chiffré (nonce + ciphertext). Ne jamais exposer au client.
+  identifiantsChiffres Bytes              @map("identifiants_chiffres")
+  identifiantsMasque   String             @map("identifiants_masque")
+  statut               StatutConnexion    @default(en_attente)
+  derniereSync         DateTime?          @map("derniere_sync") @db.Timestamptz(6)
+  consentementAccepteAt DateTime          @map("consentement_accepte_at") @db.Timestamptz(6)
+  dernierErreur        String?            @map("dernier_erreur")
+  creeLe               DateTime           @default(now()) @map("cree_le") @db.Timestamptz(6)
+  majLe                DateTime           @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projetsConnectes ProjetConnecte[]
+  journauxSync     JournalSync[]
+
+  @@index([userId], map: "connexions_user_idx")
+  @@map("connexions")
+}
+
+model ProjetConnecte {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  connexionId       String    @map("connexion_id") @db.Uuid
+  projetId          String?   @map("projet_id") @db.Uuid
+  nom               String
+  sourceProjetId    String    @map("source_projet_id")
+  sourceFormId      String?   @map("source_form_id")
+  curseurPk         String?   @map("curseur_pk")
+  curseurAt         DateTime? @map("curseur_at") @db.Timestamptz(6)
+  masquerIdentifiants Boolean @default(true) @map("masquer_identifiants")
+  champsSensibles   String[]  @default([]) @map("champs_sensibles")
+  actif             Boolean   @default(true)
+  creeLe            DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  connexion    Connexion     @relation(fields: [connexionId], references: [id], onDelete: Cascade)
+  projet       Project?      @relation(fields: [projetId], references: [id], onDelete: SetNull)
+  soumissions  Soumission[]
+  journauxSync JournalSync[]
+
+  @@index([connexionId], map: "projets_connectes_connexion_idx")
+  @@map("projets_connectes")
+}
+
+model Soumission {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  projetConnecteId String    @map("projet_connecte_id") @db.Uuid
+  sourceUid        String    @map("source_uid")
+  sourcePk         String?   @map("source_pk")
+  soumisLe         DateTime? @map("soumis_le") @db.Timestamptz(6)
+  payload          Json      @default("{}")
+  payloadMasque    Boolean   @default(false) @map("payload_masque")
+  creeLe           DateTime  @default(now()) @map("cree_le") @db.Timestamptz(6)
+  majLe            DateTime  @default(now()) @updatedAt @map("maj_le") @db.Timestamptz(6)
+
+  projetConnecte ProjetConnecte @relation(fields: [projetConnecteId], references: [id], onDelete: Cascade)
+
+  @@unique([projetConnecteId, sourceUid])
+  @@index([projetConnecteId, soumisLe(sort: Desc)], map: "soumissions_projet_date_idx")
+  @@map("soumissions")
+}
+
+model JournalSync {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  connexionId        String     @map("connexion_id") @db.Uuid
+  projetConnecteId   String?    @map("projet_connecte_id") @db.Uuid
+  statut             StatutSync @default(en_cours)
+  lignesLues         Int        @default(0) @map("lignes_lues")
+  lignesAjoutees     Int        @default(0) @map("lignes_ajoutees")
+  lignesMisesAJour   Int        @default(0) @map("lignes_mises_a_jour")
+  message            String?
+  debutLe            DateTime   @default(now()) @map("debut_le") @db.Timestamptz(6)
+  finLe              DateTime?  @map("fin_le") @db.Timestamptz(6)
+
+  connexion      Connexion       @relation(fields: [connexionId], references: [id], onDelete: Cascade)
+  projetConnecte ProjetConnecte? @relation(fields: [projetConnecteId], references: [id], onDelete: SetNull)
+
+  @@index([connexionId, debutLe(sort: Desc)], map: "journaux_sync_connexion_idx")
+  @@map("journaux_sync")
+}
+
+model ConnexionEssai {
+  id         String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String             @map("user_id") @db.Uuid
+  plateforme PlateformeCollecte
+  urlServeur String             @map("url_serveur")
+  reussi     Boolean
+  codeHttp   Int?               @map("code_http")
+  message    String?
+  creeLe     DateTime           @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, creeLe(sort: Desc)], map: "connexion_essais_user_idx")
+  @@map("connexion_essais")
+}

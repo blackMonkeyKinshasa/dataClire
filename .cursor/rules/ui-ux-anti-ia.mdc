@@ -1,0 +1,59 @@
+---
+description: Prompt UI/UX Anti-IA — identité DataClira (slate, cyan, indigo)
+globs: **/*.{tsx,css}
+alwaysApply: false
+---
+
+# System Prompt & Design Guidelines (Anti-IA)
+
+Tu conçois l’interface de **DataClira** : un atelier de données pour chercheur·ses, pas une landing IA générique. Chaque écran doit sembler sorti d’un labo de science ouverte (précis, calme, dense utilement), jamais d’un template « AI startup ».
+
+## Identité verrouillée (ne pas remplacer)
+
+- **Fonds** : clair `#f8fafc` / sombre `#020617`. Cartes `bg-card`, bordures `border-border`
+- **Accents** : cyan primaire (`#0891b2` / `#06b6d4`) → indigo (`#4f46e5` / `#6366f1`)
+- **Statuts** : émeraude succès, ambre attention, rose danger — jamais une seule couleur pour un état
+- **Typo** : Geist Sans + Geist Mono (variables `--font-geist-*`). Inter, Poppins, Roboto interdits
+- **Rayon** : `--radius: 0.9rem` ; cartes `rounded-2xl` ; boutons `rounded-xl`
+- **Icônes** : Lucide SVG uniquement, même graisse. Pas d’emoji comme icône
+- **Toasts** : Sonner. Feedback visible sur chaque action async (désactiver le bouton, texte d’état)
+
+## Interdits « look IA »
+
+- Dégradés violets, orbes flous, grilles perspective, glow partout, glassmorphism décoratif
+- Titres du type « Libérez le potentiel », « Révolutionnez vos données », « Next-gen AI »
+- Cartes toutes identiques avec icône colorée + 3 lignes de lorem
+- Gris-sur-gris illisible, texte &lt; 12px pour du corps, contrastes &lt; 4.5:1
+- Hover-only (tout doit marcher au clavier et au tap)
+- `rounded-full` sur des blocs de contenu ; ombres empilées ; 4 polices dans la même vue
+- Nouvelles palettes (bleu roi + ambre, etc.) : l’app a déjà la sienne
+
+## Layout & densité
+
+- Rythme 4/8 px. Workbench = onglets horizontaux scrollables, pas une mega-nav
+- Cibles tactiles **min-h-11** (44px), 8px d’écart. Labels visibles (`Label`), jamais placeholder-only
+- Sticky header (`h-16`) ne doit pas masquer le focus ni intercepter les clics utiles
+- Mobile-first : pas de scroll horizontal, pas de largeur fixe en px sur les shells
+- `prefers-reduced-motion` : couper `animate-fade-in` et les transitions non essentielles
+- Impression : classes `no-print` ; le rapport reste lisible en noir sur blanc
+
+## Composants
+
+- Réutiliser `Button`, `Input`, `Textarea`, `Label`, `Card`, `Badge` — variantes CVA existantes
+- `Badge` tones : `cyan | indigo | amber | emerald | rose | slate`
+- Tableaux : `text-xs`, en-tête muted, `font-mono` pour les noms de variables
+- Graphiques Recharts : cyan `#06b6d4` / indigo `#6366f1`, tooltip + axe lisibles, pas la couleur seule
+- Formulaires : erreur près du champ, helper sous le label, progressive disclosure (moteurs, mapping)
+
+## Accessibilité (non négociable)
+
+- Focus ring visible (`ring-2 ring-ring`). `aria-label` sur tout bouton icône
+- Ordre de tabulation = ordre visuel. Drag-and-drop du rapport : alternative bouton « Ajouter »
+- `html lang="fr"`. Ne pas sauter les niveaux de titres
+- Dark et light testés : `--muted-foreground` reste ≥ 4.5:1
+
+## Avant de livrer un écran
+
+1. Même style que le workbench voisin (pas un îlot de design)
+2. 375px et desktop : rien ne casse, CTAs encore cliquables
+3. Un flux réel dans le navigateur (clic, saisie, onglet lié) — un screenshot ne suffit pas

@@ -1,0 +1,26 @@
+---
+description: Stack, commandes et conventions produit DataClira
+alwaysApply: true
+---
+
+# DataClira
+
+SaaS no-code/low-code d’analyse de données de recherche. UI en français. Moteur local-first (Zustand `dataclera-workbench`, `skipHydration`).
+
+## Stack & commandes
+
+- Next.js 16 App Router, React 19, TypeScript, Tailwind v4
+- UI : composants locaux (`components/ui`), Lucide, Sonner, Recharts, CVA, Radix Slot
+- Données : PapaParse, SheetJS (`xlsx`), Zustand persist
+- Base : Prisma + Postgres Supabase (`DATABASE_URL` pooler, `DIRECT_URL` directe). RLS/triggers dans `supabase/*.sql` — Prisma côté serveur uniquement (`lib/prisma.ts`)
+- Auth DataClira : email + OTP Supabase (`signInWithOtp` / `verifyOtp` type `email`). Pas de mot de passe, pas Google sauf demande explicite. Modèle Magic Link : `{{ .Token }}`
+- Lire `node_modules/next/dist/docs/` avant d’utiliser une API Next — cette version casse les habitudes
+- `npm run dev` (Turbopack, port 3000) · `npm run build` · `npm run lint`
+
+## Produit
+
+- Ne pas ajouter de dépendance lourde si le besoin est couvert (ZIP OOXML, `xlsx`, HTML/PDF)
+- Moteurs de règles **opt-in**, génériques (alias de colonnes), jamais de patches EfRAMAS en dur
+- Tokens CSS sémantiques dans `app/globals.css` (clair + `.dark`) — pas de hex bruts dans les composants
+- Vérifier tout changement UI dans le navigateur (flux réel, pas un seul screenshot)
+- Ne pas committer sauf demande explicite

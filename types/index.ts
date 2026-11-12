@@ -1,0 +1,268 @@
+export type VariableType =
+  | "numeric"
+  | "categorical"
+  | "text"
+  | "date"
+  | "id"
+  | "binary";
+
+export type VariableRole =
+  | "ID"
+  | "Demographic"
+  | "Economic"
+  | "Socioeconomic"
+  | "Outcome"
+  | "Experimental"
+  | "Ethics"
+  | "Other";
+
+export type PlanId = "free" | "pro" | "team";
+export type BillingInterval = "monthly" | "annual";
+export type SubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "expired";
+export type CodeLang = "r" | "stata" | "python" | "spss";
+export type WorkbenchTab =
+  | "import"
+  | "eda"
+  | "data"
+  | "codebook"
+  | "rules"
+  | "script"
+  | "audit"
+  | "report"
+  | "export";
+export type OutlierMethod = "iqr" | "zscore";
+export type DataSource =
+  | "csv"
+  | "xlsx"
+  | "kobo"
+  | "odk"
+  | "redcap"
+  | "qualtrics"
+  | "sample";
+
+export type CellValue = string | number | boolean | null;
+
+export type DataRow = {
+  _id: number;
+  _anomalies: string[];
+  _flags: string[];
+  [key: string]: CellValue | number | string[];
+};
+
+export interface CodebookVariable {
+  name: string;
+  label: string;
+  type: VariableType;
+  role: VariableRole;
+  min?: number | null;
+  max?: number | null;
+  missingValues: Array<string | number>;
+  categories?: string[];
+}
+
+export type RuleKind =
+  | "sentinel"
+  | "range"
+  | "equals"
+  | "outlier_iqr"
+  | "outlier_z"
+  | "duplicate"
+  | "consent"
+  | "repeat_diff"
+  | "panel_delta"
+  | "logic_if"
+  | "who_flag"
+  | "cross_compare"
+  | "diff_range"
+  | "date_order"
+  | "date_window"
+  | "skip_logic"
+  | "digit_heaping"
+  | "below_lod";
+
+export type RuleAction = "recode_missing" | "flag" | "drop" | "winsorize" | "dedupe";
+
+export interface CleaningRule {
+  id: string;
+  name: string;
+  kind: RuleKind;
+  targetVar: string;
+  action: RuleAction;
+  params: Record<string, string | number | boolean | Array<string | number>>;
+  active: boolean;
+}
+
+export type LogicOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte" | "missing" | "not_missing";
+
+export type DerivedKind =
+  | "lag_delta"
+  | "lag_pct"
+  | "first_by_id"
+  | "last_by_id"
+  | "cut_bin"
+  | "date_diff"
+  | "who_zscore"
+  | "gain_kgd";
+
+export type CompareOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte";
+
+export type RuleEngineId =
+  | "who_zscore"
+  | "nutrition"
+  | "program_outcomes"
+  | "rutf"
+  | "adverse_events"
+  | "id_corrections"
+  | "vitals"
+  | "blood_pressure"
+  | "clinical_dates"
+  | "skip_logic"
+  | "survey_likert"
+  | "digit_heaping"
+  | "lab_lod";
+
+export interface CellPatch {
+  id: string;
+  matchVar: string;
+  matchValue: string;
+  setVar: string;
+  setValue: string;
+  note?: string;
+}
+
+export interface DerivedVariable {
+  id: string;
+  name: string;
+  label: string;
+  kind: DerivedKind;
+  sourceVar: string;
+  sourceVar2?: string;
+  idVar?: string;
+  orderVar?: string;
+  scale?: number;
+  cuts?: number[];
+  unit?: "years" | "months" | "days";
+  sexVar?: string;
+  ageVar?: string;
+  ageUnit?: "days" | "months" | "years";
+  weightVar?: string;
+  heightVar?: string;
+  muacVar?: string;
+  measureVar?: string;
+  oedemaVar?: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  timestamp: string;
+  user: string;
+  action: string;
+  details: string;
+}
+
+export interface ExportRecord {
+  id: string;
+  format: string;
+  filename: string;
+  rows: number;
+  createdAt: string;
+}
+
+export type ReportBlockKind =
+  | "heading"
+  | "text"
+  | "kpis"
+  | "completeness"
+  | "histogram"
+  | "frequencies"
+  | "crosstab"
+  | "codebook"
+  | "rules";
+
+export interface ReportBlock {
+  id: string;
+  kind: ReportBlockKind;
+  title?: string;
+  body?: string;
+  variable?: string;
+  variable2?: string;
+  condensed?: boolean;
+}
+
+export interface ReportCondensedGroup {
+  id: string;
+  name: string;
+  variables: string[];
+}
+
+export interface ReportDocument {
+  title: string;
+  subtitle: string;
+  authors: string;
+  groups: ReportCondensedGroup[];
+  featuredVars: string[];
+  blocks: ReportBlock[];
+}
+
+export interface DatasetMeta {
+  id: string;
+  name: string;
+  source: DataSource;
+  originalFilename?: string;
+  rowCount: number;
+  columnCount: number;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  discipline: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+  dataset: DatasetMeta;
+  rawRows: DataRow[];
+  rows: DataRow[];
+  codebook: CodebookVariable[];
+  rules: CleaningRule[];
+  derived?: DerivedVariable[];
+  appliedEngines?: RuleEngineId[];
+  patches?: CellPatch[];
+  auditLog: AuditEntry[];
+  exportHistory: ExportRecord[];
+  outlierMethod: OutlierMethod;
+  zThreshold: number;
+  iqrK: number;
+  report?: ReportDocument;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  institution: string;
+  country: string;
+  discipline: string;
+  createdAt: string;
+}
+
+export interface Subscription {
+  plan: PlanId;
+  interval: BillingInterval;
+  status: SubscriptionStatus;
+  currentPeriodEnd: string;
+  seats: number;
+}
+
+export interface Invoice {
+  id: string;
+  date: string;
+  amount: string;
+  status: "paid" | "open" | "failed";
+  plan: PlanId;
+}
