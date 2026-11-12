@@ -2,6 +2,11 @@
   "name": "dataclera",
   "version": "0.1.0",
   "private": true,
+  "allowScripts": {
+    "@prisma/client": true,
+    "@prisma/engines": true,
+    "prisma": true
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "prisma generate && next build",
