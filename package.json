@@ -12,11 +12,13 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test lib/engine/wrangle.test.ts lib/engine/stats.test.ts lib/engine/codegen.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
     "prisma:push": "prisma db push",
     "prisma:pull": "prisma db pull",
-    "prisma:validate": "prisma validate"
+    "prisma:validate": "prisma validate",
+    "vercel:env:local-first": "node scripts/vercel-env-local-first.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -49,6 +51,7 @@
     "eslint-config-next": "16.4.5",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   }
 }

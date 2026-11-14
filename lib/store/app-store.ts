@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { APP_PERSIST_KEY, LEGACY_PERSIST_KEY } from "@/lib/brand";
+import { APP_PERSIST_KEY } from "@/lib/brand";
 import { applyColumnMapping, type ColumnRename } from "@/lib/engine/column-map";
 import { inferCodebook } from "@/lib/engine/infer";
 import { buildEngine, engineById } from "@/lib/engine/engines";
@@ -10,6 +10,7 @@ import { codebookForDerived, derivedOutputNames } from "@/lib/engine/panel";
 import { applyPipeline, defaultRulesFromCodebook } from "@/lib/engine/wrangle";
 import { PLAN_LIMITS, isOverProjectLimit, isOverRowLimit } from "@/lib/plans";
 import { createSampleProject } from "@/lib/sample-data";
+import { createIdbStorage } from "@/lib/store/idb-storage";
 import { nowIso, uid } from "@/lib/utils";
 import type {
   CleaningRule,
@@ -45,7 +46,10 @@ interface AppState {
     rows: DataRow[];
     source: DataSource;
     filename?: string;
-  }) => { ok: true; project: Project } | { ok: false; error: string };
+    truncateToLimit?: boolean;
+  }) =>
+    | { ok: true; project: Project; truncated?: boolean }
+    | { ok: false; error: string; canTruncate?: boolean; maxRows?: number; rowCount?: number };
   updateProject: (id: string, updater: (project: Project) => Project) => void;
   deleteProject: (id: string) => void;
   recompute: (id: string) => void;
@@ -158,7 +162,7 @@ export const useAppStore = create<AppState>()(
         });
         return null;
       },
-      createProject: ({ name, discipline, description, rows, source, filename }) => {
+      createProject: ({ name, discipline, description, rows, source, filename, truncateToLimit }) => {
         const { subscription, projects } = get();
         if (isOverProjectLimit(subscription.plan, projects.length)) {
           return {
@@ -166,15 +170,28 @@ export const useAppStore = create<AppState>()(
             error: `Le plan ${PLAN_LIMITS[subscription.plan].label} autorise ${PLAN_LIMITS[subscription.plan].projects} projet(s). Passez Pro pour continuer.`,
           };
         }
+        const maxRows = PLAN_LIMITS[subscription.plan].rows;
+        let working = rows;
+        let truncated = false;
         if (isOverRowLimit(subscription.plan, rows.length)) {
-          return {
-            ok: false,
-            error: `Ce fichier dépasse la limite de ${PLAN_LIMITS[subscription.plan].rows.toLocaleString("fr-FR")} lignes du plan actuel.`,
-          };
+          if (!truncateToLimit) {
+            return {
+              ok: false,
+              error: `Ce fichier (${rows.length.toLocaleString("fr-FR")} lignes) dépasse la limite de ${maxRows.toLocaleString("fr-FR")} du plan ${PLAN_LIMITS[subscription.plan].label}.`,
+              canTruncate: true,
+              maxRows,
+              rowCount: rows.length,
+            };
+          }
+          working = rows.slice(0, maxRows).map((row, index) => ({ ...row, _id: index + 1 }));
+          truncated = true;
         }
-        const codebook = inferCodebook(rows);
+        const codebook = inferCodebook(working);
         const rules = defaultRulesFromCodebook(codebook);
-        const cleaned = applyPipeline(rows, codebook, rules, [], []);
+        const cleaned = applyPipeline(working, codebook, rules, [], []);
+        const truncateNote = truncated
+          ? ` Import tronqué à ${maxRows.toLocaleString("fr-FR")} lignes (limite plan).`
+          : "";
         const project: Project = {
           id: uid("proj"),
           name,
@@ -187,10 +204,10 @@ export const useAppStore = create<AppState>()(
             name: (filename || name).replace(/\.[^.]+$/, ""),
             source,
             originalFilename: filename,
-            rowCount: rows.length,
+            rowCount: working.length,
             columnCount: codebook.length,
           },
-          rawRows: rows,
+          rawRows: working,
           rows: cleaned,
           codebook,
           rules,
@@ -203,7 +220,7 @@ export const useAppStore = create<AppState>()(
               timestamp: nowIso(),
               user: get().user?.fullName || "Research_User",
               action: "Importation du jeu de données",
-              details: `${rows.length} lignes, ${codebook.length} variables, source ${source}.`,
+              details: `${working.length} lignes, ${codebook.length} variables, source ${source}.${truncateNote}`,
             },
           ],
           exportHistory: [],
@@ -212,7 +229,7 @@ export const useAppStore = create<AppState>()(
           iqrK: 1.5,
         };
         set({ projects: [project, ...projects] });
-        return { ok: true, project };
+        return { ok: true, project, truncated };
       },
       updateProject: (id, updater) =>
         set({
@@ -229,26 +246,17 @@ export const useAppStore = create<AppState>()(
     {
       name: APP_PERSIST_KEY,
       skipHydration: true,
-      storage: createJSONStorage(() => ({
-        getItem: (name) => {
-          if (typeof window === "undefined") return null;
-          return localStorage.getItem(name) ?? localStorage.getItem(LEGACY_PERSIST_KEY);
-        },
-        setItem: (name, value) => {
-          localStorage.setItem(name, value);
-        },
-        removeItem: (name) => {
-          localStorage.removeItem(name);
-          localStorage.removeItem(LEGACY_PERSIST_KEY);
-        },
-      })),
+      storage: createJSONStorage(() => createIdbStorage()),
       partialize: (state) => ({
         user: state.user,
         subscription: state.subscription,
         invoices: state.invoices,
         projects: state.projects,
       }),
-      onRehydrateStorage: () => (state) => {
+      onRehydrateStorage: () => (state, error) => {
+        if (error) {
+          console.error("DataClira: échec de restauration du workbench", error);
+        }
         state?.setHydrated(true);
       },
     },
@@ -268,6 +276,51 @@ export function patchRules(project: Project, rules: CleaningRule[]) {
 export function patchPatches(project: Project, patches: CellPatch[]) {
   const rows = runPipeline(project, { patches });
   return log({ ...project, patches, rows }, "Corrections ciblées", `${patches.length} patch(es) ID / recodage`);
+}
+
+/** Correction cellule → patch sur `_id` + re-pipeline + audit avant/après. */
+export function correctCellValue(
+  project: Project,
+  input: { rowId: number; column: string; value: string; note?: string },
+) {
+  const source =
+    project.rawRows.find((row) => row._id === input.rowId) ??
+    project.rows.find((row) => row._id === input.rowId);
+  const previous = source ? String(source[input.column] ?? "NA") : "?";
+  const patch: CellPatch = {
+    id: uid("patch"),
+    matchVar: "_id",
+    matchValue: String(input.rowId),
+    setVar: input.column,
+    setValue: input.value,
+    note: input.note,
+  };
+  const patches = [...(project.patches ?? []), patch];
+  const rows = runPipeline(project, { patches });
+  const detail = [
+    `Ligne #${input.rowId}`,
+    `variable « ${input.column} »`,
+    `« ${previous} » → « ${input.value || "NA"} »`,
+    input.note ? `(${input.note})` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return log({ ...project, patches, rows }, "Correction d'anomalie", detail);
+}
+
+export function anomalyCountsByVariable(project: Project) {
+  const counts = new Map<string, number>();
+  for (const row of project.rows) {
+    for (const column of project.codebook.map((variable) => variable.name)) {
+      const hit =
+        row._anomalies.some((item) => item.includes(column)) ||
+        row._flags.some((flag) => flag.endsWith(`:${column}`) && row._anomalies.length > 0);
+      if (hit) counts.set(column, (counts.get(column) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .map(([column, count]) => ({ column, count }))
+    .sort((a, b) => b.count - a.count);
 }
 
 const RECOMMENDED_ACTION: Record<CleaningRule["kind"], CleaningRule["action"]> = {

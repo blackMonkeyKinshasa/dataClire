@@ -19,7 +19,7 @@ export default function SignupPage() {
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {cloudAuth
-            ? "Plan Gratuit : 1 projet, 5 000 lignes, scripts R. Un code à 6 chiffres arrive par email — pas de mot de passe."
+            ? "Plan Gratuit : 3 projets, 25 000 lignes, scripts R. Un code à 6 chiffres arrive par email — pas de mot de passe."
             : "Importez, nettoyez, explorez et exportez dès maintenant. Tout est stocké localement sur cet appareil."}
         </p>
         <div className="mt-6">

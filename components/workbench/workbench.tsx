@@ -69,9 +69,9 @@ export function Workbench({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
       <div className="no-print flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-black">{project.name}</h1>
             <Badge>{project.discipline}</Badge>
@@ -80,7 +80,7 @@ export function Workbench({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      <nav className="no-print flex gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs">
+      <nav className="no-print flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs">
         {tabs.map((item) => (
           <span key={item.id} className="flex shrink-0 items-center">
             <button

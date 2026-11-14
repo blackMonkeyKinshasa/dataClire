@@ -120,14 +120,13 @@ pre {
   background-size: 48px 48px;
 }
 
+/* Opacity only — avoid transform (it traps position:fixed children like modals). */
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

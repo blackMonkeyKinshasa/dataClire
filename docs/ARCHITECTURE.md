@@ -30,7 +30,7 @@ Row Level Security : chaque chercheur ne lit/écrit que ses lignes. La colonne `
 
 **Phase actuelle** : auth cloud désactivée (`NEXT_PUBLIC_AUTH_ENABLED=false`). Sauvegarde locale Zustand, sans compte. Auth prévue : email + OTP (`signInWithOtp` / `verifyOtp` type `email`), modèle Magic Link `{{ .Token }}`. Identifiants Kobo/ODK à part (jeton ou email/mot de passe API, chiffrés).
 
-Plafonds SaaS : plan Gratuit = 1 projet / 5 000 lignes / R uniquement ; Pro et Institution déverrouillent Stata, Python, SPSS et le volume.
+Plafonds SaaS : plan Gratuit = 3 projets / 25 000 lignes / R uniquement ; Pro et Institution déverrouillent Stata, Python, SPSS et le volume. Import au-delà de la limite : option de troncature.
 
 ## 2. Architecture UI/UX
 

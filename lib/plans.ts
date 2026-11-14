@@ -16,14 +16,14 @@ export const PLAN_LIMITS: Record<
 > = {
   free: {
     label: "Gratuit",
-    projects: 1,
-    rows: 5_000,
+    projects: 3,
+    rows: 25_000,
     languages: ["r"],
     cloudStorage: false,
     teamSeats: 1,
     priceMonthly: 0,
     priceAnnual: 0,
-    description: "Découvrir le workbench avec un projet d'essai.",
+    description: "Découvrir le workbench en local (gros CSV/Excel de terrain).",
   },
   pro: {
     label: "Chercheur Pro",

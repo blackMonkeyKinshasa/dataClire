@@ -1,0 +1,115 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { applyPipeline, defaultRulesFromCodebook, detectOutliers } from "@/lib/engine/wrangle";
+import type { CleaningRule, CodebookVariable, DataRow } from "@/types";
+
+function row(id: number, values: Record<string, string | number | boolean | null>): DataRow {
+  return { _id: id, _anomalies: [], _flags: [], ...values };
+}
+
+const codebook: CodebookVariable[] = [
+  {
+    name: "age",
+    label: "Âge",
+    type: "numeric",
+    role: "Demographic",
+    min: 0,
+    max: 120,
+    missingValues: [-99, 999],
+  },
+  {
+    name: "consent",
+    label: "Consentement",
+    type: "binary",
+    role: "Ethics",
+    missingValues: [],
+  },
+];
+
+describe("wrangle.applyPipeline", () => {
+  it("recode les sentinelles en NA et signale hors plage", () => {
+    const rules: CleaningRule[] = [
+      {
+        id: "r1",
+        name: "Sentinelles âge",
+        kind: "sentinel",
+        targetVar: "age",
+        action: "recode_missing",
+        params: { values: [-99, 999] },
+        active: true,
+      },
+      {
+        id: "r2",
+        name: "Plage âge",
+        kind: "range",
+        targetVar: "age",
+        action: "flag",
+        params: { min: 0, max: 120 },
+        active: true,
+      },
+    ];
+    const raw = [
+      row(1, { age: -99, consent: 1 }),
+      row(2, { age: 35, consent: 1 }),
+      row(3, { age: 200, consent: 1 }),
+    ];
+    const out = applyPipeline(raw, codebook, rules, [], []);
+    assert.equal(out.find((r) => r._id === 1)?.age, null);
+    assert.equal(out.find((r) => r._id === 2)?.age, 35);
+    assert.ok((out.find((r) => r._id === 3)?._anomalies.length ?? 0) > 0);
+  });
+
+  it("exclut les lignes sans consentement", () => {
+    const rules: CleaningRule[] = [
+      {
+        id: "c1",
+        name: "Consentement",
+        kind: "consent",
+        targetVar: "consent",
+        action: "drop",
+        params: { equals: 0 },
+        active: true,
+      },
+    ];
+    const raw = [row(1, { age: 20, consent: 1 }), row(2, { age: 22, consent: 0 })];
+    const out = applyPipeline(raw, codebook, rules, [], []);
+    assert.equal(out.length, 1);
+    assert.equal(out[0]._id, 1);
+  });
+
+  it("applique un patch cellule par _id avant les règles", () => {
+    const rules = defaultRulesFromCodebook(codebook);
+    const raw = [row(1, { age: -99, consent: 1 })];
+    const out = applyPipeline(
+      raw,
+      codebook,
+      rules,
+      [],
+      [
+        {
+          id: "p1",
+          matchVar: "_id",
+          matchValue: "1",
+          setVar: "age",
+          setValue: "42",
+        },
+      ],
+    );
+    assert.equal(out[0].age, 42);
+  });
+});
+
+describe("wrangle.detectOutliers", () => {
+  it("détecte un outlier IQR évident", () => {
+    const rows = [
+      row(1, { age: 10 }),
+      row(2, { age: 11 }),
+      row(3, { age: 12 }),
+      row(4, { age: 13 }),
+      row(5, { age: 1000 }),
+    ];
+    const flagged = detectOutliers(rows, "age", "iqr", 1.5);
+    assert.ok(flagged.has(5));
+    assert.equal(flagged.has(1), false);
+  });
+});

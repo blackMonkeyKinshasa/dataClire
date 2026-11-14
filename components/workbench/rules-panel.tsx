@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus, Search, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -970,12 +971,24 @@ function RuleModal({
 
   const vars = project.codebook.map((variable) => ({ value: variable.name, label: variable.name }));
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
-      <Card className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden">
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <h3 className="font-bold">Ajouter une règle</h3>
-          <button type="button" onClick={onClose} aria-label="Fermer">
+  const modal = (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="rule-modal-title"
+    >
+      <Card className="flex max-h-[min(90vh,720px)] w-full max-w-lg flex-col overflow-hidden shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
+          <h3 id="rule-modal-title" className="font-bold">
+            Ajouter une règle
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
             <X className="size-5" />
           </button>
         </div>
@@ -1272,6 +1285,9 @@ function RuleModal({
       </Card>
     </div>
   );
+
+  if (typeof document === "undefined") return null;
+  return createPortal(modal, document.body);
 }
 
 function FieldSelect({
