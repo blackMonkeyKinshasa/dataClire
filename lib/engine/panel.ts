@@ -116,27 +116,60 @@ export function pick(codebook: CodebookVariable[], aliases: string[]) {
   return undefined;
 }
 
+/** Mapping utilisateur (clé de slot → nom de colonne). Chaîne vide = ignorer le slot. */
+export type EngineMapping = Record<string, string>;
+
+export function resolveEngineVar(
+  codebook: CodebookVariable[],
+  mapping: EngineMapping | undefined,
+  key: string,
+  aliases: string[],
+): string | undefined {
+  if (mapping && Object.prototype.hasOwnProperty.call(mapping, key)) {
+    const value = mapping[key]?.trim();
+    if (!value) return undefined;
+    return codebook.some((item) => item.name === value) ? value : undefined;
+  }
+  return pick(codebook, aliases);
+}
+
+export function resolveEngineVars(
+  codebook: CodebookVariable[],
+  mapping: EngineMapping | undefined,
+  key: string,
+  fallback: string[],
+): string[] {
+  if (mapping && Object.prototype.hasOwnProperty.call(mapping, key)) {
+    return mapping[key]
+      .split(",")
+      .map((item) => item.trim())
+      .filter((name) => codebook.some((item) => item.name === name));
+  }
+  return fallback.filter((name) => codebook.some((item) => item.name === name));
+}
+
 export function nutritionPresets(
   codebook: CodebookVariable[],
   idVar: string,
   orderVar: string,
+  mapping?: EngineMapping,
 ): { rules: CleaningRule[]; derived: DerivedVariable[] } {
-  const weight = pick(codebook, ["weight", "poids"]);
-  const height = pick(codebook, ["height", "taille"]);
-  const muac = pick(codebook, ["muac", "pb", "perimetre_brachial"]);
-  const weight1 = pick(codebook, ["weight1st", "poids1", "weight_1"]);
-  const weight2 = pick(codebook, ["weight2nd", "poids2", "weight_2"]);
-  const height1 = pick(codebook, ["height1st", "taille1", "height_1"]);
-  const height2 = pick(codebook, ["height2nd", "taille2", "height_2"]);
-  const muac1 = pick(codebook, ["muac1st", "pb1", "muac_1"]);
-  const muac2 = pick(codebook, ["muac2nd", "pb2", "muac_2"]);
-  const presence = pick(codebook, ["presence"]);
-  const absence = pick(codebook, ["absence"]);
-  const reason = pick(codebook, ["rsn_abs", "raison_abs", "absence_reason"]);
-  const haz = pick(codebook, ["haz", "haz06"]);
-  const waz = pick(codebook, ["waz", "waz06"]);
-  const whz = pick(codebook, ["whz", "whz06"]);
-  const bmiz = pick(codebook, ["bmiz", "bmiz06"]);
+  const weight = resolveEngineVar(codebook, mapping, "weight", ["weight", "poids"]);
+  const height = resolveEngineVar(codebook, mapping, "height", ["height", "taille"]);
+  const muac = resolveEngineVar(codebook, mapping, "muac", ["muac", "pb", "perimetre_brachial"]);
+  const weight1 = resolveEngineVar(codebook, mapping, "weight1", ["weight1st", "poids1", "weight_1"]);
+  const weight2 = resolveEngineVar(codebook, mapping, "weight2", ["weight2nd", "poids2", "weight_2"]);
+  const height1 = resolveEngineVar(codebook, mapping, "height1", ["height1st", "taille1", "height_1"]);
+  const height2 = resolveEngineVar(codebook, mapping, "height2", ["height2nd", "taille2", "height_2"]);
+  const muac1 = resolveEngineVar(codebook, mapping, "muac1", ["muac1st", "pb1", "muac_1"]);
+  const muac2 = resolveEngineVar(codebook, mapping, "muac2", ["muac2nd", "pb2", "muac_2"]);
+  const presence = resolveEngineVar(codebook, mapping, "presence", ["presence"]);
+  const absence = resolveEngineVar(codebook, mapping, "absence", ["absence"]);
+  const reason = resolveEngineVar(codebook, mapping, "reason", ["rsn_abs", "raison_abs", "absence_reason"]);
+  const haz = resolveEngineVar(codebook, mapping, "haz", ["haz", "haz06"]);
+  const waz = resolveEngineVar(codebook, mapping, "waz", ["waz", "waz06"]);
+  const whz = resolveEngineVar(codebook, mapping, "whz", ["whz", "whz06"]);
+  const bmiz = resolveEngineVar(codebook, mapping, "bmiz", ["bmiz", "bmiz06"]);
 
   const rules: CleaningRule[] = [];
   const derived: DerivedVariable[] = [];

@@ -1,4 +1,13 @@
-import { nutritionPresets, numericCell, pick, WHO_LIMITS, WHO_Z_COLUMNS } from "@/lib/engine/panel";
+import {
+  nutritionPresets,
+  numericCell,
+  pick,
+  resolveEngineVar,
+  resolveEngineVars,
+  WHO_LIMITS,
+  WHO_Z_COLUMNS,
+  type EngineMapping,
+} from "@/lib/engine/panel";
 import { uid } from "@/lib/utils";
 import type {
   CleaningRule,
@@ -8,6 +17,17 @@ import type {
   DerivedVariable,
   RuleEngineId,
 } from "@/types";
+
+export type { EngineMapping };
+
+export type EngineSlot = {
+  key: string;
+  label: string;
+  aliases: string[];
+  /** Cases multi : valeur stockée en CSV dans le mapping. */
+  multi?: boolean;
+  required?: boolean;
+};
 
 export interface RuleEngineMeta {
   id: RuleEngineId;
@@ -144,25 +164,187 @@ export function engineById(id: RuleEngineId) {
   return RULE_ENGINES.find((engine) => engine.id === id);
 }
 
+/** Emplacements de colonnes que l’utilisateur peut choisir avant d’ajouter un moteur. */
+export const ENGINE_SLOTS: Record<RuleEngineId, EngineSlot[]> = {
+  who_zscore: [
+    { key: "sex", label: "Sexe", aliases: ["sex", "gender", "sexe", "sexid"], required: true },
+    {
+      key: "age",
+      label: "Âge",
+      aliases: ["age_days", "agedays", "age_mois", "age_months", "agemons", "en_mois", "age_du_participant", "age"],
+      required: true,
+    },
+    { key: "weight", label: "Poids", aliases: ["weight", "poids"] },
+    { key: "height", label: "Taille / longueur", aliases: ["height", "taille", "lenhei", "length"] },
+    { key: "muac", label: "Périmètre brachial (PB / MUAC)", aliases: ["muac", "pb", "perimetre_brachial"] },
+    { key: "oedema", label: "Œdème", aliases: ["oedema", "oedeme", "edema"] },
+    { key: "measure", label: "Type de mesure (debout / couché)", aliases: ["measure", "typemesure", "height_type"] },
+  ],
+  nutrition: [
+    { key: "weight", label: "Poids", aliases: ["weight", "poids"] },
+    { key: "height", label: "Taille", aliases: ["height", "taille"] },
+    { key: "muac", label: "PB / MUAC", aliases: ["muac", "pb", "perimetre_brachial"] },
+    { key: "weight1", label: "Poids mesure 1", aliases: ["weight1st", "poids1", "weight_1"] },
+    { key: "weight2", label: "Poids mesure 2", aliases: ["weight2nd", "poids2", "weight_2"] },
+    { key: "height1", label: "Taille mesure 1", aliases: ["height1st", "taille1", "height_1"] },
+    { key: "height2", label: "Taille mesure 2", aliases: ["height2nd", "taille2", "height_2"] },
+    { key: "muac1", label: "PB mesure 1", aliases: ["muac1st", "pb1", "muac_1"] },
+    { key: "muac2", label: "PB mesure 2", aliases: ["muac2nd", "pb2", "muac_2"] },
+    { key: "presence", label: "Présence", aliases: ["presence"] },
+    { key: "absence", label: "Absence", aliases: ["absence"] },
+    { key: "reason", label: "Motif d'absence", aliases: ["rsn_abs", "raison_abs", "absence_reason"] },
+    { key: "haz", label: "HAZ déjà calculé", aliases: ["haz", "haz06"] },
+    { key: "waz", label: "WAZ déjà calculé", aliases: ["waz", "waz06"] },
+    { key: "whz", label: "WHZ déjà calculé", aliases: ["whz", "whz06"] },
+    { key: "bmiz", label: "BMIZ déjà calculé", aliases: ["bmiz", "bmiz06"] },
+  ],
+  program_outcomes: [
+    { key: "muac", label: "PB / MUAC", aliases: ["muac", "pb", "perimetre_brachial"] },
+    { key: "oedema", label: "Œdème", aliases: ["oedema", "oedeme", "edema"] },
+    {
+      key: "outcome",
+      label: "Issue / statut de sortie",
+      aliases: ["outcome", "issue", "exit_status", "statut_sortie", "discharge_status", "type_sortie"],
+    },
+    { key: "deathDate", label: "Date de décès", aliases: ["date_deces", "death_date", "dod", "date_death"] },
+    { key: "admit", label: "Date d'admission", aliases: ["admit", "admission", "entree", "date_adm"] },
+    { key: "discharge", label: "Date de sortie", aliases: ["discharge", "sortie", "exit", "date_sortie"] },
+  ],
+  rutf: [
+    { key: "givenYn", label: "ATPE reçu (oui/non)", aliases: ["rutf_yn", "atpe_yn", "recu_rutf", "received_rutf"] },
+    { key: "sachets", label: "Nombre de sachets donnés", aliases: ["sachet", "rutf_nb", "nb_sachet", "ration", "atpe_nb"] },
+    { key: "consumed", label: "Sachets consommés", aliases: ["consumed", "consomme", "sachet_conso", "rutf_conso"] },
+    { key: "leftover", label: "Sachets restants", aliases: ["leftover", "reste", "sachet_reste", "rutf_reste"] },
+  ],
+  adverse_events: [
+    { key: "ae", label: "EI survenu (oui/non)", aliases: ["ae", "ei", "adverse_event", "evt_indesir", "evenement_indesirable"] },
+    { key: "desc", label: "Description EI", aliases: ["ae_desc", "ae_spec", "ei_desc", "ae_detail", "ei_preciz"] },
+    { key: "date", label: "Date EI", aliases: ["ae_date", "ei_date", "date_ei", "date_ae"] },
+    { key: "sev", label: "Gravité", aliases: ["ae_sev", "severity", "gravite", "ae_grade", "ei_gravite"] },
+    { key: "sae", label: "EIGI / SAE", aliases: ["sae", "eigi", "serious_ae"] },
+    { key: "enroll", label: "Date d'inclusion", aliases: ["enroll", "inclusion", "baseline", "j0", "date_inclusion"] },
+  ],
+  id_corrections: [],
+  vitals: [
+    { key: "hr", label: "Fréquence cardiaque", aliases: ["hr", "heart_rate", "pulse", "pouls", "fc"] },
+    { key: "sbp", label: "PAS", aliases: ["sbp", "pas", "sys", "systolic"] },
+    { key: "dbp", label: "PAD", aliases: ["dbp", "pad", "dia", "diastolic"] },
+    { key: "temp", label: "Température", aliases: ["temp", "temperature", "t_c"] },
+    { key: "spo2", label: "SpO₂", aliases: ["spo2", "sat", "saturation"] },
+    { key: "rr", label: "Fréquence respiratoire", aliases: ["rr", "resp", "frequence_resp", "fr"] },
+    { key: "bmi", label: "IMC", aliases: ["bmi", "imc"] },
+  ],
+  blood_pressure: [
+    { key: "sbp", label: "PAS (systolique)", aliases: ["sbp", "pas", "sys", "systolic"], required: true },
+    { key: "dbp", label: "PAD (diastolique)", aliases: ["dbp", "pad", "dia", "diastolic"], required: true },
+  ],
+  clinical_dates: [
+    { key: "dob", label: "Date de naissance", aliases: ["dob", "birth", "naissance", "ddn", "date_naiss"] },
+    { key: "death", label: "Date de décès", aliases: ["death", "deces", "dod", "date_deces"] },
+    { key: "admit", label: "Admission", aliases: ["admit", "admission", "entree", "hospit"] },
+    { key: "discharge", label: "Sortie", aliases: ["discharge", "sortie", "exit", "exeat"] },
+    { key: "start", label: "Début", aliases: ["start", "debut", "lmp", "ddr", "onset"] },
+    { key: "end", label: "Fin", aliases: ["end", "fin", "stop"] },
+    { key: "visit", label: "Date de visite", aliases: ["visit_date", "date_visite", "survey_date"] },
+    { key: "baseline", label: "Inclusion / baseline", aliases: ["baseline", "enroll", "randomis", "inclusion", "j0"] },
+  ],
+  skip_logic: [
+    { key: "pregnant", label: "Grossesse (filtre)", aliases: ["pregnant", "enceinte", "grossesse"] },
+    { key: "gest", label: "Âge gestationnel (détail)", aliases: ["gest", "sa", "ga_weeks", "semaines_amenorrhea"] },
+    { key: "smoker", label: "Tabac (filtre)", aliases: ["smoker", "fumeur", "tabac"] },
+    { key: "cigs", label: "Nb cigarettes (détail)", aliases: ["cigs", "cigarettes", "nb_cig"] },
+    { key: "presence", label: "Présence", aliases: ["presence"] },
+    { key: "absence", label: "Absence", aliases: ["absence"] },
+    { key: "reason", label: "Motif d'absence", aliases: ["rsn_abs", "raison_abs", "absence_reason", "motif"] },
+  ],
+  survey_likert: [
+    {
+      key: "targets",
+      label: "Variables d'échelle (plusieurs possibles)",
+      aliases: ["likert", "score", "satisfaction"],
+      multi: true,
+    },
+  ],
+  digit_heaping: [
+    {
+      key: "targets",
+      label: "Mesures à contrôler (plusieurs possibles)",
+      aliases: ["weight", "poids", "height", "taille", "muac", "pb", "age"],
+      multi: true,
+    },
+  ],
+  lab_lod: [
+    {
+      key: "targets",
+      label: "Variables de labo (plusieurs possibles)",
+      aliases: ["creat", "hgb", "glucose", "crp"],
+      multi: true,
+    },
+  ],
+};
+
+export function guessEngineMapping(
+  id: RuleEngineId,
+  codebook: CodebookVariable[],
+  rows: DataRow[] = [],
+): EngineMapping {
+  const mapping: EngineMapping = {};
+  for (const slot of ENGINE_SLOTS[id] ?? []) {
+    if (slot.multi) {
+      if (id === "survey_likert") {
+        mapping[slot.key] = codebook
+          .filter((variable) => /likert|score|satisfaction|echelle|scale/i.test(`${variable.name} ${variable.label}`))
+          .filter((variable) => variable.type === "numeric")
+          .map((variable) => variable.name)
+          .join(",");
+      } else if (id === "digit_heaping") {
+        mapping[slot.key] = [...new Set(slot.aliases.map((alias) => pick(codebook, [alias])).filter(Boolean))].join(
+          ",",
+        );
+      } else if (id === "lab_lod") {
+        const labNames = codebook
+          .filter((variable) =>
+            /creat|hgb|hb|glucose|crp|alt|ast|urea|wbc|plt|lod|lab|hemog|chol|trigly/i.test(
+              `${variable.name} ${variable.label}`,
+            ),
+          )
+          .map((variable) => variable.name);
+        const fromValues = new Set<string>();
+        for (const row of rows.slice(0, 200)) {
+          for (const variable of codebook) {
+            const value = row[variable.name];
+            if (typeof value === "string" && /^\s*[<≤]/.test(value)) fromValues.add(variable.name);
+          }
+        }
+        mapping[slot.key] = [...new Set([...labNames, ...fromValues])].join(",");
+      }
+    } else {
+      mapping[slot.key] = resolveEngineVar(codebook, undefined, slot.key, slot.aliases) ?? "";
+    }
+  }
+  return mapping;
+}
+
 export function buildEngine(
   id: RuleEngineId,
   codebook: CodebookVariable[],
   ctx: { idVar: string; orderVar: string },
   rows: DataRow[] = [],
+  mapping?: EngineMapping,
 ): { rules: CleaningRule[]; derived: DerivedVariable[]; allowEmpty?: boolean } {
-  if (id === "who_zscore") return whoZscoreEngine(codebook, rows);
-  if (id === "nutrition") return nutritionPresets(codebook, ctx.idVar, ctx.orderVar);
-  if (id === "program_outcomes") return programOutcomeEngine(codebook);
-  if (id === "rutf") return rutfEngine(codebook);
-  if (id === "adverse_events") return adverseEventEngine(codebook);
+  if (id === "who_zscore") return whoZscoreEngine(codebook, rows, mapping);
+  if (id === "nutrition") return nutritionPresets(codebook, ctx.idVar, ctx.orderVar, mapping);
+  if (id === "program_outcomes") return programOutcomeEngine(codebook, mapping);
+  if (id === "rutf") return rutfEngine(codebook, mapping);
+  if (id === "adverse_events") return adverseEventEngine(codebook, mapping);
   if (id === "id_corrections") return { rules: [], derived: [], allowEmpty: true };
-  if (id === "vitals") return { rules: vitalsRules(codebook), derived: [] };
-  if (id === "blood_pressure") return { rules: bloodPressureRules(codebook), derived: [] };
-  if (id === "clinical_dates") return clinicalDates(codebook);
-  if (id === "skip_logic") return { rules: skipLogicRules(codebook), derived: [] };
-  if (id === "survey_likert") return { rules: likertRules(codebook), derived: [] };
-  if (id === "digit_heaping") return { rules: digitRules(codebook), derived: [] };
-  return { rules: labLodRules(codebook, rows), derived: [] };
+  if (id === "vitals") return { rules: vitalsRules(codebook, mapping), derived: [] };
+  if (id === "blood_pressure") return { rules: bloodPressureRules(codebook, mapping), derived: [] };
+  if (id === "clinical_dates") return clinicalDates(codebook, mapping);
+  if (id === "skip_logic") return { rules: skipLogicRules(codebook, mapping), derived: [] };
+  if (id === "survey_likert") return { rules: likertRules(codebook, mapping), derived: [] };
+  if (id === "digit_heaping") return { rules: digitRules(codebook, mapping), derived: [] };
+  return { rules: labLodRules(codebook, rows, mapping), derived: [] };
 }
 
 function skipRule(name: string, trigger: string, dependent: string, value: string | number = 0): CleaningRule {
@@ -191,9 +373,9 @@ function guessAgeUnit(name: string, rows: DataRow[]): "days" | "months" | "years
   return "years";
 }
 
-function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[]) {
-  const sex = pick(codebook, ["sex", "gender", "sexe", "sexid"]);
-  const age = pick(codebook, [
+function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[], mapping?: EngineMapping) {
+  const sex = resolveEngineVar(codebook, mapping, "sex", ["sex", "gender", "sexe", "sexid"]);
+  const age = resolveEngineVar(codebook, mapping, "age", [
     "age_days",
     "agedays",
     "age_mois",
@@ -203,11 +385,11 @@ function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[]) {
     "age_du_participant",
     "age",
   ]);
-  const weight = pick(codebook, ["weight", "poids"]);
-  const height = pick(codebook, ["height", "taille", "lenhei", "length"]);
-  const muac = pick(codebook, ["muac", "pb", "perimetre_brachial"]);
-  const oedema = pick(codebook, ["oedema", "oedeme", "edema"]);
-  const measure = pick(codebook, ["measure", "typemesure", "height_type"]);
+  const weight = resolveEngineVar(codebook, mapping, "weight", ["weight", "poids"]);
+  const height = resolveEngineVar(codebook, mapping, "height", ["height", "taille", "lenhei", "length"]);
+  const muac = resolveEngineVar(codebook, mapping, "muac", ["muac", "pb", "perimetre_brachial"]);
+  const oedema = resolveEngineVar(codebook, mapping, "oedema", ["oedema", "oedeme", "edema"]);
+  const measure = resolveEngineVar(codebook, mapping, "measure", ["measure", "typemesure", "height_type"]);
   if (!sex || !age || (!weight && !height && !muac)) return { rules: [] as CleaningRule[], derived: [] as DerivedVariable[] };
 
   const derived: DerivedVariable[] = [
@@ -242,13 +424,30 @@ function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[]) {
   return { rules, derived };
 }
 
-function programOutcomeEngine(codebook: CodebookVariable[]) {
-  const muac = pick(codebook, ["muac", "pb", "perimetre_brachial"]);
-  const oedema = pick(codebook, ["oedema", "oedeme", "edema"]);
-  const outcome = pick(codebook, ["outcome", "issue", "exit_status", "statut_sortie", "discharge_status", "type_sortie"]);
-  const deathDate = pick(codebook, ["date_deces", "death_date", "dod", "date_death"]);
-  const admit = pick(codebook, ["admit", "admission", "entree", "date_adm"]);
-  const discharge = pick(codebook, ["discharge", "sortie", "exit", "date_sortie"]);
+function programOutcomeEngine(codebook: CodebookVariable[], mapping?: EngineMapping) {
+  const muac = resolveEngineVar(codebook, mapping, "muac", ["muac", "pb", "perimetre_brachial"]);
+  const oedema = resolveEngineVar(codebook, mapping, "oedema", ["oedema", "oedeme", "edema"]);
+  const outcome = resolveEngineVar(codebook, mapping, "outcome", [
+    "outcome",
+    "issue",
+    "exit_status",
+    "statut_sortie",
+    "discharge_status",
+    "type_sortie",
+  ]);
+  const deathDate = resolveEngineVar(codebook, mapping, "deathDate", [
+    "date_deces",
+    "death_date",
+    "dod",
+    "date_death",
+  ]);
+  const admit = resolveEngineVar(codebook, mapping, "admit", ["admit", "admission", "entree", "date_adm"]);
+  const discharge = resolveEngineVar(codebook, mapping, "discharge", [
+    "discharge",
+    "sortie",
+    "exit",
+    "date_sortie",
+  ]);
   const muacMeta = codebook.find((variable) => variable.name === muac);
   const mm = (muacMeta?.max ?? 200) > 40;
   const rules: CleaningRule[] = [];
@@ -312,11 +511,32 @@ function programOutcomeEngine(codebook: CodebookVariable[]) {
   return { rules, derived };
 }
 
-function rutfEngine(codebook: CodebookVariable[]) {
-  const givenYn = pick(codebook, ["rutf_yn", "atpe_yn", "recu_rutf", "received_rutf"]);
-  const sachets = pick(codebook, ["sachet", "rutf_nb", "nb_sachet", "ration", "atpe_nb"]);
-  const consumed = pick(codebook, ["consumed", "consomme", "sachet_conso", "rutf_conso"]);
-  const leftover = pick(codebook, ["leftover", "reste", "sachet_reste", "rutf_reste"]);
+function rutfEngine(codebook: CodebookVariable[], mapping?: EngineMapping) {
+  const givenYn = resolveEngineVar(codebook, mapping, "givenYn", [
+    "rutf_yn",
+    "atpe_yn",
+    "recu_rutf",
+    "received_rutf",
+  ]);
+  const sachets = resolveEngineVar(codebook, mapping, "sachets", [
+    "sachet",
+    "rutf_nb",
+    "nb_sachet",
+    "ration",
+    "atpe_nb",
+  ]);
+  const consumed = resolveEngineVar(codebook, mapping, "consumed", [
+    "consumed",
+    "consomme",
+    "sachet_conso",
+    "rutf_conso",
+  ]);
+  const leftover = resolveEngineVar(codebook, mapping, "leftover", [
+    "leftover",
+    "reste",
+    "sachet_reste",
+    "rutf_reste",
+  ]);
   const rules: CleaningRule[] = [];
   if (givenYn && sachets) rules.push(skipRule("Pas d'ATPE mais nombre de sachets renseigné", givenYn, sachets));
   if (sachets) rules.push(rangeRule("Nombre de sachets ATPE hors [0 ; 150]", sachets, 0, 150));
@@ -345,13 +565,37 @@ function rutfEngine(codebook: CodebookVariable[]) {
   return { rules, derived: [] as DerivedVariable[] };
 }
 
-function adverseEventEngine(codebook: CodebookVariable[]) {
-  const ae = pick(codebook, ["ae", "ei", "adverse_event", "evt_indesir", "evenement_indesirable"]);
-  const desc = pick(codebook, ["ae_desc", "ae_spec", "ei_desc", "ae_detail", "ei_preciz"]);
-  const date = pick(codebook, ["ae_date", "ei_date", "date_ei", "date_ae"]);
-  const sev = pick(codebook, ["ae_sev", "severity", "gravite", "ae_grade", "ei_gravite"]);
-  const sae = pick(codebook, ["sae", "eigi", "serious_ae"]);
-  const enroll = pick(codebook, ["enroll", "inclusion", "baseline", "j0", "date_inclusion"]);
+function adverseEventEngine(codebook: CodebookVariable[], mapping?: EngineMapping) {
+  const ae = resolveEngineVar(codebook, mapping, "ae", [
+    "ae",
+    "ei",
+    "adverse_event",
+    "evt_indesir",
+    "evenement_indesirable",
+  ]);
+  const desc = resolveEngineVar(codebook, mapping, "desc", [
+    "ae_desc",
+    "ae_spec",
+    "ei_desc",
+    "ae_detail",
+    "ei_preciz",
+  ]);
+  const date = resolveEngineVar(codebook, mapping, "date", ["ae_date", "ei_date", "date_ei", "date_ae"]);
+  const sev = resolveEngineVar(codebook, mapping, "sev", [
+    "ae_sev",
+    "severity",
+    "gravite",
+    "ae_grade",
+    "ei_gravite",
+  ]);
+  const sae = resolveEngineVar(codebook, mapping, "sae", ["sae", "eigi", "serious_ae"]);
+  const enroll = resolveEngineVar(codebook, mapping, "enroll", [
+    "enroll",
+    "inclusion",
+    "baseline",
+    "j0",
+    "date_inclusion",
+  ]);
   const rules: CleaningRule[] = [];
   if (ae && desc) rules.push(skipRule("Pas d'EI mais description renseignée", ae, desc));
   if (ae && date) rules.push(skipRule("Pas d'EI mais date renseignée", ae, date));
@@ -384,28 +628,28 @@ function rangeRule(name: string, target: string, min: number, max: number): Clea
   };
 }
 
-function vitalsRules(codebook: CodebookVariable[]) {
-  const specs: Array<{ aliases: string[]; min: number; max: number; label: string }> = [
-    { aliases: ["hr", "heart_rate", "pulse", "pouls", "fc"], min: 30, max: 220, label: "Fréquence cardiaque" },
-    { aliases: ["sbp", "pas", "sys", "systolic"], min: 70, max: 250, label: "PAS" },
-    { aliases: ["dbp", "pad", "dia", "diastolic"], min: 40, max: 150, label: "PAD" },
-    { aliases: ["temp", "temperature", "t_c"], min: 34, max: 42, label: "Température (°C)" },
-    { aliases: ["spo2", "sat", "saturation"], min: 50, max: 100, label: "SpO₂" },
-    { aliases: ["rr", "resp", "frequence_resp", "fr"], min: 5, max: 60, label: "Fréquence respiratoire" },
-    { aliases: ["bmi", "imc"], min: 10, max: 80, label: "IMC" },
+function vitalsRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
+  const specs: Array<{ key: string; aliases: string[]; min: number; max: number; label: string }> = [
+    { key: "hr", aliases: ["hr", "heart_rate", "pulse", "pouls", "fc"], min: 30, max: 220, label: "Fréquence cardiaque" },
+    { key: "sbp", aliases: ["sbp", "pas", "sys", "systolic"], min: 70, max: 250, label: "PAS" },
+    { key: "dbp", aliases: ["dbp", "pad", "dia", "diastolic"], min: 40, max: 150, label: "PAD" },
+    { key: "temp", aliases: ["temp", "temperature", "t_c"], min: 34, max: 42, label: "Température (°C)" },
+    { key: "spo2", aliases: ["spo2", "sat", "saturation"], min: 50, max: 100, label: "SpO₂" },
+    { key: "rr", aliases: ["rr", "resp", "frequence_resp", "fr"], min: 5, max: 60, label: "Fréquence respiratoire" },
+    { key: "bmi", aliases: ["bmi", "imc"], min: 10, max: 80, label: "IMC" },
   ];
   const rules: CleaningRule[] = [];
   for (const spec of specs) {
-    const variable = pick(codebook, spec.aliases);
+    const variable = resolveEngineVar(codebook, mapping, spec.key, spec.aliases);
     if (!variable) continue;
     rules.push(rangeRule(`${spec.label} hors [${spec.min} ; ${spec.max}]`, variable, spec.min, spec.max));
   }
   return rules;
 }
 
-function bloodPressureRules(codebook: CodebookVariable[]): CleaningRule[] {
-  const sbp = pick(codebook, ["sbp", "pas", "sys", "systolic"]);
-  const dbp = pick(codebook, ["dbp", "pad", "dia", "diastolic"]);
+function bloodPressureRules(codebook: CodebookVariable[], mapping?: EngineMapping): CleaningRule[] {
+  const sbp = resolveEngineVar(codebook, mapping, "sbp", ["sbp", "pas", "sys", "systolic"]);
+  const dbp = resolveEngineVar(codebook, mapping, "dbp", ["dbp", "pad", "dia", "diastolic"]);
   if (!sbp || !dbp) return [];
   const rules: CleaningRule[] = [
     {
@@ -430,15 +674,21 @@ function bloodPressureRules(codebook: CodebookVariable[]): CleaningRule[] {
   return rules;
 }
 
-function clinicalDates(codebook: CodebookVariable[]) {
-  const dob = pick(codebook, ["dob", "birth", "naissance", "ddn", "date_naiss"]);
-  const death = pick(codebook, ["death", "deces", "dod", "date_deces"]);
-  const admit = pick(codebook, ["admit", "admission", "entree", "hospit"]);
-  const discharge = pick(codebook, ["discharge", "sortie", "exit", "exeat"]);
-  const start = pick(codebook, ["start", "debut", "lmp", "ddr", "onset"]);
-  const end = pick(codebook, ["end", "fin", "stop"]);
-  const visit = pick(codebook, ["visit_date", "date_visite", "survey_date"]);
-  const baseline = pick(codebook, ["baseline", "enroll", "randomis", "inclusion", "j0"]);
+function clinicalDates(codebook: CodebookVariable[], mapping?: EngineMapping) {
+  const dob = resolveEngineVar(codebook, mapping, "dob", ["dob", "birth", "naissance", "ddn", "date_naiss"]);
+  const death = resolveEngineVar(codebook, mapping, "death", ["death", "deces", "dod", "date_deces"]);
+  const admit = resolveEngineVar(codebook, mapping, "admit", ["admit", "admission", "entree", "hospit"]);
+  const discharge = resolveEngineVar(codebook, mapping, "discharge", ["discharge", "sortie", "exit", "exeat"]);
+  const start = resolveEngineVar(codebook, mapping, "start", ["start", "debut", "lmp", "ddr", "onset"]);
+  const end = resolveEngineVar(codebook, mapping, "end", ["end", "fin", "stop"]);
+  const visit = resolveEngineVar(codebook, mapping, "visit", ["visit_date", "date_visite", "survey_date"]);
+  const baseline = resolveEngineVar(codebook, mapping, "baseline", [
+    "baseline",
+    "enroll",
+    "randomis",
+    "inclusion",
+    "j0",
+  ]);
   const rules: CleaningRule[] = [];
   const derived: DerivedVariable[] = [];
 
@@ -474,7 +724,7 @@ function clinicalDates(codebook: CodebookVariable[]) {
   return { rules, derived };
 }
 
-function skipLogicRules(codebook: CodebookVariable[]) {
+function skipLogicRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
   const rules: CleaningRule[] = [];
 
   function skip(name: string, trigger: string, dependent: string, value: string | number = 0) {
@@ -489,17 +739,27 @@ function skipLogicRules(codebook: CodebookVariable[]) {
     });
   }
 
-  const pregnant = pick(codebook, ["pregnant", "enceinte", "grossesse"]);
-  const gest = pick(codebook, ["gest", "sa", "ga_weeks", "semaines_amenorrhea"]);
+  const pregnant = resolveEngineVar(codebook, mapping, "pregnant", ["pregnant", "enceinte", "grossesse"]);
+  const gest = resolveEngineVar(codebook, mapping, "gest", [
+    "gest",
+    "sa",
+    "ga_weeks",
+    "semaines_amenorrhea",
+  ]);
   if (pregnant && gest) skip("Grossesse = Non mais âge gestationnel renseigné", pregnant, gest);
 
-  const smoker = pick(codebook, ["smoker", "fumeur", "tabac"]);
-  const cigs = pick(codebook, ["cigs", "cigarettes", "nb_cig"]);
+  const smoker = resolveEngineVar(codebook, mapping, "smoker", ["smoker", "fumeur", "tabac"]);
+  const cigs = resolveEngineVar(codebook, mapping, "cigs", ["cigs", "cigarettes", "nb_cig"]);
   if (smoker && cigs) skip("Non-fumeur mais nombre de cigarettes renseigné", smoker, cigs);
 
-  const presence = pick(codebook, ["presence"]);
-  const absence = pick(codebook, ["absence"]);
-  const reason = pick(codebook, ["rsn_abs", "raison_abs", "absence_reason", "motif"]);
+  const presence = resolveEngineVar(codebook, mapping, "presence", ["presence"]);
+  const absence = resolveEngineVar(codebook, mapping, "absence", ["absence"]);
+  const reason = resolveEngineVar(codebook, mapping, "reason", [
+    "rsn_abs",
+    "raison_abs",
+    "absence_reason",
+    "motif",
+  ]);
   if (presence && reason) skip("Présent mais motif d'absence renseigné", presence, reason, 1);
   else if (absence && reason) skip("Non absent mais motif d'absence renseigné", absence, reason, 0);
 
@@ -507,32 +767,40 @@ function skipLogicRules(codebook: CodebookVariable[]) {
     if (!/(_other|_specify|_preciz|_precisez|_autre)$/i.test(variable.name)) continue;
     const stem = variable.name.replace(/(_other|_specify|_preciz|_precisez|_autre)$/i, "");
     const parent = codebook.find(
-      (item) => item.name.toLowerCase() === stem.toLowerCase() || item.name.toLowerCase() === `${stem.toLowerCase()}_yn`,
+      (item) =>
+        item.name.toLowerCase() === stem.toLowerCase() ||
+        item.name.toLowerCase() === `${stem.toLowerCase()}_yn`,
     );
     if (!parent) continue;
-    skip(`« ${parent.name} » n'est pas « autre » mais ${variable.name} est rempli`, parent.name, variable.name, "other");
+    skip(
+      `« ${parent.name} » n'est pas « autre » mais ${variable.name} est rempli`,
+      parent.name,
+      variable.name,
+      "other",
+    );
   }
 
   return rules;
 }
 
-function likertRules(codebook: CodebookVariable[]) {
-  return codebook
+function likertRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
+  const fallback = codebook
     .filter((variable) => /likert|score|satisfaction|echelle|scale/i.test(`${variable.name} ${variable.label}`))
     .filter((variable) => variable.type === "numeric")
-    .map((variable) => {
-      const seven = /7|1-7|1–7/.test(`${variable.name} ${variable.label}`);
-      const max = seven ? 7 : 5;
-      return rangeRule(`Échelle ${variable.name} hors [1 ; ${max}]`, variable.name, 1, max);
-    });
+    .map((variable) => variable.name);
+  return resolveEngineVars(codebook, mapping, "targets", fallback).map((name) => {
+    const variable = codebook.find((item) => item.name === name);
+    const seven = /7|1-7|1–7/.test(`${variable?.name ?? name} ${variable?.label ?? ""}`);
+    const max = seven ? 7 : 5;
+    return rangeRule(`Échelle ${name} hors [1 ; ${max}]`, name, 1, max);
+  });
 }
 
-function digitRules(codebook: CodebookVariable[]) {
-  const names = ["weight", "poids", "height", "taille", "muac", "pb", "age"].flatMap((alias) => {
-    const found = pick(codebook, [alias]);
-    return found ? [found] : [];
-  });
-  return [...new Set(names)].map((target) => ({
+function digitRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
+  const fallback = ["weight", "poids", "height", "taille", "muac", "pb", "age"]
+    .map((alias) => pick(codebook, [alias]))
+    .filter((name): name is string => Boolean(name));
+  return [...new Set(resolveEngineVars(codebook, mapping, "targets", fallback))].map((target) => ({
     id: uid("RULE"),
     name: `Dernier chiffre 0 ou 5 sur ${target} (heaping)`,
     kind: "digit_heaping" as const,
@@ -543,7 +811,7 @@ function digitRules(codebook: CodebookVariable[]) {
   }));
 }
 
-function labLodRules(codebook: CodebookVariable[], rows: DataRow[]) {
+function labLodRules(codebook: CodebookVariable[], rows: DataRow[], mapping?: EngineMapping) {
   const labNames = codebook
     .filter((variable) =>
       /creat|hgb|hb|glucose|crp|alt|ast|urea|wbc|plt|lod|lab|hemog|chol|trigly/i.test(
@@ -558,8 +826,8 @@ function labLodRules(codebook: CodebookVariable[], rows: DataRow[]) {
       if (typeof value === "string" && /^\s*[<≤]/.test(value)) fromValues.add(variable.name);
     }
   }
-  const targets = [...new Set([...labNames, ...fromValues])];
-  return targets.map((target) => ({
+  const fallback = [...new Set([...labNames, ...fromValues])];
+  return resolveEngineVars(codebook, mapping, "targets", fallback).map((target) => ({
     id: uid("RULE"),
     name: `Valeur sous la limite de détection (${target})`,
     kind: "below_lod" as const,

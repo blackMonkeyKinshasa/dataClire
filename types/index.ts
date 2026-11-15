@@ -66,6 +66,7 @@ export interface CodebookVariable {
 }
 
 export type RuleKind =
+  | "required"
   | "sentinel"
   | "range"
   | "equals"

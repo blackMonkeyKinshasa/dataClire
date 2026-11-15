@@ -3,7 +3,7 @@ import type { DerivedKind, RuleAction, RuleKind, VariableRole, VariableType } fr
 export const HELP = {
   engines: {
     catalog:
-      "Un moteur propose un lot de règles prêtes à l’emploi (tension, dates, OMS…). Cliquez « Ajouter » pour les injecter ; vous pourrez les désactiver une par une ensuite.",
+      "Un moteur propose un lot de règles prêtes à l’emploi (tension, dates, OMS…). Cliquez « Ajouter », choisissez les colonnes concernées, puis validez ; vous pourrez les désactiver une par une ensuite.",
     search:
       "Filtre les moteurs et les règles déjà créées. Utile pour retrouver z-score OMS, RUTF, EI, tension, etc.",
     idVar:
@@ -59,12 +59,13 @@ export const HELP = {
   },
   codebook: {
     section:
-      "Le dictionnaire pilote le pipeline : type, rôle, plages et sentinelles. Toute modification relance le nettoyage.",
+      "Éditez le dictionnaire sans toucher aux données tout de suite. Le bouton Synchroniser applique type, plages et sentinelles au pipeline ; le rôle sert surtout à classer la variable dans l’analyse et le rapport.",
     mapping:
       "Renomme des colonnes en lot via CSV/Excel (actuel → nouveau). Utile après export Kobo pour des noms propres.",
     label: "Libellé humain affiché dans les tableaux et le rapport (peut différer du nom technique).",
     type: "Nature de la colonne : numeric pour les calculs, categorical/binary pour les fréquences, date pour les ordres, id pour le suivi.",
-    role: "Rôle métier pour organiser le rapport (démographie, outcome, éthique…). N’impose pas de calcul.",
+    role:
+      "À quoi sert cette variable dans l’étude (identité, démographie, résultat…). Ce n’est pas le type de données : ça range la colonne pour le rapport, l’export codebook et quelques contrôles (ID, éthique). Ça ne change pas les calculs numériques.",
     minMax: "Bornes de validité pour les numériques. Hors plage → signalé si une règle de plage est active.",
     sentinels:
       "Valeurs à traiter comme manquantes (ex. -99, 999, NA). Séparez par des virgules.",
@@ -95,10 +96,25 @@ export const HELP = {
     export: "Téléchargez les fichiers propres et le codebook.",
     import: "Revoir la source du fichier (CSV, Kobo démo, etc.).",
   },
+  eda: {
+    completeness:
+      "Pourcentage de lignes avec une valeur renseignée (non vide). Un manquant n’est une anomalie que si une règle « Champ obligatoire » est active — sinon c’est juste une cellule vide (souvent normale en enquête).",
+    sources:
+      "Fichier actuellement chargé et connecteurs prévus. Pour changer de jeu, créez un nouveau projet.",
+    numeric:
+      "Histogramme et résumé (moyenne, médiane, écart-type, quartiles) pour une variable numérique. Utile pour repérer asymétrie et extrêmes avant les règles d’outliers.",
+    frequencies:
+      "Effectifs par modalité d’une variable catégorielle ou binaire. Les barres longues = modalités dominantes ; les très petites peuvent être des erreurs de saisie.",
+    crosstab:
+      "Compte croisé de deux variables catégorielles (lignes × colonnes). Sert à voir les associations brutes avant analyse plus poussée.",
+  },
 } as const;
 
 export const RULE_KIND_HELP: Record<RuleKind, string> = {
-  sentinel: "Signale ou nettoie les codes manquants explicites (-99, 999…). Cas typique : exports terrain.",
+  required:
+    "Champ obligatoire : signale (ou exclut) les lignes où la variable est vide / NA. À utiliser pour « non null », pas la sentinelle.",
+  sentinel:
+    "Codes manquants explicites (−99, 999, 88…) à traiter comme NA. Ne détecte pas les cellules déjà vides — pour ça, choisissez « Champ obligatoire ».",
   range: "Vérifie qu’une mesure reste dans une plage plausible (âge, tension, IMC…).",
   equals: "Cherche une valeur exacte (ex. code erreur = 88).",
   outlier_iqr: "Détecte les extrêmes via l’écart interquartile. Utile en premier passage exploratoire.",
@@ -146,13 +162,24 @@ export const VARIABLE_TYPE_HELP: Record<VariableType, string> = {
   binary: "Oui/non ou 0/1 (consentement, exposition).",
 };
 
+export const VARIABLE_ROLE_LABEL: Record<VariableRole, string> = {
+  ID: "Identifiant",
+  Demographic: "Démographie",
+  Economic: "Économie",
+  Socioeconomic: "Socio-économie",
+  Outcome: "Résultat (outcome)",
+  Experimental: "Expérimental",
+  Ethics: "Éthique",
+  Other: "Autre",
+};
+
 export const VARIABLE_ROLE_HELP: Record<VariableRole, string> = {
-  ID: "Clé d’identification.",
-  Demographic: "Âge, sexe, ménage…",
-  Economic: "Revenus, dépenses, actifs.",
-  Socioeconomic: "Éducation, statut, indices.",
-  Outcome: "Résultat principal de l’étude.",
-  Experimental: "Bras, dose, intervention.",
-  Ethics: "Consentement, confidentialité.",
-  Other: "Autres / à classer plus tard.",
+  ID: "Clé qui relie les lignes d’un même sujet (panel, corrections, dérivées).",
+  Demographic: "Profil des personnes : âge, sexe, ménage, lieu…",
+  Economic: "Revenus, dépenses, actifs, consommation.",
+  Socioeconomic: "Éducation, statut social, indices composites.",
+  Outcome: "Ce que l’étude cherche à mesurer ou expliquer (indicateur principal).",
+  Experimental: "Bras, dose, intervention, exposition assignée.",
+  Ethics: "Consentement, confidentialité — utile aux contrôles éthiques.",
+  Other: "Pas encore classée, ou hors des catégories ci-dessus.",
 };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   AlertTriangle,
   Check,
@@ -29,9 +29,12 @@ import type { DataRow, Project } from "@/types";
 const ROW_H = 34;
 const MIN_COL_PX = 96;
 const MAX_COL_PX = 280;
+const USER_MIN_COL_PX = 56;
+const USER_MAX_COL_PX = 640;
 const ANOMALIES_COL_PX = 280;
 const ID_COL_PX = 64;
-const STICKY_W = ID_COL_PX + ANOMALIES_COL_PX;
+const STICKY_ID_KEY = "__id";
+const STICKY_ANOMALIES_KEY = "__anomalies";
 const OVERSCAN = 6;
 
 type MatrixView = "full" | "anomalies";
@@ -53,10 +56,14 @@ export function DataGrid({
   const [scrollTop, setScrollTop] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
   const [viewport, setViewport] = useState({ w: 900, h: 520 });
+  /** Largeurs choisies par l’utilisateur (par-dessus l’estimation automatique). */
+  const [widthOverrides, setWidthOverrides] = useState<Record<string, number>>({});
+  const [resizingCol, setResizingCol] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const columns = project.codebook.map((variable) => variable.name);
   const remaining = project.rows.filter((row) => row._anomalies.length > 0);
   const byVariable = useMemo(() => anomalyCountsByVariable(project).slice(0, 12), [project]);
+  const hasWidthOverrides = Object.keys(widthOverrides).length > 0;
 
   const anomalySummary = useMemo(() => {
     const counts = new Map<string, number>();
@@ -108,10 +115,23 @@ export function DataGrid({
     return ordered.length ? ordered : columns.slice(0, 8);
   }, [view, columns, filtered]);
 
-  const columnWidths = useMemo(
+  const autoWidths = useMemo(
     () => estimateColumnWidths(visibleColumns, filtered),
     [visibleColumns, filtered],
   );
+
+  const columnWidths = useMemo(() => {
+    const next: Record<string, number> = { ...autoWidths };
+    for (const [key, value] of Object.entries(widthOverrides)) {
+      if (key === STICKY_ID_KEY || key === STICKY_ANOMALIES_KEY) continue;
+      if (key in next || visibleColumns.includes(key)) next[key] = value;
+    }
+    return next;
+  }, [autoWidths, widthOverrides, visibleColumns]);
+
+  const idColW = widthOverrides[STICKY_ID_KEY] ?? ID_COL_PX;
+  const anomaliesColW = widthOverrides[STICKY_ANOMALIES_KEY] ?? ANOMALIES_COL_PX;
+  const stickyW = idColW + anomaliesColW;
 
   const colOffsets = useMemo(() => {
     const offsets: number[] = [];
@@ -141,7 +161,7 @@ export function DataGrid({
   const pageRows = filtered.slice(rowStart, rowEnd);
 
   const dataViewportLeft = Math.max(0, scrollLeft);
-  const dataViewportRight = scrollLeft + Math.max(0, viewport.w - STICKY_W);
+  const dataViewportRight = scrollLeft + Math.max(0, viewport.w - stickyW);
   let colStart = 0;
   let colEnd = visibleColumns.length;
   for (let i = 0; i < colOffsets.offsets.length; i += 1) {
@@ -157,6 +177,56 @@ export function DataGrid({
   colEnd = Math.min(visibleColumns.length, colEnd + 2);
   const windowColumns = visibleColumns.slice(colStart, colEnd);
   const windowOffsetX = colOffsets.offsets[colStart] ?? 0;
+
+  function widthFor(column: string) {
+    if (column === STICKY_ID_KEY) return idColW;
+    if (column === STICKY_ANOMALIES_KEY) return anomaliesColW;
+    return columnWidths[column] ?? MIN_COL_PX;
+  }
+
+  function startColumnResize(column: string, event: ReactPointerEvent<HTMLElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget;
+    const pointerId = event.pointerId;
+    handle.setPointerCapture(pointerId);
+    const originX = event.clientX;
+    const originW = widthFor(column);
+    setResizingCol(column);
+
+    function onMove(ev: PointerEvent) {
+      const next = clampWidth(originW + (ev.clientX - originX));
+      setWidthOverrides((current) => ({ ...current, [column]: next }));
+    }
+
+    function onUp(ev: PointerEvent) {
+      handle.releasePointerCapture(ev.pointerId);
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      setResizingCol(null);
+    }
+
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  }
+
+  function nudgeColumnWidth(column: string, delta: number) {
+    setWidthOverrides((current) => ({
+      ...current,
+      [column]: clampWidth(widthFor(column) + delta),
+    }));
+  }
+
+  function resetColumnWidth(column: string) {
+    setWidthOverrides((current) => {
+      if (!(column in current)) return current;
+      const next = { ...current };
+      delete next[column];
+      return next;
+    });
+  }
 
   function switchView(next: MatrixView) {
     setView(next);
@@ -182,7 +252,7 @@ export function DataGrid({
 
   function startEdit(row: DataRow, column: string) {
     setEditing({ rowId: row._id, column });
-    setDraft(formatCell(row[column]) === "NA" ? "" : formatCell(row[column]));
+    setDraft(formatCell(row[column]));
   }
 
   function saveEdit() {
@@ -363,7 +433,7 @@ export function DataGrid({
                 if (e.key === "Enter") saveEdit();
                 if (e.key === "Escape") setEditing(null);
               }}
-              placeholder="Nouvelle valeur (vide = NA)"
+              placeholder="Nouvelle valeur (laisser vide = cellule vide)"
             />
           </div>
           <Button onClick={saveEdit}>Enregistrer (audit)</Button>
@@ -382,12 +452,27 @@ export function DataGrid({
             {filtered.length.toLocaleString("fr-FR")} lignes
             {" · "}
             virtualisé ({rowEnd - rowStart}/{filtered.length} visibles)
+            {" · "}
+            glissez le bord d&apos;une colonne pour ajuster
           </p>
+          {hasWidthOverrides && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs"
+              onClick={() => setWidthOverrides({})}
+            >
+              Réinitialiser les largeurs
+            </Button>
+          )}
         </div>
 
         <div
           ref={scrollerRef}
-          className="relative max-h-[min(70vh,720px)] overflow-auto"
+          className={cn(
+            "relative max-h-[min(70vh,720px)] overflow-auto",
+            resizingCol && "select-none",
+          )}
           onScroll={(e) => {
             const target = e.currentTarget;
             setScrollTop(target.scrollTop);
@@ -397,33 +482,54 @@ export function DataGrid({
           <div
             className="relative"
             style={{
-              width: STICKY_W + colOffsets.total,
+              width: stickyW + colOffsets.total,
               height: Math.max(filtered.length * ROW_H + ROW_H, viewport.h),
             }}
           >
             <div className="sticky top-0 z-30 flex h-[34px] border-b border-border bg-background text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               <div
-                className="sticky left-0 z-40 flex items-center border-r border-border bg-background px-2"
-                style={{ width: ID_COL_PX }}
+                className="sticky left-0 z-40 relative flex items-center border-r border-border bg-background px-2"
+                style={{ width: idColW }}
               >
-                #
+                <span className="truncate">#</span>
+                <ColumnResizeHandle
+                  label="Redimensionner la colonne #"
+                  active={resizingCol === STICKY_ID_KEY}
+                  onResizeStart={(event) => startColumnResize(STICKY_ID_KEY, event)}
+                  onReset={() => resetColumnWidth(STICKY_ID_KEY)}
+                  onNudge={(delta) => nudgeColumnWidth(STICKY_ID_KEY, delta)}
+                />
               </div>
               <div
-                className="sticky z-40 flex items-center border-r border-border bg-background px-2"
-                style={{ left: ID_COL_PX, width: ANOMALIES_COL_PX }}
+                className="sticky z-40 relative flex items-center border-r border-border bg-background px-2"
+                style={{ left: idColW, width: anomaliesColW }}
               >
-                Anomalies
+                <span className="truncate">Anomalies</span>
+                <ColumnResizeHandle
+                  label="Redimensionner la colonne Anomalies"
+                  active={resizingCol === STICKY_ANOMALIES_KEY}
+                  onResizeStart={(event) => startColumnResize(STICKY_ANOMALIES_KEY, event)}
+                  onReset={() => resetColumnWidth(STICKY_ANOMALIES_KEY)}
+                  onNudge={(delta) => nudgeColumnWidth(STICKY_ANOMALIES_KEY, delta)}
+                />
               </div>
               <div className="relative flex-1">
                 <div className="absolute top-0 flex h-full" style={{ left: windowOffsetX }}>
                   {windowColumns.map((column) => (
                     <div
                       key={column}
-                      title={column}
-                      className="flex h-full items-center truncate border-r border-border/60 px-2 font-mono"
+                      title={`${column} — glisser le bord droit pour redimensionner`}
+                      className="relative flex h-full items-center border-r border-border/60 px-2 font-mono"
                       style={{ width: columnWidths[column], minWidth: columnWidths[column] }}
                     >
-                      {column}
+                      <span className="truncate pr-1">{column}</span>
+                      <ColumnResizeHandle
+                        label={`Redimensionner la colonne ${column}`}
+                        active={resizingCol === column}
+                        onResizeStart={(event) => startColumnResize(column, event)}
+                        onReset={() => resetColumnWidth(column)}
+                        onNudge={(delta) => nudgeColumnWidth(column, delta)}
+                      />
                     </div>
                   ))}
                 </div>
@@ -440,17 +546,17 @@ export function DataGrid({
                     "absolute left-0 flex border-b border-border/50",
                     row._anomalies.length > 0 && "bg-amber-500/5",
                   )}
-                  style={{ top, height: ROW_H, width: STICKY_W + colOffsets.total }}
+                  style={{ top, height: ROW_H, width: stickyW + colOffsets.total }}
                 >
                   <div
                     className="sticky left-0 z-20 flex items-center border-r border-border/60 bg-card px-2 font-mono text-[11px] text-muted-foreground"
-                    style={{ width: ID_COL_PX }}
+                    style={{ width: idColW }}
                   >
                     {row._id}
                   </div>
                   <div
                     className="sticky z-20 flex items-center border-r border-border/60 bg-card px-2"
-                    style={{ left: ID_COL_PX, width: ANOMALIES_COL_PX }}
+                    style={{ left: idColW, width: anomaliesColW }}
                   >
                     {row._anomalies.length ? (
                       <button
@@ -531,6 +637,58 @@ export function DataGrid({
   );
 }
 
+function ColumnResizeHandle({
+  label,
+  active,
+  onResizeStart,
+  onReset,
+  onNudge,
+}: {
+  label: string;
+  active: boolean;
+  onResizeStart: (event: ReactPointerEvent<HTMLElement>) => void;
+  onReset: () => void;
+  onNudge: (delta: number) => void;
+}) {
+  return (
+    <span
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      title="Glisser pour redimensionner · double-clic pour réinitialiser"
+      tabIndex={0}
+      className={cn(
+        "absolute right-0 top-0 z-20 h-full w-2 -translate-x-1/2 cursor-col-resize touch-none",
+        "after:absolute after:inset-y-1 after:left-1/2 after:w-px after:-translate-x-1/2 after:bg-border/80",
+        "hover:after:bg-cyan-500 focus-visible:outline-none focus-visible:after:bg-cyan-500",
+        active && "after:bg-cyan-500",
+      )}
+      onPointerDown={onResizeStart}
+      onDoubleClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onReset();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          onNudge(-8);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          onNudge(8);
+        } else if (event.key === "Home" || event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          onReset();
+        }
+      }}
+    />
+  );
+}
+
+function clampWidth(value: number) {
+  return Math.min(USER_MAX_COL_PX, Math.max(USER_MIN_COL_PX, Math.round(value)));
+}
+
 function estimateColumnWidths(columns: string[], rows: DataRow[]) {
   const sample = rows.slice(0, 60);
   const widths: Record<string, number> = {};
@@ -547,7 +705,7 @@ function estimateColumnWidths(columns: string[], rows: DataRow[]) {
 
 function formatCell(value: DataRow[string]) {
   if (Array.isArray(value)) return value.join(", ");
-  if (value === null || value === undefined || value === "") return "NA";
+  if (value === null || value === undefined || value === "") return "";
   if (typeof value === "boolean") return value ? "Oui" : "Non";
   return String(value);
 }

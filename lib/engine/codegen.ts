@@ -79,6 +79,18 @@ function listLiteral(values: Array<string | number>, lang: CodeLang) {
 function translateRule(rule: CleaningRule, lang: CodeLang) {
   const v = rule.targetVar;
   const values = (rule.params.values as Array<string | number> | undefined) ?? [];
+  if (rule.kind === "required") {
+    if (rule.action === "drop") {
+      if (lang === "r") return `  filter(!is.na(${v}) & ${v} != "")`;
+      if (lang === "stata") return `drop if missing(${v})`;
+      if (lang === "python") return `df = df[df['${v}'].notna() & (df['${v}'].astype(str).str.strip() != "")]`;
+      return `SELECT IF (NOT MISSING(${v})).`;
+    }
+    if (lang === "r") return `  mutate(${v}_missing = ifelse(is.na(${v}) | ${v} == "", 1, 0))`;
+    if (lang === "stata") return `gen ${v}_missing = missing(${v})`;
+    if (lang === "python") return `df['${v}_missing'] = df['${v}'].isna() | (df['${v}'].astype(str).str.strip() == "")`;
+    return `COMPUTE ${v}_missing = (MISSING(${v})).`;
+  }
   if (rule.kind === "sentinel") {
     if (lang === "r") return `  mutate(${v} = ifelse(${v} %in% c(${listLiteral(values, "r")}), NA, ${v}))`;
     if (lang === "stata") return `replace ${v} = . if inlist(${v}, ${listLiteral(values, "stata")})`;

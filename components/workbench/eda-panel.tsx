@@ -12,7 +12,9 @@ import {
 } from "recharts";
 import { BarChart3, Globe } from "lucide-react";
 import { Badge, Card } from "@/components/ui/card";
+import { HeadingWithHelp } from "@/components/ui/field-help";
 import { completeness, crosstab, describeNumeric, frequencyTable, histogramBins } from "@/lib/engine/stats";
+import { HELP } from "@/lib/help/copy";
 import { formatNumber } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
 
@@ -43,10 +45,13 @@ export function EdaPanel({
     <div className="space-y-6 animate-fade-in">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="p-6 lg:col-span-2">
-          <h3 className="mb-4 flex items-center gap-2 text-sm font-bold">
-            <BarChart3 className="size-5 text-cyan-500" />
-            Matrice de complétude des variables
-          </h3>
+          <div className="mb-1 flex items-center gap-2">
+            <BarChart3 className="size-5 shrink-0 text-cyan-500" aria-hidden />
+            <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.completeness}>
+              Matrice de complétude des variables
+            </HeadingWithHelp>
+          </div>
+          <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.completeness}</p>
           <div className="space-y-4">
             {project.codebook.map((variable) => {
               const pct = completeness(project.rows, variable);
@@ -74,10 +79,13 @@ export function EdaPanel({
         </Card>
         <Card className="flex flex-col justify-between p-6">
           <div>
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
-              <Globe className="size-5 text-indigo-400" />
-              Sources d&apos;importation
-            </h3>
+            <div className="mb-1 flex items-center gap-2">
+              <Globe className="size-5 shrink-0 text-indigo-400" aria-hidden />
+              <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.sources}>
+                Sources d&apos;importation
+              </HeadingWithHelp>
+            </div>
+            <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.sources}</p>
             <p className="mb-4 text-xs text-muted-foreground">
               Fichier actuel : {project.dataset.originalFilename || project.dataset.name} ({project.dataset.source})
             </p>
@@ -112,12 +120,18 @@ export function EdaPanel({
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h3 className="text-sm font-bold">Distribution numérique</h3>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.numeric}>
+                Distribution numérique
+              </HeadingWithHelp>
+              <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.numeric}</p>
+            </div>
             <select
               className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
               value={numeric}
               onChange={(e) => setNumeric(e.target.value)}
+              aria-label="Variable numérique"
             >
               {numericVars.map((variable) => (
                 <option key={variable.name} value={variable.name}>
@@ -150,12 +164,18 @@ export function EdaPanel({
           )}
         </Card>
         <Card className="p-6">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h3 className="text-sm font-bold">Fréquences catégorielles</h3>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.frequencies}>
+                Fréquences catégorielles
+              </HeadingWithHelp>
+              <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.frequencies}</p>
+            </div>
             <select
               className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
               value={rowVar}
               onChange={(e) => setRowVar(e.target.value)}
+              aria-label="Variable catégorielle"
             >
               {factorVars.map((variable) => (
                 <option key={variable.name} value={variable.name}>
@@ -180,19 +200,39 @@ export function EdaPanel({
 
       {table && (
         <Card className="overflow-x-auto p-6">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <h3 className="text-sm font-bold">Tableau croisé dynamique</h3>
-            <select
-              className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
-              value={colVar}
-              onChange={(e) => setColVar(e.target.value)}
-            >
-              {factorVars.map((variable) => (
-                <option key={variable.name} value={variable.name}>
-                  {variable.name}
-                </option>
-              ))}
-            </select>
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.crosstab}>
+                Tableau croisé dynamique
+              </HeadingWithHelp>
+              <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.crosstab}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
+                value={rowVar}
+                onChange={(e) => setRowVar(e.target.value)}
+                aria-label="Variable en lignes"
+              >
+                {factorVars.map((variable) => (
+                  <option key={variable.name} value={variable.name}>
+                    Lignes : {variable.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
+                value={colVar}
+                onChange={(e) => setColVar(e.target.value)}
+                aria-label="Variable en colonnes"
+              >
+                {factorVars.map((variable) => (
+                  <option key={variable.name} value={variable.name}>
+                    Colonnes : {variable.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <table className="w-full text-left text-xs">
             <thead className="text-muted-foreground">

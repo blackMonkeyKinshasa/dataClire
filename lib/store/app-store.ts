@@ -5,9 +5,13 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { APP_PERSIST_KEY } from "@/lib/brand";
 import { applyColumnMapping, type ColumnRename } from "@/lib/engine/column-map";
 import { inferCodebook } from "@/lib/engine/infer";
-import { buildEngine, engineById } from "@/lib/engine/engines";
+import { buildEngine, engineById, type EngineMapping } from "@/lib/engine/engines";
 import { codebookForDerived, derivedOutputNames } from "@/lib/engine/panel";
-import { applyPipeline, defaultRulesFromCodebook } from "@/lib/engine/wrangle";
+import {
+  applyPipeline,
+  defaultRulesFromCodebook,
+  ensureIdRequiredRules,
+} from "@/lib/engine/wrangle";
 import { PLAN_LIMITS, isOverProjectLimit, isOverRowLimit } from "@/lib/plans";
 import { createSampleProject } from "@/lib/sample-data";
 import { createIdbStorage } from "@/lib/store/idb-storage";
@@ -239,8 +243,14 @@ export const useAppStore = create<AppState>()(
       recompute: (id) => {
         const project = get().projects.find((item) => item.id === id);
         if (!project) return;
-        const rows = runPipeline(project);
-        get().updateProject(id, (current) => ({ ...current, rows, updatedAt: nowIso() }));
+        const rules = ensureIdRequiredRules(project.rules, project.codebook);
+        const rows = runPipeline(project, { rules });
+        get().updateProject(id, (current) => ({
+          ...current,
+          rules,
+          rows,
+          updatedAt: nowIso(),
+        }));
       },
     }),
     {
@@ -264,8 +274,13 @@ export const useAppStore = create<AppState>()(
 );
 
 export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
-  const rows = runPipeline(project, { codebook });
-  return log({ ...project, codebook, rows }, "Mise à jour du codebook", `${codebook.length} variables documentées`);
+  const rules = ensureIdRequiredRules(project.rules, codebook);
+  const rows = runPipeline(project, { codebook, rules });
+  return log(
+    { ...project, codebook, rules, rows },
+    "Mise à jour du codebook",
+    `${codebook.length} variables documentées`,
+  );
 }
 
 export function patchRules(project: Project, rules: CleaningRule[]) {
@@ -286,7 +301,12 @@ export function correctCellValue(
   const source =
     project.rawRows.find((row) => row._id === input.rowId) ??
     project.rows.find((row) => row._id === input.rowId);
-  const previous = source ? String(source[input.column] ?? "NA") : "?";
+  const previousRaw = source ? source[input.column] : undefined;
+  const previous =
+    previousRaw === null || previousRaw === undefined || previousRaw === ""
+      ? "(vide)"
+      : String(previousRaw);
+  const nextLabel = input.value.trim() === "" ? "(vide)" : input.value;
   const patch: CellPatch = {
     id: uid("patch"),
     matchVar: "_id",
@@ -300,7 +320,7 @@ export function correctCellValue(
   const detail = [
     `Ligne #${input.rowId}`,
     `variable « ${input.column} »`,
-    `« ${previous} » → « ${input.value || "NA"} »`,
+    `« ${previous} » → « ${nextLabel} »`,
     input.note ? `(${input.note})` : "",
   ]
     .filter(Boolean)
@@ -324,6 +344,7 @@ export function anomalyCountsByVariable(project: Project) {
 }
 
 const RECOMMENDED_ACTION: Record<CleaningRule["kind"], CleaningRule["action"]> = {
+  required: "flag",
   sentinel: "recode_missing",
   range: "recode_missing",
   outlier_iqr: "recode_missing",
@@ -425,8 +446,9 @@ export function applyRuleEngine(
   project: Project,
   engineId: RuleEngineId,
   ctx: { idVar: string; orderVar: string },
+  mapping?: EngineMapping,
 ) {
-  const preset = buildEngine(engineId, project.codebook, ctx, project.rawRows);
+  const preset = buildEngine(engineId, project.codebook, ctx, project.rawRows, mapping);
   const meta = engineById(engineId);
   const existingRuleNames = new Set(project.rules.map((rule) => rule.name));
   const existingDerived = new Set((project.derived ?? []).map((item) => item.name));

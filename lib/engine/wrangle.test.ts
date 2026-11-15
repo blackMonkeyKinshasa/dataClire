@@ -59,6 +59,40 @@ describe("wrangle.applyPipeline", () => {
     assert.ok((out.find((r) => r._id === 3)?._anomalies.length ?? 0) > 0);
   });
 
+  it("crée une règle obligatoire pour les identifiants", () => {
+    const withId: CodebookVariable[] = [
+      ...codebook,
+      {
+        name: "subject_id",
+        label: "ID",
+        type: "id",
+        role: "ID",
+        missingValues: [],
+      },
+    ];
+    const rules = defaultRulesFromCodebook(withId);
+    assert.ok(rules.some((rule) => rule.kind === "required" && rule.targetVar === "subject_id"));
+  });
+
+  it("signale les champs obligatoires vides", () => {
+    const rules: CleaningRule[] = [
+      {
+        id: "req1",
+        name: "ID obligatoire",
+        kind: "required",
+        targetVar: "consent",
+        action: "flag",
+        params: {},
+        active: true,
+      },
+    ];
+    const raw = [row(1, { age: 20, consent: 1 }), row(2, { age: 22, consent: null })];
+    const out = applyPipeline(raw, codebook, rules, [], []);
+    assert.equal(out.find((r) => r._id === 1)?._anomalies.length, 0);
+    assert.ok((out.find((r) => r._id === 2)?._anomalies.length ?? 0) > 0);
+    assert.ok(out.find((r) => r._id === 2)?._flags.includes("required:consent"));
+  });
+
   it("exclut les lignes sans consentement", () => {
     const rules: CleaningRule[] = [
       {

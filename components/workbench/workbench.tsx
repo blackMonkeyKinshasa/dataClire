@@ -82,7 +82,7 @@ export function Workbench({ projectId }: { projectId: string }) {
 
       <nav className="no-print flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs">
         {tabs.map((item) => (
-          <span key={item.id} className="flex shrink-0 items-center">
+          <span key={item.id} className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               onClick={() => setTab(item.id)}
@@ -99,6 +99,7 @@ export function Workbench({ projectId }: { projectId: string }) {
             <FieldHelp
               text={item.help}
               label={`Aide onglet ${item.label}`}
+              side="bottom"
               className={tab === item.id ? "text-slate-950" : undefined}
             />
           </span>

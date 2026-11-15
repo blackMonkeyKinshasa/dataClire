@@ -87,6 +87,12 @@ function coercePatchValue(value: string): CellValue {
   return text;
 }
 
+function isBlankCell(value: CellValue | number | string[] | undefined) {
+  if (value === null || value === undefined) return true;
+  if (typeof value === "string" && value.trim() === "") return true;
+  return false;
+}
+
 export function applyCellPatches(rows: DataRow[], patches: CellPatch[]) {
   if (!patches.length) return rows;
   return rows.map((row) => {
@@ -148,6 +154,21 @@ export function applyPipeline(
   rows = applyWhoDerived(rows, derived);
 
   for (const rule of rules.filter((item) => item.active)) {
+    if (rule.kind === "required") {
+      const hit = (row: DataRow) => isBlankCell(row[rule.targetVar]);
+      if (rule.action === "drop") {
+        rows = rows.filter((row) => !hit(row));
+      } else {
+        rows = rows.map((row) => {
+          if (!hit(row)) return row;
+          const next = { ...row };
+          addFlag(next, `required:${rule.targetVar}`);
+          addAnomaly(next, `${rule.name || "Champ obligatoire"}: ${rule.targetVar} manquant`);
+          return next;
+        });
+      }
+    }
+
     if (rule.kind === "sentinel") {
       const sentinels = (rule.params.values as Array<string | number> | undefined) ??
         byName.get(rule.targetVar)?.missingValues ??
@@ -492,6 +513,19 @@ export function defaultRulesFromCodebook(codebook: CodebookVariable[]): Cleaning
         active: true,
       });
     }
+    // Un identifiant vide est une anomalie ; les autres manquants restent « normaux »
+    // tant qu’aucune règle « Champ obligatoire » n’est ajoutée (skip logic, optionnel…).
+    if (variable.type === "id" || variable.role === "ID") {
+      rules.push({
+        id: `RULE_${variable.name}_REQUIRED`,
+        name: `Champ obligatoire (${variable.name})`,
+        kind: "required",
+        targetVar: variable.name,
+        action: "flag",
+        params: {},
+        active: true,
+      });
+    }
     if (variable.type === "numeric" && (variable.min != null || variable.max != null)) {
       rules.push({
         id: `RULE_${variable.name}_RANGE`,
@@ -516,4 +550,29 @@ export function defaultRulesFromCodebook(codebook: CodebookVariable[]): Cleaning
     }
   }
   return rules;
+}
+
+/** Ajoute les règles « obligatoire » manquantes pour les identifiants (projets déjà créés). */
+export function ensureIdRequiredRules(
+  rules: CleaningRule[],
+  codebook: CodebookVariable[],
+): CleaningRule[] {
+  const next = [...rules];
+  for (const variable of codebook) {
+    if (variable.type !== "id" && variable.role !== "ID") continue;
+    const exists = next.some(
+      (rule) => rule.kind === "required" && rule.targetVar === variable.name,
+    );
+    if (exists) continue;
+    next.push({
+      id: `RULE_${variable.name}_REQUIRED`,
+      name: `Champ obligatoire (${variable.name})`,
+      kind: "required",
+      targetVar: variable.name,
+      action: "flag",
+      params: {},
+      active: true,
+    });
+  }
+  return next;
 }

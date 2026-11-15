@@ -1,22 +1,38 @@
 import { Card } from "@/components/ui/card";
+import { completeness } from "@/lib/engine/stats";
 import type { Project } from "@/types";
 
 export function KpiStrip({ project }: { project: Project }) {
   const totalRows = project.rows.length;
   const totalVars = project.codebook.length;
   const totalAnomalies = project.rows.reduce((sum, row) => sum + row._anomalies.length, 0);
-  const validRows = project.rows.filter((row) => row._anomalies.length === 0).length;
-  const completenessRate = totalRows ? ((validRows / totalRows) * 100).toFixed(1) : "0.0";
+  const cleanRows = project.rows.filter((row) => row._anomalies.length === 0).length;
+  const meanCompleteness = totalVars
+    ? Math.round(
+        project.codebook.reduce((sum, variable) => sum + completeness(project.rows, variable), 0) /
+          totalVars,
+      )
+    : 0;
   const items = [
     { label: "Observations (N)", value: totalRows, hint: "Lignes après pipeline", tone: "text-foreground" },
     { label: "Variables (P)", value: totalVars, hint: "Colonnes dictionnaire", tone: "text-cyan-500" },
-    { label: "Complétude globale", value: `${completenessRate}%`, hint: "Lignes sans anomalie", tone: "text-emerald-500" },
-    { label: "Anomalies détectées", value: totalAnomalies, hint: "Outliers & sentinelles", tone: "text-amber-500" },
     {
-      label: "Règles actives",
-      value: project.rules.filter((rule) => rule.active).length,
-      hint: "Pipeline de nettoyage",
-      tone: "text-indigo-400",
+      label: "Complétude moyenne",
+      value: `${meanCompleteness}%`,
+      hint: "Moyenne du remplissage des variables",
+      tone: meanCompleteness < 80 ? "text-amber-500" : "text-emerald-500",
+    },
+    {
+      label: "Lignes sans anomalie",
+      value: `${totalRows ? ((cleanRows / totalRows) * 100).toFixed(1) : "0.0"}%`,
+      hint: `${cleanRows.toLocaleString("fr-FR")} / ${totalRows.toLocaleString("fr-FR")} lignes`,
+      tone: "text-emerald-500",
+    },
+    {
+      label: "Anomalies détectées",
+      value: totalAnomalies,
+      hint: "Uniquement si une règle active les signale",
+      tone: "text-amber-500",
     },
   ];
 
