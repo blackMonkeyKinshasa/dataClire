@@ -1,66 +1,194 @@
+import {
+  TAG_FALSE,
+  TAG_NUM,
+  TAG_STR,
+  TAG_TRUE,
+  tableFromRows,
+  type ColumnarTable,
+  type TableColumn,
+} from "@/lib/engine/table";
 import type { CodebookVariable, DataRow, VariableRole, VariableType } from "@/types";
-import { frequencyTable } from "@/lib/engine/stats";
 
-const ROLE_HINTS: Array<[RegExp, VariableRole]> = [
-  [/(id|uuid|code_sujet|subject|participant)/, "ID"],
-  [/(age|sex|gender|genre|country|pays|education)/, "Demographic"],
-  [/(income|revenu|wealth|salary)/, "Economic"],
-  [/(school|scolar|education_years)/, "Socioeconomic"],
-  [/(score|outcome|satisfaction|result)/, "Outcome"],
-  [/(treat|bras|arm|group|intervention)/, "Experimental"],
-  [/(consent|ethics|ethical)/, "Ethics"],
+/**
+ * Indices de rôle par mots entiers du nom de variable (`subject_id` → [subject, id]).
+ * L'ancienne recherche par sous-chaîne classait `valid`, `width`, `paid` en identifiants
+ * et `village`, `image`, `average` en démographie.
+ * Un indice de ≥ 5 lettres accepte aussi un préfixe (`consent` → `consentement`).
+ */
+const ROLE_HINTS: Array<[string[], VariableRole]> = [
+  [["id", "uuid", "guid", "subject", "participant", "matricule", "identifiant"], "ID"],
+  [["age", "agemons", "agedays", "sex", "sexe", "gender", "genre", "country", "pays", "education"], "Demographic"],
+  [["income", "revenu", "wealth", "salary", "salaire"], "Economic"],
+  [["school", "scolarite", "scolarisation"], "Socioeconomic"],
+  [["score", "outcome", "satisfaction", "result", "resultat"], "Outcome"],
+  [["treat", "treatment", "traitement", "bras", "arm", "group", "groupe", "intervention"], "Experimental"],
+  [["consent", "consentement", "ethics", "ethique"], "Ethics"],
 ];
+const ID_TOKENS = new Set(["id", "uuid", "guid"]);
 
-const SENTINELS = [-99, -999, 99, 999, 9999, -88, 88];
+/** Codes « manquant » usuels — validés ensuite par la distribution de la colonne. */
+const SENTINEL_CANDIDATES = [-99, -999, -9999, -88, -77, 99, 999, 9999, 88, 77];
+const TEXT_SENTINELS = new Set(["N/A", "n/a", "#N/A", "Unknown", "unknown", "NaN"]);
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
+const UNIQUE_CAP = 5000;
 
-function inferType(rows: DataRow[], name: string): VariableType {
-  const values = rows.map((row) => row[name]).filter((value) => value !== null && value !== "");
-  if (!values.length) return "text";
-  if (/(id|uuid)/i.test(name)) return "id";
-  const numericShare =
-    values.filter((value) => typeof value === "number" || /^-?\d+(\.\d+)?$/.test(String(value))).length /
-    values.length;
-  const unique = new Set(values.map(String));
-  if (unique.size <= 2 && numericShare > 0.8) return "binary";
-  if (values.every((value) => /^\d{4}-\d{2}-\d{2}/.test(String(value)))) return "date";
-  if (numericShare > 0.85) return unique.size <= 12 && unique.size / values.length < 0.3 ? "categorical" : "numeric";
-  if (unique.size <= 12) return "categorical";
+function tokens(name: string) {
+  return name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+function matchesHint(nameTokens: string[], hints: string[]) {
+  return nameTokens.some((token) =>
+    hints.some((hint) => token === hint || (hint.length >= 5 && token.startsWith(hint))),
+  );
+}
+
+export function looksLikeIdName(name: string) {
+  const parts = tokens(name);
+  return parts.some((part) => ID_TOKENS.has(part)) || /^(code_sujet|code_unique)/.test(name);
+}
+
+interface ColumnProfile {
+  count: number;
+  numeric: number;
+  bools: number;
+  dates: number;
+  unique: Map<string, number>;
+  uniqueOverflow: boolean;
+  numbers: number[];
+  texts: Set<string>;
+}
+
+function profile(column: TableColumn): ColumnProfile {
+  const result: ColumnProfile = {
+    count: 0,
+    numeric: 0,
+    bools: 0,
+    dates: 0,
+    unique: new Map(),
+    uniqueOverflow: false,
+    numbers: [],
+    texts: new Set(),
+  };
+  const { tags, nums, codes, dict } = column;
+  for (let i = 0; i < tags.length; i += 1) {
+    const tag = tags[i];
+    if (tag === 0) continue;
+    result.count += 1;
+    let key: string;
+    if (tag === TAG_NUM) {
+      const value = nums![i];
+      result.numeric += 1;
+      result.numbers.push(value);
+      key = String(value);
+    } else if (tag === TAG_STR) {
+      key = dict[codes![i]];
+      if (ISO_DATE.test(key)) result.dates += 1;
+      if (/^-?\d+(\.\d+)?$/.test(key)) result.numeric += 1;
+      if (TEXT_SENTINELS.has(key)) result.texts.add(key);
+    } else {
+      result.bools += 1;
+      key = tag === TAG_TRUE ? "true" : tag === TAG_FALSE ? "false" : "";
+    }
+    if (result.unique.size < UNIQUE_CAP || result.unique.has(key)) {
+      result.unique.set(key, (result.unique.get(key) ?? 0) + 1);
+    } else {
+      result.uniqueOverflow = true;
+    }
+  }
+  return result;
+}
+
+function inferType(name: string, stats: ColumnProfile): VariableType {
+  if (!stats.count) return "text";
+  const uniqueSize = stats.uniqueOverflow ? Number.POSITIVE_INFINITY : stats.unique.size;
+  if (looksLikeIdName(name)) return "id";
+  if (stats.bools === stats.count) return "binary";
+  const numericShare = stats.numeric / stats.count;
+  if (uniqueSize <= 2 && (numericShare > 0.8 || stats.bools > 0)) return "binary";
+  if (stats.dates === stats.count) return "date";
+  if (numericShare > 0.85) {
+    return uniqueSize <= 12 && uniqueSize / stats.count < 0.3 ? "categorical" : "numeric";
+  }
+  if (uniqueSize <= 12) return "categorical";
   return "text";
 }
 
 function inferRole(name: string, type: VariableType): VariableRole {
-  for (const [pattern, role] of ROLE_HINTS) {
-    if (pattern.test(name)) return role;
+  const parts = tokens(name);
+  for (const [hints, role] of ROLE_HINTS) {
+    if (matchesHint(parts, hints)) return role;
   }
   if (type === "id") return "ID";
   return "Other";
 }
 
-function inferMissing(rows: DataRow[], name: string) {
-  const found = new Set<string | number>();
-  for (const row of rows) {
-    const value = row[name];
-    if (typeof value === "number" && SENTINELS.includes(value)) found.add(value);
-    if (typeof value === "string" && ["NA", "N/A", "Unknown", "unknown"].includes(value)) found.add(value);
-  }
-  return [...found];
+function quantileSorted(sorted: Float64Array, q: number) {
+  const pos = (sorted.length - 1) * q;
+  const base = Math.floor(pos);
+  const next = sorted[base + 1];
+  return next === undefined ? sorted[base] : sorted[base] + (pos - base) * (next - sorted[base]);
 }
 
-export function inferCodebook(rows: DataRow[]): CodebookVariable[] {
-  if (!rows.length) return [];
-  const columns = Object.keys(rows[0]).filter((key) => !key.startsWith("_"));
-  return columns.map((name) => {
-    const type = inferType(rows, name);
-    const freqs = frequencyTable(rows, name, 20);
+/**
+ * Un code candidat (99, -99…) n'est retenu comme « manquant » que s'il est
+ * statistiquement étranger aux autres valeurs : négatif alors que tout est ≥ 0,
+ * ou hors des barrières extrêmes de Tukey (Q1 − 3·IQR, Q3 + 3·IQR).
+ * Sans cela, un âge de 99 ans ou un score de 88 étaient effacés en silence.
+ */
+function inferNumericSentinels(numbers: number[]): number[] {
+  if (numbers.length < 8) return [];
+  const present = new Set<number>();
+  for (const value of numbers) if (SENTINEL_CANDIDATES.includes(value)) present.add(value);
+  if (!present.size) return [];
+  const others = Float64Array.from(numbers.filter((value) => !present.has(value))).sort();
+  if (others.length < 5) return [];
+  const q1 = quantileSorted(others, 0.25);
+  const q3 = quantileSorted(others, 0.75);
+  const iqr = q3 - q1;
+  const low = q1 - 3 * iqr;
+  const high = q3 + 3 * iqr;
+  const allNonNegative = others[0] >= 0;
+  return [...present]
+    .filter((value) => (value < 0 && allNonNegative) || value < low || value > high)
+    .sort((a, b) => a - b);
+}
+
+function topCategories(stats: ColumnProfile, limit = 20) {
+  return [...stats.unique.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([label]) => label);
+}
+
+function labelFor(name: string) {
+  return name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+export function inferCodebookFromTable(table: ColumnarTable): CodebookVariable[] {
+  return table.names.map((name) => {
+    const stats = profile(table.columns[name]);
+    const type = inferType(name, stats);
+    const sentinels: Array<string | number> = [
+      ...(type === "numeric" || type === "categorical" ? inferNumericSentinels(stats.numbers) : []),
+      ...stats.texts,
+    ];
     return {
       name,
-      label: name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase()),
+      label: labelFor(name),
       type,
       role: inferRole(name, type),
       min: type === "numeric" ? null : undefined,
       max: type === "numeric" ? null : undefined,
-      missingValues: inferMissing(rows, name),
-      categories: type === "categorical" || type === "binary" ? freqs.map((item) => item.label) : undefined,
+      missingValues: sentinels,
+      categories:
+        type === "categorical" || type === "binary"
+          ? topCategories(stats).filter((label) => !sentinels.map(String).includes(label))
+          : undefined,
     };
   });
+}
+
+export function inferCodebook(rows: DataRow[]): CodebookVariable[] {
+  if (!rows.length) return [];
+  return inferCodebookFromTable(tableFromRows(rows));
 }

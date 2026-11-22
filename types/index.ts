@@ -1,3 +1,6 @@
+import type { CleanData } from "@/lib/engine/result";
+import type { ColumnarTable } from "@/lib/engine/table";
+
 export type VariableType =
   | "numeric"
   | "categorical"
@@ -136,6 +139,16 @@ export interface CellPatch {
   note?: string;
 }
 
+/** Suggestion de valeur manquante à valider (pas encore écrite dans les données). */
+export interface CellImputation {
+  id: string;
+  rowId: number;
+  column: string;
+  value: string;
+  source: "formula" | "group_mode" | "group_median" | "global";
+  status: "pending" | "accepted" | "rejected";
+}
+
 export interface DerivedVariable {
   id: string;
   name: string;
@@ -227,13 +240,22 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   dataset: DatasetMeta;
-  rawRows: DataRow[];
-  rows: DataRow[];
+  /**
+   * Données brutes en stockage colonnaire compact. Jamais sérialisé en JSON :
+   * persisté en binaire dans IndexedDB (lib/store/idb-storage.ts).
+   */
+  raw: ColumnarTable;
+  /**
+   * Résultat du pipeline, compact (colonnes + listes d'anomalies) : aucune ligne
+   * n'est gardée en objets. Recalculé dans un Web Worker, jamais persisté.
+   */
+  clean: CleanData;
   codebook: CodebookVariable[];
   rules: CleaningRule[];
   derived?: DerivedVariable[];
   appliedEngines?: RuleEngineId[];
   patches?: CellPatch[];
+  imputations?: CellImputation[];
   auditLog: AuditEntry[];
   exportHistory: ExportRecord[];
   outlierMethod: OutlierMethod;

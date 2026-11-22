@@ -1,10 +1,9 @@
 import Papa from "papaparse";
-import * as XLSX from "xlsx";
+import { readMatrixInWorker } from "@/lib/engine/client";
+import { renameColumns } from "@/lib/engine/table";
 import type {
-  CellValue,
   CleaningRule,
   CodebookVariable,
-  DataRow,
   DerivedVariable,
   Project,
   ReportDocument,
@@ -109,15 +108,9 @@ export async function parseColumnMappingFile(file: File): Promise<ColumnRename[]
   if (name.endsWith(".csv") || name.endsWith(".tsv") || file.type.includes("csv")) {
     return parseColumnMappingCsv(await file.text());
   }
-  const buffer = await file.arrayBuffer();
-  const workbook = XLSX.read(buffer, { type: "array" });
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const matrix = XLSX.utils.sheet_to_json<(string | number | boolean | null)[]>(sheet, {
-    header: 1,
-    raw: true,
-    defval: null,
-  });
-  return mappingFromMatrix(matrix);
+  // Excel lu dans un worker isolé et jetable (failles connues de SheetJS confinées).
+  const { headers, body } = await readMatrixInWorker(file, 5000);
+  return mappingFromMatrix([headers, ...body]);
 }
 
 export function mappingTemplateCsv(codebook: CodebookVariable[]) {
@@ -140,17 +133,6 @@ export function resolveSourceName(from: string, codebook: CodebookVariable[]) {
 function renameKey(name: string | undefined, map: Map<string, string>) {
   if (!name) return name;
   return map.get(name) ?? name;
-}
-
-function renameRow(row: DataRow, map: Map<string, string>): DataRow {
-  const next: DataRow = { _id: row._id, _anomalies: [...row._anomalies], _flags: [...row._flags] };
-  for (const [key, value] of Object.entries(row)) {
-    if (key === "_id" || key === "_anomalies" || key === "_flags") continue;
-    const dest = map.get(key) ?? key;
-    if (dest in next && dest !== key) continue;
-    next[dest] = value as CellValue;
-  }
-  return next;
 }
 
 function renameRule(rule: CleaningRule, map: Map<string, string>): CleaningRule {
@@ -240,7 +222,7 @@ export function applyColumnMapping(project: Project, pairs: ColumnRename[]) {
     ...variable,
     name: resolved.get(variable.name) ?? variable.name,
   }));
-  const rawRows = project.rawRows.map((row) => renameRow(row, resolved));
+  const raw = renameColumns(project.raw, resolved);
   const rules = project.rules.map((rule) => renameRule(rule, resolved));
   const derived = (project.derived ?? []).map((item) => renameDerived(item, resolved));
   const patches = (project.patches ?? []).map((patch) => ({
@@ -254,7 +236,7 @@ export function applyColumnMapping(project: Project, pairs: ColumnRename[]) {
     project: {
       ...project,
       codebook,
-      rawRows,
+      raw,
       rules,
       derived,
       patches,

@@ -1,22 +1,37 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 import { APP_PERSIST_KEY } from "@/lib/brand";
+import { pipelineScheduler } from "@/lib/engine/client";
 import { applyColumnMapping, type ColumnRename } from "@/lib/engine/column-map";
-import { inferCodebook } from "@/lib/engine/infer";
+import { inferCodebookFromTable } from "@/lib/engine/infer";
 import { buildEngine, engineById, type EngineMapping } from "@/lib/engine/engines";
 import { codebookForDerived, derivedOutputNames } from "@/lib/engine/panel";
+import { suggestImputations } from "@/lib/engine/impute";
+import { emptyClean, hasAnomaly, isAlertAt } from "@/lib/engine/result";
 import {
-  applyPipeline,
-  defaultRulesFromCodebook,
-  ensureIdRequiredRules,
-} from "@/lib/engine/wrangle";
+  cellById,
+  dropColumns,
+  emptyTable,
+  sampleRows,
+  sliceTable,
+  tableFromRows,
+  type ColumnarTable,
+} from "@/lib/engine/table";
+import { defaultRulesFromCodebook, ensureIdRequiredRules } from "@/lib/engine/wrangle";
 import { PLAN_LIMITS, isOverProjectLimit, isOverRowLimit } from "@/lib/plans";
 import { createSampleProject } from "@/lib/sample-data";
-import { createIdbStorage } from "@/lib/store/idb-storage";
+import {
+  clearTables,
+  createIdbStorage,
+  deleteTable,
+  loadTable,
+  saveTable,
+} from "@/lib/store/idb-storage";
 import { nowIso, uid } from "@/lib/utils";
 import type {
+  CellImputation,
   CleaningRule,
   CodebookVariable,
   DataRow,
@@ -31,12 +46,21 @@ import type {
   UserProfile,
 } from "@/types";
 
+/** État du calcul en arrière-plan d'un projet (non persisté). */
+export interface PipelineStatus {
+  state: "running" | "idle" | "error";
+  ms?: number;
+  error?: string;
+}
+
 interface AppState {
   user: UserProfile | null;
   subscription: Subscription;
   invoices: Invoice[];
   projects: Project[];
+  /** Vrai quand métadonnées ET tables brutes sont restaurées. */
   hydrated: boolean;
+  pipeline: Record<string, PipelineStatus>;
   setHydrated: (value: boolean) => void;
   signIn: (profile: Partial<UserProfile> & { email: string }) => void;
   signOut: () => void;
@@ -47,7 +71,10 @@ interface AppState {
     name: string;
     discipline: string;
     description: string;
-    rows: DataRow[];
+    table: ColumnarTable;
+    /** Lignes du fichier source (peut dépasser la table si la lecture a été plafonnée). */
+    totalRows?: number;
+    codebook?: CodebookVariable[];
     source: DataSource;
     filename?: string;
     truncateToLimit?: boolean;
@@ -66,19 +93,6 @@ const defaultSubscription: Subscription = {
   currentPeriodEnd: "2026-11-21T10:00:00.000Z",
   seats: 1,
 };
-
-function runPipeline(
-  project: Project,
-  patch: Partial<Pick<Project, "codebook" | "rules" | "derived" | "patches">> = {},
-) {
-  return applyPipeline(
-    project.rawRows,
-    patch.codebook ?? project.codebook,
-    patch.rules ?? project.rules,
-    patch.derived ?? project.derived ?? [],
-    patch.patches ?? project.patches ?? [],
-  );
-}
 
 function log(project: Project, action: string, details: string, user = "Research_User"): Project {
   return {
@@ -113,6 +127,7 @@ export const useAppStore = create<AppState>()(
       ],
       projects: [createSampleProject()],
       hydrated: false,
+      pipeline: {},
       setHydrated: (value) => set({ hydrated: value }),
       signIn: (profile) =>
         set({
@@ -132,13 +147,17 @@ export const useAppStore = create<AppState>()(
         if (!user) return;
         set({ user: { ...user, ...patch } });
       },
-      deleteAccount: () =>
+      deleteAccount: () => {
         set({
           user: null,
           projects: [],
+          pipeline: {},
           subscription: defaultSubscription,
           invoices: [],
-        }),
+        });
+        // Effacement complet des données brutes locales (RGPD), y compris orphelines.
+        void clearTables().catch((error) => console.error("DataClira: effacement local incomplet", error));
+      },
       changePlan: (plan, interval = "monthly") => {
         const period = interval === "annual" ? 365 : 30;
         const amount =
@@ -166,33 +185,44 @@ export const useAppStore = create<AppState>()(
         });
         return null;
       },
-      createProject: ({ name, discipline, description, rows, source, filename, truncateToLimit }) => {
+      createProject: ({
+        name,
+        discipline,
+        description,
+        table,
+        totalRows,
+        codebook: inferred,
+        source,
+        filename,
+        truncateToLimit,
+      }) => {
         const { subscription, projects } = get();
+        const plan = PLAN_LIMITS[subscription.plan];
         if (isOverProjectLimit(subscription.plan, projects.length)) {
           return {
             ok: false,
-            error: `Le plan ${PLAN_LIMITS[subscription.plan].label} autorise ${PLAN_LIMITS[subscription.plan].projects} projet(s). Passez Pro pour continuer.`,
+            error: `Le plan ${plan.label} autorise ${plan.projects} projet(s). Passez Pro pour continuer.`,
           };
         }
-        const maxRows = PLAN_LIMITS[subscription.plan].rows;
-        let working = rows;
+        const maxRows = plan.rows;
+        const sourceRows = Math.max(totalRows ?? table.rowCount, table.rowCount);
+        let working = table;
         let truncated = false;
-        if (isOverRowLimit(subscription.plan, rows.length)) {
+        if (isOverRowLimit(subscription.plan, sourceRows)) {
           if (!truncateToLimit) {
             return {
               ok: false,
-              error: `Ce fichier (${rows.length.toLocaleString("fr-FR")} lignes) dépasse la limite de ${maxRows.toLocaleString("fr-FR")} du plan ${PLAN_LIMITS[subscription.plan].label}.`,
+              error: `Ce fichier (${sourceRows.toLocaleString("fr-FR")} lignes) dépasse la limite de ${maxRows.toLocaleString("fr-FR")} du plan ${plan.label}.`,
               canTruncate: true,
               maxRows,
-              rowCount: rows.length,
+              rowCount: sourceRows,
             };
           }
-          working = rows.slice(0, maxRows).map((row, index) => ({ ...row, _id: index + 1 }));
+          working = sliceTable(table, maxRows);
           truncated = true;
         }
-        const codebook = inferCodebook(working);
+        const codebook = inferred && working === table ? inferred : inferCodebookFromTable(working);
         const rules = defaultRulesFromCodebook(codebook);
-        const cleaned = applyPipeline(working, codebook, rules, [], []);
         const truncateNote = truncated
           ? ` Import tronqué à ${maxRows.toLocaleString("fr-FR")} lignes (limite plan).`
           : "";
@@ -208,23 +238,25 @@ export const useAppStore = create<AppState>()(
             name: (filename || name).replace(/\.[^.]+$/, ""),
             source,
             originalFilename: filename,
-            rowCount: working.length,
+            rowCount: working.rowCount,
             columnCount: codebook.length,
           },
-          rawRows: working,
-          rows: cleaned,
+          raw: working,
+          // Calculé en arrière-plan (Web Worker) juste après la création.
+          clean: emptyClean(),
           codebook,
           rules,
           derived: [],
           appliedEngines: [],
           patches: [],
+          imputations: [],
           auditLog: [
             {
               id: uid("log"),
               timestamp: nowIso(),
               user: get().user?.fullName || "Research_User",
               action: "Importation du jeu de données",
-              details: `${working.length} lignes, ${codebook.length} variables, source ${source}.${truncateNote}`,
+              details: `${working.rowCount} lignes, ${codebook.length} variables, source ${source}.${truncateNote}`,
             },
           ],
           exportHistory: [],
@@ -244,53 +276,289 @@ export const useAppStore = create<AppState>()(
         const project = get().projects.find((item) => item.id === id);
         if (!project) return;
         const rules = ensureIdRequiredRules(project.rules, project.codebook);
-        const rows = runPipeline(project, { rules });
-        get().updateProject(id, (current) => ({
-          ...current,
-          rules,
-          rows,
-          updatedAt: nowIso(),
-        }));
+        if (rules.length === project.rules.length) return;
+        get().updateProject(id, (current) => ({ ...current, rules, updatedAt: nowIso() }));
       },
     }),
     {
       name: APP_PERSIST_KEY,
       skipHydration: true,
-      storage: createJSONStorage(() => createIdbStorage()),
+      storage: createIdbStorage(),
+      // Seules les métadonnées passent en JSON : `raw` (binaire) va dans le magasin
+      // `tables` d'IndexedDB, `clean` est recalculé au chargement.
       partialize: (state) => ({
         user: state.user,
         subscription: state.subscription,
         invoices: state.invoices,
-        projects: state.projects,
+        projects: state.projects.map((project) => {
+          const meta: Partial<Project> = { ...project };
+          delete meta.raw;
+          delete meta.clean;
+          return meta as Project;
+        }),
       }),
-      onRehydrateStorage: () => (state, error) => {
+      onRehydrateStorage: () => (_state, error) => {
         if (error) {
           console.error("DataClira: échec de restauration du workbench", error);
         }
-        state?.setHydrated(true);
       },
     },
   ),
 );
 
-export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
-  const rules = ensureIdRequiredRules(project.rules, codebook);
-  const rows = runPipeline(project, { codebook, rules });
-  return log(
-    { ...project, codebook, rules, rows },
-    "Mise à jour du codebook",
-    `${codebook.length} variables documentées`,
+/* ------------------------------------------------------------------------------------
+ * Moteur en arrière-plan : `clean` est un état dérivé de (raw, codebook, rules, derived,
+ * patches). Dès qu'une de ces entrées change (par identité), un calcul est demandé au
+ * worker ; seul le résultat de la dernière demande est appliqué.
+ * ---------------------------------------------------------------------------------- */
+
+type PipelineKey = Pick<Project, "raw" | "codebook" | "rules" | "derived" | "patches">;
+const requested = new Map<string, PipelineKey>();
+const savedTables = new Map<string, ColumnarTable>();
+
+function sameInputs(a: PipelineKey | undefined, b: PipelineKey) {
+  return (
+    !!a &&
+    a.raw === b.raw &&
+    a.codebook === b.codebook &&
+    a.rules === b.rules &&
+    a.derived === b.derived &&
+    a.patches === b.patches
   );
 }
 
+function setPipelineStatus(projectId: string, status: PipelineStatus | null) {
+  const next = { ...useAppStore.getState().pipeline };
+  if (status) next[projectId] = status;
+  else delete next[projectId];
+  useAppStore.setState({ pipeline: next });
+}
+
+function schedulePipeline(project: Project) {
+  const key: PipelineKey = {
+    raw: project.raw,
+    codebook: project.codebook,
+    rules: project.rules,
+    derived: project.derived,
+    patches: project.patches,
+  };
+  if (sameInputs(requested.get(project.id), key)) return;
+  requested.set(project.id, key);
+  setPipelineStatus(project.id, { state: "running" });
+  void pipelineScheduler()
+    .run(project.id, {
+      table: project.raw,
+      inputs: {
+        codebook: project.codebook,
+        rules: project.rules,
+        derived: project.derived ?? [],
+        patches: project.patches ?? [],
+      },
+    })
+    .then((outcome) => {
+      if (outcome.status === "superseded" || requested.get(project.id) !== key) return;
+      if (outcome.status === "error") {
+        console.error(`DataClira: calcul impossible pour « ${project.name} »`, outcome.error);
+        setPipelineStatus(project.id, { state: "error", error: outcome.error });
+        return;
+      }
+      useAppStore.setState((state) => ({
+        projects: state.projects.map((item) =>
+          item.id === project.id ? { ...item, clean: outcome.clean } : item,
+        ),
+        pipeline: { ...state.pipeline, [project.id]: { state: "idle", ms: outcome.ms } },
+      }));
+    });
+}
+
+function syncDerivedState(projects: Project[]) {
+  const alive = new Set(projects.map((project) => project.id));
+  for (const project of projects) {
+    if (!project.raw) continue;
+    schedulePipeline(project);
+    if (savedTables.get(project.id) !== project.raw) {
+      savedTables.set(project.id, project.raw);
+      void saveTable(project.id, project.raw).catch((error) =>
+        console.error("DataClira: sauvegarde des données brutes impossible", error),
+      );
+    }
+  }
+  for (const id of [...requested.keys()]) {
+    if (alive.has(id)) continue;
+    requested.delete(id);
+    pipelineScheduler().forget(id);
+    setPipelineStatus(id, null);
+  }
+  for (const id of [...savedTables.keys()]) {
+    if (alive.has(id)) continue;
+    savedTables.delete(id);
+    void deleteTable(id).catch(() => undefined);
+  }
+}
+
+let syncInstalled = false;
+
+/**
+ * Restaure les tables brutes (et migre l'ancien format `rawRows` JSON), puis active
+ * la synchronisation moteur / stockage. Appelé une fois par StoreProvider.
+ */
+export async function restoreWorkbench() {
+  const restored: Project[] = [];
+  for (const project of useAppStore.getState().projects) {
+    const legacy = (project as Project & { rawRows?: DataRow[] }).rawRows;
+    const inMemory = (project.raw as ColumnarTable | undefined) ?? null;
+    let raw = inMemory;
+    if (Array.isArray(legacy)) {
+      raw = tableFromRows(legacy);
+    } else if (!raw) {
+      raw = await loadTable(project.id).catch(() => null);
+      // Relue depuis IndexedDB : déjà sauvegardée.
+      if (raw) savedTables.set(project.id, raw);
+    }
+    if (!raw) console.error(`DataClira: données brutes introuvables pour « ${project.name} »`);
+    // `clean` n'est jamais persisté : vide jusqu'au premier calcul du worker.
+    const next = {
+      ...project,
+      raw: raw ?? emptyTable(),
+      clean: project.clean ?? emptyClean(),
+    } as Project & { rawRows?: DataRow[]; rows?: DataRow[] };
+    delete next.rawRows;
+    delete next.rows; // ancien format (lignes nettoyées en objets)
+    restored.push(next);
+  }
+  useAppStore.setState({ projects: restored });
+  for (const project of restored) useAppStore.getState().recompute(project.id);
+
+  if (!syncInstalled) {
+    syncInstalled = true;
+    useAppStore.subscribe((current, previous) => {
+      if (current.projects !== previous.projects) syncDerivedState(current.projects);
+    });
+  }
+  syncDerivedState(useAppStore.getState().projects);
+  useAppStore.getState().setHydrated(true);
+}
+
+/** Projet dont le calcul en arrière-plan n'est pas terminé. */
+export function isPipelineBusy(projectId: string) {
+  return useAppStore.getState().pipeline[projectId]?.state === "running";
+}
+
+/** Attend la fin du calcul en cours (export, rapport) et renvoie le projet à jour. */
+export function whenPipelineIdle(projectId: string): Promise<Project | undefined> {
+  const pick = () => useAppStore.getState().projects.find((project) => project.id === projectId);
+  if (!isPipelineBusy(projectId)) return Promise.resolve(pick());
+  return new Promise((resolve) => {
+    const unsubscribe = useAppStore.subscribe((state) => {
+      if (state.pipeline[projectId]?.state === "running") return;
+      unsubscribe();
+      resolve(pick());
+    });
+  });
+}
+
+/** Échantillon de lignes brutes pour les assistants (détection de moteurs, mapping). */
+export function rawSample(project: Project, size = 2000) {
+  return sampleRows(project.raw, size);
+}
+
+function ruleUsesVariable(rule: CleaningRule, removed: Set<string>) {
+  if (removed.has(rule.targetVar)) return true;
+  for (const key of ["variable2", "thenVar", "ifVar", "idVar", "orderVar"] as const) {
+    const value = rule.params[key];
+    if (typeof value === "string" && removed.has(value)) return true;
+  }
+  const columns = rule.params.columns;
+  if (Array.isArray(columns) && columns.some((column) => removed.has(String(column)))) return true;
+  return false;
+}
+
+function derivedUsesVariable(item: DerivedVariable, removed: Set<string>) {
+  if (removed.has(item.sourceVar)) return true;
+  if (item.sourceVar2 && removed.has(item.sourceVar2)) return true;
+  if (item.idVar && removed.has(item.idVar)) return true;
+  if (item.orderVar && removed.has(item.orderVar)) return true;
+  for (const key of [
+    "sexVar",
+    "ageVar",
+    "weightVar",
+    "heightVar",
+    "muacVar",
+    "measureVar",
+    "oedemaVar",
+  ] as const) {
+    const value = item[key];
+    if (typeof value === "string" && removed.has(value)) return true;
+  }
+  return derivedOutputNames(item).some((name) => removed.has(name));
+}
+
+export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
+  const kept = new Set(codebook.map((variable) => variable.name));
+  const removedNames = project.codebook
+    .map((variable) => variable.name)
+    .filter((name) => !kept.has(name));
+  const removed = new Set(removedNames);
+
+  let raw = project.raw;
+  let rules = project.rules;
+  let derived = project.derived ?? [];
+  let patches = project.patches ?? [];
+  let report = project.report;
+
+  if (removed.size) {
+    // Suppression de colonnes : O(colonnes), aucune donnée recopiée.
+    raw = dropColumns(raw, removed);
+    rules = rules.filter((rule) => !ruleUsesVariable(rule, removed));
+    derived = derived.filter((item) => !derivedUsesVariable(item, removed));
+    patches = patches.filter(
+      (patch) => !removed.has(patch.matchVar) && !removed.has(patch.setVar),
+    );
+    if (report) {
+      report = {
+        ...report,
+        featuredVars: report.featuredVars.filter((name) => !removed.has(name)),
+        groups: report.groups.map((group) => ({
+          ...group,
+          variables: group.variables.filter((name) => !removed.has(name)),
+        })),
+        blocks: report.blocks.map((block) => ({
+          ...block,
+          variable: block.variable && removed.has(block.variable) ? undefined : block.variable,
+          variable2: block.variable2 && removed.has(block.variable2) ? undefined : block.variable2,
+        })),
+      };
+    }
+  }
+
+  const nextCodebook = codebookForDerived(codebook, derived);
+  rules = ensureIdRequiredRules(rules, nextCodebook);
+  const nextProject: Project = {
+    ...project,
+    codebook: nextCodebook,
+    raw,
+    rules,
+    derived,
+    patches,
+    report,
+    dataset: {
+      ...project.dataset,
+      columnCount: nextCodebook.length,
+      rowCount: raw.rowCount,
+    },
+  };
+  const detail = removedNames.length
+    ? `${nextCodebook.length} variables · ${removedNames.length} supprimée(s) (${removedNames.slice(0, 4).join(", ")}${removedNames.length > 4 ? "…" : ""})`
+    : `${nextCodebook.length} variables documentées`;
+  return log(nextProject, "Mise à jour du codebook", detail);
+}
+
 export function patchRules(project: Project, rules: CleaningRule[]) {
-  const rows = runPipeline(project, { rules });
-  return log({ ...project, rules, rows }, "Mise à jour du moteur de règles", `${rules.filter((r) => r.active).length} règles actives`);
+  return log({ ...project, rules }, "Mise à jour du moteur de règles", `${rules.filter((r) => r.active).length} règles actives`);
 }
 
 export function patchPatches(project: Project, patches: CellPatch[]) {
-  const rows = runPipeline(project, { patches });
-  return log({ ...project, patches, rows }, "Corrections ciblées", `${patches.length} patch(es) ID / recodage`);
+  return log({ ...project, patches }, "Corrections ciblées", `${patches.length} patch(es) ID / recodage`);
 }
 
 /** Correction cellule → patch sur `_id` + re-pipeline + audit avant/après. */
@@ -298,10 +566,9 @@ export function correctCellValue(
   project: Project,
   input: { rowId: number; column: string; value: string; note?: string },
 ) {
-  const source =
-    project.rawRows.find((row) => row._id === input.rowId) ??
-    project.rows.find((row) => row._id === input.rowId);
-  const previousRaw = source ? source[input.column] : undefined;
+  const previousRaw =
+    cellById(project.raw, input.rowId, input.column) ??
+    cellById(project.clean.table, input.rowId, input.column);
   const previous =
     previousRaw === null || previousRaw === undefined || previousRaw === ""
       ? "(vide)"
@@ -316,7 +583,6 @@ export function correctCellValue(
     note: input.note,
   };
   const patches = [...(project.patches ?? []), patch];
-  const rows = runPipeline(project, { patches });
   const detail = [
     `Ligne #${input.rowId}`,
     `variable « ${input.column} »`,
@@ -325,17 +591,107 @@ export function correctCellValue(
   ]
     .filter(Boolean)
     .join(" · ");
-  return log({ ...project, patches, rows }, "Correction d'anomalie", detail);
+  return log({ ...project, patches }, "Correction d'anomalie", detail);
+}
+
+/** Calcule des suggestions de manquants (sans écrire encore dans les données). */
+export function runImputation(project: Project) {
+  const pending = suggestImputations(project.clean.table, project.codebook);
+  const kept = (project.imputations ?? []).filter((item) => item.status !== "pending");
+  const imputations = [...kept, ...pending];
+  return log(
+    { ...project, imputations },
+    "Estimation des manquants",
+    `${pending.length} suggestion(s) en attente de validation`,
+  );
+}
+
+export function pendingImputations(project: Project) {
+  return (project.imputations ?? []).filter((item) => item.status === "pending");
+}
+
+function applyAcceptedImputations(
+  project: Project,
+  accepted: CellImputation[],
+  nextImputations: CellImputation[],
+) {
+  const patches: CellPatch[] = [
+    ...(project.patches ?? []),
+    ...accepted.map((item) => ({
+      id: uid("patch"),
+      matchVar: "_id",
+      matchValue: String(item.rowId),
+      setVar: item.column,
+      setValue: item.value,
+      note: `Imputation acceptée (${item.source})`,
+    })),
+  ];
+  return log(
+    { ...project, patches, imputations: nextImputations },
+    "Acceptation d'imputations",
+    `${accepted.length} valeur(s) estimée(s) acceptée(s)`,
+  );
+}
+
+/** Accepte les suggestions (toutes, une ligne, ou une sélection de lignes). */
+export function acceptImputations(
+  project: Project,
+  scope: { all?: boolean; rowIds?: number[]; ids?: string[] },
+) {
+  const current = project.imputations ?? [];
+  const selected = new Set(scope.ids ?? []);
+  const rows = new Set(scope.rowIds ?? []);
+  const accepted = current.filter((item) => {
+    if (item.status !== "pending") return false;
+    if (scope.all) return true;
+    if (selected.size && selected.has(item.id)) return true;
+    if (rows.size && rows.has(item.rowId)) return true;
+    return false;
+  });
+  if (!accepted.length) return project;
+  const acceptedIds = new Set(accepted.map((item) => item.id));
+  const nextImputations = current.map((item) =>
+    acceptedIds.has(item.id) ? { ...item, status: "accepted" as const } : item,
+  );
+  return applyAcceptedImputations(project, accepted, nextImputations);
+}
+
+/** Refuse les suggestions (toutes, une ligne, ou une sélection). */
+export function rejectImputations(
+  project: Project,
+  scope: { all?: boolean; rowIds?: number[]; ids?: string[] },
+) {
+  const current = project.imputations ?? [];
+  const selected = new Set(scope.ids ?? []);
+  const rows = new Set(scope.rowIds ?? []);
+  let count = 0;
+  const imputations = current.map((item) => {
+    if (item.status !== "pending") return item;
+    const hit =
+      scope.all ||
+      (selected.size > 0 && selected.has(item.id)) ||
+      (rows.size > 0 && rows.has(item.rowId));
+    if (!hit) return item;
+    count += 1;
+    return { ...item, status: "rejected" as const };
+  });
+  if (!count) return project;
+  return log(
+    { ...project, imputations },
+    "Refus d'imputations",
+    `${count} suggestion(s) refusée(s)`,
+  );
 }
 
 export function anomalyCountsByVariable(project: Project) {
   const counts = new Map<string, number>();
-  for (const row of project.rows) {
-    for (const column of project.codebook.map((variable) => variable.name)) {
-      const hit =
-        row._anomalies.some((item) => item.includes(column)) ||
-        row._flags.some((flag) => flag.endsWith(`:${column}`) && row._anomalies.length > 0);
-      if (hit) counts.set(column, (counts.get(column) ?? 0) + 1);
+  const columns = project.codebook.map((variable) => variable.name);
+  const { clean } = project;
+  for (let index = 0; index < clean.table.rowCount; index += 1) {
+    // Seules les lignes avec anomalie peuvent compter (même règle que la Matrice).
+    if (!hasAnomaly(clean, index)) continue;
+    for (const column of columns) {
+      if (isAlertAt(clean, index, column)) counts.set(column, (counts.get(column) ?? 0) + 1);
     }
   }
   return [...counts.entries()]
@@ -378,9 +734,8 @@ export function applyRecommendedTreatments(project: Project) {
     active: true,
     action: RECOMMENDED_ACTION[rule.kind] ?? rule.action,
   }));
-  const rows = runPipeline(project, { rules });
   return log(
-    { ...project, rules, rows },
+    { ...project, rules },
     "Traitement des incohérences",
     "Sentinelles → NA, hors plage → NA, outliers → NA, consentement 0 exclu, doublons supprimés",
   );
@@ -401,9 +756,8 @@ export function scanOutliers(project: Project) {
         active: true,
       }));
   const rules = extra.length ? [...project.rules, ...extra] : project.rules;
-  const rows = runPipeline(project, { rules });
   return log(
-    { ...project, rules, rows },
+    { ...project, rules },
     `Scanner outliers (${project.outlierMethod.toUpperCase()})`,
     `${numeric.length} variables numériques analysées`,
   );
@@ -413,9 +767,8 @@ export function patchDerived(project: Project, derived: DerivedVariable[]) {
   const previousNames = new Set((project.derived ?? []).flatMap(derivedOutputNames));
   const originalCodebook = project.codebook.filter((variable) => !previousNames.has(variable.name));
   const codebook = codebookForDerived(originalCodebook, derived);
-  const rows = runPipeline(project, { codebook, derived });
   return log(
-    { ...project, codebook, derived, rows },
+    { ...project, codebook, derived },
     "Variables de suivi",
     `${derived.length} variable(s) calculée(s) (lag, g/kg/jour, admission, sortie, z-scores OMS, tranches)`,
   );
@@ -424,16 +777,10 @@ export function patchDerived(project: Project, derived: DerivedVariable[]) {
 export function patchColumnMap(project: Project, pairs: ColumnRename[]) {
   const { project: renamed, applied, skipped } = applyColumnMapping(project, pairs);
   if (applied === 0) return { project, applied, skipped };
-  const rows = runPipeline(renamed, {
-    codebook: renamed.codebook,
-    rules: renamed.rules,
-    derived: renamed.derived,
-    patches: renamed.patches,
-  });
   const skipNote = skipped.length ? ` · ${skipped.length} ignorée(s)` : "";
   return {
     project: log(
-      { ...renamed, rows },
+      renamed,
       "Mapping de colonnes",
       `${applied} colonne(s) renommée(s)${skipNote}`,
     ),
@@ -448,7 +795,7 @@ export function applyRuleEngine(
   ctx: { idVar: string; orderVar: string },
   mapping?: EngineMapping,
 ) {
-  const preset = buildEngine(engineId, project.codebook, ctx, project.rawRows, mapping);
+  const preset = buildEngine(engineId, project.codebook, ctx, sampleRows(project.raw), mapping);
   const meta = engineById(engineId);
   const existingRuleNames = new Set(project.rules.map((rule) => rule.name));
   const existingDerived = new Set((project.derived ?? []).map((item) => item.name));
@@ -457,10 +804,9 @@ export function applyRuleEngine(
   const rules = [...addedRules, ...project.rules];
   const derived = [...(project.derived ?? []), ...addedDerived];
   const codebook = codebookForDerived(project.codebook, derived);
-  const rows = runPipeline(project, { codebook, rules, derived });
   const appliedEngines = [engineId, ...(project.appliedEngines ?? []).filter((id) => id !== engineId)];
   return log(
-    { ...project, codebook, rules, derived, rows, appliedEngines },
+    { ...project, codebook, rules, derived, appliedEngines },
     `Moteur ${meta?.name ?? engineId}`,
     `${addedRules.length} règle(s) et ${addedDerived.length} variable(s) ajoutées`,
   );
@@ -468,4 +814,9 @@ export function applyRuleEngine(
 
 export function applyNutritionPresets(project: Project, idVar: string, orderVar: string) {
   return applyRuleEngine(project, "nutrition", { idVar, orderVar });
+}
+
+/** État du calcul en arrière-plan d'un projet, pour l'interface. */
+export function usePipelineStatus(projectId: string): PipelineStatus | undefined {
+  return useAppStore((state) => state.pipeline[projectId]);
 }

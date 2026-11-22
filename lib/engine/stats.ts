@@ -1,9 +1,37 @@
-import type { CodebookVariable, DataRow } from "@/types";
+import { numericColumn, wasmFor } from "@/lib/engine/kernels";
+import { cellOf, getColumn, type ColumnarTable } from "@/lib/engine/table";
+import type { CellValue, CodebookVariable, DataRow } from "@/types";
 
-function numericValues(rows: DataRow[], name: string) {
-  return rows
-    .map((row) => row[name])
-    .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+/**
+ * Source de données des statistiques : lignes (tests, scripts) ou table colonnaire
+ * (résultat du pipeline gardé par l'interface). Mêmes résultats dans les deux cas.
+ */
+export type StatSource = DataRow[] | ColumnarTable;
+
+export function sourceLength(source: StatSource) {
+  return Array.isArray(source) ? source.length : source.rowCount;
+}
+
+/** Parcourt les valeurs d'une variable sans matérialiser de lignes. */
+function forEachValue(source: StatSource, name: string, visit: (value: CellValue | undefined) => void) {
+  if (Array.isArray(source)) {
+    for (const row of source) visit(row[name] as CellValue | undefined);
+    return;
+  }
+  const column = getColumn(source, name);
+  if (!column) {
+    for (let i = 0; i < source.rowCount; i += 1) visit(undefined);
+    return;
+  }
+  for (let i = 0; i < source.rowCount; i += 1) visit(cellOf(column, i));
+}
+
+function numericValues(source: StatSource, name: string): number[] {
+  const out: number[] = [];
+  forEachValue(source, name, (value) => {
+    if (typeof value === "number" && Number.isFinite(value)) out.push(value);
+  });
+  return out;
 }
 
 export function mean(values: number[]) {
@@ -11,15 +39,32 @@ export function mean(values: number[]) {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function quantile(values: number[], q: number) {
+/** Min / max sans `Math.min(...values)` (débordement de pile au-delà de ~100 000 valeurs). */
+export function extent(values: ArrayLike<number>): { min: number; max: number } | null {
   if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
+  let min = values[0];
+  let max = values[0];
+  for (let i = 1; i < values.length; i += 1) {
+    const value = values[i];
+    if (value < min) min = value;
+    else if (value > max) max = value;
+  }
+  return { min, max };
+}
+
+function quantileSorted(sorted: ArrayLike<number>, q: number) {
+  if (!sorted.length) return null;
   const pos = (sorted.length - 1) * q;
   const base = Math.floor(pos);
   const rest = pos - base;
   return sorted[base + 1] === undefined
     ? sorted[base]
     : sorted[base] + rest * (sorted[base + 1] - sorted[base]);
+}
+
+export function quantile(values: number[], q: number) {
+  if (!values.length) return null;
+  return quantileSorted(Float64Array.from(values).sort(), q);
 }
 
 export function std(values: number[]) {
@@ -29,51 +74,73 @@ export function std(values: number[]) {
   return Math.sqrt(variance);
 }
 
-export function completeness(rows: DataRow[], variable: CodebookVariable) {
-  if (!rows.length) return 0;
+export function completeness(source: StatSource, variable: CodebookVariable) {
+  const total = sourceLength(source);
+  if (!total) return 0;
   const missing = new Set(variable.missingValues.map(String));
-  const filled = rows.filter((row) => {
-    const value = row[variable.name];
-    if (value === null || value === undefined || value === "") return false;
-    if (missing.has(String(value))) return false;
-    return true;
-  }).length;
-  return Math.round((filled / rows.length) * 100);
+  let filled = 0;
+  forEachValue(source, variable.name, (value) => {
+    if (value === null || value === undefined || value === "") return;
+    if (missing.size && missing.has(String(value))) return;
+    filled += 1;
+  });
+  return Math.round((filled / total) * 100);
 }
 
-export function describeNumeric(rows: DataRow[], name: string) {
-  const values = numericValues(rows, name);
+export function describeNumeric(source: StatSource, name: string) {
+  const total = sourceLength(source);
+  const wasm = wasmFor(total);
+  if (wasm) {
+    const result = wasm.describe(numericColumn(source, name));
+    return {
+      n: result.n,
+      missing: total - result.n,
+      mean: result.mean,
+      median: result.median,
+      sd: result.sd,
+      min: result.min,
+      max: result.max,
+      q1: result.q1,
+      q3: result.q3,
+    };
+  }
+  const values = numericValues(source, name);
+  // Un seul tri (natif, Float64Array) pour la médiane et les quartiles.
+  const sorted = Float64Array.from(values).sort();
   return {
     n: values.length,
-    missing: rows.length - values.length,
+    missing: total - values.length,
     mean: mean(values),
-    median: quantile(values, 0.5),
+    median: quantileSorted(sorted, 0.5),
     sd: std(values),
-    min: values.length ? Math.min(...values) : null,
-    max: values.length ? Math.max(...values) : null,
-    q1: quantile(values, 0.25),
-    q3: quantile(values, 0.75),
+    min: sorted.length ? sorted[0] : null,
+    max: sorted.length ? sorted[sorted.length - 1] : null,
+    q1: quantileSorted(sorted, 0.25),
+    q3: quantileSorted(sorted, 0.75),
   };
 }
 
-export function frequencyTable(rows: DataRow[], name: string, limit = 8) {
+function labelOf(value: CellValue | undefined) {
+  return value === null || value === undefined || value === "" ? "Manquant" : String(value);
+}
+
+export function frequencyTable(source: StatSource, name: string, limit = 8) {
   const counts = new Map<string, number>();
-  for (const row of rows) {
-    const value = row[name];
-    const key = value === null || value === undefined || value === "" ? "Manquant" : String(value);
+  forEachValue(source, name, (value) => {
+    const key = labelOf(value);
     counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
+  });
   return [...counts.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([label, count]) => ({ label, count }));
 }
 
-export function histogramBins(rows: DataRow[], name: string, bins = 8) {
-  const values = numericValues(rows, name);
-  if (!values.length) return [];
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+export function histogramBins(source: StatSource, name: string, bins = 8) {
+  const values = numericValues(source, name);
+  const range = extent(values);
+  if (!range) return [];
+  const { min, max } = range;
   if (min === max) return [{ label: String(min), count: values.length, x: min }];
   const width = (max - min) / bins;
   const buckets = Array.from({ length: bins }, (_, index) => ({
@@ -92,17 +159,24 @@ export function histogramBins(rows: DataRow[], name: string, bins = 8) {
   }));
 }
 
-export function crosstab(rows: DataRow[], rowVar: string, colVar: string) {
+export function crosstab(source: StatSource, rowVar: string, colVar: string) {
+  const rowLabels: string[] = [];
+  forEachValue(source, rowVar, (value) => rowLabels.push(labelOf(value)));
   const columns = new Set<string>();
   const table = new Map<string, Map<string, number>>();
-  for (const row of rows) {
-    const r = row[rowVar] == null || row[rowVar] === "" ? "Manquant" : String(row[rowVar]);
-    const c = row[colVar] == null || row[colVar] === "" ? "Manquant" : String(row[colVar]);
+  let index = 0;
+  forEachValue(source, colVar, (value) => {
+    const r = rowLabels[index];
+    index += 1;
+    const c = labelOf(value);
     columns.add(c);
-    if (!table.has(r)) table.set(r, new Map());
-    const inner = table.get(r)!;
+    let inner = table.get(r);
+    if (!inner) {
+      inner = new Map();
+      table.set(r, inner);
+    }
     inner.set(c, (inner.get(c) ?? 0) + 1);
-  }
+  });
   const colNames = [...columns];
   const data = [...table.entries()].map(([rowKey, counts]) => {
     const next: Record<string, string | number> = { row: rowKey };

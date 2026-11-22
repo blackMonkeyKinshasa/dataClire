@@ -1,3 +1,4 @@
+import { copyRow } from "@/lib/engine/row";
 import type { CellValue, DataRow } from "@/types";
 import { numericCell } from "@/lib/engine/panel";
 import wfaJson from "@/lib/engine/who-lms/day_wfa.json";
@@ -192,6 +193,12 @@ export function applyWhoZscores(
       measure: spec.measureVar ? row[spec.measureVar] : null,
       oedema: spec.oedemaVar ? row[spec.oedemaVar] : null,
     });
-    return { ...row, haz: z.haz, waz: z.waz, whz: z.whz, bmiz: z.bmiz, acaz: z.acaz };
+    const next = copyRow(row);
+    next.haz = z.haz;
+    next.waz = z.waz;
+    next.whz = z.whz;
+    next.bmiz = z.bmiz;
+    next.acaz = z.acaz;
+    return next;
   });
 }

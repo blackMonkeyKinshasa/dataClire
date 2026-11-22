@@ -59,7 +59,9 @@ export const HELP = {
   },
   codebook: {
     section:
-      "Éditez le dictionnaire sans toucher aux données tout de suite. Le bouton Synchroniser applique type, plages et sentinelles au pipeline ; le rôle sert surtout à classer la variable dans l’analyse et le rapport.",
+      "Éditez le dictionnaire sans toucher aux données tout de suite. Synchroniser applique type, plages, sentinelles et suppressions au pipeline. Le rôle sert surtout à classer la variable dans l’analyse et le rapport.",
+    remove:
+      "Retire la variable du dictionnaire. À la synchronisation, la colonne disparaît aussi des données, règles et dérivées liées.",
     mapping:
       "Renomme des colonnes en lot via CSV/Excel (actuel → nouveau). Utile après export Kobo pour des noms propres.",
     label: "Libellé humain affiché dans les tableaux et le rapport (peut différer du nom technique).",

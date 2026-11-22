@@ -4,6 +4,7 @@ import { completeness, crosstab, frequencyTable, histogramBins } from "@/lib/eng
 import { ensureReport, roleLabel, summarizeGroups } from "@/lib/engine/report-doc";
 import { zipBlob, type ZipEntry } from "@/lib/engine/office-zip";
 import type { Project, ReportBlock } from "@/types";
+import { cleanRowCount } from "@/lib/engine/result";
 
 export type ReportTable = { headers: string[]; rows: string[][] };
 export type ReportImage = { png: Uint8Array; width: number; height: number };
@@ -60,8 +61,8 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     return { id: block.id, title, paragraphs: block.body ? [block.body] : [] };
   }
   if (block.kind === "kpis") {
-    const valid = project.rows.filter((row) => row._anomalies.length === 0).length;
-    const rate = project.rows.length ? ((valid / project.rows.length) * 100).toFixed(1) : "0.0";
+    const valid = cleanRowCount(project.clean);
+    const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
     return {
       id: block.id,
       title,
@@ -69,7 +70,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       table: {
         headers: ["Indicateur", "Valeur"],
         rows: [
-          ["N", String(project.rows.length)],
+          ["N", String(project.clean.table.rowCount)],
           ["P", String(project.codebook.length)],
           ["Sans anomalie", `${rate} %`],
           ["Règles actives", String(project.rules.filter((rule) => rule.active).length)],
@@ -94,7 +95,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
           ...leftover.map((variable) => [
             variable.name,
             "1",
-            `${completeness(project.rows, variable)} %`,
+            `${completeness(project.clean.table, variable)} %`,
           ]),
         ],
       },
@@ -102,7 +103,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
   }
   if (block.kind === "histogram") {
     const name = block.variable || project.codebook.find((item) => item.type === "numeric")?.name;
-    const data = name ? histogramBins(project.rows, name) : [];
+    const data = name ? histogramBins(project.clean.table, name) : [];
     return {
       id: block.id,
       title,
@@ -116,7 +117,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     const name =
       block.variable ||
       project.codebook.find((item) => item.type === "categorical" || item.type === "binary")?.name;
-    const data = name ? frequencyTable(project.rows, name) : [];
+    const data = name ? frequencyTable(project.clean.table, name) : [];
     return {
       id: block.id,
       title,
@@ -130,7 +131,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     if (!block.variable || !block.variable2) {
       return { id: block.id, title, paragraphs: ["Choisissez deux variables."] };
     }
-    const table = crosstab(project.rows, block.variable, block.variable2);
+    const table = crosstab(project.clean.table, block.variable, block.variable2);
     return {
       id: block.id,
       title,
@@ -160,7 +161,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
             ...leftover.map((variable) => [
               variable.name,
               "1",
-              `${completeness(project.rows, variable)} %`,
+              `${completeness(project.clean.table, variable)} %`,
               variable.label,
             ]),
           ],
@@ -395,7 +396,7 @@ export function reportDocx(model: ReportModel) {
   const rels = [
     `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`,
     ...images.map(
-      (section, index) =>
+      (section) =>
         `<Relationship Id="rIdImg${model.sections.indexOf(section) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${section.id}.png"/>`,
     ),
   ].join("");

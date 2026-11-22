@@ -26,16 +26,11 @@ export function formatDateTime(iso: string) {
   }).format(date);
 }
 
-export function downloadText(filename: string, content: string, mime = "text/plain") {
-  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+export function downloadText(filename: string, content: string | string[], mime = "text/plain") {
+  // BOM UTF-8 pour les CSV : sans lui, Excel lit le fichier en ANSI (« Âge » → « Ã‚ge »).
+  const body = Array.isArray(content) ? content : [content];
+  const parts = mime === "text/csv" ? ["﻿", ...body] : body;
+  downloadBlob(filename, new Blob(parts, { type: `${mime};charset=utf-8` }));
 }
 
 export function downloadBlob(filename: string, blob: Blob) {
@@ -43,12 +38,38 @@ export function downloadBlob(filename: string, blob: Blob) {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  link.rel = "noopener";
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Révocation différée : Firefox / Safari abandonnent le téléchargement si l'URL
+  // est révoquée dans la même tâche que le clic.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+export function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "—";
+  if (bytes < 1024) return `${bytes} o`;
+  const units = ["Ko", "Mo", "Go"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${formatNumber(value, value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
 export function nowIso() {
   return new Date().toISOString();
+}
+
+/** Échappe un texte libre avant de l'insérer dans du HTML généré (exports). */
+export function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }

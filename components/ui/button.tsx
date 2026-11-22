@@ -4,22 +4,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground shadow-lg shadow-primary/20 hover:bg-cyan-400",
-        accent: "bg-gradient-to-r from-cyan-500 to-indigo-600 text-white hover:opacity-95",
+        // Texte sombre sur cyan (4.85:1 en clair, 5.7:1 en sombre) ; le survol garde ce contraste.
+        default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/85",
+        // cyan-700 → indigo-600 : texte blanc ≥ 5.3:1 sur tout le dégradé.
+        accent: "bg-gradient-to-r from-cyan-700 to-indigo-600 text-white shadow-sm hover:from-cyan-800 hover:to-indigo-700",
         secondary: "bg-secondary text-secondary-foreground hover:opacity-90",
         outline: "border border-border bg-card/60 text-foreground hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
         destructive: "bg-destructive/15 text-destructive hover:bg-destructive/25",
       },
       size: {
-        default: "h-10 px-4",
-        sm: "h-8 px-3 text-xs",
-        lg: "h-11 px-5",
-        icon: "h-10 w-10",
+        // Cibles tactiles ≥ 44 px (règle UI) ; les tailles compactes s'agrandissent au doigt.
+        default: "h-11 px-4",
+        sm: "h-9 px-3 text-xs pointer-coarse:h-11",
+        lg: "h-12 px-5",
+        icon: "size-11",
       },
     },
     defaultVariants: {

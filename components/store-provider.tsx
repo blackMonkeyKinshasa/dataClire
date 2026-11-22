@@ -3,15 +3,28 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { SessionSync } from "@/components/auth/session-sync";
 import { isLocalOnlyMode } from "@/lib/auth/mode";
-import { useAppStore } from "@/lib/store/app-store";
+import { loadWasmKernels } from "@/lib/engine/kernels";
+import { restoreWorkbench, useAppStore } from "@/lib/store/app-store";
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    void useAppStore.persist.rehydrate().finally(() => {
+    let cancelled = false;
+    // Statistiques de l'EDA : noyaux Rust/WASM en arrière-plan (repli JS sinon).
+    void loadWasmKernels();
+    (async () => {
+      try {
+        await useAppStore.persist.rehydrate();
+        // Tables brutes (binaire IndexedDB) ; le nettoyage repart en arrière-plan,
+        // l'interface n'attend pas la fin du calcul.
+        await restoreWorkbench();
+      } catch (error) {
+        console.error("DataClira: restauration locale impossible", error);
+        if (!cancelled) setFailed(true);
+      }
       const state = useAppStore.getState();
-      for (const project of state.projects) state.recompute(project.id);
       if (isLocalOnlyMode() && !state.user) {
         state.signIn({
           email: "local@dataclera.demo",
@@ -19,13 +32,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           institution: "Mode démonstration",
         });
       }
-      setReady(true);
-    });
+      if (!cancelled) setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+      <div
+        role="status"
+        className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground"
+      >
         Chargement de DataClira…
       </div>
     );
@@ -33,6 +52,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   return (
     <>
+      {failed && (
+        <p
+          role="alert"
+          className="border-b border-rose-500/30 bg-rose-500/10 px-4 py-2 text-center text-xs text-rose-600 dark:text-rose-400"
+        >
+          Les données locales n&apos;ont pas pu être relues entièrement (stockage du navigateur
+          indisponible ou plein). Vos projets restent consultables mais certains jeux peuvent
+          être vides.
+        </p>
+      )}
       <SessionSync />
       {children}
     </>

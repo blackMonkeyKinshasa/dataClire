@@ -13,6 +13,7 @@ import { completeness, crosstab, frequencyTable, histogramBins } from "@/lib/eng
 import { roleLabel, summarizeGroups } from "@/lib/engine/report-doc";
 import { formatNumber } from "@/lib/utils";
 import type { Project, ReportBlock } from "@/types";
+import { cleanRowCount } from "@/lib/engine/result";
 
 function CompletenessBar({
   label,
@@ -67,7 +68,7 @@ export function CompletenessBlock({ project }: { project: Project }) {
         <CompletenessBar
           key={variable.name}
           label={variable.name}
-          pct={completeness(project.rows, variable)}
+          pct={completeness(project.clean.table, variable)}
         />
       ))}
     </div>
@@ -76,7 +77,7 @@ export function CompletenessBlock({ project }: { project: Project }) {
 
 export function HistogramBlock({ project, variable }: { project: Project; variable?: string }) {
   const name = variable || project.codebook.find((item) => item.type === "numeric")?.name;
-  const data = name ? histogramBins(project.rows, name) : [];
+  const data = name ? histogramBins(project.clean.table, name) : [];
   if (!name) return <p className="text-xs text-muted-foreground">Aucune variable numérique.</p>;
   return (
     <div className="h-52">
@@ -98,7 +99,7 @@ export function FrequenciesBlock({ project, variable }: { project: Project; vari
   const name =
     variable ||
     project.codebook.find((item) => item.type === "categorical" || item.type === "binary")?.name;
-  const data = name ? frequencyTable(project.rows, name) : [];
+  const data = name ? frequencyTable(project.clean.table, name) : [];
   if (!name) return <p className="text-xs text-muted-foreground">Aucune variable catégorielle.</p>;
   return (
     <div className="h-52">
@@ -126,7 +127,7 @@ export function CrosstabBlock({
   variable2?: string;
 }) {
   if (!variable || !variable2) return <p className="text-xs text-muted-foreground">Choisissez deux variables.</p>;
-  const table = crosstab(project.rows, variable, variable2);
+  const table = crosstab(project.clean.table, variable, variable2);
   return (
     <div className="overflow-x-auto">
       <p className="mb-2 font-mono text-xs text-muted-foreground">
@@ -188,7 +189,7 @@ export function CodebookBlock({ project }: { project: Project }) {
           <tr key={variable.name} className="border-t border-border">
             <td className="p-2 font-mono text-cyan-500">{variable.name}</td>
             <td className="p-2">{summaries.length ? "1" : variable.label}</td>
-            <td className="p-2">{summaries.length ? `${completeness(project.rows, variable)}%` : variable.type}</td>
+            <td className="p-2">{summaries.length ? `${completeness(project.clean.table, variable)}%` : variable.type}</td>
             <td className="p-2">{summaries.length ? variable.label : roleLabel(variable.role)}</td>
           </tr>
         ))}
@@ -198,10 +199,10 @@ export function CodebookBlock({ project }: { project: Project }) {
 }
 
 export function KpiBlock({ project }: { project: Project }) {
-  const valid = project.rows.filter((row) => row._anomalies.length === 0).length;
-  const rate = project.rows.length ? ((valid / project.rows.length) * 100).toFixed(1) : "0.0";
+  const valid = cleanRowCount(project.clean);
+  const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
   const items = [
-    ["N", String(project.rows.length)],
+    ["N", String(project.clean.table.rowCount)],
     ["P", String(project.codebook.length)],
     ["Sans anomalie", `${rate}%`],
     ["Règles", String(project.rules.filter((rule) => rule.active).length)],

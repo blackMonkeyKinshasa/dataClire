@@ -27,6 +27,7 @@ import {
 } from "@/lib/engine/engines";
 import { derivedKindLabel, guessPanelVars } from "@/lib/engine/panel";
 import { parseCsv } from "@/lib/engine/parse";
+import { sampleRows } from "@/lib/engine/table";
 import { applyRuleEngine, patchDerived, patchPatches, patchRules, setRuleAction } from "@/lib/store/app-store";
 import { uid } from "@/lib/utils";
 import type {
@@ -96,7 +97,7 @@ export function RulesPanel({
   const guessed = useMemo(() => guessPanelVars(project.codebook), [project.codebook]);
   const [idVar, setIdVar] = useState(guessed.idVar);
   const [orderVar, setOrderVar] = useState(guessed.orderVar);
-  const applied = project.appliedEngines ?? [];
+  const applied = useMemo(() => project.appliedEngines ?? [], [project.appliedEngines]);
   const engines = useMemo(() => {
     const matches = searchEngines(query);
     const chosen = applied
@@ -147,7 +148,7 @@ export function RulesPanel({
       engineId,
       project.codebook,
       { idVar, orderVar },
-      project.rawRows,
+      sampleRows(project.raw),
       mapping,
     );
     if (!preset.rules.length && !preset.derived.length && !preset.allowEmpty) {
@@ -902,7 +903,7 @@ function EngineMappingModal({
   const meta = RULE_ENGINES.find((engine) => engine.id === engineId);
   const slots = ENGINE_SLOTS[engineId] ?? [];
   const [mapping, setMapping] = useState<EngineMapping>(() =>
-    guessEngineMapping(engineId, project.codebook, project.rawRows),
+    guessEngineMapping(engineId, project.codebook, sampleRows(project.raw)),
   );
   const vars = project.codebook.map((variable) => ({ value: variable.name, label: variable.name }));
 
@@ -924,7 +925,7 @@ function EngineMappingModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="engine-mapping-title"
@@ -1137,7 +1138,7 @@ function RuleModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rule-modal-title"

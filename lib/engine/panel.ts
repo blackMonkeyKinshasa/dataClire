@@ -1,3 +1,4 @@
+import { withCell } from "@/lib/engine/row";
 import { uid } from "@/lib/utils";
 import type {
   CellValue,
@@ -92,14 +93,25 @@ export function groupSorted(rows: DataRow[], idVar: string, orderVar: string) {
   return groups;
 }
 
+/** Index « ligne → visite précédente » construit une fois par regroupement (O(1) par appel). */
+const previousIndexCache = new WeakMap<Map<string, DataRow[]>, Map<string, DataRow | null>>();
+
 export function previousInGroup(
   groups: Map<string, DataRow[]>,
   row: DataRow,
   idVar: string,
 ) {
-  const list = groups.get(String(row[idVar] ?? "")) ?? [];
-  const index = list.findIndex((item) => item._id === row._id);
-  return index > 0 ? list[index - 1] : null;
+  let index = previousIndexCache.get(groups);
+  if (!index) {
+    index = new Map();
+    for (const [groupKey, list] of groups) {
+      list.forEach((item, position) => {
+        index!.set(`${groupKey}\u0000${item._id}`, position > 0 ? list[position - 1] : null);
+      });
+    }
+    previousIndexCache.set(groups, index);
+  }
+  return index.get(`${String(row[idVar] ?? "")}\u0000${row._id}`) ?? null;
 }
 
 export function pick(codebook: CodebookVariable[], aliases: string[]) {
@@ -372,12 +384,12 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
       const cuts = [...(item.cuts ?? [])].sort((a, b) => a - b);
       next = next.map((row) => {
         const value = numericCell(row[item.sourceVar]);
-        if (value === null) return { ...row, [item.name]: null };
+        if (value === null) return withCell(row, item.name, null);
         let bin = 1;
         for (const cut of cuts) {
           if (value >= cut) bin += 1;
         }
-        return { ...row, [item.name]: bin };
+        return withCell(row, item.name, bin);
       });
       continue;
     }
@@ -385,14 +397,14 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
     if (item.kind === "date_diff") {
       const other = item.sourceVar2;
       next = next.map((row) => {
-        if (!other) return { ...row, [item.name]: null };
+        if (!other) return withCell(row, item.name, null);
         const start = orderCell(row[item.sourceVar]);
         const end = orderCell(row[other]);
-        if (!Number.isFinite(start) || !Number.isFinite(end)) return { ...row, [item.name]: null };
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return withCell(row, item.name, null);
         const days = (end - start) / 86_400_000;
         const value =
           item.unit === "months" ? days / 30.4375 : item.unit === "days" ? days : days / 365.25;
-        return { ...row, [item.name]: Number.isFinite(value) ? Number(value.toFixed(3)) : null };
+        return withCell(row, item.name, Number.isFinite(value) ? Number(value.toFixed(3)) : null);
       });
       continue;
     }
@@ -409,12 +421,12 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
         const current = numericCell(row[item.sourceVar]);
         const before = prev ? numericCell(prev[item.sourceVar]) : null;
         if (!prev || current === null || before === null || before === 0) {
-          return { ...row, [item.name]: null };
+          return withCell(row, item.name, null);
         }
         const days = intervalDays(prev, row, dateVar, fallbackDays);
-        if (days === null || days <= 0) return { ...row, [item.name]: null };
+        if (days === null || days <= 0) return withCell(row, item.name, null);
         const value = ((current - before) * 1000) / before / days;
-        return { ...row, [item.name]: Number.isFinite(value) ? Number(value.toFixed(3)) : null };
+        return withCell(row, item.name, Number.isFinite(value) ? Number(value.toFixed(3)) : null);
       });
       continue;
     }
@@ -430,10 +442,10 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
         const prev = previousInGroup(groups, row, idVar);
         const current = numericCell(row[item.sourceVar]);
         const before = prev ? numericCell(prev[item.sourceVar]) : null;
-        if (current === null || before === null) return { ...row, [item.name]: null };
+        if (current === null || before === null) return withCell(row, item.name, null);
         const delta =
           item.kind === "lag_pct" ? ((current - before) / before) * 100 : (current - before) * scale;
-        return { ...row, [item.name]: Number.isFinite(delta) ? delta : null };
+        return withCell(row, item.name, Number.isFinite(delta) ? delta : null);
       });
     }
 
@@ -443,10 +455,9 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
         const pickRow = item.kind === "first_by_id" ? list[0] : list[list.length - 1];
         values.set(key, pickRow?.[item.sourceVar] as CellValue);
       }
-      next = next.map((row) => ({
-        ...row,
-        [item.name]: values.get(String(row[idVar] ?? "")) ?? null,
-      }));
+      next = next.map((row) =>
+        withCell(row, item.name, values.get(String(row[idVar] ?? "")) ?? null),
+      );
     }
   }
 

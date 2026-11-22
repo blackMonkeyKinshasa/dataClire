@@ -1,15 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   AlertTriangle,
   Check,
+  CheckCheck,
   Columns3,
   Download,
   ListFilter,
   Pencil,
   Search,
   Sparkles,
+  Wand2,
+  X,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,13 +28,20 @@ import { Badge, Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { downloadDataset } from "@/lib/engine/dataset-export";
 import {
+  acceptImputations,
   anomalyCountsByVariable,
   applyRecommendedTreatments,
   correctCellValue,
+  pendingImputations,
+  rejectImputations,
+  runImputation,
   scanOutliers,
+  usePipelineStatus,
 } from "@/lib/store/app-store";
+import { allIndices, isAlertAt, materializeRow } from "@/lib/engine/result";
+import { cellOf, getColumn } from "@/lib/engine/table";
 import { cn } from "@/lib/utils";
-import type { DataRow, Project } from "@/types";
+import type { CellImputation, DataRow, Project } from "@/types";
 
 const ROW_H = 34;
 const MIN_COL_PX = 96;
@@ -32,7 +49,7 @@ const MAX_COL_PX = 280;
 const USER_MIN_COL_PX = 56;
 const USER_MAX_COL_PX = 640;
 const ANOMALIES_COL_PX = 280;
-const ID_COL_PX = 64;
+const ID_COL_PX = 78;
 const STICKY_ID_KEY = "__id";
 const STICKY_ANOMALIES_KEY = "__anomalies";
 const OVERSCAN = 6;
@@ -59,47 +76,103 @@ export function DataGrid({
   /** Largeurs choisies par l’utilisateur (par-dessus l’estimation automatique). */
   const [widthOverrides, setWidthOverrides] = useState<Record<string, number>>({});
   const [resizingCol, setResizingCol] = useState<string | null>(null);
+  const [estimatesOnly, setEstimatesOnly] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<Set<number>>(() => new Set());
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const columns = project.codebook.map((variable) => variable.name);
-  const remaining = project.rows.filter((row) => row._anomalies.length > 0);
+  /** Le nettoyage tourne en arrière-plan : actions dépendant des lignes à jour suspendues. */
+  const computing = usePipelineStatus(project.id)?.state === "running";
+  const scrollFrame = useRef<number | null>(null);
+  // Mémoïsés : sans cela, chaque événement de scroll relançait le filtrage complet,
+  // la détection des colonnes et l'estimation des largeurs sur toutes les lignes.
+  const columns = useMemo(() => project.codebook.map((variable) => variable.name), [project.codebook]);
+  const clean = project.clean;
+  /** Lignes encore en anomalie (compteur précalculé par le worker). */
+  const remainingCount = clean.anomalyRows;
+  const everyIndex = useMemo(() => allIndices(clean), [clean]);
+  /** La recherche filtre en différé : la saisie reste fluide sur les gros fichiers. */
+  const deferredQuery = useDeferredValue(query);
+  const pending = useMemo(() => pendingImputations(project), [project]);
+  const pendingByCell = useMemo(() => {
+    const map = new Map<string, CellImputation>();
+    for (const item of pending) map.set(`${item.rowId}:${item.column}`, item);
+    return map;
+  }, [pending]);
+  const pendingRowIds = useMemo(() => new Set(pending.map((item) => item.rowId)), [pending]);
+  const pendingCountByRow = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const item of pending) {
+      counts.set(item.rowId, (counts.get(item.rowId) ?? 0) + 1);
+    }
+    return counts;
+  }, [pending]);
   const byVariable = useMemo(() => anomalyCountsByVariable(project).slice(0, 12), [project]);
   const hasWidthOverrides = Object.keys(widthOverrides).length > 0;
 
   const anomalySummary = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const row of project.rows) {
-      for (const message of row._anomalies) {
-        counts.set(message, (counts.get(message) ?? 0) + 1);
-      }
-    }
+    // Comptage par code de message : aucune liste de chaînes reconstruite par ligne.
+    const perCode = new Uint32Array(clean.anomalies.dict.length);
+    for (const code of clean.anomalies.codes) perCode[code] += 1;
+    clean.anomalies.dict.forEach((message, code) => counts.set(message, perCode[code]));
     return [...counts.entries()]
       .map(([message, count]) => ({ message, count }))
       .sort((a, b) => b.count - a.count);
-  }, [project.rows]);
+  }, [clean]);
 
   const filtered = useMemo(() => {
-    const needle = query.toLowerCase();
+    const needle = deferredQuery.trim().toLowerCase();
     const onlyAnomalies = anomaliesOnly || view === "anomalies";
-    return project.rows.filter((row) => {
-      if (onlyAnomalies && row._anomalies.length === 0) return false;
-      if (anomalyType && !row._anomalies.includes(anomalyType)) return false;
-      if (!needle) return true;
-      const inCells = columns.some((column) =>
-        String(row[column] ?? "")
-          .toLowerCase()
-          .includes(needle),
-      );
-      const inAnomalies = row._anomalies.some((item) => item.toLowerCase().includes(needle));
-      return inCells || inAnomalies || String(row._id).includes(needle);
-    });
-  }, [project.rows, columns, query, anomaliesOnly, view, anomalyType]);
+    if (!needle && !onlyAnomalies && !estimatesOnly && !anomalyType) return everyIndex;
+    const hasPending = pendingByCell.size > 0;
+    const { table, anomalies } = clean;
+    const typeCode = anomalyType ? anomalies.dict.indexOf(anomalyType) : -1;
+    const codeMatches = needle ? anomalies.dict.map((item) => item.toLowerCase().includes(needle)) : [];
+    const searchColumns = columns.map((name) => getColumn(table, name));
+    const out: number[] = [];
+    for (let index = 0; index < table.rowCount; index += 1) {
+      const id = table.ids[index];
+      const start = anomalies.offsets[index];
+      const end = anomalies.offsets[index + 1];
+      if (onlyAnomalies && start === end) continue;
+      if (estimatesOnly && !pendingRowIds.has(id)) continue;
+      if (anomalyType) {
+        let found = false;
+        for (let k = start; k < end && !found; k += 1) found = anomalies.codes[k] === typeCode;
+        if (!found) continue;
+      }
+      if (needle) {
+        let hit = String(id).includes(needle);
+        for (let k = start; k < end && !hit; k += 1) hit = codeMatches[anomalies.codes[k]];
+        for (let c = 0; c < columns.length && !hit; c += 1) {
+          const estimate = hasPending ? pendingByCell.get(`${id}:${columns[c]}`) : undefined;
+          const column = searchColumns[c];
+          const raw = estimate ? estimate.value : column ? String(cellOf(column, index) ?? "") : "";
+          hit = raw.toLowerCase().includes(needle);
+        }
+        if (!hit) continue;
+      }
+      out.push(index);
+    }
+    return out;
+  }, [
+    clean,
+    everyIndex,
+    columns,
+    deferredQuery,
+    anomaliesOnly,
+    estimatesOnly,
+    view,
+    anomalyType,
+    pendingRowIds,
+    pendingByCell,
+  ]);
 
   const visibleColumns = useMemo(() => {
     if (view !== "anomalies") return columns;
     const flagged = new Set<string>();
-    for (const row of filtered) {
+    for (const index of filtered) {
       for (const column of columns) {
-        if (isAlertCell(row, column)) flagged.add(column);
+        if (!flagged.has(column) && isAlertAt(clean, index, column)) flagged.add(column);
       }
     }
     const idLike = columns
@@ -113,11 +186,17 @@ export function DataGrid({
     const flaggedList = columns.filter((name) => flagged.has(name) && !idLike.includes(name));
     const ordered = [...new Set([...idLike, ...flaggedList])];
     return ordered.length ? ordered : columns.slice(0, 8);
-  }, [view, columns, filtered]);
+  }, [view, columns, filtered, clean]);
 
+  // Estimées sur l'échantillon du jeu complet (et non du filtre) : les colonnes
+  // ne « sautent » plus pendant la saisie d'une recherche.
   const autoWidths = useMemo(
-    () => estimateColumnWidths(visibleColumns, filtered),
-    [visibleColumns, filtered],
+    () =>
+      estimateColumnWidths(
+        visibleColumns,
+        Array.from({ length: Math.min(60, clean.table.rowCount) }, (_, index) => materializeRow(clean, index)),
+      ),
+    [visibleColumns, clean],
   );
 
   const columnWidths = useMemo(() => {
@@ -150,15 +229,35 @@ export function DataGrid({
     sync();
     const observer = new ResizeObserver(sync);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (scrollFrame.current !== null) cancelAnimationFrame(scrollFrame.current);
+    };
   }, []);
+
+  /** Un seul rendu par frame pendant le défilement, quelle que soit la fréquence des événements. */
+  function handleScroll() {
+    if (scrollFrame.current !== null) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null;
+      const el = scrollerRef.current;
+      if (!el) return;
+      setScrollTop(el.scrollTop);
+      setScrollLeft(el.scrollLeft);
+    });
+  }
 
   const rowStart = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
   const rowEnd = Math.min(
     filtered.length,
     Math.ceil((scrollTop + viewport.h) / ROW_H) + OVERSCAN,
   );
-  const pageRows = filtered.slice(rowStart, rowEnd);
+  // Seules les ~30 lignes visibles sont reconstruites en objets, à chaque fenêtre.
+  const pageRows = useMemo(() => {
+    const out: DataRow[] = [];
+    for (let k = rowStart; k < rowEnd; k += 1) out.push(materializeRow(clean, filtered[k]));
+    return out;
+  }, [clean, filtered, rowStart, rowEnd]);
 
   const dataViewportLeft = Math.max(0, scrollLeft);
   const dataViewportRight = scrollLeft + Math.max(0, viewport.w - stickyW);
@@ -244,8 +343,7 @@ export function DataGrid({
   }
 
   function exportClean(format: "csv" | "xlsx") {
-    const remainingNow = project.rows.filter((row) => row._anomalies.length > 0).length;
-    const mode = remainingNow ? "treated" : "compliant";
+    const mode = clean.anomalyRows ? "treated" : "compliant";
     const result = downloadDataset(project, mode, format);
     toast.success(`${result.filename} téléchargé (${result.rows} lignes).`);
   }
@@ -268,6 +366,59 @@ export function DataGrid({
     setEditing(null);
   }
 
+  function estimateMissing() {
+    const next = runImputation(project);
+    const count = pendingImputations(next).length;
+    onChange(next);
+    setSelectedRows(new Set());
+    if (count) {
+      setEstimatesOnly(true);
+      toast.success(`${count.toLocaleString("fr-FR")} estimation(s) à valider (couleur teal).`);
+    } else {
+      toast.message("Aucune estimation possible pour les manquants actuels.");
+    }
+  }
+
+  function toggleRowSelected(rowId: number) {
+    setSelectedRows((current) => {
+      const next = new Set(current);
+      if (next.has(rowId)) next.delete(rowId);
+      else next.add(rowId);
+      return next;
+    });
+  }
+
+  function toggleSelectAllPending() {
+    const visiblePending: number[] = [];
+    for (const index of filtered) {
+      const id = clean.table.ids[index];
+      if (pendingRowIds.has(id)) visiblePending.push(id);
+    }
+    setSelectedRows((current) => {
+      const allSelected = visiblePending.length > 0 && visiblePending.every((id) => current.has(id));
+      if (allSelected) return new Set();
+      return new Set(visiblePending);
+    });
+  }
+
+  function acceptScope(scope: { all?: boolean; rowIds?: number[] }) {
+    const next = acceptImputations(project, scope);
+    const before = pending.length;
+    const after = pendingImputations(next).length;
+    onChange(next);
+    setSelectedRows(new Set());
+    toast.success(`${Math.max(0, before - after)} estimation(s) acceptée(s).`);
+  }
+
+  function rejectScope(scope: { all?: boolean; rowIds?: number[] }) {
+    const next = rejectImputations(project, scope);
+    const before = pending.length;
+    const after = pendingImputations(next).length;
+    onChange(next);
+    setSelectedRows(new Set());
+    toast.message(`${Math.max(0, before - after)} estimation(s) refusée(s).`);
+  }
+
   return (
     <div className="min-w-0 space-y-4 animate-fade-in">
       <Card className="space-y-3 p-4">
@@ -275,33 +426,33 @@ export function DataGrid({
           <div>
             <h3 className="text-sm font-bold">Incohérences du fichier importé</h3>
             <p className="text-xs text-muted-foreground">
-              {remaining.length
-                ? `${remaining.length.toLocaleString("fr-FR")} ligne(s) à traiter sur ${project.rows.length.toLocaleString("fr-FR")}. Cliquez une cellule ambre pour corriger.`
+              {remainingCount
+                ? `${remainingCount.toLocaleString("fr-FR")} ligne(s) à traiter sur ${clean.table.rowCount.toLocaleString("fr-FR")}. Cliquez une cellule ambre pour corriger.`
                 : "Aucune anomalie restante. Le dataset est prêt à extraire."}
             </p>
           </div>
-          <Badge tone={remaining.length ? "amber" : "emerald"}>
-            {remaining.length ? `${remaining.length} à traiter` : "Prêt à extraire"}
+          <Badge tone={remainingCount ? "amber" : "emerald"}>
+            {remainingCount ? `${remainingCount} à traiter` : "Prêt à extraire"}
           </Badge>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
             variant={view === "anomalies" ? "default" : "outline"}
             onClick={() => switchView(view === "anomalies" ? "full" : "anomalies")}
-            disabled={!remaining.length && view !== "anomalies"}
+            disabled={!remainingCount && view !== "anomalies"}
           >
             <ListFilter className="size-4" />
             {view === "anomalies" ? "Matrice complète" : "Afficher les anomalies"}
           </Button>
-          <Button onClick={treatAll} disabled={!remaining.length}>
+          <Button onClick={treatAll} disabled={!remainingCount}>
             <Sparkles className="size-4" />
             Traiter les incohérences
           </Button>
-          <Button variant="outline" onClick={() => exportClean("csv")}>
+          <Button variant="outline" disabled={computing} onClick={() => exportClean("csv")}>
             <Download className="size-4" />
             Extraire CSV
           </Button>
-          <Button variant="outline" onClick={() => exportClean("xlsx")}>
+          <Button variant="outline" disabled={computing} onClick={() => exportClean("xlsx")}>
             <Download className="size-4" />
             Extraire Excel
           </Button>
@@ -317,7 +468,7 @@ export function DataGrid({
                 <button
                   key={item.column}
                   type="button"
-                  className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-amber-500/50 hover:text-amber-500"
+                  className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-400"
                   onClick={() => {
                     setQuery(item.column);
                     switchView("anomalies");
@@ -345,11 +496,11 @@ export function DataGrid({
                 className={cn(
                   "rounded-full border px-2.5 py-1 text-[11px] font-medium",
                   anomalyType === null
-                    ? "border-cyan-500 bg-cyan-500/15 text-cyan-500"
+                    ? "border-cyan-500 bg-cyan-500/15 text-cyan-700 dark:text-cyan-400"
                     : "border-border text-muted-foreground hover:bg-muted",
                 )}
               >
-                Toutes · {remaining.length}
+                Toutes · {remainingCount}
               </button>
               {anomalySummary.map((item) => (
                 <button
@@ -363,7 +514,7 @@ export function DataGrid({
                   className={cn(
                     "max-w-full truncate rounded-full border px-2.5 py-1 text-[11px] font-medium",
                     anomalyType === item.message
-                      ? "border-amber-500 bg-amber-500/15 text-amber-500"
+                      ? "border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-400"
                       : "border-border text-muted-foreground hover:bg-muted",
                   )}
                 >
@@ -376,7 +527,7 @@ export function DataGrid({
       </Card>
 
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="relative min-w-[240px] flex-1">
+        <div className="relative min-w-60 flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-9"
@@ -398,7 +549,7 @@ export function DataGrid({
             variant={view === "anomalies" ? "default" : "outline"}
             size="sm"
             onClick={() => switchView("anomalies")}
-            disabled={!remaining.length && view !== "anomalies"}
+            disabled={!remainingCount && view !== "anomalies"}
           >
             <AlertTriangle className="size-4" />
             Vue anomalies
@@ -412,16 +563,79 @@ export function DataGrid({
             Anomalies seulement
           </Button>
           <Button variant="outline" size="sm" onClick={() => onChange(scanOutliers(project))}>
-            <Zap className="size-4 text-cyan-500" />
+            <Zap className="size-4 text-cyan-700 dark:text-cyan-400" />
             Scanner outliers
+          </Button>
+          <Button variant="outline" size="sm" disabled={computing} onClick={estimateMissing}>
+            <Wand2 className="size-4 text-estimate" />
+            Estimer les manquants
+          </Button>
+          <Button
+            variant={estimatesOnly ? "default" : "outline"}
+            size="sm"
+            onClick={() => setEstimatesOnly((value) => !value)}
+            disabled={!pending.length && !estimatesOnly}
+          >
+            Estimations seulement
           </Button>
         </div>
       </Card>
 
+      {pending.length > 0 && (
+        <Card className="space-y-3 border-estimate/40 bg-estimate/5 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-estimate">Estimations en attente</h3>
+              <p className="text-xs text-muted-foreground">
+                {pending.length.toLocaleString("fr-FR")} valeur(s) proposée(s) sur{" "}
+                {pendingRowIds.size.toLocaleString("fr-FR")} ligne(s). Les cellules teal sont des
+                suggestions — acceptez-les pour les écrire dans les données.
+              </p>
+            </div>
+            <Badge tone="cyan">{pending.length} en attente</Badge>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => acceptScope({ all: true })}>
+              <CheckCheck className="size-4" />
+              Tout accepter
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => rejectScope({ all: true })}>
+              <X className="size-4" />
+              Tout refuser
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!selectedRows.size}
+              onClick={() => acceptScope({ rowIds: [...selectedRows] })}
+            >
+              <Check className="size-4" />
+              Accepter la sélection ({selectedRows.size})
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!selectedRows.size}
+              onClick={() => rejectScope({ rowIds: [...selectedRows] })}
+            >
+              Refuser la sélection
+            </Button>
+            <Button size="sm" variant="ghost" onClick={toggleSelectAllPending}>
+              {filtered.some((index) => {
+                const id = clean.table.ids[index];
+                return pendingRowIds.has(id) && selectedRows.has(id);
+              })
+                ? "Désélectionner"
+                : "Tout cocher (visibles)"}
+            </Button>
+          </div>
+        </Card>
+      )}
+
       {editing && (
         <Card className="flex flex-wrap items-end gap-3 border-amber-500/40 bg-amber-500/5 p-4">
-          <div className="min-w-[12rem] flex-1">
-            <p className="text-xs font-bold text-amber-500">
+          <div className="min-w-48 flex-1">
+            <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
               Corriger · ligne #{editing.rowId} · {editing.column}
             </p>
             <Input
@@ -473,11 +687,7 @@ export function DataGrid({
             "relative max-h-[min(70vh,720px)] overflow-auto",
             resizingCol && "select-none",
           )}
-          onScroll={(e) => {
-            const target = e.currentTarget;
-            setScrollTop(target.scrollTop);
-            setScrollLeft(target.scrollLeft);
-          }}
+          onScroll={handleScroll}
         >
           <div
             className="relative"
@@ -486,9 +696,9 @@ export function DataGrid({
               height: Math.max(filtered.length * ROW_H + ROW_H, viewport.h),
             }}
           >
-            <div className="sticky top-0 z-30 flex h-[34px] border-b border-border bg-background text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+            <div className="sticky top-0 z-30 flex h-8.5 border-b border-border bg-background text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               <div
-                className="sticky left-0 z-40 relative flex items-center border-r border-border bg-background px-2"
+                className="sticky left-0 z-40 flex items-center border-r border-border bg-background px-2"
                 style={{ width: idColW }}
               >
                 <span className="truncate">#</span>
@@ -501,7 +711,7 @@ export function DataGrid({
                 />
               </div>
               <div
-                className="sticky z-40 relative flex items-center border-r border-border bg-background px-2"
+                className="sticky z-40 flex items-center border-r border-border bg-background px-2"
                 style={{ left: idColW, width: anomaliesColW }}
               >
                 <span className="truncate">Anomalies</span>
@@ -539,26 +749,70 @@ export function DataGrid({
             {pageRows.map((row, index) => {
               const top = (rowStart + index) * ROW_H + ROW_H;
               const open = expandedRow === row._id;
+              const hasEstimate = pendingRowIds.has(row._id);
+              const selected = selectedRows.has(row._id);
               return (
                 <div
                   key={row._id}
                   className={cn(
                     "absolute left-0 flex border-b border-border/50",
                     row._anomalies.length > 0 && "bg-amber-500/5",
+                    hasEstimate && "bg-estimate/5",
+                    selected && "bg-estimate/10",
                   )}
                   style={{ top, height: ROW_H, width: stickyW + colOffsets.total }}
                 >
                   <div
-                    className="sticky left-0 z-20 flex items-center border-r border-border/60 bg-card px-2 font-mono text-[11px] text-muted-foreground"
+                    className="sticky left-0 z-20 flex items-center gap-1.5 border-r border-border/60 bg-card px-1.5 font-mono text-[11px] text-muted-foreground"
                     style={{ width: idColW }}
                   >
-                    {row._id}
+                    {hasEstimate ? (
+                      <input
+                        type="checkbox"
+                        className="size-3.5 accent-estimate"
+                        checked={selected}
+                        aria-label={`Sélectionner la ligne ${row._id}`}
+                        onChange={() => toggleRowSelected(row._id)}
+                      />
+                    ) : (
+                      <span className="inline-block size-3.5" />
+                    )}
+                    <span className="truncate">{row._id}</span>
                   </div>
                   <div
                     className="sticky z-20 flex items-center border-r border-border/60 bg-card px-2"
                     style={{ left: idColW, width: anomaliesColW }}
                   >
-                    {row._anomalies.length ? (
+                    {hasEstimate ? (
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <div className="flex min-w-0 items-center gap-1">
+                          <button
+                            type="button"
+                            title="Accepter les estimations de cette ligne"
+                            className="rounded border border-estimate/40 p-0.5 text-estimate hover:bg-estimate/10"
+                            onClick={() => acceptScope({ rowIds: [row._id] })}
+                          >
+                            <Check className="size-3" />
+                          </button>
+                          <button
+                            type="button"
+                            title="Refuser les estimations de cette ligne"
+                            className="rounded border border-border p-0.5 text-muted-foreground hover:bg-muted"
+                            onClick={() => rejectScope({ rowIds: [row._id] })}
+                          >
+                            <X className="size-3" />
+                          </button>
+                          <span className="truncate text-[10px] font-semibold text-estimate">
+                            Estim. · {pendingCountByRow.get(row._id) ?? 0}
+                          </span>
+                        </div>
+                        {row._anomalies.length > 0 && (
+                          <span className="truncate text-[9px] text-amber-700 dark:text-amber-400" title={row._anomalies.join(" · ")}>
+                            +{row._anomalies.length} anomalie(s)
+                          </span>
+                        )}
+                      </div>
+                    ) : row._anomalies.length ? (
                       <button
                         type="button"
                         className="flex min-w-0 flex-col text-left"
@@ -566,13 +820,13 @@ export function DataGrid({
                           setExpandedRow((current) => (current === row._id ? null : row._id))
                         }
                       >
-                        <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-500">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
                           <AlertTriangle className="size-3 shrink-0" />
                           {row._anomalies.length}
                         </span>
                         <span
                           className={cn(
-                            "text-[10px] text-amber-500/90",
+                            "text-[10px] text-amber-700/90 dark:text-amber-400/90",
                             open ? "whitespace-normal" : "truncate",
                           )}
                           title={row._anomalies.join(" · ")}
@@ -581,7 +835,7 @@ export function DataGrid({
                         </span>
                       </button>
                     ) : (
-                      <span className="flex items-center gap-1 text-[10px] text-emerald-500">
+                      <span className="flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400">
                         <Check className="size-3" /> OK
                       </span>
                     )}
@@ -589,22 +843,32 @@ export function DataGrid({
                   <div className="relative flex-1">
                     <div className="absolute top-0 flex h-full" style={{ left: windowOffsetX }}>
                       {windowColumns.map((column) => {
-                        const text = formatCell(row[column]);
-                        const alert = isAlertCell(row, column);
+                        const estimate = pendingByCell.get(`${row._id}:${column}`);
+                        const text = estimate ? estimate.value : formatCell(row[column]);
+                        const alert = !estimate && isAlertCell(row, column);
                         const isEdit =
                           editing?.rowId === row._id && editing.column === column;
                         return (
                           <div
                             key={column}
-                            title={alert ? `${text} — cliquer pour corriger` : text}
+                            title={
+                              estimate
+                                ? `${text} — estimation (${sourceLabel(estimate.source)}) · accepter/refuser la ligne`
+                                : alert
+                                  ? `${text} — cliquer pour corriger`
+                                  : text
+                            }
                             style={{ width: columnWidths[column], minWidth: columnWidths[column] }}
                             className={cn(
                               "flex h-full items-center truncate border-r border-border/40 px-2 text-[11px] whitespace-nowrap",
-                              alert && "bg-amber-500/10 font-bold text-amber-500",
+                              estimate && "bg-estimate/15 font-semibold text-estimate",
+                              alert && "bg-amber-500/10 font-bold text-amber-700 dark:text-amber-400",
                               isEdit && "ring-1 ring-cyan-500",
                             )}
                           >
-                            {alert ? (
+                            {estimate ? (
+                              <span className="truncate italic">{text}</span>
+                            ) : alert ? (
                               <button
                                 type="button"
                                 className="flex min-w-0 items-center gap-1"
@@ -715,4 +979,19 @@ function isAlertCell(row: DataRow, column: string) {
     row._anomalies.some((item) => item.includes(column)) ||
     row._flags.some((flag) => flag.endsWith(`:${column}`) && row._anomalies.length > 0)
   );
+}
+
+function sourceLabel(source: CellImputation["source"]) {
+  switch (source) {
+    case "formula":
+      return "formule";
+    case "group_mode":
+      return "mode du groupe";
+    case "group_median":
+      return "médiane du groupe";
+    case "global":
+      return "référence globale";
+    default:
+      return source;
+  }
 }

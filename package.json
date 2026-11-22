@@ -12,13 +12,16 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test lib/engine/wrangle.test.ts lib/engine/stats.test.ts lib/engine/codegen.test.ts",
+    "test": "tsx --test lib/engine/*.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
     "prisma:push": "prisma db push",
     "prisma:pull": "prisma db pull",
     "prisma:validate": "prisma validate",
-    "vercel:env:local-first": "node scripts/vercel-env-local-first.mjs"
+    "vercel:env:local-first": "node scripts/vercel-env-local-first.mjs",
+    "wasm:build": "cargo build --release --target wasm32-unknown-unknown --manifest-path engine-rs/Cargo.toml && node scripts/copy-wasm.mjs",
+    "wasm:test": "cargo test --release --manifest-path engine-rs/Cargo.toml",
+    "wasm:bench": "tsx --tsconfig ./tsconfig.json engine-rs/bench/bench.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -37,7 +40,7 @@
     "recharts": "^3.2.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.3.1",
-    "xlsx": "^0.18.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zustand": "^5.0.8"
   },
   "devDependencies": {

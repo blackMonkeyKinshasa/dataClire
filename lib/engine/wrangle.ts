@@ -22,14 +22,18 @@ import {
   WHO_LIMITS,
 } from "@/lib/engine/panel";
 import { mean, quantile, std, numericValues } from "@/lib/engine/stats";
+import { numericColumn, wasmFor } from "@/lib/engine/kernels";
+import { copyRow, withCell } from "@/lib/engine/row";
+import { EMPTY_LIST, tableToRows, type ColumnarTable } from "@/lib/engine/table";
 import { applyWhoZscores } from "@/lib/engine/who-zscore";
 
 function cloneRows(rows: DataRow[]): DataRow[] {
-  return rows.map((row) => ({
-    ...row,
-    _anomalies: [],
-    _flags: [],
-  }));
+  return rows.map((row) => {
+    const next = copyRow(row);
+    next._anomalies = EMPTY_LIST;
+    next._flags = EMPTY_LIST;
+    return next;
+  });
 }
 
 function addAnomaly(row: DataRow, message: string) {
@@ -44,7 +48,7 @@ function applyHit(rows: DataRow[], rule: CleaningRule, hit: (row: DataRow) => bo
   if (rule.action === "drop") return rows.filter((row) => !hit(row));
   return rows.map((row) => {
     if (!hit(row)) return row;
-    const next = { ...row };
+    const next = copyRow(row);
     if (rule.action === "recode_missing") next[rule.targetVar] = null;
     addFlag(next, flagKey);
     if (rule.action === "flag") addAnomaly(next, rule.name);
@@ -53,8 +57,15 @@ function applyHit(rows: DataRow[], rule: CleaningRule, hit: (row: DataRow) => bo
 }
 
 export function detectOutliers(rows: DataRow[], name: string, method: "iqr" | "zscore", k = 1.5, z = 3) {
-  const values = numericValues(rows, name);
   const flagged = new Set<number>();
+  // Noyau Rust/WASM si chargé (mêmes bornes : quantiles type 7, écart-type n−1).
+  const wasm = wasmFor(rows.length);
+  if (wasm) {
+    const mask = wasm.outliers(numericColumn(rows, name), method, method === "iqr" ? k : z);
+    for (let i = 0; i < rows.length; i += 1) if (mask[i]) flagged.add(rows[i]._id);
+    return flagged;
+  }
+  const values = numericValues(rows, name);
   if (method === "iqr") {
     const q1 = quantile(values, 0.25);
     const q3 = quantile(values, 0.75);
@@ -93,14 +104,60 @@ function isBlankCell(value: CellValue | number | string[] | undefined) {
   return false;
 }
 
+/**
+ * Applique les patches dans leur ordre de création (le dernier gagne).
+ * Index par (matchVar → matchValue) : O(lignes × variables de correspondance)
+ * au lieu de O(lignes × patches) — indispensable quand des milliers
+ * d'imputations acceptées deviennent des patches sur `_id`.
+ */
 export function applyCellPatches(rows: DataRow[], patches: CellPatch[]) {
   if (!patches.length) return rows;
+  const index = new Map<string, Map<string, number[]>>();
+  patches.forEach((patch, position) => {
+    let byValue = index.get(patch.matchVar);
+    if (!byValue) {
+      byValue = new Map();
+      index.set(patch.matchVar, byValue);
+    }
+    const key = String(patch.matchValue);
+    const list = byValue.get(key);
+    if (list) list.push(position);
+    else byValue.set(key, [position]);
+  });
+  const matchVars = [...index.keys()];
+  const coerced = patches.map((patch) => coercePatchValue(patch.setValue));
+
+  // Patches chaînés (un patch réécrit une variable de correspondance, ex. old_id → new_id
+  // puis new_id → …) : l'index ne verrait pas les nouvelles valeurs, on garde le parcours séquentiel.
+  if (patches.some((patch) => index.has(patch.setVar))) {
+    return rows.map((row) => {
+      let current = row;
+      patches.forEach((patch, position) => {
+        if (String(current[patch.matchVar] ?? "") !== String(patch.matchValue)) return;
+        if (current === row) current = copyRow(row);
+        current[patch.setVar] = coerced[position];
+        addFlag(current, `patch:${patch.setVar}`);
+      });
+      return current;
+    });
+  }
+
   return rows.map((row) => {
-    let current = row;
-    for (const patch of patches) {
+    let hits: number[] | null = null;
+    for (const matchVar of matchVars) {
+      const list = index.get(matchVar)!.get(String(row[matchVar] ?? ""));
+      if (!list) continue;
+      hits = hits ? [...hits, ...list] : list;
+    }
+    if (!hits) return row;
+    if (matchVars.length > 1) hits = [...hits].sort((a, b) => a - b);
+    // Les patches successifs voient les valeurs déjà corrigées (comportement historique) :
+    // on revérifie la correspondance au fil de l'application.
+    const current: DataRow = copyRow(row);
+    for (const position of hits) {
+      const patch = patches[position];
       if (String(current[patch.matchVar] ?? "") !== String(patch.matchValue)) continue;
-      if (current === row) current = { ...row };
-      current[patch.setVar] = coercePatchValue(patch.setValue);
+      current[patch.setVar] = coerced[position];
       addFlag(current, `patch:${patch.setVar}`);
     }
     return current;
@@ -128,6 +185,13 @@ function applyWhoDerived(rows: DataRow[], derived: DerivedVariable[]) {
   return next;
 }
 
+export interface PipelineInputs {
+  codebook: CodebookVariable[];
+  rules: CleaningRule[];
+  derived?: DerivedVariable[];
+  patches?: CellPatch[];
+}
+
 export function applyPipeline(
   rawRows: DataRow[],
   codebook: CodebookVariable[],
@@ -135,20 +199,46 @@ export function applyPipeline(
   derived: DerivedVariable[] = [],
   patches: CellPatch[] = [],
 ): DataRow[] {
-  let rows = applyCellPatches(cloneRows(rawRows), patches);
+  return runOwnedRows(cloneRows(rawRows), codebook, rules, derived, patches);
+}
+
+/** Pipeline depuis le stockage colonnaire : les lignes matérialisées sont neuves, pas de copie de plus. */
+export function applyPipelineToTable(table: ColumnarTable, inputs: PipelineInputs): DataRow[] {
+  return runOwnedRows(
+    tableToRows(table),
+    inputs.codebook,
+    inputs.rules,
+    inputs.derived ?? [],
+    inputs.patches ?? [],
+  );
+}
+
+function runOwnedRows(
+  owned: DataRow[],
+  codebook: CodebookVariable[],
+  rules: CleaningRule[],
+  derived: DerivedVariable[],
+  patches: CellPatch[],
+): DataRow[] {
+  // Lignes possédées (copies) : la passe sentinelles peut muter en place
+  // (une seule passe sur les lignes au lieu d'une copie complète par variable).
+  let rows = applyCellPatches(owned, patches);
   const byName = new Map(codebook.map((variable) => [variable.name, variable]));
 
-  for (const variable of codebook) {
-    rows = rows.map((row) => {
-      const next = { ...row };
-      const current = next[variable.name];
-      const isSentinel = variable.missingValues.some((value) => String(current) === String(value));
-      if (isSentinel) {
-        next[variable.name] = null;
-        addFlag(next, `missing:${variable.name}`);
+  const sentinelSets = codebook
+    .filter((variable) => variable.missingValues.length > 0)
+    .map((variable) => ({
+      name: variable.name,
+      values: new Set(variable.missingValues.map(String)),
+    }));
+  if (sentinelSets.length) {
+    for (const row of rows) {
+      for (const { name, values } of sentinelSets) {
+        if (!values.has(String(row[name]))) continue;
+        row[name] = null;
+        addFlag(row, `missing:${name}`);
       }
-      return next;
-    });
+    }
   }
 
   rows = applyWhoDerived(rows, derived);
@@ -161,7 +251,7 @@ export function applyPipeline(
       } else {
         rows = rows.map((row) => {
           if (!hit(row)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           addFlag(next, `required:${rule.targetVar}`);
           addAnomaly(next, `${rule.name || "Champ obligatoire"}: ${rule.targetVar} manquant`);
           return next;
@@ -173,9 +263,10 @@ export function applyPipeline(
       const sentinels = (rule.params.values as Array<string | number> | undefined) ??
         byName.get(rule.targetVar)?.missingValues ??
         [];
+      const sentinelSet = new Set(sentinels.map(String));
       rows = rows.map((row) => {
-        if (!sentinels.some((value) => String(row[rule.targetVar]) === String(value))) return row;
-        const next = { ...row, [rule.targetVar]: rule.action === "flag" ? row[rule.targetVar] : null };
+        if (!sentinelSet.has(String(row[rule.targetVar]))) return row;
+        const next = rule.action === "flag" ? copyRow(row) : withCell(row, rule.targetVar, null);
         addFlag(next, `sentinel:${rule.targetVar}`);
         if (rule.action === "flag") addAnomaly(next, `Sentinelle sur ${rule.targetVar}`);
         return next;
@@ -195,7 +286,7 @@ export function applyPipeline(
         rows = rows.map((row) => {
           if (!hit(row)) return row;
           const value = row[rule.targetVar] as number;
-          const next = { ...row };
+          const next = copyRow(row);
           if (rule.action === "recode_missing") next[rule.targetVar] = null;
           if (rule.action === "winsorize") next[rule.targetVar] = Math.min(max, Math.max(min, value));
           addFlag(next, `range:${rule.targetVar}`);
@@ -213,7 +304,7 @@ export function applyPipeline(
       } else {
         rows = rows.map((row) => {
           if (!hit(row)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           if (rule.action === "recode_missing") next[rule.targetVar] = null;
           addFlag(next, `equals:${rule.targetVar}`);
           if (rule.action === "flag") addAnomaly(next, rule.name);
@@ -234,19 +325,26 @@ export function applyPipeline(
       if (rule.action === "drop") {
         rows = rows.filter((row) => !flagged.has(row._id));
       } else {
+        // Bornes de winsorisation calculées une seule fois (et non à chaque ligne signalée).
+        let bounds: { low: number; high: number } | null = null;
+        if (rule.action === "winsorize" && flagged.size) {
+          const values = numericValues(rows, rule.targetVar);
+          const q1 = quantile(values, 0.25);
+          const q3 = quantile(values, 0.75);
+          if (q1 !== null && q3 !== null) {
+            const k = Number(rule.params.k ?? 1.5);
+            const iqr = q3 - q1;
+            bounds = { low: q1 - k * iqr, high: q3 + k * iqr };
+          }
+        }
         rows = rows.map((row) => {
           if (!flagged.has(row._id)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           if (rule.action === "recode_missing") next[rule.targetVar] = null;
           if (rule.action === "winsorize") {
-            const values = numericValues(rows, rule.targetVar);
-            const q1 = quantile(values, 0.25);
-            const q3 = quantile(values, 0.75);
             const current = next[rule.targetVar];
-            if (q1 !== null && q3 !== null && typeof current === "number") {
-              const k = Number(rule.params.k ?? 1.5);
-              const iqr = q3 - q1;
-              next[rule.targetVar] = Math.min(q3 + k * iqr, Math.max(q1 - k * iqr, current));
+            if (bounds && typeof current === "number") {
+              next[rule.targetVar] = Math.min(bounds.high, Math.max(bounds.low, current));
             }
           }
           addFlag(next, `outlier:${rule.targetVar}`);
@@ -270,7 +368,7 @@ export function applyPipeline(
       } else {
         rows = rows.map((row) => {
           if (!duplicateIds.has(row._id)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           addFlag(next, "duplicate");
           if (rule.action === "flag") addAnomaly(next, "Doublon détecté");
           return next;
@@ -292,7 +390,7 @@ export function applyPipeline(
       } else {
         rows = rows.map((row) => {
           if (!hit(row)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           if (rule.action === "recode_missing") next[rule.targetVar] = null;
           addFlag(next, `repeat:${rule.targetVar}`);
           if (rule.action === "flag") {
@@ -332,7 +430,7 @@ export function applyPipeline(
       } else {
         rows = rows.map((row) => {
           if (!hit(row)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           if (rule.action === "recode_missing") next[rule.targetVar] = null;
           addFlag(next, `panel:${rule.targetVar}`);
           if (rule.action === "flag") addAnomaly(next, rule.name);
@@ -353,7 +451,7 @@ export function applyPipeline(
       } else {
         rows = rows.map((row) => {
           if (!hit(row)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           addFlag(next, `logic:${rule.targetVar}`);
           if (rule.action === "flag") addAnomaly(next, rule.name);
           return next;
@@ -374,7 +472,7 @@ export function applyPipeline(
       } else {
         rows = rows.map((row) => {
           if (!hit(row)) return row;
-          const next = { ...row };
+          const next = copyRow(row);
           if (rule.action === "recode_missing") next[rule.targetVar] = null;
           addFlag(next, `who:${index}`);
           if (rule.action === "flag") {
@@ -492,11 +590,13 @@ export function applyPipeline(
     }
   }
 
-  rows = applyDerived(
+  // `_id` reste celui de la ligne brute : les corrections, imputations et l'audit
+  // (« Ligne #12 ») ciblent `_id` sur rawRows. Renuméroter après une règle « drop »
+  // décalait toutes les corrections suivantes vers la mauvaise ligne.
+  return applyDerived(
     rows,
     derived.filter((item) => item.kind !== "who_zscore"),
   );
-  return rows.map((row, index) => ({ ...row, _id: index + 1 }));
 }
 
 export function defaultRulesFromCodebook(codebook: CodebookVariable[]): CleaningRule[] {

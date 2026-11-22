@@ -10,6 +10,10 @@ import {
   History,
   SlidersHorizontal,
   Table,
+  AlertTriangle,
+  CheckCircle2,
+  Loader2,
+  ShieldCheck,
   Upload,
 } from "lucide-react";
 import { AuditPanel, ExportPanel } from "@/components/workbench/audit-export";
@@ -24,9 +28,12 @@ import { Badge } from "@/components/ui/card";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
 import { useAppStore } from "@/lib/store/app-store";
-import { cn } from "@/lib/utils";
+import { tableBytes } from "@/lib/engine/table";
+import { usePipelineStatus } from "@/lib/store/app-store";
+import { cn, formatBytes } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
 
+/** Ordre du parcours : explorer → préparer → analyser → livrer (cf. docs/ARCHITECTURE.md). */
 const TABS: Array<{
   id: WorkbenchTab;
   label: string;
@@ -34,12 +41,12 @@ const TABS: Array<{
   help: string;
 }> = [
   { id: "eda", label: "Exploration (EDA)", icon: BarChart3, help: HELP.workbench.eda },
-  { id: "data", label: "Matrice", icon: Table, help: HELP.workbench.data },
   { id: "codebook", label: "Dictionnaire", icon: Database, help: HELP.workbench.codebook },
   { id: "rules", label: "Moteur de règles", icon: SlidersHorizontal, help: HELP.workbench.rules },
+  { id: "data", label: "Matrice", icon: Table, help: HELP.workbench.data },
+  { id: "report", label: "Rédacteur", icon: FileText, help: HELP.workbench.report },
   { id: "script", label: "Traducteur code", icon: Code2, help: HELP.workbench.script },
   { id: "audit", label: "Audit trail", icon: History, help: HELP.workbench.audit },
-  { id: "report", label: "Rédacteur", icon: FileText, help: HELP.workbench.report },
   { id: "export", label: "Export", icon: FileCheck2, help: HELP.workbench.export },
   { id: "import", label: "Sources", icon: Upload, help: HELP.workbench.import },
 ];
@@ -49,12 +56,14 @@ export function Workbench({ projectId }: { projectId: string }) {
   const updateProject = useAppStore((state) => state.updateProject);
   const plan = useAppStore((state) => state.subscription.plan);
   const [tab, setTab] = useState<WorkbenchTab>("eda");
+  const raw = project?.raw;
+  const rawBytes = useMemo(() => (raw ? tableBytes(raw) : 0), [raw]);
 
   const tabs = useMemo(
     () =>
       TABS.map((item) =>
         item.id === "data" && project
-          ? { ...item, label: `Matrice (${project.rows.length})`, help: item.help }
+          ? { ...item, label: `Matrice (${project.clean.table.rowCount})`, help: item.help }
           : item,
       ),
     [project],
@@ -70,14 +79,28 @@ export function Workbench({ projectId }: { projectId: string }) {
 
   return (
     <div className="min-w-0 max-w-full space-y-6">
-      <div className="no-print flex flex-wrap items-end justify-between gap-3">
+      <div className="no-print flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-black">{project.name}</h1>
             <Badge>{project.discipline}</Badge>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{project.description}</p>
+          {project.description && (
+            <p className="mt-1 text-sm text-muted-foreground">{project.description}</p>
+          )}
+          <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="font-mono">{project.dataset.originalFilename || project.dataset.name}</span>
+            <span>{project.raw.rowCount.toLocaleString("fr-FR")} lignes brutes</span>
+            <span title="Mémoire occupée par les données brutes (stockage colonnaire)">
+              {formatBytes(rawBytes)} en mémoire
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+              Traitement local
+            </span>
+          </p>
         </div>
+        <PipelineIndicator projectId={project.id} />
       </div>
 
       <nav className="no-print flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs">
@@ -127,7 +150,7 @@ export function Workbench({ projectId }: { projectId: string }) {
           <h3 className="text-base font-bold">Sources du projet</h3>
           <p className="mt-2 text-sm text-muted-foreground">
             Fichier : {project.dataset.originalFilename || project.dataset.name} · source{" "}
-            {project.dataset.source} · {project.rawRows.length} lignes brutes.
+            {project.dataset.source} · {project.raw.rowCount.toLocaleString("fr-FR")} lignes brutes.
           </p>
           <p className="mt-4 text-sm text-muted-foreground">
             Pour un nouveau fichier, créez un projet depuis l&apos;onboarding. Les connecteurs
@@ -142,5 +165,46 @@ export function Workbench({ projectId }: { projectId: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** État du moteur en arrière-plan, annoncé aux lecteurs d'écran (aria-live). */
+function PipelineIndicator({ projectId }: { projectId: string }) {
+  const status = usePipelineStatus(projectId);
+  const state = status?.state ?? "idle";
+  return (
+    <p
+      role="status"
+      aria-live="polite"
+      className={cn(
+        "inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium",
+        state === "running" && "border-cyan-500/40 bg-cyan-500/10 text-cyan-800 dark:text-cyan-300",
+        state === "idle" && "border-border bg-card text-muted-foreground",
+        state === "error" && "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+      )}
+      title={status?.error}
+    >
+      {state === "running" && (
+        <>
+          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          Nettoyage en cours…
+        </>
+      )}
+      {state === "idle" && (
+        <>
+          <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          À jour
+          {status?.ms !== undefined && (
+            <span className="font-mono tabular-nums">· {(status.ms / 1000).toFixed(2).replace(".", ",")} s</span>
+          )}
+        </>
+      )}
+      {state === "error" && (
+        <>
+          <AlertTriangle className="size-3.5" aria-hidden />
+          Calcul impossible — vérifiez la dernière règle
+        </>
+      )}
+    </p>
   );
 }

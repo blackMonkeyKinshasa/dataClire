@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Download, Loader2, RefreshCw, Upload } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Download, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -40,10 +40,14 @@ export function CodebookPanel({
   const [draft, setDraft] = useState<CodebookVariable[]>(() => cloneCodebook(project.codebook));
   const [busy, setBusy] = useState(false);
   const committedKey = useMemo(() => JSON.stringify(project.codebook), [project.codebook]);
-
-  useEffect(() => {
+  // Réinitialise le brouillon quand le dictionnaire validé (ou le projet) change,
+  // pendant le rendu plutôt que dans un effet (évite un rendu supplémentaire).
+  const syncKey = `${project.id}\u0000${committedKey}`;
+  const [syncedKey, setSyncedKey] = useState(syncKey);
+  if (syncedKey !== syncKey) {
+    setSyncedKey(syncKey);
     setDraft(JSON.parse(committedKey) as CodebookVariable[]);
-  }, [project.id, committedKey]);
+  }
 
   const dirty = useMemo(
     () => JSON.stringify(draft) !== committedKey,

@@ -42,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Rust : le .wasm compile est versionne dans public/engine/
+engine-rs/target/

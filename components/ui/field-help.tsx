@@ -29,10 +29,9 @@ export function FieldHelp({ text, label = "Aide", className, side = "top" }: Fie
   const panelId = useId();
 
   useLayoutEffect(() => {
-    if (!open) {
-      setCoords(null);
-      return;
-    }
+    // Fermé : l'infobulle n'est pas rendue (`open && coords`). À la réouverture,
+    // `place()` repositionne avant le rendu à l'écran (layout effect).
+    if (!open) return;
     function place() {
       const button = rootRef.current?.querySelector("button");
       if (!button) return;
@@ -81,7 +80,7 @@ export function FieldHelp({ text, label = "Aide", className, side = "top" }: Fie
             id={panelId}
             role="tooltip"
             className={cn(
-              "pointer-events-auto fixed z-[200] w-64 rounded-xl border border-border bg-popover p-3 text-left text-[11px] leading-relaxed text-popover-foreground shadow-lg",
+              "pointer-events-auto fixed z-200 w-64 rounded-xl border border-border bg-popover p-3 text-left text-[11px] leading-relaxed text-popover-foreground shadow-lg",
             )}
             style={{
               top: coords.top,

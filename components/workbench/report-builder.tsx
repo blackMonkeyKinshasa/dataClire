@@ -34,7 +34,8 @@ import {
   reportPptx,
   reportXlsx,
 } from "@/lib/engine/report-export";
-import { downloadBlob, downloadText, nowIso, uid } from "@/lib/utils";
+import { usePipelineStatus } from "@/lib/store/app-store";
+import { downloadBlob, downloadText, escapeHtml, nowIso, uid } from "@/lib/utils";
 import type { Project, ReportBlock, ReportBlockKind, ReportCondensedGroup, ReportDocument } from "@/types";
 
 const PALETTE: Array<{ kind: ReportBlockKind; label: string; hint: string }> = [
@@ -57,6 +58,8 @@ export function ReportBuilder({
   onChange: (project: Project) => void;
 }) {
   const report = ensureReport(project);
+  /** Exports bloqués tant que le nettoyage tourne : pas de rapport sur un état périmé. */
+  const computing = usePipelineStatus(project.id)?.state === "running";
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [editingGroups, setEditingGroups] = useState(false);
   const [variableFilter, setVariableFilter] = useState("");
@@ -160,7 +163,7 @@ export function ReportBuilder({
           id: uid("exp"),
           format,
           filename,
-          rows: project.rows.length,
+          rows: project.clean.table.rowCount,
           createdAt: nowIso(),
         },
         ...project.exportHistory,
@@ -188,7 +191,7 @@ export function ReportBuilder({
   function exportHtml() {
     const node = document.getElementById("report-preview");
     if (!node) return;
-    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${report.title}</title>
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(report.title)}</title>
 <style>
   body{font-family:Georgia,serif;max-width:880px;margin:32px auto;padding:0 24px;color:#0f172a;line-height:1.6}
   h1,h2,h3{font-family:system-ui,sans-serif}
@@ -335,19 +338,19 @@ export function ReportBuilder({
               <Type className="size-4" />
               Générer la synthèse
             </Button>
-            <Button type="button" variant="outline" onClick={() => void exportOffice("docx")}>
+            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportOffice("docx")}>
               <FileText className="size-4" />
               Word
             </Button>
-            <Button type="button" variant="outline" onClick={() => void exportOffice("pptx")}>
+            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportOffice("pptx")}>
               <Presentation className="size-4" />
               PowerPoint
             </Button>
-            <Button type="button" variant="outline" onClick={() => void exportOffice("xlsx")}>
+            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportOffice("xlsx")}>
               <FileSpreadsheet className="size-4" />
               Excel
             </Button>
-            <Button type="button" variant="outline" onClick={exportHtml}>
+            <Button type="button" variant="outline" disabled={computing} onClick={exportHtml}>
               HTML
             </Button>
             <Button type="button" variant="outline" onClick={() => window.print()}>

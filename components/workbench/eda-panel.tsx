@@ -33,12 +33,12 @@ export function EdaPanel({
   const [rowVar, setRowVar] = useState(factorVars[0]?.name ?? "");
   const [colVar, setColVar] = useState(factorVars[1]?.name ?? factorVars[0]?.name ?? "");
 
-  const hist = useMemo(() => histogramBins(project.rows, numeric), [project.rows, numeric]);
-  const desc = useMemo(() => (numeric ? describeNumeric(project.rows, numeric) : null), [project.rows, numeric]);
-  const freqs = useMemo(() => (rowVar ? frequencyTable(project.rows, rowVar) : []), [project.rows, rowVar]);
+  const hist = useMemo(() => histogramBins(project.clean.table, numeric), [project.clean.table, numeric]);
+  const desc = useMemo(() => (numeric ? describeNumeric(project.clean.table, numeric) : null), [project.clean.table, numeric]);
+  const freqs = useMemo(() => (rowVar ? frequencyTable(project.clean.table, rowVar) : []), [project.clean.table, rowVar]);
   const table = useMemo(
-    () => (rowVar && colVar ? crosstab(project.rows, rowVar, colVar) : null),
-    [project.rows, rowVar, colVar],
+    () => (rowVar && colVar ? crosstab(project.clean.table, rowVar, colVar) : null),
+    [project.clean.table, rowVar, colVar],
   );
 
   return (
@@ -54,7 +54,7 @@ export function EdaPanel({
           <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.completeness}</p>
           <div className="space-y-4">
             {project.codebook.map((variable) => {
-              const pct = completeness(project.rows, variable);
+              const pct = completeness(project.clean.table, variable);
               return (
                 <div key={variable.name} className="space-y-1">
                   <div className="flex justify-between text-xs">
