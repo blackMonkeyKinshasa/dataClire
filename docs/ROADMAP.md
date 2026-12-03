@@ -59,6 +59,15 @@ gantt
 | DC-2.5 | Job `profile` (DuckDB) | Statistiques identiques au moteur TS sur les fixtures ; 10 M × 50 colonnes en < 2 min (4 vCPU / 16 Go) |
 | DC-2.6 | Interpréteur DSL v1 Polars | 100 % des fixtures de conformité passent ; LazyFrame + collect en flux |
 | DC-2.7 | Upload direct et suivi | Upload navigateur → Storage via URL signée ; statut du job visible en temps réel (Realtime) |
+| DC-2.8 | Revue de parité Rust ([ADR 0009](adr/0009-place-de-rust.md)) | Pour chaque opération dont l'implémentation Polars diverge ou coûte à maintenir (candidats : z-scores OMS, `gain_kgd`, comparaisons `String()`), décision écrite : rester en Polars ou passer en plugin Rust partagé WASM + `pyo3-polars` ; fixtures vertes sur les deux cibles |
+
+### Noyau Rust/WASM — améliorations mémoire (indépendantes des phases)
+
+| Ticket | Description | Critères d'acceptation |
+| --- | --- | --- |
+| DC-R.1 | Recycler le Worker pipeline après un gros calcul | Au-delà d'un seuil (ex. 1 M de valeurs traitées), le Worker est recréé après le calcul ; mémoire WASM rendue (mesure avant/après) |
+| DC-R.2 | Un seul tri par colonne | Un appel WASM unique renvoie statistiques et masque d'aberrants ; résultats identiques (fixtures 010–012 vertes) |
+| DC-R.3 | Colonne lue depuis la table colonnaire | Plus de passage par les objets ligne pour construire la colonne numérique envoyée au noyau |
 
 ## P3 — Versioning et qualité (3 semaines)
 
