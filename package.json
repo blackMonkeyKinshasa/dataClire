@@ -23,7 +23,7 @@
     "wasm:test": "cargo test --release --manifest-path engine-rs/Cargo.toml",
     "wasm:bench": "tsx --tsconfig ./tsconfig.json engine-rs/bench/bench.ts",
     "conformance:update": "tsx --tsconfig ./tsconfig.json scripts/update-fixtures.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
