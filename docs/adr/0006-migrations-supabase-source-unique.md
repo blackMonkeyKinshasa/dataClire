@@ -1,7 +1,8 @@
 # 0006 — Migrations Supabase comme source unique du schéma
 
-- **Statut** : Proposé — *Validation CTO requise (touche `prisma/schema.prisma`)*
+- **Statut** : Accepté — option **(b)** : Prisma retiré
 - **Date** : 2026-12-03
+- **Décideurs** : CTO
 
 ## Contexte
 
@@ -21,10 +22,12 @@ Un troisième client arrivera avec Python. Trois définitions = dérive garantie
   - **(a)** Prisma conservé comme client typé, `schema.prisma` régénéré par
     `prisma db pull` en CI (jamais édité à la main, jamais `db push`) ;
   - **(b)** Prisma retiré au profit de `supabase-js` typé (moins de dépendances,
-    passe naturellement par la RLS). **Recommandé.**
+    passe naturellement par la RLS). **Retenu** (supprime aussi les 4 vulnérabilités
+    « hautes » remontées par l'audit npm via Prisma).
 
 ## Conséquences
 
 - `npm run prisma:push` disparaît des scripts (risque d'écraser la RLS).
-- Les fichiers `supabase/schema.sql` / `connexions.sql` deviennent la migration initiale
-  `0000_baseline.sql`, puis ne sont plus modifiés.
+- Base de production vierge (ADR 0007) : pas de migration « baseline ». Les fichiers
+  `supabase/schema.sql` / `connexions.sql` sont retirés ; une migration de nettoyage
+  supprime leurs objets **seulement si leurs tables sont vides** (sinon elle échoue).

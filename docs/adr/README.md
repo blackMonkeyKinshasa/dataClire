@@ -14,8 +14,8 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0003](0003-local-first-conserve.md) | Le mode local-first est conservé comme mode « données sensibles » | Proposé |
 | [0004](0004-dsl-operations-et-conformite.md) | Langage d'opérations versionné + tests de conformité TS ↔ Polars | Proposé |
 | [0005](0005-file-de-taches-postgres.md) | File de tâches dans PostgreSQL (pgmq) avant Redis | Proposé |
-| [0006](0006-migrations-supabase-source-unique.md) | Migrations Supabase comme source unique du schéma | Proposé — *Validation CTO requise* |
-| [0007](0007-modele-multi-tenant-et-versions.md) | Organisations + versions de datasets, données hors PostgreSQL | Proposé — *Validation CTO requise* |
+| [0006](0006-migrations-supabase-source-unique.md) | Migrations Supabase comme source unique du schéma | Accepté (Prisma retiré) |
+| [0007](0007-modele-multi-tenant-et-versions.md) | Organisations + versions de datasets, données hors PostgreSQL | Accepté |
 | [0008](0008-ia-proposition-uniquement.md) | L'IA propose des opérations, ne les exécute jamais | Proposé |
 | [0009](0009-place-de-rust.md) | Rust : noyaux WASM aujourd'hui, plugins Polars partagés au cas par cas | Accepté |
 

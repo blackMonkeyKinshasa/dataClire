@@ -1,7 +1,8 @@
 # 0007 — Organisations, versions de datasets, données hors PostgreSQL
 
-- **Statut** : Proposé — *Validation CTO requise (refonte du schéma)*
+- **Statut** : Accepté
 - **Date** : 2026-12-03
+- **Décideurs** : CTO
 
 ## Contexte
 
@@ -27,11 +28,14 @@ historique, rejeu et retour arrière, sur des dizaines de millions de lignes.
 
 Détail du schéma : `docs/DATABASE.md`.
 
-## Point à trancher
+## Points tranchés (CTO, 2026-12-03)
 
-Base de production existante : vierge (migration de remplacement) ou à migrer
-(script de reprise `users → organizations personal`, `projects`, `datasets` vers stockage) ?
-Le mode actuel étant local-first sans compte, **base vierge** est probable — à confirmer.
+- Base de production **vierge** : pas de script de reprise.
+- Tables en **anglais**, y compris les tables de connexion Kobo/ODK renommées
+  (`source_connections`, `source_forms`, `sync_runs`).
+- Mise en œuvre progressive : P1 crée le socle multi-tenant (organisations, membres,
+  projets, invitations, audit, stockage) ; datasets et versions arrivent en P2/P3,
+  connexions en P4.
 
 ## Conséquences
 

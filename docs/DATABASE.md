@@ -1,9 +1,9 @@
 # DataClira — base de données (cible)
 
-> **Statut : proposition** — [ADR 0006](adr/0006-migrations-supabase-source-unique.md) et
-> [ADR 0007](adr/0007-modele-multi-tenant-et-versions.md) requièrent la validation du CTO.
-> Aucune migration n'est appliquée tant que ce n'est pas fait. Le schéma actuel reste
-> `supabase/schema.sql` + `supabase/connexions.sql` (voir [PRISMA.md](PRISMA.md)).
+> **Statut** : ADR 0006 et 0007 acceptés (CTO, 2026-12-03). Mise en œuvre progressive :
+> **P1 (fait)** — profils, organisations, membres, projets, invitations, audit, stockage
+> (`supabase/migrations/`, tests `supabase/tests/database/`) ; **P2/P3** — datasets,
+> versions, transformations, jobs ; **P4** — connexions Kobo/ODK. Guide : [SUPABASE.md](SUPABASE.md).
 
 ## 1. Règles
 

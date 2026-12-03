@@ -46,7 +46,7 @@ gantt
 | DC-1.4 | Storage + politiques par préfixe `org/` | Un utilisateur de A ne peut ni lister ni lire un objet de B (test) ; URL signées ≤ 15 min |
 | DC-1.5 | Réactivation Auth OTP | Parcours inscription → organisation personnelle → projet vide, derrière `NEXT_PUBLIC_AUTH_ENABLED` ; mode local inchangé si désactivé |
 | DC-1.6 | Invitations et rôles | Un `admin` invite par e-mail, change un rôle, retire un membre ; chaque action dans `audit_logs` |
-| DC-1.7 | Client typé côté web | Types générés (`supabase gen types`) ; décision Prisma (ADR 0006 a/b) appliquée |
+| DC-1.7 | Client typé côté web | Types générés (`supabase gen types`) ; Prisma retiré (ADR 0006 option b) |
 
 ## P2 — Moteur Python (4 semaines)
 
@@ -125,8 +125,8 @@ avant ouverture aux institutions médicales.
 | 2 | ADR 0002 — RLS source unique | Accepter | Équipe |
 | 3 | ADR 0003 — local-first conservé | Accepter | Produit |
 | 4 | ADR 0005 — pgmq avant Redis | Accepter | Équipe |
-| 5 | ADR 0006 — migrations Supabase ; Prisma (a) régénéré ou (b) retiré | (b) | **CTO** |
-| 6 | ADR 0007 — refonte du schéma ; base vierge ou reprise | Base vierge si aucune donnée cloud | **CTO** |
-| 7 | Tables en anglais (renommage `connexions`, `soumissions`…) | Oui, dans la migration de refonte | **CTO** |
+| 5 | ADR 0006 — migrations Supabase ; Prisma (a) régénéré ou (b) retiré | ✅ (b) — CTO, 2026-12-03 | **CTO** |
+| 6 | ADR 0007 — refonte du schéma ; base vierge ou reprise | ✅ base vierge — CTO, 2026-12-03 | **CTO** |
+| 7 | Tables en anglais (renommage `connexions`, `soumissions`…) | ✅ oui — CTO, 2026-12-03 | **CTO** |
 | 8 | Fournisseur LLM, région, politique `restricted` | À instruire (contrats, résidence des données) | Produit + CTO |
 | 9 | Hébergeur des conteneurs `services/core` | À comparer en P2 (région, coût, mémoire) | CTO |
