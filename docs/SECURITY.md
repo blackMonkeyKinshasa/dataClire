@@ -59,7 +59,7 @@
 
 - En-têtes de sécurité et CSP déjà définis dans `next.config.ts` : à étendre au domaine
   de l'API.
-- Aucune clé serveur dans un Client Component (règle déjà documentée pour Prisma).
+- Aucune clé serveur (`SUPABASE_SERVICE_ROLE_KEY`) dans un Client Component ni dans Vercel.
 - Dépendances : `npm audit` et `pip-audit` en CI ; Dependabot hebdomadaire.
 - SheetJS installé depuis le CDN officiel (`package.json`) : version épinglée, à
   vérifier à chaque mise à jour.

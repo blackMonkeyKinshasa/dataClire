@@ -43,8 +43,8 @@ millions de lignes, tout en conservant le mode local-first pour les données sen
 
 ## Production (prévue)
 
-- Schéma PostgreSQL + RLS : `supabase/schema.sql` puis `supabase/connexions.sql`
-- ORM serveur : Prisma (`docs/PRISMA.md`) — `npm run prisma:studio`
+- Schéma PostgreSQL + RLS : migrations `supabase/migrations/` (appliquées par `supabase db push`)
+- Base locale : `npm run db:start` puis `npm run db:test` (Docker requis) — guide `docs/SUPABASE.md`
 - Auth (optionnelle) : email + OTP Supabase
 - Variables : `.env.example`
 - Architecture : `docs/ARCHITECTURE.md`

@@ -7,7 +7,7 @@
 
 Documents liés : [DATABASE](DATABASE.md) · [DATA_PROCESSING](DATA_PROCESSING.md) ·
 [AI_ARCHITECTURE](AI_ARCHITECTURE.md) · [SECURITY](SECURITY.md) ·
-[DEPLOYMENT](DEPLOYMENT.md) · [ROADMAP](ROADMAP.md) · [PRISMA](PRISMA.md)
+[DEPLOYMENT](DEPLOYMENT.md) · [ROADMAP](ROADMAP.md) · [SUPABASE](SUPABASE.md)
 
 ---
 
@@ -29,7 +29,7 @@ navigateur, aucun compte requis (`NEXT_PUBLIC_AUTH_ENABLED=false`).
 | Noyaux | `engine-rs/` → `public/engine/dataclira_core.wasm` | Rust/WASM : quantiles type 7, outliers |
 | Reproductibilité | `lib/engine/codegen.ts` | Scripts R / Stata / Python / SPSS des règles actives |
 | Rapports | `lib/engine/report*.ts` | Rapport d'audit Markdown, export HTML / Office |
-| Cloud (préparé, inactif) | `supabase/*.sql`, `prisma/`, `lib/supabase/` | Schéma mono-utilisateur + connexions Kobo/ODK |
+| Cloud (en construction, P1) | `supabase/migrations/`, `lib/supabase/` | Socle multi-tenant : organisations, rôles, projets, invitations, audit, stockage |
 
 **Limites constatées**
 
