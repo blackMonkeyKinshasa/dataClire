@@ -18,12 +18,14 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { signOutWorkbench } from "@/lib/auth/session";
+import { SIDEBAR_STORAGE_KEY } from "@/lib/brand";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn } from "@/lib/utils";
 
-const SIDEBAR_KEY = "dataclera-sidebar-collapsed";
-const SIDEBAR_EVENT = "dataclera-sidebar-change";
+const SIDEBAR_KEY = SIDEBAR_STORAGE_KEY;
+/** Événement interne à l'onglet (non persisté). */
+const SIDEBAR_EVENT = "dataclira-sidebar-change";
 
 function readSidebarCollapsed() {
   try {

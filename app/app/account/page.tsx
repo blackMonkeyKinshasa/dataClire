@@ -36,7 +36,7 @@ export default function AccountPage() {
         <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit}>
           <div className="md:col-span-2">
             <Label htmlFor="email">Identifiant local</Label>
-            <Input id="email" value={user?.email ?? "local@dataclera.demo"} disabled />
+            <Input id="email" value={user?.email ?? "local@dataclira.demo"} disabled />
           </div>
           <div>
             <Label htmlFor="fullName">Nom</Label>
@@ -66,7 +66,7 @@ export default function AccountPage() {
             variant="outline"
             onClick={() =>
               downloadText(
-                "dataclera-export.json",
+                "dataclira-export.json",
                 JSON.stringify({ user, projects }, null, 2),
                 "application/json",
               )

@@ -27,7 +27,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const state = useAppStore.getState();
       if (isLocalOnlyMode() && !state.user) {
         state.signIn({
-          email: "local@dataclera.demo",
+          email: "local@dataclira.demo",
           fullName: "Chercheur local",
           institution: "Mode démonstration",
         });

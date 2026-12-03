@@ -45,3 +45,9 @@ next-env.d.ts
 
 # Rust : le .wasm compile est versionne dans public/engine/
 engine-rs/target/
+
+# données locales (jamais versionnées : peuvent contenir des données personnelles)
+/tmp/
+
+# graphify (graphe de connaissance local)
+/graphify-out/
