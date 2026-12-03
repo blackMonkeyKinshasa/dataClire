@@ -68,28 +68,35 @@ export interface CodebookVariable {
   categories?: string[];
 }
 
-export type RuleKind =
-  | "required"
-  | "sentinel"
-  | "range"
-  | "equals"
-  | "outlier_iqr"
-  | "outlier_z"
-  | "duplicate"
-  | "consent"
-  | "repeat_diff"
-  | "panel_delta"
-  | "logic_if"
-  | "who_flag"
-  | "cross_compare"
-  | "diff_range"
-  | "date_order"
-  | "date_window"
-  | "skip_logic"
-  | "digit_heaping"
-  | "below_lod";
+/*
+ * Listes à l'exécution : elles doivent rester identiques aux énumérations du schéma
+ * `packages/pipeline-spec/schema/pipeline.v1.schema.json` (vérifié par spec.test.ts).
+ */
+export const RULE_KINDS = [
+  "required",
+  "sentinel",
+  "range",
+  "equals",
+  "outlier_iqr",
+  "outlier_z",
+  "duplicate",
+  "consent",
+  "repeat_diff",
+  "panel_delta",
+  "logic_if",
+  "who_flag",
+  "cross_compare",
+  "diff_range",
+  "date_order",
+  "date_window",
+  "skip_logic",
+  "digit_heaping",
+  "below_lod",
+] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
 
-export type RuleAction = "recode_missing" | "flag" | "drop" | "winsorize" | "dedupe";
+export const RULE_ACTIONS = ["recode_missing", "flag", "drop", "winsorize", "dedupe"] as const;
+export type RuleAction = (typeof RULE_ACTIONS)[number];
 
 export interface CleaningRule {
   id: string;
@@ -103,15 +110,17 @@ export interface CleaningRule {
 
 export type LogicOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte" | "missing" | "not_missing";
 
-export type DerivedKind =
-  | "lag_delta"
-  | "lag_pct"
-  | "first_by_id"
-  | "last_by_id"
-  | "cut_bin"
-  | "date_diff"
-  | "who_zscore"
-  | "gain_kgd";
+export const DERIVED_KINDS = [
+  "lag_delta",
+  "lag_pct",
+  "first_by_id",
+  "last_by_id",
+  "cut_bin",
+  "date_diff",
+  "who_zscore",
+  "gain_kgd",
+] as const;
+export type DerivedKind = (typeof DERIVED_KINDS)[number];
 
 export type CompareOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte";
 

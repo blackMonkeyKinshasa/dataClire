@@ -1,0 +1,46 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "sys": 120,
+      "dia": 80
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "sys": 80,
+      "dia": 90
+    },
+    "flags": [
+      "compare:sys"
+    ],
+    "anomalies": [
+      "TAS ≤ TAD"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "sys": 90,
+      "dia": 90
+    },
+    "flags": [
+      "compare:sys"
+    ],
+    "anomalies": [
+      "TAS ≤ TAD"
+    ]
+  },
+  {
+    "_id": 4,
+    "values": {
+      "sys": null,
+      "dia": 70
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

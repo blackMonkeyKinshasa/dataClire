@@ -1,0 +1,60 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "id": "A",
+      "visite": 2,
+      "poids": 12
+    },
+    "flags": [
+      "panel:poids"
+    ],
+    "anomalies": [
+      "Gain > 15 %"
+    ]
+  },
+  {
+    "_id": 2,
+    "values": {
+      "id": "A",
+      "visite": 1,
+      "poids": 10
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "id": "A",
+      "visite": 3,
+      "poids": 9
+    },
+    "flags": [
+      "panel:poids"
+    ],
+    "anomalies": [
+      "Perte de poids"
+    ]
+  },
+  {
+    "_id": 4,
+    "values": {
+      "id": "B",
+      "visite": 1,
+      "poids": 0
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 5,
+    "values": {
+      "id": "B",
+      "visite": 2,
+      "poids": 5
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

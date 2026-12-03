@@ -1,0 +1,27 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "score",
+      "label": "score",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": [
+        "NSP",
+        99
+      ]
+    },
+    {
+      "name": "statut",
+      "label": "statut",
+      "type": "categorical",
+      "role": "Other",
+      "missingValues": [
+        "NSP"
+      ]
+    }
+  ],
+  "rules": [],
+  "derived": [],
+  "patches": []
+}

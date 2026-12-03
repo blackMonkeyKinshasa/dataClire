@@ -1,0 +1,69 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "sexe",
+      "label": "sexe",
+      "type": "categorical",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "age_mois",
+      "label": "age_mois",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "poids",
+      "label": "poids",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "taille",
+      "label": "taille",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "pb",
+      "label": "pb",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "who_flag",
+      "targetVar": "whz",
+      "action": "flag",
+      "params": {
+        "index": "whz"
+      },
+      "active": true
+    }
+  ],
+  "derived": [
+    {
+      "id": "d1",
+      "name": "zscores",
+      "label": "OMS",
+      "kind": "who_zscore",
+      "sourceVar": "age_mois",
+      "sexVar": "sexe",
+      "ageVar": "age_mois",
+      "ageUnit": "months",
+      "weightVar": "poids",
+      "heightVar": "taille",
+      "muacVar": "pb"
+    }
+  ],
+  "patches": []
+}

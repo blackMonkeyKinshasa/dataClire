@@ -1,0 +1,31 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "fume": false,
+      "nb_cigarettes": null
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "fume": false,
+      "nb_cigarettes": null
+    },
+    "flags": [
+      "skip:nb_cigarettes"
+    ],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "fume": true,
+      "nb_cigarettes": 10
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

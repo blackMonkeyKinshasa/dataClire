@@ -1,5 +1,5 @@
 {
-  "name": "dataclera",
+  "name": "dataclira",
   "version": "0.1.0",
   "private": true,
   "allowScripts": {
@@ -21,7 +21,9 @@
     "vercel:env:local-first": "node scripts/vercel-env-local-first.mjs",
     "wasm:build": "cargo build --release --target wasm32-unknown-unknown --manifest-path engine-rs/Cargo.toml && node scripts/copy-wasm.mjs",
     "wasm:test": "cargo test --release --manifest-path engine-rs/Cargo.toml",
-    "wasm:bench": "tsx --tsconfig ./tsconfig.json engine-rs/bench/bench.ts"
+    "wasm:bench": "tsx --tsconfig ./tsconfig.json engine-rs/bench/bench.ts",
+    "conformance:update": "tsx --tsconfig ./tsconfig.json scripts/update-fixtures.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -49,6 +51,7 @@
     "@types/papaparse": "^5.3.16",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "ajv": "^8.17.1",
     "dotenv": "^18.0.10",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",

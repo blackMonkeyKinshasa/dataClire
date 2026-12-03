@@ -1,0 +1,46 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "age": 30
+    },
+    "flags": [
+      "heaping:age"
+    ],
+    "anomalies": [
+      "Attraction 0/5"
+    ]
+  },
+  {
+    "_id": 2,
+    "values": {
+      "age": 35.7
+    },
+    "flags": [
+      "heaping:age"
+    ],
+    "anomalies": [
+      "Attraction 0/5"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "age": -45
+    },
+    "flags": [
+      "heaping:age"
+    ],
+    "anomalies": [
+      "Attraction 0/5"
+    ]
+  },
+  {
+    "_id": 4,
+    "values": {
+      "age": 42
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

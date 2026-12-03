@@ -1,0 +1,45 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "whz",
+      "label": "whz",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "haz",
+      "label": "haz",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "who_flag",
+      "targetVar": "whz",
+      "action": "flag",
+      "params": {
+        "index": "whz"
+      },
+      "active": true
+    },
+    {
+      "id": "r2",
+      "name": "r2",
+      "kind": "who_flag",
+      "targetVar": "haz",
+      "action": "recode_missing",
+      "params": {
+        "index": "haz"
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

@@ -1,0 +1,46 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "id": "A",
+      "age": 10
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "id": null,
+      "age": 20
+    },
+    "flags": [
+      "required:id"
+    ],
+    "anomalies": [
+      "Identifiant requis: id manquant"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "id": null,
+      "age": 30
+    },
+    "flags": [
+      "required:id"
+    ],
+    "anomalies": [
+      "Identifiant requis: id manquant"
+    ]
+  },
+  {
+    "_id": 4,
+    "values": {
+      "id": "D",
+      "age": 0
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

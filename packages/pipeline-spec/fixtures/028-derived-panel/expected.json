@@ -1,0 +1,58 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "id": "A",
+      "visite": 2,
+      "poids": 11,
+      "delta": 1000,
+      "pct": 10,
+      "poids_adm": 10,
+      "poids_sortie": 12.1
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "id": "A",
+      "visite": 1,
+      "poids": 10,
+      "delta": null,
+      "pct": null,
+      "poids_adm": 10,
+      "poids_sortie": 12.1
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "id": "A",
+      "visite": 3,
+      "poids": 12.1,
+      "delta": 1099.9999999999995,
+      "pct": 9.999999999999996,
+      "poids_adm": 10,
+      "poids_sortie": 12.1
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 4,
+    "values": {
+      "id": "B",
+      "visite": 1,
+      "poids": 5,
+      "delta": null,
+      "pct": null,
+      "poids_adm": 5,
+      "poids_sortie": 5
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

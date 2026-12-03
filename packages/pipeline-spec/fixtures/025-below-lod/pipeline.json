@@ -1,0 +1,27 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "crp",
+      "label": "crp",
+      "type": "text",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Sous LOD",
+      "kind": "below_lod",
+      "targetVar": "crp",
+      "action": "flag",
+      "params": {
+        "threshold": 0.5
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

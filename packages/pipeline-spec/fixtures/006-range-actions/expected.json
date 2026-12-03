@@ -1,0 +1,54 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "a": 5,
+      "b": 5,
+      "c": 5
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "a": -1,
+      "b": 0,
+      "c": null
+    },
+    "flags": [
+      "range:a",
+      "range:b",
+      "range:c"
+    ],
+    "anomalies": [
+      "Plage a: a=-1"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "a": 11,
+      "b": 10,
+      "c": null
+    },
+    "flags": [
+      "range:a",
+      "range:b",
+      "range:c"
+    ],
+    "anomalies": [
+      "Plage a: a=11"
+    ]
+  },
+  {
+    "_id": 4,
+    "values": {
+      "a": "x",
+      "b": "x",
+      "c": "x"
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

@@ -1,0 +1,44 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "id",
+      "label": "id",
+      "type": "id",
+      "role": "ID",
+      "missingValues": []
+    },
+    {
+      "name": "visite",
+      "label": "visite",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "poids",
+      "label": "poids",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "duplicate",
+      "targetVar": "id",
+      "action": "flag",
+      "params": {
+        "columns": [
+          "id",
+          "visite"
+        ]
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

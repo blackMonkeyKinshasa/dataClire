@@ -1,0 +1,32 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "id",
+      "label": "id",
+      "type": "id",
+      "role": "ID",
+      "missingValues": []
+    },
+    {
+      "name": "age",
+      "label": "age",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Identifiant requis",
+      "kind": "required",
+      "targetVar": "id",
+      "action": "flag",
+      "params": {},
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

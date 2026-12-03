@@ -1,0 +1,25 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "id",
+      "label": "id",
+      "type": "id",
+      "role": "ID",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "duplicate",
+      "targetVar": "id",
+      "action": "dedupe",
+      "params": {},
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

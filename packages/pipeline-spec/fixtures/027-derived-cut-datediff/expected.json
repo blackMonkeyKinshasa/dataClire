@@ -1,0 +1,41 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "age": 3,
+      "naissance": "2020-01-01",
+      "visite": "2024-01-01",
+      "classe_age": 1,
+      "age_ans": 4,
+      "duree_j": 1461
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "age": 12,
+      "naissance": "2023-06-15",
+      "visite": "2024-01-01",
+      "classe_age": 3,
+      "age_ans": 0.548,
+      "duree_j": 200
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "age": null,
+      "naissance": "2024-01-01",
+      "visite": null,
+      "classe_age": null,
+      "age_ans": null,
+      "duree_j": null
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

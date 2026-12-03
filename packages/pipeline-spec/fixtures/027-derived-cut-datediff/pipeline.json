@@ -1,0 +1,59 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "age",
+      "label": "age",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "naissance",
+      "label": "naissance",
+      "type": "date",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "visite",
+      "label": "visite",
+      "type": "date",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [],
+  "derived": [
+    {
+      "id": "d1",
+      "name": "classe_age",
+      "label": "Classe",
+      "kind": "cut_bin",
+      "sourceVar": "age",
+      "cuts": [
+        10,
+        5
+      ]
+    },
+    {
+      "id": "d2",
+      "name": "age_ans",
+      "label": "Âge (ans)",
+      "kind": "date_diff",
+      "sourceVar": "naissance",
+      "sourceVar2": "visite",
+      "unit": "years"
+    },
+    {
+      "id": "d3",
+      "name": "duree_j",
+      "label": "Jours",
+      "kind": "date_diff",
+      "sourceVar": "naissance",
+      "sourceVar2": "visite",
+      "unit": "days"
+    }
+  ],
+  "patches": []
+}
