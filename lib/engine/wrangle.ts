@@ -274,8 +274,10 @@ function runOwnedRows(
     }
 
     if (rule.kind === "range") {
-      const min = Number(rule.params.min);
-      const max = Number(rule.params.max);
+      // `null` = non bornée : c'est ce que devient ±Infinity après la sauvegarde JSON.
+      // `Number(null)` valait 0 et signalait toutes les valeurs négatives après rechargement.
+      const min = Number(rule.params.min ?? Number.NEGATIVE_INFINITY);
+      const max = Number(rule.params.max ?? Number.POSITIVE_INFINITY);
       const hit = (row: DataRow) => {
         const value = row[rule.targetVar];
         return typeof value === "number" && (value < min || value > max);
