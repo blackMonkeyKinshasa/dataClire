@@ -1,5 +1,10 @@
 # DataClira — Prisma + Supabase
 
+> **Configuration actuelle.** La cible propose les migrations Supabase comme source unique
+> du schéma et une décision sur l'avenir de Prisma — voir
+> [ADR 0006](adr/0006-migrations-supabase-source-unique.md) (validation CTO requise).
+> D'ici là, ce guide reste valable ; évitez `prisma:push` sur une base qui porte la RLS.
+
 Prisma gère les lectures/écritures serveur (API routes, sync Kobo/ODK).  
 Les politiques RLS, triggers Auth et contraintes SQL avancées restent dans `supabase/*.sql`.
 

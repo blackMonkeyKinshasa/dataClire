@@ -1,0 +1,21 @@
+# Architecture Decision Records
+
+Une décision structurante = un fichier `NNNN-titre.md`, jamais réécrit après acceptation :
+on le remplace par un nouvel ADR (`Remplace : NNNN`).
+
+Statuts : **Proposé** → **Accepté** / **Rejeté** → éventuellement **Remplacé**.
+Les ADR marqués *Validation CTO requise* touchent le schéma de base ou la production :
+ils ne passent en **Accepté** qu'après accord explicite du CTO.
+
+| # | Décision | Statut |
+| --- | --- | --- |
+| [0001](0001-monolithe-python-modulaire.md) | Monolithe Python modulaire (API + workers, une image) | Proposé |
+| [0002](0002-rls-source-unique-autorisation.md) | RLS PostgreSQL comme source unique d'autorisation | Proposé |
+| [0003](0003-local-first-conserve.md) | Le mode local-first est conservé comme mode « données sensibles » | Proposé |
+| [0004](0004-dsl-operations-et-conformite.md) | Langage d'opérations versionné + tests de conformité TS ↔ Polars | Proposé |
+| [0005](0005-file-de-taches-postgres.md) | File de tâches dans PostgreSQL (pgmq) avant Redis | Proposé |
+| [0006](0006-migrations-supabase-source-unique.md) | Migrations Supabase comme source unique du schéma | Proposé — *Validation CTO requise* |
+| [0007](0007-modele-multi-tenant-et-versions.md) | Organisations + versions de datasets, données hors PostgreSQL | Proposé — *Validation CTO requise* |
+| [0008](0008-ia-proposition-uniquement.md) | L'IA propose des opérations, ne les exécute jamais | Proposé |
+
+Modèle : [template.md](template.md).
