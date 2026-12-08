@@ -21,7 +21,7 @@ export function LocalContinue({
   function continueLocal() {
     if (!user) {
       signIn({
-        email: "local@dataclera.demo",
+        email: "local@dataclira.demo",
         fullName: "Chercheur local",
         institution: "Mode démonstration",
       });

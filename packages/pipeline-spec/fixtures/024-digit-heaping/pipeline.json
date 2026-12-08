@@ -1,0 +1,30 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "age",
+      "label": "age",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Attraction 0/5",
+      "kind": "digit_heaping",
+      "targetVar": "age",
+      "action": "flag",
+      "params": {
+        "digits": [
+          0,
+          5
+        ]
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

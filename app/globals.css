@@ -10,7 +10,8 @@
   --popover: #ffffff;
   --popover-foreground: #0f172a;
   --primary: #0891b2;
-  --primary-foreground: #ecfeff;
+  /* Texte sombre sur cyan : 4.85:1 (le blanc ne donnait que 3.5:1). */
+  --primary-foreground: #0f172a;
   --secondary: #e0e7ff;
   --secondary-foreground: #312e81;
   --muted: #f1f5f9;
@@ -20,6 +21,7 @@
   --destructive: #e11d48;
   --success: #059669;
   --warning: #d97706;
+  --estimate: #0f766e;
   --border: #e2e8f0;
   --input: #e2e8f0;
   --ring: #06b6d4;
@@ -47,6 +49,7 @@
   --destructive: #fb7185;
   --success: #34d399;
   --warning: #fbbf24;
+  --estimate: #2dd4bf;
   --border: #1e293b;
   --input: #1e293b;
   --ring: #22d3ee;
@@ -73,6 +76,7 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-estimate: var(--estimate);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

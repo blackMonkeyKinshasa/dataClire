@@ -1,0 +1,33 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "m1": 10,
+      "m2": 10.4
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "m1": 10,
+      "m2": 11
+    },
+    "flags": [
+      "repeat:m1"
+    ],
+    "anomalies": [
+      "Double mesure: 10 vs 11"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "m1": 10.2,
+      "m2": 10
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

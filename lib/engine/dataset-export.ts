@@ -1,4 +1,5 @@
-import { compliantRows, toCsv, toXlsx } from "@/lib/engine/parse";
+import { tableToCsvParts, tableToXlsx } from "@/lib/engine/parse";
+import { allIndices, compliantIndices } from "@/lib/engine/result";
 import { downloadBlob, downloadText } from "@/lib/utils";
 import type { Project } from "@/types";
 
@@ -6,8 +7,9 @@ export function datasetColumns(project: Project) {
   return project.codebook.map((variable) => variable.name);
 }
 
+/** Index des lignes du résultat à exporter (aucune ligne matérialisée). */
 export function rowsForExport(project: Project, mode: "treated" | "compliant") {
-  return mode === "compliant" ? compliantRows(project.rows) : project.rows;
+  return mode === "compliant" ? compliantIndices(project.clean) : allIndices(project.clean);
 }
 
 export function downloadDataset(
@@ -16,13 +18,13 @@ export function downloadDataset(
   format: "csv" | "xlsx",
 ) {
   const columns = datasetColumns(project);
-  const rows = rowsForExport(project, mode);
+  const indices = rowsForExport(project, mode);
   const suffix = mode === "compliant" ? "conforme" : "traite";
   const base = `${project.dataset.name}_${suffix}`;
   if (format === "xlsx") {
-    downloadBlob(`${base}.xlsx`, toXlsx(rows, columns));
+    downloadBlob(`${base}.xlsx`, tableToXlsx(project.clean.table, indices, columns));
   } else {
-    downloadText(`${base}.csv`, toCsv(rows, columns), "text/csv");
+    downloadText(`${base}.csv`, tableToCsvParts(project.clean.table, indices, columns), "text/csv");
   }
-  return { filename: `${base}.${format}`, rows: rows.length };
+  return { filename: `${base}.${format}`, rows: indices.length };
 }

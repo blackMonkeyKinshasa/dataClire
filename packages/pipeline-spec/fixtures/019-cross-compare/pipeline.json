@@ -1,0 +1,35 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "sys",
+      "label": "sys",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "dia",
+      "label": "dia",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "TAS ≤ TAD",
+      "kind": "cross_compare",
+      "targetVar": "sys",
+      "action": "flag",
+      "params": {
+        "variable2": "dia",
+        "op": "gt"
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

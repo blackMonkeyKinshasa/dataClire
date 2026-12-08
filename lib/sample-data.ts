@@ -1,4 +1,6 @@
 import { applyPipeline } from "@/lib/engine/wrangle";
+import { cleanFromRows } from "@/lib/engine/result";
+import { tableFromRows } from "@/lib/engine/table";
 import type { CodebookVariable, CleaningRule, DataRow, Project } from "@/types";
 
 const raw: DataRow[] = [
@@ -181,8 +183,8 @@ export function createSampleProject(): Project {
       rowCount: raw.length,
       columnCount: SAMPLE_CODEBOOK.length,
     },
-    rawRows: raw,
-    rows,
+    raw: tableFromRows(raw),
+    clean: cleanFromRows(rows),
     codebook: SAMPLE_CODEBOOK,
     rules: SAMPLE_RULES,
     derived: [],

@@ -4,7 +4,8 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-card/70 text-card-foreground shadow-sm backdrop-blur-sm",
+        // Fond plein : pas de flou décoratif (règle UI) ni de coût de peinture sous la grille.
+        "rounded-2xl border border-border bg-card text-card-foreground shadow-sm",
         className,
       )}
       {...props}
@@ -28,7 +29,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-semibold",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
         tones[tone],
         className,
       )}

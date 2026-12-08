@@ -12,8 +12,8 @@ const targets = "production,preview,development";
 const vars = {
   NEXT_PUBLIC_AUTH_ENABLED: "false",
   NEXT_PUBLIC_APP_URL: "https://dataclera.vercel.app",
-  DATABASE_URL: "postgresql://build:build@127.0.0.1:5432/dataclera_build?schema=public",
-  DIRECT_URL: "postgresql://build:build@127.0.0.1:5432/dataclera_build?schema=public",
+  DATABASE_URL: "postgresql://build:build@127.0.0.1:5432/dataclira_build?schema=public",
+  DIRECT_URL: "postgresql://build:build@127.0.0.1:5432/dataclira_build?schema=public",
 };
 
 function addEnv(name, value) {

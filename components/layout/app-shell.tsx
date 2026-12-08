@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -18,11 +18,31 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { signOutWorkbench } from "@/lib/auth/session";
+import { SIDEBAR_STORAGE_KEY } from "@/lib/brand";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn } from "@/lib/utils";
 
-const SIDEBAR_KEY = "dataclera-sidebar-collapsed";
+const SIDEBAR_KEY = SIDEBAR_STORAGE_KEY;
+/** Événement interne à l'onglet (non persisté). */
+const SIDEBAR_EVENT = "dataclira-sidebar-change";
+
+function readSidebarCollapsed() {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function subscribeSidebar(onChange: () => void) {
+  window.addEventListener(SIDEBAR_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(SIDEBAR_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
 
 const links = [
   { href: "/app", label: "Projets", icon: FolderKanban },
@@ -37,26 +57,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const user = useAppStore((state) => state.user);
   const subscription = useAppStore((state) => state.subscription);
   const plan = PLAN_LIMITS[subscription.plan];
-  const [collapsed, setCollapsed] = useState(false);
+  // Préférence lue depuis localStorage sans setState dans un effet (pas de double rendu),
+  // `false` côté serveur pour une hydratation stable ; synchronisée entre onglets.
+  const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
 
-  useEffect(() => {
+  function toggleSidebar() {
     try {
-      setCollapsed(localStorage.getItem(SIDEBAR_KEY) === "1");
+      localStorage.setItem(SIDEBAR_KEY, collapsed ? "0" : "1");
     } catch {
       /* ignore */
     }
-  }, []);
-
-  function toggleSidebar() {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+    window.dispatchEvent(new Event(SIDEBAR_EVENT));
   }
 
   return (

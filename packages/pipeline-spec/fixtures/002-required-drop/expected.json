@@ -1,0 +1,20 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "id": "A",
+      "age": 10
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "id": "C",
+      "age": 30
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

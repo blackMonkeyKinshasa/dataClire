@@ -1,3 +1,4 @@
+import { withCell } from "@/lib/engine/row";
 import { uid } from "@/lib/utils";
 import type {
   CellValue,
@@ -92,14 +93,25 @@ export function groupSorted(rows: DataRow[], idVar: string, orderVar: string) {
   return groups;
 }
 
+/** Index « ligne → visite précédente » construit une fois par regroupement (O(1) par appel). */
+const previousIndexCache = new WeakMap<Map<string, DataRow[]>, Map<string, DataRow | null>>();
+
 export function previousInGroup(
   groups: Map<string, DataRow[]>,
   row: DataRow,
   idVar: string,
 ) {
-  const list = groups.get(String(row[idVar] ?? "")) ?? [];
-  const index = list.findIndex((item) => item._id === row._id);
-  return index > 0 ? list[index - 1] : null;
+  let index = previousIndexCache.get(groups);
+  if (!index) {
+    index = new Map();
+    for (const [groupKey, list] of groups) {
+      list.forEach((item, position) => {
+        index!.set(`${groupKey}\u0000${item._id}`, position > 0 ? list[position - 1] : null);
+      });
+    }
+    previousIndexCache.set(groups, index);
+  }
+  return index.get(`${String(row[idVar] ?? "")}\u0000${row._id}`) ?? null;
 }
 
 export function pick(codebook: CodebookVariable[], aliases: string[]) {
@@ -116,27 +128,60 @@ export function pick(codebook: CodebookVariable[], aliases: string[]) {
   return undefined;
 }
 
+/** Mapping utilisateur (clé de slot → nom de colonne). Chaîne vide = ignorer le slot. */
+export type EngineMapping = Record<string, string>;
+
+export function resolveEngineVar(
+  codebook: CodebookVariable[],
+  mapping: EngineMapping | undefined,
+  key: string,
+  aliases: string[],
+): string | undefined {
+  if (mapping && Object.prototype.hasOwnProperty.call(mapping, key)) {
+    const value = mapping[key]?.trim();
+    if (!value) return undefined;
+    return codebook.some((item) => item.name === value) ? value : undefined;
+  }
+  return pick(codebook, aliases);
+}
+
+export function resolveEngineVars(
+  codebook: CodebookVariable[],
+  mapping: EngineMapping | undefined,
+  key: string,
+  fallback: string[],
+): string[] {
+  if (mapping && Object.prototype.hasOwnProperty.call(mapping, key)) {
+    return mapping[key]
+      .split(",")
+      .map((item) => item.trim())
+      .filter((name) => codebook.some((item) => item.name === name));
+  }
+  return fallback.filter((name) => codebook.some((item) => item.name === name));
+}
+
 export function nutritionPresets(
   codebook: CodebookVariable[],
   idVar: string,
   orderVar: string,
+  mapping?: EngineMapping,
 ): { rules: CleaningRule[]; derived: DerivedVariable[] } {
-  const weight = pick(codebook, ["weight", "poids"]);
-  const height = pick(codebook, ["height", "taille"]);
-  const muac = pick(codebook, ["muac", "pb", "perimetre_brachial"]);
-  const weight1 = pick(codebook, ["weight1st", "poids1", "weight_1"]);
-  const weight2 = pick(codebook, ["weight2nd", "poids2", "weight_2"]);
-  const height1 = pick(codebook, ["height1st", "taille1", "height_1"]);
-  const height2 = pick(codebook, ["height2nd", "taille2", "height_2"]);
-  const muac1 = pick(codebook, ["muac1st", "pb1", "muac_1"]);
-  const muac2 = pick(codebook, ["muac2nd", "pb2", "muac_2"]);
-  const presence = pick(codebook, ["presence"]);
-  const absence = pick(codebook, ["absence"]);
-  const reason = pick(codebook, ["rsn_abs", "raison_abs", "absence_reason"]);
-  const haz = pick(codebook, ["haz", "haz06"]);
-  const waz = pick(codebook, ["waz", "waz06"]);
-  const whz = pick(codebook, ["whz", "whz06"]);
-  const bmiz = pick(codebook, ["bmiz", "bmiz06"]);
+  const weight = resolveEngineVar(codebook, mapping, "weight", ["weight", "poids"]);
+  const height = resolveEngineVar(codebook, mapping, "height", ["height", "taille"]);
+  const muac = resolveEngineVar(codebook, mapping, "muac", ["muac", "pb", "perimetre_brachial"]);
+  const weight1 = resolveEngineVar(codebook, mapping, "weight1", ["weight1st", "poids1", "weight_1"]);
+  const weight2 = resolveEngineVar(codebook, mapping, "weight2", ["weight2nd", "poids2", "weight_2"]);
+  const height1 = resolveEngineVar(codebook, mapping, "height1", ["height1st", "taille1", "height_1"]);
+  const height2 = resolveEngineVar(codebook, mapping, "height2", ["height2nd", "taille2", "height_2"]);
+  const muac1 = resolveEngineVar(codebook, mapping, "muac1", ["muac1st", "pb1", "muac_1"]);
+  const muac2 = resolveEngineVar(codebook, mapping, "muac2", ["muac2nd", "pb2", "muac_2"]);
+  const presence = resolveEngineVar(codebook, mapping, "presence", ["presence"]);
+  const absence = resolveEngineVar(codebook, mapping, "absence", ["absence"]);
+  const reason = resolveEngineVar(codebook, mapping, "reason", ["rsn_abs", "raison_abs", "absence_reason"]);
+  const haz = resolveEngineVar(codebook, mapping, "haz", ["haz", "haz06"]);
+  const waz = resolveEngineVar(codebook, mapping, "waz", ["waz", "waz06"]);
+  const whz = resolveEngineVar(codebook, mapping, "whz", ["whz", "whz06"]);
+  const bmiz = resolveEngineVar(codebook, mapping, "bmiz", ["bmiz", "bmiz06"]);
 
   const rules: CleaningRule[] = [];
   const derived: DerivedVariable[] = [];
@@ -339,12 +384,12 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
       const cuts = [...(item.cuts ?? [])].sort((a, b) => a - b);
       next = next.map((row) => {
         const value = numericCell(row[item.sourceVar]);
-        if (value === null) return { ...row, [item.name]: null };
+        if (value === null) return withCell(row, item.name, null);
         let bin = 1;
         for (const cut of cuts) {
           if (value >= cut) bin += 1;
         }
-        return { ...row, [item.name]: bin };
+        return withCell(row, item.name, bin);
       });
       continue;
     }
@@ -352,14 +397,14 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
     if (item.kind === "date_diff") {
       const other = item.sourceVar2;
       next = next.map((row) => {
-        if (!other) return { ...row, [item.name]: null };
+        if (!other) return withCell(row, item.name, null);
         const start = orderCell(row[item.sourceVar]);
         const end = orderCell(row[other]);
-        if (!Number.isFinite(start) || !Number.isFinite(end)) return { ...row, [item.name]: null };
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return withCell(row, item.name, null);
         const days = (end - start) / 86_400_000;
         const value =
           item.unit === "months" ? days / 30.4375 : item.unit === "days" ? days : days / 365.25;
-        return { ...row, [item.name]: Number.isFinite(value) ? Number(value.toFixed(3)) : null };
+        return withCell(row, item.name, Number.isFinite(value) ? Number(value.toFixed(3)) : null);
       });
       continue;
     }
@@ -376,12 +421,12 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
         const current = numericCell(row[item.sourceVar]);
         const before = prev ? numericCell(prev[item.sourceVar]) : null;
         if (!prev || current === null || before === null || before === 0) {
-          return { ...row, [item.name]: null };
+          return withCell(row, item.name, null);
         }
         const days = intervalDays(prev, row, dateVar, fallbackDays);
-        if (days === null || days <= 0) return { ...row, [item.name]: null };
+        if (days === null || days <= 0) return withCell(row, item.name, null);
         const value = ((current - before) * 1000) / before / days;
-        return { ...row, [item.name]: Number.isFinite(value) ? Number(value.toFixed(3)) : null };
+        return withCell(row, item.name, Number.isFinite(value) ? Number(value.toFixed(3)) : null);
       });
       continue;
     }
@@ -397,10 +442,10 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
         const prev = previousInGroup(groups, row, idVar);
         const current = numericCell(row[item.sourceVar]);
         const before = prev ? numericCell(prev[item.sourceVar]) : null;
-        if (current === null || before === null) return { ...row, [item.name]: null };
+        if (current === null || before === null) return withCell(row, item.name, null);
         const delta =
           item.kind === "lag_pct" ? ((current - before) / before) * 100 : (current - before) * scale;
-        return { ...row, [item.name]: Number.isFinite(delta) ? delta : null };
+        return withCell(row, item.name, Number.isFinite(delta) ? delta : null);
       });
     }
 
@@ -410,10 +455,9 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
         const pickRow = item.kind === "first_by_id" ? list[0] : list[list.length - 1];
         values.set(key, pickRow?.[item.sourceVar] as CellValue);
       }
-      next = next.map((row) => ({
-        ...row,
-        [item.name]: values.get(String(row[idVar] ?? "")) ?? null,
-      }));
+      next = next.map((row) =>
+        withCell(row, item.name, values.get(String(row[idVar] ?? "")) ?? null),
+      );
     }
   }
 

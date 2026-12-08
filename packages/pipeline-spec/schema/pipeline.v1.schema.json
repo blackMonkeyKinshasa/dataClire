@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dataclira.app/schemas/pipeline/v1.schema.json",
+  "title": "DataClira — pipeline de nettoyage v1",
+  "description": "Document complet exécuté par un moteur DataClira (navigateur ou serveur). Sémantique : SEMANTICS.md.",
+  "type": "object",
+  "required": ["dsl_version", "codebook", "rules"],
+  "additionalProperties": false,
+  "properties": {
+    "dsl_version": { "type": "string", "pattern": "^1\\.[0-9]+\\.[0-9]+$" },
+    "codebook": { "type": "array", "items": { "$ref": "#/$defs/CodebookVariable" } },
+    "rules": { "type": "array", "items": { "$ref": "#/$defs/CleaningRule" } },
+    "derived": { "type": "array", "items": { "$ref": "#/$defs/DerivedVariable" } },
+    "patches": { "type": "array", "items": { "$ref": "#/$defs/CellPatch" } }
+  },
+  "$defs": {
+    "Scalar": { "type": ["string", "number", "boolean"] },
+    "Bound": {
+      "description": "Borne numérique. null = non bornée (JSON ne sait pas représenter ±Infinity).",
+      "type": ["number", "null"]
+    },
+    "VariableName": { "type": "string" },
+    "VariableType": { "enum": ["numeric", "categorical", "text", "date", "id", "binary"] },
+    "VariableRole": {
+      "enum": ["ID", "Demographic", "Economic", "Socioeconomic", "Outcome", "Experimental", "Ethics", "Other"]
+    },
+    "RuleKind": {
+      "enum": [
+        "required", "sentinel", "range", "equals", "outlier_iqr", "outlier_z", "duplicate", "consent",
+        "repeat_diff", "panel_delta", "logic_if", "who_flag", "cross_compare", "diff_range",
+        "date_order", "date_window", "skip_logic", "digit_heaping", "below_lod"
+      ]
+    },
+    "RuleAction": { "enum": ["recode_missing", "flag", "drop", "winsorize", "dedupe"] },
+    "LogicOp": { "enum": ["eq", "neq", "lt", "gt", "lte", "gte", "missing", "not_missing"] },
+    "CompareOp": { "enum": ["eq", "neq", "lt", "gt", "lte", "gte"] },
+    "DerivedKind": {
+      "enum": ["lag_delta", "lag_pct", "first_by_id", "last_by_id", "cut_bin", "date_diff", "who_zscore", "gain_kgd"]
+    },
+    "WhoIndex": { "enum": ["haz", "waz", "whz", "bmiz", "acaz"] },
+
+    "CodebookVariable": {
+      "type": "object",
+      "required": ["name", "label", "type", "role", "missingValues"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "$ref": "#/$defs/VariableName" },
+        "label": { "type": "string" },
+        "type": { "$ref": "#/$defs/VariableType" },
+        "role": { "$ref": "#/$defs/VariableRole" },
+        "min": { "$ref": "#/$defs/Bound" },
+        "max": { "$ref": "#/$defs/Bound" },
+        "missingValues": { "type": "array", "items": { "type": ["string", "number"] } },
+        "categories": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+
+    "CleaningRule": {
+      "type": "object",
+      "required": ["id", "name", "kind", "targetVar", "action", "params", "active"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "kind": { "$ref": "#/$defs/RuleKind" },
+        "targetVar": { "$ref": "#/$defs/VariableName" },
+        "action": { "$ref": "#/$defs/RuleAction" },
+        "params": { "type": "object" },
+        "active": { "type": "boolean" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "required" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/empty" } } } },
+        { "if": { "properties": { "kind": { "const": "sentinel" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/sentinel" } } } },
+        { "if": { "properties": { "kind": { "const": "range" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/range" } } } },
+        { "if": { "properties": { "kind": { "enum": ["equals", "consent"] } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/equals" } } } },
+        { "if": { "properties": { "kind": { "const": "outlier_iqr" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/outlier_iqr" } } } },
+        { "if": { "properties": { "kind": { "const": "outlier_z" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/outlier_z" } } } },
+        { "if": { "properties": { "kind": { "const": "duplicate" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/duplicate" } } } },
+        { "if": { "properties": { "kind": { "const": "repeat_diff" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/repeat_diff" } } } },
+        { "if": { "properties": { "kind": { "const": "panel_delta" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/panel_delta" } } } },
+        { "if": { "properties": { "kind": { "const": "logic_if" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/logic_if" } } } },
+        { "if": { "properties": { "kind": { "const": "who_flag" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/who_flag" } } } },
+        { "if": { "properties": { "kind": { "const": "cross_compare" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/cross_compare" } } } },
+        { "if": { "properties": { "kind": { "const": "diff_range" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/diff_range" } } } },
+        { "if": { "properties": { "kind": { "const": "date_order" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/date_order" } } } },
+        { "if": { "properties": { "kind": { "const": "date_window" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/date_window" } } } },
+        { "if": { "properties": { "kind": { "const": "skip_logic" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/skip_logic" } } } },
+        { "if": { "properties": { "kind": { "const": "digit_heaping" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/digit_heaping" } } } },
+        { "if": { "properties": { "kind": { "const": "below_lod" } } },
+          "then": { "properties": { "params": { "$ref": "#/$defs/params/below_lod" } } } }
+      ]
+    },
+
+    "params": {
+      "empty": { "type": "object", "additionalProperties": false },
+      "sentinel": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "values": { "type": "array", "items": { "type": ["string", "number"] } } }
+      },
+      "range": {
+        "type": "object", "additionalProperties": false, "required": ["min", "max"],
+        "properties": { "min": { "$ref": "#/$defs/Bound" }, "max": { "$ref": "#/$defs/Bound" } }
+      },
+      "equals": {
+        "type": "object", "additionalProperties": false, "required": ["equals"],
+        "properties": { "equals": { "$ref": "#/$defs/Scalar" } }
+      },
+      "outlier_iqr": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "k": { "type": "number", "exclusiveMinimum": 0 } }
+      },
+      "outlier_z": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "z": { "type": "number", "exclusiveMinimum": 0 }, "k": { "type": "number" } }
+      },
+      "duplicate": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "columns": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/VariableName" } } }
+      },
+      "repeat_diff": {
+        "type": "object", "additionalProperties": false, "required": ["variable2"],
+        "properties": { "variable2": { "$ref": "#/$defs/VariableName" }, "threshold": { "type": "number" } }
+      },
+      "panel_delta": {
+        "type": "object", "additionalProperties": false, "required": ["idVar", "orderVar"],
+        "properties": {
+          "idVar": { "$ref": "#/$defs/VariableName" },
+          "orderVar": { "$ref": "#/$defs/VariableName" },
+          "mode": { "enum": ["abs", "percent"] },
+          "minDelta": { "$ref": "#/$defs/Bound" },
+          "maxDelta": { "$ref": "#/$defs/Bound" },
+          "scale": { "type": "number" }
+        }
+      },
+      "logic_if": {
+        "type": "object", "additionalProperties": false, "required": ["thenVar"],
+        "properties": {
+          "ifOp": { "$ref": "#/$defs/LogicOp" },
+          "ifValue": { "$ref": "#/$defs/Scalar" },
+          "thenVar": { "$ref": "#/$defs/VariableName" },
+          "thenOp": { "$ref": "#/$defs/LogicOp" },
+          "thenValue": { "$ref": "#/$defs/Scalar" }
+        }
+      },
+      "who_flag": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "index": { "$ref": "#/$defs/WhoIndex" } }
+      },
+      "cross_compare": {
+        "type": "object", "additionalProperties": false, "required": ["variable2"],
+        "properties": { "variable2": { "$ref": "#/$defs/VariableName" }, "op": { "$ref": "#/$defs/CompareOp" } }
+      },
+      "diff_range": {
+        "type": "object", "additionalProperties": false, "required": ["variable2"],
+        "properties": {
+          "variable2": { "$ref": "#/$defs/VariableName" },
+          "min": { "$ref": "#/$defs/Bound" },
+          "max": { "$ref": "#/$defs/Bound" }
+        }
+      },
+      "date_order": {
+        "type": "object", "additionalProperties": false, "required": ["variable2"],
+        "properties": {
+          "variable2": { "$ref": "#/$defs/VariableName" },
+          "op": { "$ref": "#/$defs/CompareOp" },
+          "offsetDays": { "type": "number" }
+        }
+      },
+      "date_window": {
+        "type": "object", "additionalProperties": false, "required": ["variable2"],
+        "properties": {
+          "variable2": { "$ref": "#/$defs/VariableName" },
+          "minDays": { "type": "number" },
+          "maxDays": { "type": "number" }
+        }
+      },
+      "skip_logic": {
+        "type": "object", "additionalProperties": false, "required": ["ifVar"],
+        "properties": {
+          "ifVar": { "$ref": "#/$defs/VariableName" },
+          "ifOp": { "$ref": "#/$defs/LogicOp" },
+          "ifValue": { "$ref": "#/$defs/Scalar" }
+        }
+      },
+      "digit_heaping": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "digits": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 9 } } }
+      },
+      "below_lod": {
+        "type": "object", "additionalProperties": false,
+        "properties": { "threshold": { "type": "number" } }
+      }
+    },
+
+    "DerivedVariable": {
+      "type": "object",
+      "required": ["id", "name", "label", "kind", "sourceVar"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "$ref": "#/$defs/VariableName" },
+        "label": { "type": "string" },
+        "kind": { "$ref": "#/$defs/DerivedKind" },
+        "sourceVar": { "$ref": "#/$defs/VariableName" },
+        "sourceVar2": { "$ref": "#/$defs/VariableName" },
+        "idVar": { "$ref": "#/$defs/VariableName" },
+        "orderVar": { "$ref": "#/$defs/VariableName" },
+        "scale": { "type": "number" },
+        "cuts": { "type": "array", "items": { "type": "number" } },
+        "unit": { "enum": ["years", "months", "days"] },
+        "sexVar": { "$ref": "#/$defs/VariableName" },
+        "ageVar": { "$ref": "#/$defs/VariableName" },
+        "ageUnit": { "enum": ["days", "months", "years"] },
+        "weightVar": { "$ref": "#/$defs/VariableName" },
+        "heightVar": { "$ref": "#/$defs/VariableName" },
+        "muacVar": { "$ref": "#/$defs/VariableName" },
+        "measureVar": { "$ref": "#/$defs/VariableName" },
+        "oedemaVar": { "$ref": "#/$defs/VariableName" }
+      }
+    },
+
+    "CellPatch": {
+      "type": "object",
+      "required": ["id", "matchVar", "matchValue", "setVar", "setValue"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "matchVar": { "$ref": "#/$defs/VariableName" },
+        "matchValue": { "type": "string" },
+        "setVar": { "$ref": "#/$defs/VariableName" },
+        "setValue": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

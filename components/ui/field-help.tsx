@@ -3,10 +3,12 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { CircleHelp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,16 +23,40 @@ type FieldHelpProps = {
 export function FieldHelp({ text, label = "Aide", className, side = "top" }: FieldHelpProps) {
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLSpanElement>(null);
+  const tipRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
+
+  useLayoutEffect(() => {
+    // Fermé : l'infobulle n'est pas rendue (`open && coords`). À la réouverture,
+    // `place()` repositionne avant le rendu à l'écran (layout effect).
+    if (!open) return;
+    function place() {
+      const button = rootRef.current?.querySelector("button");
+      if (!button) return;
+      const rect = button.getBoundingClientRect();
+      setCoords({
+        top: side === "top" ? rect.top - 6 : rect.bottom + 6,
+        left: rect.left + rect.width / 2,
+      });
+    }
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, side, text]);
 
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-        setPinned(false);
-      }
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || tipRef.current?.contains(target)) return;
+      setOpen(false);
+      setPinned(false);
     }
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
@@ -45,6 +71,32 @@ export function FieldHelp({ text, label = "Aide", className, side = "top" }: Fie
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
+
+  const tooltip =
+    open && coords && typeof document !== "undefined"
+      ? createPortal(
+          <span
+            ref={tipRef}
+            id={panelId}
+            role="tooltip"
+            className={cn(
+              "pointer-events-auto fixed z-200 w-64 rounded-xl border border-border bg-popover p-3 text-left text-[11px] leading-relaxed text-popover-foreground shadow-lg",
+            )}
+            style={{
+              top: coords.top,
+              left: coords.left,
+              transform: side === "top" ? "translate(-50%, -100%)" : "translate(-50%, 0)",
+            }}
+            onMouseEnter={() => setOpen(true)}
+            onMouseLeave={() => {
+              if (!pinned) setOpen(false);
+            }}
+          >
+            {text}
+          </span>,
+          document.body,
+        )
+      : null;
 
   return (
     <span ref={rootRef} className={cn("relative inline-flex align-middle", className)}>
@@ -68,27 +120,13 @@ export function FieldHelp({ text, label = "Aide", className, side = "top" }: Fie
           if (!pinned) setOpen(false);
         }}
         onFocus={() => setOpen(true)}
+        onBlur={() => {
+          if (!pinned) setOpen(false);
+        }}
       >
         <CircleHelp className="size-3.5" aria-hidden />
       </button>
-      {open ? (
-        <span
-          id={panelId}
-          role="tooltip"
-          className={cn(
-            "absolute z-50 w-64 rounded-xl border border-border bg-popover p-3 text-left text-[11px] leading-relaxed text-popover-foreground shadow-lg",
-            side === "top"
-              ? "bottom-[calc(100%+6px)] left-1/2 -translate-x-1/2"
-              : "top-[calc(100%+6px)] left-1/2 -translate-x-1/2",
-          )}
-          onMouseEnter={() => setOpen(true)}
-          onMouseLeave={() => {
-            if (!pinned) setOpen(false);
-          }}
-        >
-          {text}
-        </span>
-      ) : null}
+      {tooltip}
     </span>
   );
 }

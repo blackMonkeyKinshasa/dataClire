@@ -1,0 +1,38 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "whz": 0,
+      "haz": 0
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "whz": -5.5,
+      "haz": -5.5
+    },
+    "flags": [
+      "who:whz"
+    ],
+    "anomalies": [
+      "WHZ (poids-taille) hors plage OMS (-5.5)"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "whz": 6,
+      "haz": null
+    },
+    "flags": [
+      "who:whz",
+      "who:haz"
+    ],
+    "anomalies": [
+      "WHZ (poids-taille) hors plage OMS (6)"
+    ]
+  }
+]

@@ -1,0 +1,43 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "a": 5,
+      "b": 1
+    },
+    "flags": [
+      "diff:b"
+    ],
+    "anomalies": [
+      "b ≥ a"
+    ]
+  },
+  {
+    "_id": 2,
+    "values": {
+      "a": 1,
+      "b": 5
+    },
+    "flags": [
+      "diff:a"
+    ],
+    "anomalies": [
+      "r1"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "a": 100,
+      "b": 1
+    },
+    "flags": [
+      "diff:a",
+      "diff:b"
+    ],
+    "anomalies": [
+      "r1",
+      "b ≥ a"
+    ]
+  }
+]

@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web — lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Valeurs factices (identiques à .env.example) : aucun secret en CI.
+      NEXT_PUBLIC_AUTH_ENABLED: "false"
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      DATABASE_URL: "postgresql://build:build@127.0.0.1:5432/dataclira_build?schema=public"
+      DIRECT_URL: "postgresql://build:build@127.0.0.1:5432/dataclira_build?schema=public"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+      # Moteur, schéma du langage d'opérations et cas de conformité.
+      - run: npm test
+      - run: npm run build
+
+  engine-rs:
+    name: Noyaux Rust/WASM — tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine-rs/target
+          key: cargo-${{ hashFiles('engine-rs/Cargo.lock') }}
+      - run: cargo test --release --manifest-path engine-rs/Cargo.toml
+
+  audit:
+    name: Dépendances — audit (informatif)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Informatif tant que l'état initial n'est pas assaini (voir docs/SECURITY.md §5).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high

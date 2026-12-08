@@ -1,0 +1,45 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "consent",
+      "label": "consent",
+      "type": "binary",
+      "role": "Ethics",
+      "missingValues": []
+    },
+    {
+      "name": "reponse",
+      "label": "reponse",
+      "type": "text",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Consentement refusé",
+      "kind": "consent",
+      "targetVar": "consent",
+      "action": "flag",
+      "params": {
+        "equals": 0
+      },
+      "active": true
+    },
+    {
+      "id": "r2",
+      "name": "r2",
+      "kind": "equals",
+      "targetVar": "reponse",
+      "action": "recode_missing",
+      "params": {
+        "equals": "non-ish"
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

@@ -1,0 +1,66 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "a",
+      "label": "a",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "b",
+      "label": "b",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "c",
+      "label": "c",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "ra",
+      "name": "Plage a",
+      "kind": "range",
+      "targetVar": "a",
+      "action": "flag",
+      "params": {
+        "min": 0,
+        "max": 10
+      },
+      "active": true
+    },
+    {
+      "id": "rb",
+      "name": "rb",
+      "kind": "range",
+      "targetVar": "b",
+      "action": "winsorize",
+      "params": {
+        "min": 0,
+        "max": 10
+      },
+      "active": true
+    },
+    {
+      "id": "rc",
+      "name": "rc",
+      "kind": "range",
+      "targetVar": "c",
+      "action": "recode_missing",
+      "params": {
+        "min": 0,
+        "max": 10
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

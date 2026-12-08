@@ -1,0 +1,28 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "code": "007",
+      "flag": null
+    },
+    "flags": [
+      "equals:flag"
+    ],
+    "anomalies": [
+      "flag vaut null"
+    ]
+  },
+  {
+    "_id": 2,
+    "values": {
+      "code": 7,
+      "flag": 1
+    },
+    "flags": [
+      "equals:code"
+    ],
+    "anomalies": [
+      "code vaut 7"
+    ]
+  }
+]

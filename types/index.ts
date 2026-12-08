@@ -1,3 +1,6 @@
+import type { CleanData } from "@/lib/engine/result";
+import type { ColumnarTable } from "@/lib/engine/table";
+
 export type VariableType =
   | "numeric"
   | "categorical"
@@ -65,27 +68,35 @@ export interface CodebookVariable {
   categories?: string[];
 }
 
-export type RuleKind =
-  | "sentinel"
-  | "range"
-  | "equals"
-  | "outlier_iqr"
-  | "outlier_z"
-  | "duplicate"
-  | "consent"
-  | "repeat_diff"
-  | "panel_delta"
-  | "logic_if"
-  | "who_flag"
-  | "cross_compare"
-  | "diff_range"
-  | "date_order"
-  | "date_window"
-  | "skip_logic"
-  | "digit_heaping"
-  | "below_lod";
+/*
+ * Listes à l'exécution : elles doivent rester identiques aux énumérations du schéma
+ * `packages/pipeline-spec/schema/pipeline.v1.schema.json` (vérifié par spec.test.ts).
+ */
+export const RULE_KINDS = [
+  "required",
+  "sentinel",
+  "range",
+  "equals",
+  "outlier_iqr",
+  "outlier_z",
+  "duplicate",
+  "consent",
+  "repeat_diff",
+  "panel_delta",
+  "logic_if",
+  "who_flag",
+  "cross_compare",
+  "diff_range",
+  "date_order",
+  "date_window",
+  "skip_logic",
+  "digit_heaping",
+  "below_lod",
+] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
 
-export type RuleAction = "recode_missing" | "flag" | "drop" | "winsorize" | "dedupe";
+export const RULE_ACTIONS = ["recode_missing", "flag", "drop", "winsorize", "dedupe"] as const;
+export type RuleAction = (typeof RULE_ACTIONS)[number];
 
 export interface CleaningRule {
   id: string;
@@ -99,15 +110,17 @@ export interface CleaningRule {
 
 export type LogicOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte" | "missing" | "not_missing";
 
-export type DerivedKind =
-  | "lag_delta"
-  | "lag_pct"
-  | "first_by_id"
-  | "last_by_id"
-  | "cut_bin"
-  | "date_diff"
-  | "who_zscore"
-  | "gain_kgd";
+export const DERIVED_KINDS = [
+  "lag_delta",
+  "lag_pct",
+  "first_by_id",
+  "last_by_id",
+  "cut_bin",
+  "date_diff",
+  "who_zscore",
+  "gain_kgd",
+] as const;
+export type DerivedKind = (typeof DERIVED_KINDS)[number];
 
 export type CompareOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte";
 
@@ -133,6 +146,16 @@ export interface CellPatch {
   setVar: string;
   setValue: string;
   note?: string;
+}
+
+/** Suggestion de valeur manquante à valider (pas encore écrite dans les données). */
+export interface CellImputation {
+  id: string;
+  rowId: number;
+  column: string;
+  value: string;
+  source: "formula" | "group_mode" | "group_median" | "global";
+  status: "pending" | "accepted" | "rejected";
 }
 
 export interface DerivedVariable {
@@ -226,13 +249,22 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   dataset: DatasetMeta;
-  rawRows: DataRow[];
-  rows: DataRow[];
+  /**
+   * Données brutes en stockage colonnaire compact. Jamais sérialisé en JSON :
+   * persisté en binaire dans IndexedDB (lib/store/idb-storage.ts).
+   */
+  raw: ColumnarTable;
+  /**
+   * Résultat du pipeline, compact (colonnes + listes d'anomalies) : aucune ligne
+   * n'est gardée en objets. Recalculé dans un Web Worker, jamais persisté.
+   */
+  clean: CleanData;
   codebook: CodebookVariable[];
   rules: CleaningRule[];
   derived?: DerivedVariable[];
   appliedEngines?: RuleEngineId[];
   patches?: CellPatch[];
+  imputations?: CellImputation[];
   auditLog: AuditEntry[];
   exportHistory: ExportRecord[];
   outlierMethod: OutlierMethod;

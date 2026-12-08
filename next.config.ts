@@ -1,7 +1,72 @@
 import path from "path";
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+/** Origines externes autorisées : uniquement Supabase, et seulement si l'auth cloud est configurée. */
+function supabaseOrigins() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!url) return [];
+  try {
+    const { origin, host } = new URL(url);
+    return [origin, `wss://${host}`];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Politique de sécurité du contenu (sans nonce : pages statiques préservées).
+ * - Les données sont traitées localement : aucune origine tierce pour les scripts.
+ * - `'wasm-unsafe-eval'` : autorise WebAssembly (noyaux numériques Rust) sans `eval` JS.
+ * - `worker-src 'self' blob:` : workers d'import et de nettoyage.
+ * - `'unsafe-inline'` (scripts) : requis par Next sans nonce et par le script anti-flash
+ *   de next-themes ; `'unsafe-eval'` uniquement en développement (HMR).
+ */
+function contentSecurityPolicy() {
+  const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"];
+  const connectSrc = ["'self'", ...supabaseOrigins()];
+  if (isDev) {
+    scriptSrc.push("'unsafe-eval'", "https://va.vercel-scripts.com");
+    connectSrc.push("ws:", "wss:");
+  }
+  const directives: Record<string, string[]> = {
+    "default-src": ["'self'"],
+    "script-src": scriptSrc,
+    "style-src": ["'self'", "'unsafe-inline'"],
+    "img-src": ["'self'", "blob:", "data:"],
+    "font-src": ["'self'", "data:"],
+    "connect-src": connectSrc,
+    "worker-src": ["'self'", "blob:"],
+    "object-src": ["'none'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'"],
+    "frame-ancestors": ["'none'"],
+  };
+  const policy = Object.entries(directives).map(([key, values]) => `${key} ${values.join(" ")}`);
+  if (!isDev) policy.push("upgrade-insecure-requests");
+  return policy.join("; ");
+}
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: contentSecurityPolicy() },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  // Aucune API sensible utilisée : on les ferme toutes explicitement.
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+  },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/(.*)", headers: securityHeaders }];
+  },
   turbopack: {
     root: path.join(__dirname),
     rules: {

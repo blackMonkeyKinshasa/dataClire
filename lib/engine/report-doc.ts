@@ -9,6 +9,7 @@ import type {
   ReportDocument,
   VariableRole,
 } from "@/types";
+import { cleanRowCount } from "@/lib/engine/result";
 
 const ROLE_LABEL: Record<VariableRole, string> = {
   ID: "Identifiants",
@@ -37,7 +38,7 @@ export function summarizeGroups(project: Project, groups: ReportCondensedGroup[]
       const names = group.variables.filter((name) => byName.has(name));
       for (const name of names) used.add(name);
       const variables = names.map((name) => byName.get(name)!);
-      const rates = variables.map((variable) => completeness(project.rows, variable));
+      const rates = variables.map((variable) => completeness(project.clean.table, variable));
       const avg = variables.length
         ? Math.round(rates.reduce((sum, value) => sum + value, 0) / variables.length)
         : 0;
@@ -60,18 +61,18 @@ export function featuredVariables(project: Project, limit = 6) {
   const ranked = [...project.codebook].sort((a, b) => {
     const roleScore = (variable: CodebookVariable) =>
       variable.role === "Outcome" ? 0 : variable.role === "ID" ? 3 : variable.type === "numeric" ? 1 : 2;
-    const completenessDelta = completeness(project.rows, a) - completeness(project.rows, b);
+    const completenessDelta = completeness(project.clean.table, a) - completeness(project.clean.table, b);
     return roleScore(a) - roleScore(b) || completenessDelta;
   });
   return ranked.filter((variable) => variable.role !== "ID").slice(0, limit);
 }
 
 export function draftNarrative(project: Project) {
-  const valid = project.rows.filter((row) => row._anomalies.length === 0).length;
-  const rate = project.rows.length ? ((valid / project.rows.length) * 100).toFixed(1) : "0.0";
+  const valid = cleanRowCount(project.clean);
+  const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
   const { summaries } = summarizeGroups(project, project.report?.groups);
   const weakest = [...summaries].sort((a, b) => a.avgCompleteness - b.avgCompleteness)[0];
-  return `L'étude « ${project.name} » (${project.discipline}) porte sur ${project.rows.length} observations et ${project.codebook.length} variables. ${valid} lignes (${rate} %) ne présentent plus d'anomalie ouverte après le pipeline de nettoyage.${
+  return `L'étude « ${project.name} » (${project.discipline}) porte sur ${project.clean.table.rowCount} observations et ${project.codebook.length} variables. ${valid} lignes (${rate} %) ne présentent plus d'anomalie ouverte après le pipeline de nettoyage.${
     summaries.length
       ? ` ${summaries.length} groupe${summaries.length > 1 ? "s" : ""} condensé${summaries.length > 1 ? "s" : ""} allègent la lecture : ${summaries.map((group) => group.name).join(", ")}.`
       : ""

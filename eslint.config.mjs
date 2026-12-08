@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Maquette de référence (non importée par l'app) : hors périmètre du lint.
+    "reference/**",
   ]),
 ]);
 

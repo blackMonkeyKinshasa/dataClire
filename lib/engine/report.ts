@@ -2,22 +2,21 @@ import { APP_NAME } from "@/lib/brand";
 import { generateCodebookMarkdown } from "@/lib/engine/codegen";
 import { completeness } from "@/lib/engine/stats";
 import type { Project } from "@/types";
+import { countRowsWithMessage, cleanRowCount } from "@/lib/engine/result";
 
 export function qualityReportMarkdown(project: Project) {
-  const anomalies = project.rows.reduce((sum, row) => sum + row._anomalies.length, 0);
-  const valid = project.rows.filter((row) => row._anomalies.length === 0).length;
-  const completenessRate = project.rows.length
-    ? ((valid / project.rows.length) * 100).toFixed(1)
+  const anomalies = project.clean.anomalyTotal;
+  const valid = cleanRowCount(project.clean);
+  const completenessRate = project.clean.table.rowCount
+    ? ((valid / project.clean.table.rowCount) * 100).toFixed(1)
     : "0.0";
-  const ethics = project.rows.filter((row) =>
-    row._anomalies.some((item) => item.toLowerCase().includes("consent")),
-  ).length;
+  const ethics = countRowsWithMessage(project.clean.anomalies, (item) => item.toLowerCase().includes("consent"));
 
   const variableLines = project.codebook
     .map((variable) => {
-      const pct = completeness(project.rows, variable);
+      const pct = completeness(project.clean.table, variable);
       return `| \`${variable.name}\` | ${variable.label} | ${pct}% | ${
-        project.rows.filter((row) => row._flags.some((flag) => flag.endsWith(`:${variable.name}`))).length
+        countRowsWithMessage(project.clean.flags, (flag) => flag.endsWith(`:${variable.name}`))
       } |`;
     })
     .join("\n");
@@ -33,7 +32,7 @@ export function qualityReportMarkdown(project: Project) {
 
 | Indicateur | Valeur |
 | --- | --- |
-| Observations (N) | ${project.rows.length} |
+| Observations (N) | ${project.clean.table.rowCount} |
 | Variables (P) | ${project.codebook.length} |
 | Lignes sans anomalie | ${valid} (${completenessRate}%) |
 | Anomalies détectées | ${anomalies} |

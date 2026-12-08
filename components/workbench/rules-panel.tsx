@@ -17,12 +17,17 @@ import {
 import {
   buildEngine,
   COMPARE_OPS,
+  ENGINE_SLOTS,
+  guessEngineMapping,
   normalizeSearch,
   RULE_ENGINES,
   searchEngines,
+  type EngineMapping,
+  type EngineSlot,
 } from "@/lib/engine/engines";
 import { derivedKindLabel, guessPanelVars } from "@/lib/engine/panel";
 import { parseCsv } from "@/lib/engine/parse";
+import { sampleRows } from "@/lib/engine/table";
 import { applyRuleEngine, patchDerived, patchPatches, patchRules, setRuleAction } from "@/lib/store/app-store";
 import { uid } from "@/lib/utils";
 import type {
@@ -40,7 +45,8 @@ import type {
 } from "@/types";
 
 const RULE_KIND_LABEL: Record<RuleKind, string> = {
-  sentinel: "Sentinelle / manquant",
+  required: "Champ obligatoire (non vide)",
+  sentinel: "Codes sentinelles (−99, 999…) → manquant",
   range: "Plage min-max",
   equals: "Égal à une valeur",
   outlier_iqr: "Outlier IQR",
@@ -87,10 +93,11 @@ export function RulesPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [pendingEngine, setPendingEngine] = useState<RuleEngineId | null>(null);
   const guessed = useMemo(() => guessPanelVars(project.codebook), [project.codebook]);
   const [idVar, setIdVar] = useState(guessed.idVar);
   const [orderVar, setOrderVar] = useState(guessed.orderVar);
-  const applied = project.appliedEngines ?? [];
+  const applied = useMemo(() => project.appliedEngines ?? [], [project.appliedEngines]);
   const engines = useMemo(() => {
     const matches = searchEngines(query);
     const chosen = applied
@@ -122,20 +129,36 @@ export function RulesPanel({
     );
   }
 
-  function applyEngine(engineId: RuleEngineId) {
+  function requestApplyEngine(engineId: RuleEngineId) {
     const meta = RULE_ENGINES.find((engine) => engine.id === engineId);
     if (meta?.needsPanel && (!idVar || !orderVar)) {
       toast.error("Choisissez l'identifiant sujet et la variable de visite / date.");
       return;
     }
-    const preset = buildEngine(engineId, project.codebook, { idVar, orderVar }, project.rawRows);
+    if (engineId === "id_corrections" || (ENGINE_SLOTS[engineId] ?? []).length === 0) {
+      confirmApplyEngine(engineId);
+      return;
+    }
+    setPendingEngine(engineId);
+  }
+
+  function confirmApplyEngine(engineId: RuleEngineId, mapping?: EngineMapping) {
+    const meta = RULE_ENGINES.find((engine) => engine.id === engineId);
+    const preset = buildEngine(
+      engineId,
+      project.codebook,
+      { idVar, orderVar },
+      sampleRows(project.raw),
+      mapping,
+    );
     if (!preset.rules.length && !preset.derived.length && !preset.allowEmpty) {
       toast.warning(
-        `Aucune colonne reconnue pour « ${meta?.name ?? engineId} ». Importez des variables correspondantes ou créez la règle à la main.`,
+        `Aucune règle générée pour « ${meta?.name ?? engineId} ». Vérifiez les colonnes choisies ou créez la règle à la main.`,
       );
       return;
     }
-    onChange(applyRuleEngine(project, engineId, { idVar, orderVar }));
+    onChange(applyRuleEngine(project, engineId, { idVar, orderVar }, mapping));
+    setPendingEngine(null);
     if (engineId === "id_corrections") {
       toast.success("Ajoutez des corrections dans le tableau ci-dessous, ou importez un CSV.");
       return;
@@ -193,8 +216,17 @@ export function RulesPanel({
         chosen={engines.chosen}
         rest={engines.rest}
         query={query}
-        onApply={applyEngine}
+        onApply={requestApplyEngine}
       />
+
+      {pendingEngine ? (
+        <EngineMappingModal
+          engineId={pendingEngine}
+          project={project}
+          onClose={() => setPendingEngine(null)}
+          onConfirm={(mapping) => confirmApplyEngine(pendingEngine, mapping)}
+        />
+      ) : null}
 
       <PatchCard project={project} onChange={onChange} />
 
@@ -255,6 +287,11 @@ export function RulesPanel({
           onSave={(rule) => {
             onChange(patchRules(project, [...project.rules, rule]));
             setOpen(false);
+            toast.success(
+              rule.kind === "required"
+                ? `Règle « ${rule.name} » active : les lignes où ${rule.targetVar} est vide seront signalées.`
+                : `Règle « ${rule.name} » ajoutée et appliquée au pipeline.`,
+            );
           }}
         />
       )}
@@ -289,8 +326,8 @@ function EngineCatalog({
       <div>
         <HeadingWithHelp help={HELP.engines.catalog}>Catalogue de moteurs</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
-          Les moteurs déjà choisis restent en tête. Rien n&apos;est appliqué tant que vous n&apos;avez
-          pas cliqué sur « Ajouter ».
+          Les moteurs déjà choisis restent en tête. Au clic sur « Ajouter », vous choisissez les
+          colonnes concernées (préremplies, modifiables).
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -852,6 +889,134 @@ function DerivedCard({
   );
 }
 
+function EngineMappingModal({
+  engineId,
+  project,
+  onClose,
+  onConfirm,
+}: {
+  engineId: RuleEngineId;
+  project: Project;
+  onClose: () => void;
+  onConfirm: (mapping: EngineMapping) => void;
+}) {
+  const meta = RULE_ENGINES.find((engine) => engine.id === engineId);
+  const slots = ENGINE_SLOTS[engineId] ?? [];
+  const [mapping, setMapping] = useState<EngineMapping>(() =>
+    guessEngineMapping(engineId, project.codebook, sampleRows(project.raw)),
+  );
+  const vars = project.codebook.map((variable) => ({ value: variable.name, label: variable.name }));
+
+  function setSlot(slot: EngineSlot, value: string) {
+    setMapping((current) => ({ ...current, [slot.key]: value }));
+  }
+
+  function toggleMulti(slot: EngineSlot, name: string, checked: boolean) {
+    const selected = new Set(
+      (mapping[slot.key] ?? "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean),
+    );
+    if (checked) selected.add(name);
+    else selected.delete(name);
+    setSlot(slot, [...selected].join(","));
+  }
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="engine-mapping-title"
+    >
+      <Card className="flex max-h-[min(90vh,720px)] w-full max-w-lg flex-col overflow-hidden shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
+          <div>
+            <h3 id="engine-mapping-title" className="font-bold">
+              Colonnes pour « {meta?.name ?? engineId} »
+            </h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Préremplies automatiquement — ajustez avant d&apos;ajouter le moteur.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-5" />
+          </button>
+        </div>
+        <div className="space-y-4 overflow-y-auto p-6">
+          {slots.map((slot) => {
+            if (slot.multi) {
+              const selected = new Set(
+                (mapping[slot.key] ?? "")
+                  .split(",")
+                  .map((item) => item.trim())
+                  .filter(Boolean),
+              );
+              const candidates = [
+                ...new Set([
+                  ...selected,
+                  ...project.codebook
+                    .filter((variable) =>
+                      slot.aliases.some((alias) =>
+                        `${variable.name} ${variable.label}`.toLowerCase().includes(alias.toLowerCase()),
+                      ),
+                    )
+                    .map((variable) => variable.name),
+                  ...project.codebook.map((variable) => variable.name),
+                ]),
+              ].slice(0, 40);
+              return (
+                <div key={slot.key} className="space-y-2">
+                  <p className="text-xs font-semibold text-muted-foreground">{slot.label}</p>
+                  <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-border p-2">
+                    {candidates.map((name) => (
+                      <label key={name} className="flex min-h-9 items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(name)}
+                          onChange={(e) => toggleMulti(slot, name, e.target.checked)}
+                        />
+                        <span className="font-mono">{name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <FieldSelect
+                key={slot.key}
+                id={`engine-slot-${slot.key}`}
+                label={slot.label + (slot.required ? " *" : "")}
+                help="Laissez vide pour ignorer ce rôle dans le moteur."
+                value={mapping[slot.key] ?? ""}
+                onChange={(value) => setSlot(slot, value)}
+                options={[{ value: "", label: "— Ignorer —" }, ...vars]}
+              />
+            );
+          })}
+        </div>
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-4">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Annuler
+          </Button>
+          <Button type="button" variant="accent" onClick={() => onConfirm(mapping)}>
+            Ajouter le moteur
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+
+  return createPortal(modal, document.body);
+}
+
 function RuleModal({
   project,
   idVar,
@@ -867,7 +1032,7 @@ function RuleModal({
 }) {
   const [name, setName] = useState("");
   const [targetVar, setTargetVar] = useState(project.codebook[0]?.name ?? "");
-  const [kind, setKind] = useState<RuleKind>("sentinel");
+  const [kind, setKind] = useState<RuleKind>("required");
   const [action, setAction] = useState<RuleAction>("flag");
   const [values, setValues] = useState("-99, 999");
   const [min, setMin] = useState("0");
@@ -973,7 +1138,7 @@ function RuleModal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="rule-modal-title"
@@ -1013,13 +1178,24 @@ function RuleModal({
               label="Type de règle"
               help={`${HELP.rule.kind} ${RULE_KIND_HELP[kind]}`}
               value={kind}
-              onChange={(value) => setKind(value as RuleKind)}
+              onChange={(value) => {
+                const next = value as RuleKind;
+                setKind(next);
+                if (next === "required") setAction("flag");
+                if (next === "sentinel") setAction("recode_missing");
+              }}
               options={(Object.keys(RULE_KIND_LABEL) as RuleKind[]).map((item) => ({
                 value: item,
                 label: RULE_KIND_LABEL[item],
               }))}
             />
           </div>
+          {kind === "required" ? (
+            <p className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-3 py-2 text-xs text-muted-foreground">
+              Signale les lignes où la variable est vide (null / NA). Ce n’est pas une sentinelle :
+              les codes −99 / 999 se règlent avec « Codes sentinelles ».
+            </p>
+          ) : null}
           <div>
             <LabelWithHelp htmlFor="action" help={`${HELP.rule.action} ${RULE_ACTION_HELP[action]}`}>
               Action
@@ -1031,10 +1207,16 @@ function RuleModal({
               onChange={(e) => setAction(e.target.value as RuleAction)}
             >
               <option value="flag">Signaler (flag)</option>
-              <option value="recode_missing">Recoder en manquant</option>
+              {kind !== "required" ? (
+                <option value="recode_missing">Recoder en manquant</option>
+              ) : null}
               <option value="drop">Exclure la ligne</option>
-              <option value="winsorize">Winsoriser</option>
-              <option value="dedupe">Dédupliquer</option>
+              {kind !== "required" ? (
+                <>
+                  <option value="winsorize">Winsoriser</option>
+                  <option value="dedupe">Dédupliquer</option>
+                </>
+              ) : null}
             </select>
           </div>
           {kind === "sentinel" && (

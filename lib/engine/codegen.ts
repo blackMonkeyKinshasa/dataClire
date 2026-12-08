@@ -76,9 +76,46 @@ function listLiteral(values: Array<string | number>, lang: CodeLang) {
   return nums.length ? nums.join(", ") : texts.map((v) => `"${v}"`).join(", ");
 }
 
+/** Borne finie, ou `null` si non bornée (null, vide, ±Infinity : JSON écrit ±Infinity en null). */
+function finiteBound(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Condition « hors bornes » dans la syntaxe cible ; `null` si aucune borne n'est finie. */
+function outsideBounds(expr: string, min: unknown, max: unknown, lang: CodeLang): string | null {
+  const parts: string[] = [];
+  const low = finiteBound(min);
+  const high = finiteBound(max);
+  if (low !== null) parts.push(`(${expr} < ${low})`);
+  if (high !== null) parts.push(`(${expr} > ${high})`);
+  if (!parts.length) return null;
+  return parts.join(lang === "spss" ? " OR " : " | ");
+}
+
+/** Étape neutre (règle sans borne finie : aucune ligne concernée). Reste une étape de pipe en R. */
+function noBoundStep(lang: CodeLang) {
+  if (lang === "r") return "  identity()";
+  if (lang === "python") return "# Aucune borne finie : règle sans effet.";
+  return "* Aucune borne finie : règle sans effet.";
+}
+
 function translateRule(rule: CleaningRule, lang: CodeLang) {
   const v = rule.targetVar;
   const values = (rule.params.values as Array<string | number> | undefined) ?? [];
+  if (rule.kind === "required") {
+    if (rule.action === "drop") {
+      if (lang === "r") return `  filter(!is.na(${v}) & ${v} != "")`;
+      if (lang === "stata") return `drop if missing(${v})`;
+      if (lang === "python") return `df = df[df['${v}'].notna() & (df['${v}'].astype(str).str.strip() != "")]`;
+      return `SELECT IF (NOT MISSING(${v})).`;
+    }
+    if (lang === "r") return `  mutate(${v}_missing = ifelse(is.na(${v}) | ${v} == "", 1, 0))`;
+    if (lang === "stata") return `gen ${v}_missing = missing(${v})`;
+    if (lang === "python") return `df['${v}_missing'] = df['${v}'].isna() | (df['${v}'].astype(str).str.strip() == "")`;
+    return `COMPUTE ${v}_missing = (MISSING(${v})).`;
+  }
   if (rule.kind === "sentinel") {
     if (lang === "r") return `  mutate(${v} = ifelse(${v} %in% c(${listLiteral(values, "r")}), NA, ${v}))`;
     if (lang === "stata") return `replace ${v} = . if inlist(${v}, ${listLiteral(values, "stata")})`;
@@ -86,18 +123,19 @@ function translateRule(rule: CleaningRule, lang: CodeLang) {
     return `RECODE ${v} (${listLiteral(values, "spss")} = SYSMIS).`;
   }
   if (rule.kind === "range") {
-    const min = rule.params.min;
-    const max = rule.params.max;
+    const column = lang === "python" ? `df['${v}']` : v;
+    const outside = outsideBounds(column, rule.params.min, rule.params.max, lang);
+    if (outside === null) return noBoundStep(lang);
     if (rule.action === "drop") {
-      if (lang === "r") return `  filter(is.na(${v}) | (${v} >= ${min} & ${v} <= ${max}))`;
-      if (lang === "stata") return `drop if !missing(${v}) & (${v} < ${min} | ${v} > ${max})`;
-      if (lang === "python") return `df = df[df['${v}'].isna() | ((df['${v}'] >= ${min}) & (df['${v}'] <= ${max}))]`;
-      return `SELECT IF (MISSING(${v}) OR (${v} >= ${min} AND ${v} <= ${max})).`;
+      if (lang === "r") return `  filter(is.na(${v}) | !(${outside}))`;
+      if (lang === "stata") return `drop if !missing(${v}) & (${outside})`;
+      if (lang === "python") return `df = df[df['${v}'].isna() | ~(${outside})]`;
+      return `SELECT IF (MISSING(${v}) OR NOT (${outside})).`;
     }
-    if (lang === "r") return `  mutate(${v}_outlier = ifelse(!is.na(${v}) & (${v} < ${min} | ${v} > ${max}), 1, 0))`;
-    if (lang === "stata") return `gen ${v}_outlier = (!missing(${v}) & (${v} < ${min} | ${v} > ${max}))`;
-    if (lang === "python") return `df['${v}_outlier'] = np.where(df['${v}'].notna() & ((df['${v}'] < ${min}) | (df['${v}'] > ${max})), 1, 0)`;
-    return `COMPUTE ${v}_outlier = (${v} < ${min} OR ${v} > ${max}).`;
+    if (lang === "r") return `  mutate(${v}_outlier = ifelse(!is.na(${v}) & (${outside}), 1, 0))`;
+    if (lang === "stata") return `gen ${v}_outlier = (!missing(${v}) & (${outside}))`;
+    if (lang === "python") return `df['${v}_outlier'] = np.where(df['${v}'].notna() & (${outside}), 1, 0)`;
+    return `COMPUTE ${v}_outlier = (${outside}).`;
   }
   if (rule.kind === "consent" || rule.kind === "equals") {
     const equals = rule.params.equals;
@@ -159,16 +197,21 @@ df['${v}_iqr_flag'] = ((df['${v}'] < q1 - 1.5 * iqr) | (df['${v}'] > q3 + 1.5 * 
   if (rule.kind === "panel_delta") {
     const idVar = rule.params.idVar;
     const orderVar = rule.params.orderVar;
-    const minDelta = rule.params.minDelta;
-    const maxDelta = rule.params.maxDelta;
     const scale = rule.params.scale ?? 1;
     const mode = rule.params.mode;
+    const outside = outsideBounds(
+      lang === "python" ? `df['${v}_d']` : `${v}_d`,
+      rule.params.minDelta,
+      rule.params.maxDelta,
+      lang,
+    );
+    if (outside === null) return noBoundStep(lang);
     if (lang === "stata") {
       const expr =
         mode === "percent"
           ? `((${v} - ${v}[_n-1]) / ${v}[_n-1]) * 100`
           : `(${v} - ${v}[_n-1]) * ${scale}`;
-      return `sort ${idVar} ${orderVar}\nbysort ${idVar}: gen ${v}_d = ${expr} if _n > 1\ngen ${v}_panel_flag = (${v}_d < ${minDelta} | ${v}_d > ${maxDelta}) if !missing(${v}_d)`;
+      return `sort ${idVar} ${orderVar}\nbysort ${idVar}: gen ${v}_d = ${expr} if _n > 1\ngen ${v}_panel_flag = (${outside}) if !missing(${v}_d)`;
     }
     if (lang === "r") {
       const expr =
@@ -177,7 +220,7 @@ df['${v}_iqr_flag'] = ((df['${v}'] < q1 - 1.5 * iqr) | (df['${v}'] > q3 + 1.5 * 
           : `(${v} - dplyr::lag(${v})) * ${scale}`;
       return `  group_by(${idVar}) %>% arrange(${orderVar}, .by_group = TRUE) %>%
   mutate(${v}_d = ${expr},
-         ${v}_panel_flag = ifelse(!is.na(${v}_d) & (${v}_d < ${minDelta} | ${v}_d > ${maxDelta}), 1, 0)) %>%
+         ${v}_panel_flag = ifelse(!is.na(${v}_d) & (${outside}), 1, 0)) %>%
   ungroup()`;
     }
     if (lang === "python") {
@@ -187,7 +230,7 @@ df['${v}_iqr_flag'] = ((df['${v}'] < q1 - 1.5 * iqr) | (df['${v}'] > q3 + 1.5 * 
           : `df.groupby('${idVar}')['${v}'].diff() * ${scale}`;
       return `df = df.sort_values(['${idVar}', '${orderVar}'])
 df['${v}_d'] = ${expr}
-df['${v}_panel_flag'] = ((df['${v}_d'] < ${minDelta}) | (df['${v}_d'] > ${maxDelta})).astype(int)`;
+df['${v}_panel_flag'] = (${outside}).astype(int)`;
     }
     return `* Contrôle longitudinal ${v} (trier par ${idVar} ${orderVar} puis lag).`;
   }
@@ -225,12 +268,13 @@ df['${v}_panel_flag'] = ((df['${v}_d'] < ${minDelta}) | (df['${v}_d'] > ${maxDel
   }
   if (rule.kind === "diff_range") {
     const other = rule.params.variable2;
-    const min = rule.params.min;
-    const max = rule.params.max;
-    if (lang === "stata") return `gen ${v}_diff_flag = ((${v} - ${other}) < ${min} | (${v} - ${other}) > ${max}) if !missing(${v}) & !missing(${other})`;
-    if (lang === "r") return `  mutate(${v}_diff_flag = ifelse(!is.na(${v}) & !is.na(${other}) & ((${v} - ${other}) < ${min} | (${v} - ${other}) > ${max}), 1, 0))`;
-    if (lang === "python") return `df['${v}_diff_flag'] = (((df['${v}'] - df['${other}']) < ${min}) | ((df['${v}'] - df['${other}']) > ${max})).astype(int)`;
-    return `COMPUTE ${v}_diff_flag = ((${v} - ${other}) < ${min} OR (${v} - ${other}) > ${max}).`;
+    const diff = lang === "python" ? `(df['${v}'] - df['${other}'])` : `(${v} - ${other})`;
+    const outside = outsideBounds(diff, rule.params.min, rule.params.max, lang);
+    if (outside === null) return noBoundStep(lang);
+    if (lang === "stata") return `gen ${v}_diff_flag = (${outside}) if !missing(${v}) & !missing(${other})`;
+    if (lang === "r") return `  mutate(${v}_diff_flag = ifelse(!is.na(${v}) & !is.na(${other}) & (${outside}), 1, 0))`;
+    if (lang === "python") return `df['${v}_diff_flag'] = (${outside}).astype(int)`;
+    return `COMPUTE ${v}_diff_flag = (${outside}).`;
   }
   if (rule.kind === "date_order") {
     const other = rule.params.variable2;
@@ -468,7 +512,9 @@ export function generateScript(
           .map((variable) => `  ${variable.name} = "${variable.label.replace(/"/g, "'")}"`)
           .join(",\n")
       : "";
-  const comment = (text: string) => (lang === "r" || lang === "python" ? `# ${text}` : `* ${text}`);
+  // Un commentaire SPSS se termine par un point (sinon il absorbe la commande suivante).
+  const comment = (text: string) =>
+    lang === "r" || lang === "python" ? `# ${text}` : lang === "spss" ? `* ${text}.` : `* ${text}`;
   const whoFirst = derived.filter((item) => item.kind === "who_zscore");
   const otherDerived = derived.filter((item) => item.kind !== "who_zscore");
   const body = [
@@ -479,7 +525,11 @@ export function generateScript(
     ...whoFirst.map((item) => `${comment(item.label || item.name)}\n${translateDerived(item, lang)}`),
     ...active.map((rule) => `${comment(rule.name)}\n${translateRule(rule, lang)}`),
     ...otherDerived.map((item) => `${comment(item.label || item.name)}\n${translateDerived(item, lang)}`),
-  ].join("\n\n");
+  ].join(
+    // R : chaque bloc est une étape de la chaîne `raw_data %>% …` ; sans `%>%` entre deux
+    // étapes, le script ne s'exécute pas dès qu'il y a plus d'une règle.
+    lang === "r" ? " %>%\n\n" : "\n\n",
+  );
 
   if (lang === "r") {
     return `${header(lang)} %>%

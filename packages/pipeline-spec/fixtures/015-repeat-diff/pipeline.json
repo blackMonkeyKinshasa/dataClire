@@ -1,0 +1,35 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "m1",
+      "label": "m1",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "m2",
+      "label": "m2",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Double mesure",
+      "kind": "repeat_diff",
+      "targetVar": "m1",
+      "action": "flag",
+      "params": {
+        "variable2": "m2",
+        "threshold": 0.5
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

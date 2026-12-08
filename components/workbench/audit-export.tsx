@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { downloadDataset, rowsForExport } from "@/lib/engine/dataset-export";
 import { qualityReportMarkdown } from "@/lib/engine/report";
-import { applyRecommendedTreatments } from "@/lib/store/app-store";
+import { applyRecommendedTreatments, usePipelineStatus } from "@/lib/store/app-store";
 import { downloadText, uid } from "@/lib/utils";
 import type { Project } from "@/types";
+import { countRowsWithMessage } from "@/lib/engine/result";
 
 export function AuditPanel({ project }: { project: Project }) {
   return (
@@ -52,12 +53,11 @@ export function ExportPanel({
   onChange: (project: Project) => void;
   onOpenReport?: () => void;
 }) {
-  const remaining = project.rows.filter((row) => row._anomalies.length > 0).length;
+  const computing = usePipelineStatus(project.id)?.state === "running";
+  const remaining = project.clean.anomalyRows;
   const treatedCount = rowsForExport(project, "treated").length;
   const compliantCount = rowsForExport(project, "compliant").length;
-  const ethics = project.rows.filter((row) =>
-    row._anomalies.some((item) => item.toLowerCase().includes("consent")),
-  ).length;
+  const ethics = countRowsWithMessage(project.clean.anomalies, (item) => item.toLowerCase().includes("consent"));
 
   function track(format: string, filename: string, rows: number) {
     onChange({
@@ -127,10 +127,11 @@ export function ExportPanel({
         <Button
           variant="outline"
           className="w-full"
+          disabled={computing}
           onClick={() => {
             const markdown = qualityReportMarkdown(project);
             downloadText(`${project.dataset.name}_quality_report.md`, markdown, "text/markdown");
-            track("markdown", `${project.dataset.name}_quality_report.md`, project.rows.length);
+            track("markdown", `${project.dataset.name}_quality_report.md`, project.clean.table.rowCount);
             toast.success("Rapport Markdown généré.");
           }}
         >
@@ -151,9 +152,15 @@ export function ExportPanel({
           Le CSV/Excel exporté ne contient que les variables du codebook (sans colonnes internes). Les
           sentinelles déjà recodées apparaissent en cellules vides (NA).
         </p>
+        {computing && (
+          <p role="status" className="text-xs font-medium text-cyan-600 dark:text-cyan-400">
+            Nettoyage en cours de recalcul… les exports se débloquent dès qu&apos;il est terminé.
+          </p>
+        )}
         <button
           type="button"
-          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted"
+          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={computing}
           onClick={() => exportFile("treated", "csv")}
         >
           <span>
@@ -164,7 +171,8 @@ export function ExportPanel({
         </button>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted"
+          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={computing}
           onClick={() => exportFile("treated", "xlsx")}
         >
           <span>
@@ -175,7 +183,8 @@ export function ExportPanel({
         </button>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3 text-left text-xs hover:bg-cyan-500/10"
+          className="flex min-h-11 w-full items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3 text-left text-xs hover:bg-cyan-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={computing}
           onClick={() => exportFile("compliant", "csv")}
         >
           <span>
