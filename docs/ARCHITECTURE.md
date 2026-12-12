@@ -54,4 +54,4 @@ Le moteur tourne **dans le navigateur** (fichiers moyens) :
 5. `codegen.ts` — traduction des règles actives vers R / Stata / Python / SPSS
 6. `report.ts` — rapport d'audit Markdown
 
-Zustand persiste projets et session en local (source de vérité actuelle). Prisma + Postgres / Auth OTP restent préparés mais hors chemin critique tant que `NEXT_PUBLIC_AUTH_ENABLED` n’est pas `true`. Guide : `docs/PRISMA.md`. Branchement futur : sync store ↔ Prisma + webhooks Stripe.
+Zustand persiste projets et session en local (source de vérité actuelle). Le format persisté est versionné (`lib/store/migrations.ts`) : tout changement de forme des types sauvegardés incrémente `PERSIST_VERSION` et ajoute une étape de migration testée — sinon Zustand ignore l'ancien état et les projets sont perdus. Prisma + Postgres / Auth OTP restent préparés mais hors chemin critique tant que `NEXT_PUBLIC_AUTH_ENABLED` n’est pas `true`. Guide : `docs/PRISMA.md`. Branchement futur : sync store ↔ Prisma + webhooks Stripe.

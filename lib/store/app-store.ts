@@ -29,6 +29,7 @@ import {
   loadTable,
   saveTable,
 } from "@/lib/store/idb-storage";
+import { migratePersistedState, PERSIST_VERSION } from "@/lib/store/migrations";
 import { nowIso, uid } from "@/lib/utils";
 import type {
   CellImputation,
@@ -282,6 +283,10 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: APP_PERSIST_KEY,
+      // Incrémenter à chaque changement de format persisté (voir lib/store/migrations.ts).
+      version: PERSIST_VERSION,
+      migrate: (persisted, version) =>
+        migratePersistedState(persisted, version) as unknown as AppState,
       skipHydration: true,
       storage: createIdbStorage(),
       // Seules les métadonnées passent en JSON : `raw` (binaire) va dans le magasin
