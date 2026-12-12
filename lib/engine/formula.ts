@@ -11,7 +11,8 @@ import type { CellValue, DataRow } from "@/types";
  * - `+ - * / ^`, comparaisons `== != < > <= >=` (vrai = 1, faux = 0),
  *   `and` / `or` / `not` (ou `& | !`) ;
  * - fonctions de ligne : `if(c, a, b)`, `missing(x)`, `coalesce(a, b, …)`, `abs`, `round(x, d)`,
- *   `floor`, `ceil`, `sqrt`, `log`, `exp`, `min(…)`, `max(…)`, `todate(x)` ;
+ *   `floor`, `ceil`, `sqrt`, `log`, `exp`, `min(…)`, `max(…)`, `todate(x)`,
+ *   `lower(x)`, `upper(x)`, `trim(x)` (texte) ;
  * - fonctions de groupe (par identifiant, triées par visite, comme `bysort id (visite):`) :
  *   `lag(x, n)`, `lead(x, n)`, `first(x)`, `last(x)`, `rank()`, `group_count()`,
  *   `group_sum(x)`, `group_mean(x)`, `group_min(x)`, `group_max(x)`.
@@ -62,6 +63,9 @@ export const FORMULA_FUNCTIONS: Record<string, FunctionSpec> = {
   min: { min: 1, max: 20 },
   max: { min: 1, max: 20 },
   todate: { min: 1, max: 1 },
+  lower: { min: 1, max: 1, text: true },
+  upper: { min: 1, max: 1, text: true },
+  trim: { min: 1, max: 1, text: true },
   lag: { min: 1, max: 2, group: true },
   lead: { min: 1, max: 2, group: true },
   first: { min: 1, max: 1, group: true },
@@ -666,6 +670,14 @@ class Evaluator {
         return numeric(Math.exp);
       case "todate":
         return this.evaluate(args[0]).map((value) => toNumber(value));
+      case "lower":
+      case "upper":
+      case "trim":
+        return this.evaluate(args[0]).map((value) => {
+          if (value === null) return null;
+          const textValue = String(value);
+          return name === "lower" ? textValue.toLowerCase() : name === "upper" ? textValue.toUpperCase() : textValue.trim();
+        });
       case "round": {
         const values = this.evaluate(args[0]);
         const digits = args[1] ? this.evaluate(args[1]) : this.fill(0);

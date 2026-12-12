@@ -26,7 +26,7 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     setVar: "The column to fix on that row.",
     setValue: "The correct value, which replaces the old one.",
     note: "A short reminder of why (e.g. “typing error, checked with the team”). Shown in the history.",
-    csv: "To import many corrections at once: a CSV file with the columns match_var, match_value, set_var, set_value, note.",
+    csv: "To import many corrections at once: a CSV file with the columns match_var, match_value, set_var, set_value, note.\nOptional: match_var2 and match_value2 for a second condition (e.g. id AND date); expand = n to duplicate the row n times (like expand in Stata), the copy number (0, 1, 2…) going into set_var.",
   },
   derived: {
     section:

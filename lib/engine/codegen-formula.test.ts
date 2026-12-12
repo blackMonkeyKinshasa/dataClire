@@ -51,6 +51,8 @@ const FORMULAS: Array<[string, string, boolean]> = [
   ["les_deux", "poids > 8 and pb > 120", false],
   ["etiquette", '"enf_" + child', false],
   ["gain_pos", "gain > 0", false],
+  ["oed_maj", "upper(oed)", false],
+  ["etiq_min", 'lower(trim("  ENF " + child))', false],
 ];
 const derived: DerivedVariable[] = FORMULAS.map(([name, expression, grouped]) => ({
   id: name,
@@ -59,7 +61,7 @@ const derived: DerivedVariable[] = FORMULAS.map(([name, expression, grouped]) =>
   kind: "formula",
   sourceVar: "",
   expression,
-  resultType: name === "statut" || name === "etiquette" ? "text" : "numeric",
+  resultType: ["statut", "etiquette", "oed_maj", "etiq_min"].includes(name) ? "text" : "numeric",
   ...(grouped ? panel : {}),
 }));
 const codebook = codebookForDerived(base, derived);

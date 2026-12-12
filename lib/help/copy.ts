@@ -37,7 +37,7 @@ export const HELP_FR = {
     setVar: "La colonne à corriger sur cette ligne.",
     setValue: "La bonne valeur, qui remplacera l’ancienne.",
     note: "Un mot pour vous souvenir de la raison (ex. « erreur de saisie, vérifié avec l’équipe »). Apparaît dans l’historique.",
-    csv: "Pour importer beaucoup de corrections d’un coup : un fichier CSV avec les colonnes match_var, match_value, set_var, set_value, note.",
+    csv: "Pour importer beaucoup de corrections d’un coup : un fichier CSV avec les colonnes match_var, match_value, set_var, set_value, note.\nFacultatif : match_var2 et match_value2 pour une seconde condition (ex. id ET date) ; expand = n pour dupliquer la ligne n fois (comme expand dans Stata), le numéro de copie (0, 1, 2…) allant dans set_var.",
   },
   derived: {
     section:

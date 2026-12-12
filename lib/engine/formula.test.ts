@@ -68,6 +68,8 @@ describe("formules libres : calcul ligne à ligne", () => {
   it("dates en jours, textes concaténés", () => {
     assert.deepEqual(evaluateFormula('date - todate("2024-01-01")', visits), [7, 0, 31, 14, 45]);
     assert.deepEqual(evaluateFormula('"enf_" + child', visits.slice(0, 2)), ["enf_A", "enf_A"]);
+    assert.deepEqual(evaluateFormula('lower(" Perdu De Vue ") + upper(child)', visits.slice(0, 1)), [" perdu de vue A"]);
+    assert.deepEqual(evaluateFormula('trim(lower(" Perdu De Vue "))', visits.slice(0, 1)), ["perdu de vue"]);
   });
 });
 

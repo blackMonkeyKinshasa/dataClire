@@ -57,6 +57,7 @@ class FormulaWriter {
         return node.op === "+" && (this.isText(node.left) || this.isText(node.right));
       case "call":
         if (node.name === "if") return this.isText(node.args[1]) || this.isText(node.args[2]);
+        if (["lower", "upper", "trim"].includes(node.name)) return true;
         if (["coalesce", "first", "last", "lag", "lead"].includes(node.name)) return this.isText(node.args[0]);
         return false;
       default:
@@ -190,6 +191,13 @@ class FormulaWriter {
         if (lang === "stata") return `date(substr(${ref}, 1, 10), "YMD")`;
       }
       return arg(0);
+    }
+    if (name === "lower" || name === "upper" || name === "trim") {
+      const x = arg(0, true);
+      if (lang === "r") return name === "trim" ? `trimws(as.character(${x}))` : `${name === "lower" ? "tolower" : "toupper"}(as.character(${x}))`;
+      if (lang === "python") return `_f_S(${x}).map(lambda v: v if pd.isna(v) else str(v).${name === "trim" ? "strip" : name}())`;
+      if (lang === "stata") return `${name === "trim" ? "strtrim" : name === "lower" ? "ustrlower" : "ustrupper"}(${x})`;
+      return `${name === "trim" ? "LTRIM(RTRIM" : name.toUpperCase()}(${x})${name === "trim" ? ")" : ""}`;
     }
     if (name === "round") {
       const x = arg(0);

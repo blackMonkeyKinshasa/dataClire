@@ -112,7 +112,46 @@ function isBlankCell(value: CellValue | number | string[] | undefined) {
  * au lieu de O(lignes × patches) — indispensable quand des milliers
  * d'imputations acceptées deviennent des patches sur `_id`.
  */
-export function applyCellPatches(rows: DataRow[], patches: CellPatch[]) {
+function patchMatches(row: DataRow, patch: CellPatch) {
+  if (String(row[patch.matchVar] ?? "") !== String(patch.matchValue)) return false;
+  if (patch.matchVar2 && String(row[patch.matchVar2] ?? "") !== String(patch.matchValue2 ?? "")) return false;
+  return true;
+}
+
+/** Duplications (`expand`) : les copies reçoivent un `_id` neuf, après le plus grand existant. */
+function applyExpansions(rows: DataRow[], expansions: CellPatch[]) {
+  let next = rows;
+  let maxId = rows.reduce((max, row) => (row._id > max ? row._id : max), 0);
+  for (const patch of expansions) {
+    const copies = Math.max(1, Math.floor(Number(patch.expand) || 1));
+    const out: DataRow[] = [];
+    for (const row of next) {
+      if (!patchMatches(row, patch)) {
+        out.push(row);
+        continue;
+      }
+      const original = copyRow(row);
+      original[patch.setVar] = 0;
+      addFlag(original, `patch:${patch.setVar}`);
+      out.push(original);
+      for (let k = 1; k < copies; k += 1) {
+        const copy = copyRow(original);
+        maxId += 1;
+        copy._id = maxId;
+        copy[patch.setVar] = k;
+        out.push(copy);
+      }
+    }
+    next = out;
+  }
+  return next;
+}
+
+export function applyCellPatches(rows: DataRow[], allPatches: CellPatch[]) {
+  if (!allPatches.length) return rows;
+  const expansions = allPatches.filter((patch) => patch.expand !== undefined && patch.expand !== null);
+  const patches = expansions.length ? allPatches.filter((patch) => !expansions.includes(patch)) : allPatches;
+  if (expansions.length) rows = applyExpansions(rows, expansions);
   if (!patches.length) return rows;
   const index = new Map<string, Map<string, number[]>>();
   patches.forEach((patch, position) => {
@@ -131,11 +170,12 @@ export function applyCellPatches(rows: DataRow[], patches: CellPatch[]) {
 
   // Patches chaînés (un patch réécrit une variable de correspondance, ex. old_id → new_id
   // puis new_id → …) : l'index ne verrait pas les nouvelles valeurs, on garde le parcours séquentiel.
-  if (patches.some((patch) => index.has(patch.setVar))) {
+  const conditionVars = new Set(patches.flatMap((patch) => (patch.matchVar2 ? [patch.matchVar, patch.matchVar2] : [patch.matchVar])));
+  if (patches.some((patch) => conditionVars.has(patch.setVar))) {
     return rows.map((row) => {
       let current = row;
       patches.forEach((patch, position) => {
-        if (String(current[patch.matchVar] ?? "") !== String(patch.matchValue)) return;
+        if (!patchMatches(current, patch)) return;
         if (current === row) current = copyRow(row);
         current[patch.setVar] = coerced[position];
         addFlag(current, `patch:${patch.setVar}`);
@@ -155,14 +195,15 @@ export function applyCellPatches(rows: DataRow[], patches: CellPatch[]) {
     if (matchVars.length > 1) hits = [...hits].sort((a, b) => a - b);
     // Les patches successifs voient les valeurs déjà corrigées (comportement historique) :
     // on revérifie la correspondance au fil de l'application.
-    const current: DataRow = copyRow(row);
+    let current: DataRow | null = null;
     for (const position of hits) {
       const patch = patches[position];
-      if (String(current[patch.matchVar] ?? "") !== String(patch.matchValue)) continue;
+      if (!patchMatches(current ?? row, patch)) continue;
+      current ??= copyRow(row);
       current[patch.setVar] = coerced[position];
       addFlag(current, `patch:${patch.setVar}`);
     }
-    return current;
+    return current ?? row;
   });
 }
 

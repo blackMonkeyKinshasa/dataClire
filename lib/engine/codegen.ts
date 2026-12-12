@@ -747,10 +747,56 @@ function translatePatch(patch: CellPatch, ctx: ScriptContext) {
   const next = ctx.smart(patch.setValue);
   const matchVar = ctx.col(patch.matchVar);
   const setVar = ctx.col(patch.setVar);
-  if (ctx.lang === "stata") return `replace ${setVar} = ${next} if ${matchVar} == ${match}`;
-  if (ctx.lang === "r") return `  mutate(${ctx.lhs(setVar)} ifelse(!is.na(${matchVar}) & ${matchVar} == ${match}, ${next}, ${setVar}))`;
-  if (ctx.lang === "python") return `df.loc[${matchVar} == ${match}, ${pyString(patch.setVar)}] = ${next}`;
-  return `IF (${matchVar} = ${match}) ${setVar} = ${next}.`;
+  const second = patch.matchVar2 ? { col: ctx.col(patch.matchVar2), value: ctx.smart(patch.matchValue2 ?? "") } : null;
+  const lang = ctx.lang;
+  const cond = (() => {
+    if (lang === "stata") return `${matchVar} == ${match}${second ? ` & ${second.col} == ${second.value}` : ""}`;
+    if (lang === "r") return `!is.na(${matchVar}) & ${matchVar} == ${match}${second ? ` & !is.na(${second.col}) & ${second.col} == ${second.value}` : ""}`;
+    if (lang === "python") return `(${matchVar} == ${match})${second ? ` & (${second.col} == ${second.value})` : ""}`;
+    return `${matchVar} = ${match}${second ? ` AND ${second.col} = ${second.value}` : ""}`;
+  })();
+  if (patch.expand !== undefined && patch.expand !== null) {
+    const copies = Math.max(1, Math.floor(Number(patch.expand) || 1));
+    if (lang === "stata") {
+      const flag = ctx.derived(patch.setVar, "new");
+      return `capture gen ${setVar} = .
+gen byte ${flag} = (${cond})
+expand ${copies} if ${flag}
+bysort ${flag} ${ctx.key(patch.matchVar)}${second ? ` ${ctx.key(patch.matchVar2!)}` : ""}: replace ${setVar} = _n - 1 if ${flag}
+drop ${flag}`;
+    }
+    if (lang === "r") {
+      const name = rString(patch.setVar);
+      return `  (function(d) {
+    .hit <- dplyr::pull(dplyr::transmute(d, .h = ${cond}), .h)
+    .hit[is.na(.hit)] <- FALSE
+    .n <- ifelse(.hit, ${copies}, 1)
+    .src <- rep(seq_len(nrow(d)), .n)
+    d <- d[.src, , drop = FALSE]
+    .copy <- sequence(.n) - 1
+    if (!(${name} %in% names(d))) d[[${name}]] <- NA_real_
+    d[[${name}]][.hit[.src]] <- .copy[.hit[.src]]
+    d
+  })`;
+    }
+    if (lang === "python") {
+      const name = pyString(patch.setVar);
+      return `_hit = (${cond}).fillna(False).to_numpy(dtype=bool)
+_n = np.where(_hit, ${copies}, 1)
+df = df.iloc[np.repeat(np.arange(len(df)), _n)].reset_index(drop=True)
+_copy = np.concatenate([np.arange(k) for k in _n]) if len(_n) else np.array([])
+_rep = np.repeat(_hit, _n)
+if ${name} not in df.columns:
+    df[${name}] = np.nan
+df.loc[_rep, ${name}] = _copy[_rep]`;
+    }
+    return ctx.comment(tr(`Dupliquer ${copies} fois les lignes où ${patch.matchVar} = ${patch.matchValue} (numéro de copie dans ${patch.setVar})`, `Duplicate ${copies} times the rows where ${patch.matchVar} = ${patch.matchValue} (copy number in ${patch.setVar})`));
+  }
+  if (lang === "stata") return `replace ${setVar} = ${next} if ${cond}`;
+  // replace() garde la classe de la colonne (une date reste une date, contrairement à ifelse).
+  if (lang === "r") return `  mutate(${ctx.lhs(setVar)} replace(${setVar}, which(${cond}), ${next}))`;
+  if (lang === "python") return `df.loc[${cond}, ${pyString(patch.setVar)}] = ${next}`;
+  return `IF (${cond}) ${setVar} = ${next}.`;
 }
 
 function translateDerived(item: DerivedVariable, ctx: ScriptContext): string {
@@ -999,8 +1045,9 @@ export function generateScript(
   for (const item of otherDerived) ctx.addScriptColumn(item.name);
 
   const steps = [
-    ...patches.map((patch) => ({
-      title: `Correction ${patch.matchVar}=${patch.matchValue} → ${patch.setVar}${patch.note ? ` (${patch.note})` : ""}`,
+    // Même ordre que le moteur : duplications (expand) avant les corrections.
+    ...[...patches.filter((patch) => patch.expand != null), ...patches.filter((patch) => patch.expand == null)].map((patch) => ({
+      title: `${patch.expand != null ? `Expand ×${patch.expand}` : "Correction"} ${patch.matchVar}=${patch.matchValue}${patch.matchVar2 ? ` & ${patch.matchVar2}=${patch.matchValue2 ?? ""}` : ""} → ${patch.setVar}${patch.note ? ` (${patch.note})` : ""}`,
       code: translatePatch(patch, ctx),
     })),
     // Même ordre que le moteur : corrections, valeurs manquantes du dictionnaire, z-scores, règles.

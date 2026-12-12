@@ -316,4 +316,16 @@ describe("z-score poids-taille (WHZ) : position de mesure, comme l'OMS et zscore
     assert.equal(whz(27, 65, "L", 6.1), null);
     assert.notEqual(whz(27, 65.7, "L", 6.1), null);
   });
+
+  it("après 60 mois : WHZ jusqu'à 1856 jours (OMS anthro), HAZ / WAZ / PB-âge vides", () => {
+    const at = (days: number) => computeWhoZscores({ sex: 2, age: days, ageUnit: "days", weight: 16, height: 105, muac: 150, measure: "H" });
+    const z1840 = at(1840);
+    assert.notEqual(z1840.whz, null);
+    assert.equal(z1840.haz, null);
+    assert.equal(z1840.waz, null);
+    assert.equal(z1840.acaz, null);
+    assert.equal(at(1840).whz, at(1000).whz);
+    assert.equal(at(1857).whz, null);
+    assert.notEqual(at(1826).haz, null);
+  });
 });

@@ -32,13 +32,18 @@ function patchesFromCsv(text: string): CellPatch[] {
     const setVar = cellText(row, ["set_var", "variable", "then_var", "target", "colonne"]);
     const setValue = cellText(row, ["set_value", "nouvelle_valeur", "then_value", "new_id", "value"]);
     const note = cellText(row, ["note", "comment", "commentaire"]);
+    const matchVar2 = cellText(row, ["match_var2", "match_var_2"]);
+    const matchValue2 = cellText(row, ["match_value2", "match_value_2"]);
+    const expand = Number(cellText(row, ["expand", "dupliquer"]));
     if (!matchVar || !matchValue || !setVar) continue;
     patches.push({
       id: uid("patch"),
       matchVar,
       matchValue,
+      ...(matchVar2 ? { matchVar2, matchValue2 } : {}),
       setVar,
       setValue,
+      ...(Number.isFinite(expand) && expand >= 1 ? { expand: Math.floor(expand) } : {}),
       note: note || undefined,
     });
   }
@@ -86,7 +91,7 @@ export function PatchCard({
     const text = await file.text();
     const imported = patchesFromCsv(text);
     if (!imported.length) {
-      toast.error(tr("Aucune ligne lisible. Colonnes attendues : match_var, match_value, set_var, set_value, note.", "No readable row. Expected columns: match_var, match_value, set_var, set_value, note."));
+      toast.error(tr("Aucune ligne lisible. Colonnes attendues : match_var, match_value, set_var, set_value, note (facultatives : match_var2, match_value2, expand).", "No readable row. Expected columns: match_var, match_value, set_var, set_value, note (optional: match_var2, match_value2, expand)."));
       return;
     }
     onChange(patchPatches(project, [...patches, ...imported]));
@@ -182,10 +187,13 @@ export function PatchCard({
               <span>
                 <span className="font-mono">
                   {item.matchVar}={item.matchValue}
+                  {item.matchVar2 ? ` & ${item.matchVar2}=${item.matchValue2 ?? ""}` : ""}
                 </span>
                 {" → "}
                 <span className="font-mono font-bold">
-                  {item.setVar}={item.setValue}
+                  {item.expand != null
+                    ? tr(`dupliquer ×${item.expand} (copie n° dans ${item.setVar})`, `duplicate ×${item.expand} (copy no. in ${item.setVar})`)
+                    : `${item.setVar}=${item.setValue}`}
                 </span>
                 {item.note ? <span className="text-muted-foreground"> · {item.note}</span> : null}
               </span>

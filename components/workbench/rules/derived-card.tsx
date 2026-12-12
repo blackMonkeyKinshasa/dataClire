@@ -316,7 +316,7 @@ export function DerivedCard({
               </p>
               <p className="mt-1">
                 {tr("Par ligne :", "Per row:")}{" "}
-                <span className="font-mono">if(c, a, b) missing(x) coalesce(a, b) abs round(x, 2) floor ceil sqrt log exp min max todate(&quot;2024-01-01&quot;)</span>
+                <span className="font-mono">if(c, a, b) missing(x) coalesce(a, b) abs round(x, 2) floor ceil sqrt log exp min max todate(&quot;2024-01-01&quot;) lower upper trim</span>
               </p>
               <p className="mt-1">
                 {tr("Par enfant (identifiant + visite) :", "Per child (identifier + visit):")}{" "}

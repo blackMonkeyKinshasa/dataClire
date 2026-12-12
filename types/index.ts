@@ -137,8 +137,17 @@ export interface CellPatch {
   id: string;
   matchVar: string;
   matchValue: string;
+  /** Seconde condition facultative (`replace … if id == "12" & visit == 3`). */
+  matchVar2?: string;
+  matchValue2?: string;
   setVar: string;
   setValue: string;
+  /**
+   * Duplication (`expand n` de Stata) : chaque ligne qui correspond devient `expand` lignes.
+   * `setVar` reçoit le numéro de copie (0 = ligne d'origine, 1, 2…) ; `setValue` est ignoré.
+   * Les duplications passent avant les autres corrections.
+   */
+  expand?: number;
   note?: string;
 }
 

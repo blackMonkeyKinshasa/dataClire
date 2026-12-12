@@ -20,7 +20,10 @@ type SexTables = { M: LmsTable; F: LmsTable };
 
 const DAYS_PER_MONTH = 365.25 / 12;
 const MEASURE_CORRECTION = 0.7;
+/** Indices fondés sur l'âge (HAZ, WAZ, IMC, PB) : moins de 60 mois, comme l'OMS (anthro). */
 const MAX_AGE_DAYS = 1826;
+/** Poids-taille : l'OMS (anthro) le calcule jusqu'à 1856 jours (61 mois). */
+const MAX_WHZ_AGE_DAYS = 1856;
 
 const wfa = wfaJson as SexTables;
 const lhfa = lhfaJson as SexTables;
@@ -144,11 +147,12 @@ export function computeWhoZscores(input: {
     bmiz: null,
     acaz: null,
   };
-  if (!sex || days === null || days > MAX_AGE_DAYS) return result;
+  if (!sex || days === null || days > MAX_WHZ_AGE_DAYS) return result;
+  const ageIndices = days <= MAX_AGE_DAYS;
 
   const measure = normMeasure(input.measure) ?? (days < 731 ? "L" : "H");
 
-  if (height !== null) {
+  if (height !== null && ageIndices) {
     const row = lookupAge(lhfa[sex], days);
     if (row) {
       const expected = row.loh === "H" || row.loh === "L" ? row.loh : days < 731 ? "L" : "H";
@@ -165,7 +169,7 @@ export function computeWhoZscores(input: {
   }
 
   if (weight !== null && weight > 0 && !oedemaOn) {
-    const wfaRow = lookupAge(wfa[sex], days);
+    const wfaRow = ageIndices ? lookupAge(wfa[sex], days) : null;
     if (wfaRow) result.waz = lmsZ(weight, wfaRow.L, wfaRow.M, wfaRow.S);
     if (height !== null) {
       // OMS 2006 (igrowup, zscore06) : avant 24 mois on lit la table poids-longueur, après la
@@ -181,7 +185,7 @@ export function computeWhoZscores(input: {
     }
   }
 
-  if (muac !== null && muac > 0 && days >= 91) {
+  if (muac !== null && muac > 0 && days >= 91 && ageIndices) {
     const row = lookupAge(acfa[sex], days);
     if (row) result.acaz = lmsZ(muac, row.L, row.M, row.S);
   }
