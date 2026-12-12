@@ -1,4 +1,8 @@
+import { HARD_ROW_CAP } from "@/lib/engine/limits";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import type { CodeLang, PlanId } from "@/types";
+
+const ALL_LANGUAGES: CodeLang[] = ["r", "stata", "python", "spss"];
 
 export const PLAN_LIMITS: Record<
   PlanId,
@@ -49,14 +53,26 @@ export const PLAN_LIMITS: Record<
   },
 };
 
+/**
+ * Limites réellement appliquées. SaaS en pause : aucun quota de projets,
+ * lignes plafonnées seulement par la limite technique HARD_ROW_CAP, tous les langages.
+ */
+export function effectiveLimits(plan: PlanId) {
+  if (!isSaasEnabled()) {
+    return { projects: Number.POSITIVE_INFINITY, rows: HARD_ROW_CAP, languages: ALL_LANGUAGES };
+  }
+  const limits = PLAN_LIMITS[plan];
+  return { projects: limits.projects, rows: Math.min(limits.rows, HARD_ROW_CAP), languages: limits.languages };
+}
+
 export function canUseLanguage(plan: PlanId, lang: CodeLang) {
-  return PLAN_LIMITS[plan].languages.includes(lang);
+  return effectiveLimits(plan).languages.includes(lang);
 }
 
 export function isOverRowLimit(plan: PlanId, rows: number) {
-  return rows > PLAN_LIMITS[plan].rows;
+  return rows > effectiveLimits(plan).rows;
 }
 
 export function isOverProjectLimit(plan: PlanId, count: number) {
-  return count >= PLAN_LIMITS[plan].projects;
+  return count >= effectiveLimits(plan).projects;
 }

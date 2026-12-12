@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
 
 export function MarketingHeader() {
@@ -21,9 +22,11 @@ export function MarketingHeader() {
           <Link href="/#workflow" className="hover:text-foreground">
             Parcours
           </Link>
-          <Link href="/pricing" className="hover:text-foreground">
-            Tarifs
-          </Link>
+          {isSaasEnabled() && (
+            <Link href="/pricing" className="hover:text-foreground">
+              Tarifs
+            </Link>
+          )}
         </nav>
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -45,7 +48,7 @@ export function MarketingFooter() {
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© {new Date().getFullYear()} DataClira — science ouverte, données maîtrisées.</p>
         <div className="flex gap-4">
-          <Link href="/pricing">Tarifs</Link>
+          {isSaasEnabled() && <Link href="/pricing">Tarifs</Link>}
           <Link href="/app">Studio local</Link>
           <span>Sauvegarde navigateur · Open Science</span>
         </div>

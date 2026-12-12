@@ -9,11 +9,11 @@ import {
   type TableColumn,
 } from "@/lib/engine/table";
 import type { CellValue, DataRow } from "@/types";
+import { HARD_ROW_CAP } from "./limits";
 
 /** Taille maximale d'un fichier lu dans le navigateur (au-delà : refus avant lecture). */
 export const MAX_IMPORT_BYTES = 300 * 1024 * 1024;
-/** Plafond absolu de lignes conservées, quel que soit le plan. */
-export const HARD_ROW_CAP = 2_000_000;
+export { HARD_ROW_CAP } from "./limits";
 export const MAX_COLUMNS = 2_000;
 const ACCEPTED_EXTENSIONS = [".csv", ".tsv", ".txt", ".xlsx", ".xls"];
 

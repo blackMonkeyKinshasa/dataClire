@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { signOutWorkbench } from "@/lib/auth/session";
 import { PLAN_LIMITS } from "@/lib/plans";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn } from "@/lib/utils";
 
@@ -45,9 +46,9 @@ function subscribeSidebar(onChange: () => void) {
 const links = [
   { href: "/app", label: "Projets", icon: FolderKanban },
   { href: "/app/onboarding", label: "Nouveau projet", icon: Plus },
-  { href: "/app/billing", label: "Abonnement", icon: CreditCard },
+  { href: "/app/billing", label: "Abonnement", icon: CreditCard, saas: true },
   { href: "/app/account", label: "Compte & RGPD", icon: UserRound },
-];
+].filter((link) => !link.saas || isSaasEnabled());
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -131,39 +132,41 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className={cn("mt-auto hidden px-3 pb-4 lg:block", collapsed && "px-2")}>
-          <Link
-            href="/pricing"
-            title="Voir la tarification"
-            className={cn(
-              "block rounded-2xl border border-border bg-card p-3 transition-colors hover:border-cyan-500/50 hover:bg-cyan-500/5",
-              collapsed && "p-2 text-center",
-            )}
-          >
-            <p
+        {isSaasEnabled() && (
+          <div className={cn("mt-auto hidden px-3 pb-4 lg:block", collapsed && "px-2")}>
+            <Link
+              href="/pricing"
+              title="Voir la tarification"
               className={cn(
-                "text-[10px] font-bold uppercase tracking-wider text-muted-foreground",
-                collapsed && "sr-only",
+                "block rounded-2xl border border-border bg-card p-3 transition-colors hover:border-cyan-500/50 hover:bg-cyan-500/5",
+                collapsed && "p-2 text-center",
               )}
             >
-              Plan actuel
-            </p>
-            <p className={cn("mt-1 font-bold", collapsed && "mt-0 text-xs")}>
-              {collapsed ? plan.label.slice(0, 1) : plan.label}
-            </p>
-            {!collapsed && (
-              <>
-                <Badge
-                  className="mt-2"
-                  tone={subscription.status === "active" ? "emerald" : "amber"}
-                >
-                  {subscription.status}
-                </Badge>
-                <p className="mt-2 text-[11px] text-cyan-500">Voir les tarifs →</p>
-              </>
-            )}
-          </Link>
-        </div>
+              <p
+                className={cn(
+                  "text-[10px] font-bold uppercase tracking-wider text-muted-foreground",
+                  collapsed && "sr-only",
+                )}
+              >
+                Plan actuel
+              </p>
+              <p className={cn("mt-1 font-bold", collapsed && "mt-0 text-xs")}>
+                {collapsed ? plan.label.slice(0, 1) : plan.label}
+              </p>
+              {!collapsed && (
+                <>
+                  <Badge
+                    className="mt-2"
+                    tone={subscription.status === "active" ? "emerald" : "amber"}
+                  >
+                    {subscription.status}
+                  </Badge>
+                  <p className="mt-2 text-[11px] text-cyan-500">Voir les tarifs →</p>
+                </>
+              )}
+            </Link>
+          </div>
+        )}
       </aside>
 
       <div className="min-w-0">

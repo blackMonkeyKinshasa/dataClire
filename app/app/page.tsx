@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
 import { Badge, Card } from "@/components/ui/card";
 import { StoragePanel } from "@/components/workbench/storage-panel";
-import { PLAN_LIMITS } from "@/lib/plans";
+import { effectiveLimits } from "@/lib/plans";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
 import { formatDateTime } from "@/lib/utils";
 import type { Project } from "@/types";
@@ -17,7 +18,7 @@ export default function ProjectsPage() {
   const subscription = useAppStore((state) => state.subscription);
   const deleteProject = useAppStore((state) => state.deleteProject);
   const [confirming, setConfirming] = useState<string | null>(null);
-  const plan = PLAN_LIMITS[subscription.plan];
+  const limits = effectiveLimits(subscription.plan);
 
   function remove(project: Project) {
     deleteProject(project.id);
@@ -31,8 +32,9 @@ export default function ProjectsPage() {
         <div>
           <h1 className="text-2xl font-black">Projets de recherche</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {projects.length} / {plan.projects} projet(s) · limite {plan.rows.toLocaleString("fr-FR")}{" "}
-            lignes · {plan.languages.join(", ").toUpperCase()}
+            {isSaasEnabled()
+              ? `${projects.length} / ${limits.projects} projet(s) · limite ${limits.rows.toLocaleString("fr-FR")} lignes · ${limits.languages.join(", ").toUpperCase()}`
+              : `${projects.length} projet(s) sur cet appareil · scripts ${limits.languages.join(", ").toUpperCase()}`}
           </p>
         </div>
         <LinkButton href="/app/onboarding" variant="accent">

@@ -7,6 +7,7 @@ import { Badge, Card } from "@/components/ui/card";
 import { generateScript, SCRIPT_DATA_FILE } from "@/lib/engine/codegen";
 import { tableToCsvParts } from "@/lib/engine/parse";
 import { canUseLanguage } from "@/lib/plans";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import { downloadText } from "@/lib/utils";
 import type { CodeLang, PlanId, Project } from "@/types";
 
@@ -41,8 +42,8 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
         <div>
           <h3 className="text-base font-bold">Générateur Open Science</h3>
           <p className="text-xs text-muted-foreground">
-            Traduction automatique des règles actives. Le plan Gratuit déverrouille R ; Pro/Équipe
-            ajoutent Stata, Python et SPSS.
+            Traduction automatique des règles actives en R, Stata, Python ou SPSS.
+            {isSaasEnabled() && " Le plan Gratuit déverrouille R ; Pro/Équipe ajoutent Stata, Python et SPSS."}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             Le script lit <code className="font-mono">{SCRIPT_DATA_FILE}</code> : téléchargez-le ici
