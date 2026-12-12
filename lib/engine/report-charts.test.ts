@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { chartXml, textBars, type ChartSpec } from "@/lib/engine/office-chart";
 import { qualityReportMarkdown } from "@/lib/engine/report";
-import { buildReportModel, reportDocx, reportPptx } from "@/lib/engine/report-export";
+import { buildReportModel, reportDocx, reportPptx, reportXlsx } from "@/lib/engine/report-export";
+import { reportPrintHtml } from "@/lib/engine/report-print";
 import { histogramBins } from "@/lib/engine/stats";
 import { createSampleProject } from "@/lib/sample-data";
 
@@ -74,5 +75,35 @@ describe("graphiques des rapports", () => {
     assert.equal(bins[0].label, "80–90");
     assert.equal(bins.at(-1)!.label, "150–160");
     assert.equal(bins.reduce((sum, bin) => sum + bin.count, 0), 15);
+  });
+});
+
+describe("rapports Excel et PDF", () => {
+  const project = createSampleProject();
+  const model = buildReportModel(project);
+
+  it("Excel : vrais nombres, tableaux mis en forme et graphiques liés aux cellules", async () => {
+    const text = Buffer.from(await reportXlsx(model).arrayBuffer()).toString("utf8");
+    assert.ok(text.includes("xl/styles.xml"));
+    assert.ok(text.includes("xl/charts/chart1.xml"));
+    assert.ok(text.includes("xl/drawings/drawing1.xml"));
+    // « Normal | 10 » : la modalité en texte, l'effectif en nombre.
+    assert.match(text, /<t xml:space="preserve">Normal<\/t><\/is><\/c><c r="B\d+" s="4"><v>10<\/v><\/c>/);
+    // Le graphique des fréquences lit la feuille du tableau, pas une copie.
+    assert.match(text, /<c:f>'Fréquences — statut_nutri'!\$A\$\d+:\$A\$\d+<\/c:f>/);
+    // Pourcentages : nombres au format « 0 % ».
+    assert.match(text, /s="5"><v>100<\/v>/);
+  });
+
+  it("PDF / HTML : titres, tableaux et graphiques SVG, sur fond blanc", () => {
+    const html = reportPrintHtml(model);
+    assert.match(html, /^<!DOCTYPE html>/);
+    assert.ok(html.includes("@page { size: A4"));
+    const tables = html.match(/<table>/g)?.length ?? 0;
+    const charts = html.match(/<svg /g)?.length ?? 0;
+    assert.ok(tables >= 5, `tableaux : ${tables}`);
+    assert.equal(charts, model.sections.filter((section) => section.chart).length);
+    for (const section of model.sections) assert.ok(html.includes(`<h2>${section.title.replace(/&/g, "&amp;")}</h2>`), section.title);
+    for (const variable of project.codebook) assert.ok(html.includes(`<td>${variable.name}</td>`), variable.name);
   });
 });

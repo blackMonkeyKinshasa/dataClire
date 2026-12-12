@@ -31,7 +31,7 @@ function xml(value: string) {
     .replace(/"/g, "&quot;");
 }
 
-function column(index: number) {
+export function column(index: number) {
   let n = index + 1;
   let out = "";
   while (n > 0) {
@@ -59,20 +59,42 @@ function numCache(values: number[]) {
 const TEXT = (size: number) =>
   `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${size}"><a:solidFill><a:srgbClr val="${INK}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="fr-FR"/></a:p></c:txPr>`;
 
-/** Partie `chartN.xml`. `withWorkbook` : référence au classeur embarqué (rId1). */
-export function chartXml(spec: ChartSpec, withWorkbook = true) {
+/**
+ * Où lire les données du graphique. Par défaut : feuille « Feuil1 » du classeur
+ * embarqué (catégories en A2:A…, séries en B, C… avec leur nom en ligne 1).
+ * Dans un rapport Excel, le graphique lit directement le tableau de la feuille.
+ */
+export interface ChartSource {
+  /** Nom de feuille déjà prêt pour une formule (entre apostrophes si besoin). */
+  sheet: string;
+  categories: string;
+  values: string[];
+  names: string[];
+}
+
+function defaultSource(spec: ChartSpec): ChartSource {
   const last = spec.categories.length + 1;
+  return {
+    sheet: "Feuil1",
+    categories: `$A$2:$A$${last}`,
+    values: spec.series.map((_, index) => `$${column(index + 1)}$2:$${column(index + 1)}$${last}`),
+    names: spec.series.map((_, index) => `$${column(index + 1)}$1`),
+  };
+}
+
+/** Partie `chartN.xml`. `withWorkbook` : référence au classeur embarqué (rId1). */
+export function chartXml(spec: ChartSpec, withWorkbook = true, source: ChartSource = defaultSource(spec)) {
+  const ref = (range: string) => xml(`${source.sheet}!${range}`);
   const horizontal = spec.direction === "bar";
   const single = spec.series.length === 1;
   // « 94 % » : guillemets échappés (attribut XML).
   const numberFormat = spec.percent ? "0&quot; %&quot;" : "General";
   const series = spec.series
     .map((item, index) => {
-      const col = column(index + 1);
       const color = CHART_COLORS[index % CHART_COLORS.length];
       return `<c:ser>
       <c:idx val="${index}"/><c:order val="${index}"/>
-      <c:tx><c:strRef><c:f>Feuil1!$${col}$1</c:f>${strCache([item.name])}</c:strRef></c:tx>
+      <c:tx><c:strRef><c:f>${ref(source.names[index])}</c:f>${strCache([item.name])}</c:strRef></c:tx>
       <c:spPr><a:solidFill><a:srgbClr val="${color}"/></a:solidFill><a:ln w="19050"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr>
       <c:invertIfNegative val="0"/>
       ${
@@ -80,8 +102,8 @@ export function chartXml(spec: ChartSpec, withWorkbook = true) {
           ? `<c:dLbls><c:numFmt formatCode="${numberFormat}" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${TEXT(900)}<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`
           : ""
       }
-      <c:cat><c:strRef><c:f>Feuil1!$A$2:$A$${last}</c:f>${strCache(spec.categories)}</c:strRef></c:cat>
-      <c:val><c:numRef><c:f>Feuil1!$${col}$2:$${col}$${last}</c:f>${numCache(item.values)}</c:numRef></c:val>
+      <c:cat><c:strRef><c:f>${ref(source.categories)}</c:f>${strCache(spec.categories)}</c:strRef></c:cat>
+      <c:val><c:numRef><c:f>${ref(source.values[index])}</c:f>${numCache(item.values)}</c:numRef></c:val>
     </c:ser>`;
     })
     .join("");

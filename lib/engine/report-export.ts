@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { APP_NAME } from "@/lib/brand";
 import { completeness, crosstab, frequencyTable, histogramBins } from "@/lib/engine/stats";
 import { ensureReport, roleLabel, summarizeGroups } from "@/lib/engine/report-doc";
@@ -10,6 +9,8 @@ import {
   chartRels,
   chartWorkbook,
   chartXml,
+  column,
+  type ChartSource,
   type ChartSpec,
 } from "@/lib/engine/office-chart";
 import type { Project, ReportBlock } from "@/types";
@@ -891,30 +892,342 @@ function sheetName(title: string, used: Set<string>) {
   return name;
 }
 
-export function reportXlsx(model: ReportModel) {
-  const workbook = XLSX.utils.book_new();
-  const used = new Set<string>();
-  const cover = [
-    [model.title],
-    [model.subtitle],
-    [model.authors],
-    [APP_NAME],
-    [],
-    ["Section"],
-    ...model.sections.map((section) => [section.title]),
-  ];
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(cover), sheetName("Couverture", used));
-  for (const section of model.sections) {
-    const aoa: string[][] = [[section.title], ...section.paragraphs.map((paragraph) => [paragraph])];
-    if (section.table) {
-      aoa.push([]);
-      aoa.push(section.table.headers);
-      aoa.push(...section.table.rows);
-    }
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(aoa), sheetName(section.title, used));
+// ---------------------------------------------------------------------------
+// Rapport Excel : classeur écrit à la main (SpreadsheetML), comme Word et PowerPoint.
+// SheetJS (édition libre) n'écrit ni styles ni graphiques : ici, vrais nombres,
+// tableaux mis en forme et graphiques Excel natifs liés aux cellules du tableau.
+// ---------------------------------------------------------------------------
+
+const XLSX_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const OFFICE_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+/** Styles (index dans cellXfs). */
+const XS = { title: 1, header: 2, text: 3, number: 4, pctInt: 5, pctDec: 6, paragraph: 7, note: 8, link: 9 } as const;
+
+const XLSX_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="${XLSX_MAIN}">
+  <numFmts count="2"><numFmt numFmtId="164" formatCode="0&quot; %&quot;"/><numFmt numFmtId="165" formatCode="0.0&quot; %&quot;"/></numFmts>
+  <fonts count="5">
+    <font><sz val="11"/><color rgb="FF334155"/><name val="Calibri"/><family val="2"/></font>
+    <font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/><family val="2"/></font>
+    <font><b/><sz val="16"/><color rgb="FF0F172A"/><name val="Calibri"/><family val="2"/></font>
+    <font><i/><sz val="10"/><color rgb="FF64748B"/><name val="Calibri"/><family val="2"/></font>
+    <font><u/><sz val="11"/><color rgb="FF1D4ED8"/><name val="Calibri"/><family val="2"/></font>
+  </fonts>
+  <fills count="3">
+    <fill><patternFill patternType="none"/></fill>
+    <fill><patternFill patternType="gray125"/></fill>
+    <fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>
+  </fills>
+  <borders count="2">
+    <border><left/><right/><top/><bottom/><diagonal/></border>
+    <border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border>
+  </borders>
+  <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+  <cellXfs count="10">
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+    <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+    <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+    <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+    <xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>
+    <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+    <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+  </cellXfs>
+  <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+
+type XlsxValue = { kind: "text"; text: string } | { kind: "number"; value: number; style: number };
+
+/**
+ * Cellule de tableau du rapport → valeur Excel. « 16 » devient un nombre,
+ * « 62.5 % » un nombre au format pourcentage ; un code « 001 » reste du texte.
+ */
+function xlsxValue(cell: string): XlsxValue {
+  const raw = cell.trim();
+  const percent = /^(-?\d+(?:[.,]\d+)?)\s?%$/.exec(raw);
+  if (percent) {
+    const value = Number(percent[1].replace(",", "."));
+    return { kind: "number", value, style: Number.isInteger(value) ? XS.pctInt : XS.pctDec };
   }
-  const buffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
-  return new Blob([buffer], {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  const compact = raw.replace(/[   ](?=\d{3}\b)/g, "");
+  if (/^-?(?:0|[1-9]\d*)(?:[.,]\d+)?$/.test(compact)) {
+    return { kind: "number", value: Number(compact.replace(",", ".")), style: XS.number };
+  }
+  return { kind: "text", text: cell };
+}
+
+function numericOf(cell: string | undefined) {
+  if (cell === undefined) return null;
+  const parsed = xlsxValue(cell);
+  return parsed.kind === "number" ? parsed.value : null;
+}
+
+const quoteSheet = (name: string) => `'${name.replace(/'/g, "''")}'`;
+
+class SheetWriter {
+  private rows = new Map<number, string[]>();
+  private heights = new Map<number, number>();
+  merges: string[] = [];
+  links: Array<{ ref: string; location: string; display: string }> = [];
+
+  private put(row: number, col: number, cellXml: string) {
+    const list = this.rows.get(row) ?? [];
+    list[col] = cellXml;
+    this.rows.set(row, list);
+  }
+
+  text(row: number, col: number, text: string, style: number = XS.text) {
+    this.put(
+      row,
+      col,
+      `<c r="${column(col)}${row}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xml(text.slice(0, 32000))}</t></is></c>`,
+    );
+  }
+
+  cell(row: number, col: number, raw: string) {
+    const value = xlsxValue(raw);
+    if (value.kind === "text") this.text(row, col, value.text, XS.text);
+    else this.put(row, col, `<c r="${column(col)}${row}" s="${value.style}"><v>${value.value}</v></c>`);
+  }
+
+  height(row: number, points: number) {
+    this.heights.set(row, points);
+  }
+
+  toXml(widths: number[], drawing: boolean) {
+    const sheetData = [...this.rows.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([row, cells]) => {
+        const ht = this.heights.get(row);
+        return `<row r="${row}"${ht ? ` ht="${ht}" customHeight="1"` : ""}>${cells.filter(Boolean).join("")}</row>`;
+      })
+      .join("");
+    const cols = widths.length
+      ? `<cols>${widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join("")}</cols>`
+      : "";
+    const merges = this.merges.length
+      ? `<mergeCells count="${this.merges.length}">${this.merges.map((ref) => `<mergeCell ref="${ref}"/>`).join("")}</mergeCells>`
+      : "";
+    const links = this.links.length
+      ? `<hyperlinks>${this.links.map((link) => `<hyperlink ref="${link.ref}" location="${xml(link.location)}" display="${xml(link.display)}"/>`).join("")}</hyperlinks>`
+      : "";
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="${XLSX_MAIN}" xmlns:r="${OFFICE_REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols}<sheetData>${sheetData}</sheetData>${merges}${links}<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>${drawing ? `<drawing r:id="rId1"/>` : ""}</worksheet>`;
+  }
+}
+
+/** Largeur de colonne (caractères) d'après le contenu, bornée. */
+function columnWidths(table: ReportTable | undefined, minimum = 1) {
+  const count = Math.max(minimum, table?.headers.length ?? 0);
+  return Array.from({ length: count }, (_, index) => {
+    if (!table) return 14;
+    const longest = Math.max(
+      table.headers[index]?.length ?? 0,
+      ...table.rows.slice(0, 500).map((row) => (row[index] ?? "").length),
+    );
+    return Math.min(48, Math.max(10, longest + 3));
   });
+}
+
+/**
+ * Le graphique lit-il directement le tableau ? Oui si les catégories sont les
+ * premières lignes de la colonne A et chaque série une colonne de nombres.
+ */
+function chartSourceInTable(spec: ChartSpec, table: ReportTable, sheet: string, headerRow: number): ChartSource | null {
+  if (spec.categories.length > table.rows.length) return null;
+  if (spec.categories.some((category, index) => table.rows[index][0] !== category)) return null;
+  const first = headerRow + 1;
+  const last = headerRow + spec.categories.length;
+  const values: string[] = [];
+  const names: string[] = [];
+  const used = new Set<number>();
+  for (const serie of spec.series) {
+    let found = -1;
+    for (let col = 1; col < table.headers.length && found < 0; col += 1) {
+      if (used.has(col)) continue;
+      const matches = serie.values.every((value, index) => {
+        const cell = numericOf(table.rows[index][col]);
+        return cell !== null && Math.abs(cell - value) < 1e-6;
+      });
+      if (matches) found = col;
+    }
+    if (found < 0) return null;
+    used.add(found);
+    const letter = column(found);
+    values.push(`$${letter}$${first}:$${letter}$${last}`);
+    names.push(`$${letter}$${headerRow}`);
+  }
+  return { sheet: quoteSheet(sheet), categories: `$A$${first}:$A$${last}`, values, names };
+}
+
+function drawingXml(fromCol: number, fromRow: number, toCol: number, toRow: number) {
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${OFFICE_REL}">
+  <xdr:twoCellAnchor editAs="oneCell">
+    <xdr:from><xdr:col>${fromCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${fromRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>
+    <xdr:to><xdr:col>${toCol}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${toRow}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>
+    <xdr:graphicFrame macro="">
+      <xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Graphique 1"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>
+      <xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>
+      <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rId1"/></a:graphicData></a:graphic>
+    </xdr:graphicFrame>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+</xdr:wsDr>`;
+}
+
+const rels = (items: string[]) =>
+  `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.join("")}</Relationships>`;
+
+export function reportXlsx(model: ReportModel) {
+  const used = new Set<string>();
+  const coverName = sheetName("Couverture", used);
+  const sections = model.sections.filter(
+    (section) => section.paragraphs.length || section.table || section.chart,
+  );
+  const sectionNames = sections.map((section) => sheetName(section.title, used));
+  const sheets: Array<{ name: string; xml: string; chart?: { xml: string; drawing: string } }> = [];
+
+  // Couverture : titre, auteurs et sommaire cliquable.
+  const cover = new SheetWriter();
+  cover.text(1, 0, model.title, XS.title);
+  cover.height(1, 24);
+  let row = 2;
+  for (const line of [model.subtitle, model.authors, APP_NAME].filter(Boolean)) cover.text(row++, 0, line, XS.note);
+  row += 1;
+  cover.text(row++, 0, "Sommaire", XS.header);
+  sections.forEach((section, index) => {
+    cover.text(row, 0, section.title, XS.link);
+    cover.links.push({ ref: `A${row}`, location: `${quoteSheet(sectionNames[index])}!A1`, display: section.title });
+    row += 1;
+  });
+  sheets.push({ name: coverName, xml: cover.toXml([70], false) });
+
+  sections.forEach((section, index) => {
+    const name = sectionNames[index];
+    const sheet = new SheetWriter();
+    const table = section.table;
+    const widths = columnWidths(table, 1);
+    const span = Math.max(8, widths.length);
+    // Largeur totale des colonnes fusionnées pour le texte (colonnes vides : ~9 caractères).
+    const spanChars = Array.from({ length: span }, (_, col) => widths[col] ?? 9).reduce((sum, width) => sum + width, 0);
+    sheet.text(1, 0, section.title, XS.title);
+    sheet.height(1, 24);
+    let current = 2;
+    for (const paragraph of section.paragraphs) {
+      sheet.text(current, 0, paragraph, XS.paragraph);
+      sheet.merges.push(`A${current}:${column(span - 1)}${current}`);
+      sheet.height(current, Math.max(15, 15 * Math.ceil((paragraph.length * 1.1) / spanChars)));
+      current += 1;
+    }
+    current += 1;
+    const headerRow = current;
+    if (table) {
+      table.headers.forEach((header, col) => sheet.text(headerRow, col, header, XS.header));
+      table.rows.forEach((cells, offset) => {
+        table.headers.forEach((_, col) => sheet.cell(headerRow + 1 + offset, col, cells[col] ?? ""));
+      });
+      current = headerRow + table.rows.length + 2;
+    }
+
+    let chart: { xml: string; drawing: string } | undefined;
+    if (section.chart) {
+      const spec = section.chart;
+      let source = table ? chartSourceInTable(spec, table, name, headerRow) : null;
+      if (!source) {
+        // Données propres au graphique, sous le tableau.
+        sheet.text(current, 0, "Données du graphique", XS.note);
+        const top = current + 1;
+        sheet.text(top, 0, "", XS.header);
+        spec.series.forEach((serie, col) => sheet.text(top, col + 1, serie.name, XS.header));
+        spec.categories.forEach((category, offset) => {
+          sheet.text(top + 1 + offset, 0, category, XS.text);
+          spec.series.forEach((serie, col) => sheet.cell(top + 1 + offset, col + 1, String(serie.values[offset] ?? "")));
+        });
+        const last = top + spec.categories.length;
+        source = {
+          sheet: quoteSheet(name),
+          categories: `$A$${top + 1}:$A$${last}`,
+          values: spec.series.map((_, col) => `$${column(col + 1)}$${top + 1}:$${column(col + 1)}$${last}`),
+          names: spec.series.map((_, col) => `$${column(col + 1)}$${top}`),
+        };
+      }
+      const fromCol = table ? table.headers.length + 1 : 1;
+      const fromRow = headerRow - 1;
+      const tall =
+        spec.direction === "bar"
+          ? Math.max(16, Math.ceil(spec.categories.length * spec.series.length * 1.4) + 6)
+          : 20;
+      chart = { xml: chartXml(spec, false, source), drawing: drawingXml(fromCol, fromRow, fromCol + 9, fromRow + tall) };
+    }
+    sheets.push({ name, xml: sheet.toXml(widths, Boolean(chart)), chart });
+  });
+
+  const charted = sheets.filter((sheet) => sheet.chart);
+  const files: ZipEntry[] = [
+    {
+      path: "[Content_Types].xml",
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+  ${sheets.map((_, index) => `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}
+  ${charted.map((_, index) => `<Override PartName="/xl/drawings/drawing${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart${index + 1}.xml" ContentType="${CHART_CONTENT_TYPE}"/>`).join("")}
+  <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+  <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
+</Types>`,
+    },
+    {
+      path: "_rels/.rels",
+      data: rels([
+        `<Relationship Id="rId1" Type="${OFFICE_REL}/officeDocument" Target="xl/workbook.xml"/>`,
+        `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>`,
+        `<Relationship Id="rId3" Type="${OFFICE_REL}/extended-properties" Target="docProps/app.xml"/>`,
+      ]),
+    },
+    { path: "docProps/core.xml", data: coreProps(model.title) },
+    {
+      path: "docProps/app.xml",
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>${APP_NAME}</Application></Properties>`,
+    },
+    {
+      path: "xl/workbook.xml",
+      data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="${XLSX_MAIN}" xmlns:r="${OFFICE_REL}"><bookViews><workbookView/></bookViews><sheets>${sheets
+        .map((sheet, index) => `<sheet name="${xml(sheet.name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`)
+        .join("")}</sheets></workbook>`,
+    },
+    {
+      path: "xl/_rels/workbook.xml.rels",
+      data: rels([
+        ...sheets.map(
+          (_, index) =>
+            `<Relationship Id="rId${index + 1}" Type="${OFFICE_REL}/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`,
+        ),
+        `<Relationship Id="rId${sheets.length + 1}" Type="${OFFICE_REL}/styles" Target="styles.xml"/>`,
+      ]),
+    },
+    { path: "xl/styles.xml", data: XLSX_STYLES },
+  ];
+  sheets.forEach((sheet, index) => {
+    files.push({ path: `xl/worksheets/sheet${index + 1}.xml`, data: sheet.xml });
+    if (!sheet.chart) return;
+    const n = charted.indexOf(sheet) + 1;
+    files.push({
+      path: `xl/worksheets/_rels/sheet${index + 1}.xml.rels`,
+      data: rels([`<Relationship Id="rId1" Type="${OFFICE_REL}/drawing" Target="../drawings/drawing${n}.xml"/>`]),
+    });
+    files.push({ path: `xl/drawings/drawing${n}.xml`, data: sheet.chart.drawing });
+    files.push({
+      path: `xl/drawings/_rels/drawing${n}.xml.rels`,
+      data: rels([`<Relationship Id="rId1" Type="${CHART_REL_TYPE}" Target="../charts/chart${n}.xml"/>`]),
+    });
+    files.push({ path: `xl/charts/chart${n}.xml`, data: sheet.chart.xml });
+  });
+  return zipBlob(files, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }

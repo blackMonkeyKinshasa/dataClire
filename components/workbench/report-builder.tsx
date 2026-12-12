@@ -35,7 +35,8 @@ import {
   reportXlsx,
 } from "@/lib/engine/report-export";
 import { usePipelineStatus } from "@/lib/store/app-store";
-import { downloadBlob, downloadText, escapeHtml, nowIso, uid } from "@/lib/utils";
+import { printReportHtml, reportPrintHtml } from "@/lib/engine/report-print";
+import { downloadBlob, downloadText, nowIso, uid } from "@/lib/utils";
 import type { Project, ReportBlock, ReportBlockKind, ReportCondensedGroup, ReportDocument } from "@/types";
 
 const PALETTE: Array<{ kind: ReportBlockKind; label: string; hint: string }> = [
@@ -188,21 +189,32 @@ export function ReportBuilder({
     }
   }
 
-  function exportHtml() {
-    const node = document.getElementById("report-preview");
-    if (!node) return;
-    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(report.title)}</title>
-<style>
-  body{font-family:Georgia,serif;max-width:880px;margin:32px auto;padding:0 24px;color:#0f172a;line-height:1.6}
-  h1,h2,h3{font-family:system-ui,sans-serif}
-  table{border-collapse:collapse;width:100%}
-  th,td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:left}
-  svg{max-width:100%}
-</style></head><body>${node.innerHTML}</body></html>`;
-    const filename = `${project.dataset.name}_rapport.html`;
-    downloadText(filename, html, "text/html");
-    trackExport("html", filename);
-    toast.success("Rapport HTML téléchargé (graphiques inclus).");
+  /** Même contenu que Word : titres, textes, tableaux et graphiques, sur fond blanc. */
+  async function printableHtml() {
+    const images = await capturePreviewImages(report.blocks.map((block) => block.id));
+    return reportPrintHtml(buildReportModel(project, images));
+  }
+
+  async function exportHtml() {
+    try {
+      const html = await printableHtml();
+      const filename = `${project.dataset.name}_rapport.html`;
+      downloadText(filename, html, "text/html");
+      trackExport("html", filename);
+      toast.success("Rapport HTML téléchargé (tableaux et graphiques inclus).");
+    } catch {
+      toast.error("L'export HTML a échoué. Réessayez.");
+    }
+  }
+
+  async function exportPdf() {
+    try {
+      printReportHtml(await printableHtml());
+      trackExport("pdf", `${project.dataset.name}_rapport.pdf`);
+      toast.success("Choisissez « Enregistrer en PDF » dans la fenêtre d'impression.");
+    } catch {
+      toast.error("L'impression a échoué. Réessayez ou utilisez l'export Word.");
+    }
   }
 
   function onPaletteDrag(kind: ReportBlockKind, event: DragEvent) {
@@ -350,10 +362,10 @@ export function ReportBuilder({
               <FileSpreadsheet className="size-4" />
               Excel
             </Button>
-            <Button type="button" variant="outline" disabled={computing} onClick={exportHtml}>
+            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportHtml()}>
               HTML
             </Button>
-            <Button type="button" variant="outline" onClick={() => window.print()}>
+            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportPdf()}>
               <Printer className="size-4" />
               Imprimer / PDF
             </Button>

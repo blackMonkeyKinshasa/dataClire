@@ -128,6 +128,16 @@ test("import dépistage → moteurs nutrition → règles → export du tableau 
   await expect(script).toContainText("pb_mm < 115");
   await expect(page.getByText(/plan Gratuit/)).toHaveCount(0);
 
+  // Rapport HTML / PDF : même contenu que Word (tableaux et graphiques), sur fond blanc.
+  await tab(page, "Rédacteur").click();
+  const htmlReport = await readDownload(page, () => page.getByRole("button", { name: "HTML", exact: true }).click());
+  expect(htmlReport.name).toMatch(/_rapport\.html$/);
+  expect(htmlReport.text).toContain("<table>");
+  expect(htmlReport.text).toContain("<svg ");
+  expect(htmlReport.text).toContain("Fréquences — statut_nutri");
+  await page.getByRole("button", { name: "Imprimer / PDF" }).click();
+  await expect(page.getByText("Choisissez « Enregistrer en PDF »")).toBeVisible();
+
   // 5. Persistance : après rechargement, le projet et ses règles sont restaurés.
   await page.reload();
   await expect(tab(page, "Matrice (15)")).toBeVisible();
