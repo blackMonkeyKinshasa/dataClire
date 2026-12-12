@@ -136,7 +136,9 @@ async function exportEverything(prefix: string, project: Project, rawCsvName?: s
   const scripts = Object.fromEntries(
     (["r", "stata", "python", "spss"] as CodeLang[]).map((lang) => [
       lang,
-      generateScript(project.rules, project.codebook, lang, project.derived, project.patches),
+      generateScript(project.rules, project.codebook, lang, project.derived, project.patches, {
+        sourceColumns: project.raw.names,
+      }),
     ]),
   ) as Record<CodeLang, string>;
 
@@ -249,9 +251,10 @@ describe("E2E · jeu d'exemple kobo_wave1.csv", async () => {
     }
 
     // Scripts : une instruction par règle active
-    assert.match(out.scripts.r, /age %in% c\(c\(-99, 999\)\)/);
-    assert.match(out.scripts.python, /df\['age'\]\.replace\(\[-99, 999\], np\.nan\)/);
-    assert.match(out.scripts.stata, /inlist\(age, -99, 999\)/);
+    assert.match(out.scripts.r, /mutate\(age = ifelse\(age %in% c\(-99, 999\), NA, age\)\)/);
+    assert.match(out.scripts.python, /df\["age"\] = df\["age"\]\.replace\(\[-99, 999\], np\.nan\)/);
+    assert.match(out.scripts.stata, /replace age = \. if inlist\(age, -99, 999\)/);
+    assert.match(out.scripts.spss, /RECODE age \(-99 999 = SYSMIS\)\./);
 
     // Tableau conforme : 3 lignes, sans -99 ni 142, consentement refusé et doublon exclus
     const parsed = Papa.parse<Record<string, string>>(out.compliantCsv, { header: true }).data;

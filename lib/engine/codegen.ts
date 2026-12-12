@@ -1,354 +1,702 @@
 import { APP_NAME } from "@/lib/brand";
 import { scalarParam, WHO_LIMITS } from "@/lib/engine/panel";
-import type { CellPatch, CleaningRule, CodeLang, CodebookVariable, DerivedVariable, LogicOp } from "@/types";
+import type {
+  CellPatch,
+  CleaningRule,
+  CodeLang,
+  CodebookVariable,
+  DerivedVariable,
+  LogicOp,
+} from "@/types";
 
-function header(lang: CodeLang) {
-  const stamp = new Date().toISOString().slice(0, 10);
-  if (lang === "r") {
+/**
+ * Génération des scripts R / Stata / Python / SPSS.
+ *
+ * Les noms de colonnes et les valeurs viennent de fichiers de terrain : jamais
+ * interpolés tels quels. Chaque langage a ses règles :
+ * - R : noms entre backticks dès qu'ils ne sont pas syntaxiques ; chaînes JSON (échappées).
+ * - Python : `df["…"]` avec chaînes échappées.
+ * - Stata / SPSS : identifiants ASCII valides, uniques, tronqués (32 / 64 caractères) ;
+ *   les colonnes sont renommées par position à l'import, l'ancien nom devient le libellé.
+ * - Commentaires ramenés sur une ligne (un saut de ligne dans un nom de règle
+ *   ne doit pas pouvoir sortir du commentaire).
+ *
+ * Le fichier lu par les scripts est `data_raw.csv`, exporté depuis l'onglet Scripts :
+ * mêmes colonnes, même ordre et mêmes noms que dans l'application.
+ */
+
+export const SCRIPT_DATA_FILE = "data_raw.csv";
+
+type Scalar = string | number | boolean | null | undefined;
+
+export interface ScriptOptions {
+  /** Colonnes de `data_raw.csv`, dans l'ordre (par défaut : le dictionnaire). */
+  sourceColumns?: string[];
+  /** Date imprimée dans l'en-tête (tests reproductibles). */
+  stamp?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Littéraux et identifiants
+// ---------------------------------------------------------------------------
+
+const R_RESERVED = new Set([
+  "if", "else", "repeat", "while", "function", "for", "next", "break", "in",
+  "TRUE", "FALSE", "NULL", "Inf", "NaN", "NA", "NA_integer_", "NA_real_",
+  "NA_character_", "NA_complex_", "T", "F",
+]);
+const STATA_RESERVED = new Set([
+  "byte", "double", "float", "if", "in", "int", "long", "using", "with", "strl",
+]);
+const SPSS_RESERVED = new Set(["all", "and", "by", "eq", "ge", "gt", "le", "lt", "ne", "not", "or", "to", "with"]);
+
+function oneLine(text: string) {
+  return text.replace(/[\r\n\u2028\u2029\u0085]+/g, " ").trim();
+}
+
+/** Chaîne Python : la syntaxe JSON est valide (source Python toujours lue en UTF-8). */
+function pyString(text: string) {
+  return JSON.stringify(text);
+}
+
+/**
+ * Chaîne R : syntaxe JSON (valide en R), caractères non ASCII en `\uXXXX` / `\UXXXXXXXX`
+ * — le script reste juste quelle que soit la locale (R en C ou latin1).
+ */
+function rString(text: string) {
+  return JSON.stringify(text).replace(/[^\x00-\x7f]/gu, (char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code > 0xffff ? `\\U${code.toString(16).padStart(8, "0")}` : `\\u${code.toString(16).padStart(4, "0")}`;
+  });
+}
+
+function rIdent(name: string) {
+  const syntactic = /^(?:[A-Za-z]|\.(?![0-9]))[A-Za-z0-9._]*$/.test(name) && !R_RESERVED.has(name);
+  return syntactic ? name : `\`${name.replace(/\\/g, "\\\\").replace(/`/g, "\\`")}\``;
+}
+
+/** Chaîne Stata : `"…"` (sans macro-expansion) ; les guillemets passent par `char(34)`. */
+function stataString(text: string) {
+  const parts = oneLine(text)
+    .split('"')
+    .map((part) => `"${part.replace(/\\/g, "\\\\").replace(/\$/g, "\\$").replace(/`/g, "\\`")}"`);
+  return parts.length === 1 ? parts[0] : parts.join(" + char(34) + ");
+}
+
+function spssString(text: string) {
+  return `"${oneLine(text).replace(/"/g, '""')}"`;
+}
+
+function asciiFold(text: string) {
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/œ/g, "oe")
+    .replace(/Œ/g, "OE")
+    .replace(/æ/g, "ae")
+    .replace(/Æ/g, "AE")
+    .replace(/ß/g, "ss");
+}
+
+/** Valeur numérique sûre (ou le manquant du langage si la valeur n'est pas un nombre fini). */
+function numberOrNull(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+const NUMERIC_TEXT = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
+
+class ScriptContext {
+  private readonly ids = new Map<string, string>();
+  private readonly used = new Set<string>();
+  private readonly maxLength: number;
+
+  constructor(
+    readonly lang: CodeLang,
+    columns: string[],
+    private readonly types: Map<string, CodebookVariable["type"]> = new Map(),
+  ) {
+    this.maxLength = lang === "stata" ? 32 : 64;
+    // Les colonnes source sont enregistrées d'abord : leurs noms restent les plus lisibles.
+    for (const column of columns) this.col(column);
+  }
+
+  /**
+   * Référence à une colonne. R : nom nu s'il est syntaxique et ASCII, sinon `.data[["…"]]`
+   * (chaîne échappée : indépendant de la locale). Affectation R : voir `lhs()`.
+   */
+  col(name: string): string {
+    if (this.lang === "r") return rIdent(name) === name ? name : `.data[[${rString(name)}]]`;
+    if (this.lang === "python") return `df[${pyString(name)}]`;
+    return this.identifier(name, name);
+  }
+
+  /** Nom de colonne comme clé (sélection de colonnes, groupby…). */
+  key(name: string): string {
+    if (this.lang === "r") return this.col(name);
+    if (this.lang === "python") return pyString(name);
+    return this.identifier(name, name);
+  }
+
+  /** Partie gauche d'une affectation dans `mutate()` (R) : `nom =` ou `"…" :=`. */
+  lhs(reference: string): string {
+    const match = /^\.data\[\[(.*)\]\]$/.exec(reference);
+    return match ? `${match[1]} :=` : `${reference} =`;
+  }
+
+  /** Colonne générée `<nom>_<suffixe>` : en Stata/SPSS, le suffixe reste lisible après troncature. */
+  derived(name: string, suffix: string): string {
+    if (this.lang === "r" || this.lang === "python") return this.col(`${name}_${suffix}`);
+    const base = this.identifier(name, name);
+    const room = Math.max(1, this.maxLength - suffix.length - 1);
+    return this.identifier(`${name}\u0000${suffix}`, `${base.slice(0, room)}_${suffix}`);
+  }
+
+  /** Identifiant Stata / SPSS associé à un nom de l'application (stable dans un script). */
+  identifier(key: string, wanted: string): string {
+    const known = this.ids.get(key);
+    if (known) return known;
+    let base = asciiFold(wanted)
+      .replace(/[^A-Za-z0-9_]+/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_+|_+$/g, "");
+    if (!base) base = "var";
+    const mustStartWithLetter = this.lang === "spss" ? !/^[A-Za-z]/.test(base) : /^[0-9]/.test(base);
+    if (mustStartWithLetter) base = `v_${base}`;
+    base = base.slice(0, this.maxLength).replace(/_+$/, "") || "var";
+    const reserved = this.lang === "spss" ? SPSS_RESERVED : STATA_RESERVED;
+    if (reserved.has(base.toLowerCase()) || /^str\d+$/i.test(base)) base = `${base}_v`;
+    let candidate = base;
+    let index = 2;
+    while (this.used.has(candidate.toLowerCase())) {
+      const suffix = `_${index}`;
+      candidate = `${base.slice(0, this.maxLength - suffix.length)}${suffix}`;
+      index += 1;
+    }
+    this.used.add(candidate.toLowerCase());
+    this.ids.set(key, candidate);
+    return candidate;
+  }
+
+  str(text: string): string {
+    if (this.lang === "stata") return stataString(text);
+    if (this.lang === "spss") return spssString(text);
+    return this.lang === "python" ? pyString(text) : rString(text);
+  }
+
+  /** Nombre fini, sinon la valeur manquante du langage. */
+  num(value: unknown): string {
+    const parsed = numberOrNull(value);
+    if (parsed !== null) return String(parsed);
+    if (this.lang === "r") return "NA";
+    if (this.lang === "python") return "np.nan";
+    if (this.lang === "stata") return ".";
+    return "$SYSMIS";
+  }
+
+  lit(value: Scalar): string {
+    if (typeof value === "number") return this.num(value);
+    if (typeof value === "boolean") {
+      if (this.lang === "python") return value ? "True" : "False";
+      if (this.lang === "r") return value ? "TRUE" : "FALSE";
+      return value ? "1" : "0";
+    }
+    return this.str(String(value ?? ""));
+  }
+
+  /** Texte saisi par l'utilisateur : un nombre écrit en texte (« 12 ») est comparé comme nombre. */
+  smart(value: Scalar): string {
+    if (typeof value === "string" && NUMERIC_TEXT.test(value.trim())) return this.num(value);
+    return this.lit(value);
+  }
+
+  isNumeric(name: string) {
+    const type = this.types.get(name);
+    return type === "numeric" || type === "binary";
+  }
+
+  comment(text: string) {
+    const line = oneLine(text);
+    if (this.lang === "r" || this.lang === "python") return `# ${line}`;
+    if (this.lang === "stata") {
+      return `* ${line.replace(/\/\/\//g, "/ / /").replace(/\\/g, "\\\\").replace(/\$/g, "\\$").replace(/`/g, "\\`")}`;
+    }
+    // SPSS : un commentaire court jusqu'au point final de ligne.
+    return `* ${line.replace(/\.$/, "")}.`;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// En-têtes et pieds
+// ---------------------------------------------------------------------------
+
+function spssFormat(variable: CodebookVariable | undefined) {
+  if (variable && (variable.type === "numeric" || variable.type === "binary")) return "F12.4";
+  return "A255";
+}
+
+function header(ctx: ScriptContext, columns: string[], codebook: CodebookVariable[], stamp: string) {
+  const byName = new Map(codebook.map((variable) => [variable.name, variable]));
+  const source = `${SCRIPT_DATA_FILE} : export « ${SCRIPT_DATA_FILE} » de l'onglet Scripts (mêmes colonnes que dans ${APP_NAME})`;
+
+  if (ctx.lang === "r") {
     return `# ========================================================
 # Script généré par ${APP_NAME} — ${stamp}
 # Standards Open Science & reproductibilité
+# Données : ${source}
 # ========================================================
 library(tidyverse)
-library(janitor)
 
-raw_data <- read_csv("data_raw.csv") %>%
-  clean_names()
+raw_data <- read_csv(${rString(SCRIPT_DATA_FILE)}, show_col_types = FALSE)
 
-clean_data <- raw_data`;
+expected_cols <- c(
+  ${columns.map(rString).join(",\n  ")}
+)
+missing_cols <- setdiff(expected_cols, names(raw_data))
+if (length(missing_cols) > 0) {
+  stop("Colonnes absentes de ${SCRIPT_DATA_FILE} : ", paste(missing_cols, collapse = ", "))
+}
+`;
   }
-  if (lang === "stata") {
+
+  if (ctx.lang === "python") {
+    return `# ========================================================
+# Script généré par ${APP_NAME} — ${stamp}
+# Données : ${source}
+# ========================================================
+import warnings
+
+import numpy as np
+import pandas as pd
+
+# Une colonne ajoutée par règle : pandas signale une fragmentation sans conséquence.
+warnings.simplefilter("ignore", pd.errors.PerformanceWarning)
+
+df = pd.read_csv(${pyString(SCRIPT_DATA_FILE)}, encoding="utf-8-sig")
+
+EXPECTED_COLS = [
+    ${columns.map(pyString).join(",\n    ")},
+]
+_missing = [name for name in EXPECTED_COLS if name not in df.columns]
+if _missing:
+    raise SystemExit(f"Colonnes absentes de ${SCRIPT_DATA_FILE} : {_missing}")
+`;
+  }
+
+  if (ctx.lang === "stata") {
+    const renames = columns.map((name, index) => `rename v${index + 1} ${ctx.key(name)}`);
+    const labels = columns.map((name) => {
+      const label = byName.get(name)?.label || name;
+      return `label variable ${ctx.key(name)} ${stataString(label.slice(0, 80))}`;
+    });
     return `* ========================================================
 * Script généré par ${APP_NAME} — ${stamp}
+* Données : ${oneLine(source)}
+* Les colonnes sont renommées par position en identifiants Stata valides.
 * ========================================================
 version 17
 clear all
 set more off
-import delimited "data_raw.csv", bindquote(strict) varnames(1)
+import delimited using ${stataString(SCRIPT_DATA_FILE)}, varnames(nonames) rowrange(2) bindquote(strict) encoding("utf-8") clear
+assert c(k) == ${columns.length}
+${renames.join("\n")}
+${labels.join("\n")}
 `;
   }
-  if (lang === "python") {
-    return `# ========================================================
-# Script généré par ${APP_NAME} — ${stamp}
-# ========================================================
-import pandas as pd
-import numpy as np
 
-df = pd.read_csv("data_raw.csv")
-`;
-  }
-  return `* ========================================================
-* Script généré par ${APP_NAME} — ${stamp}
-* ========================================================
+  const variables = columns.map((name) => `    ${ctx.key(name)} ${spssFormat(byName.get(name))}`);
+  const labels = columns.map((name) => `  ${ctx.key(name)} ${spssString(byName.get(name)?.label || name)}`);
+  return `* ========================================================.
+* Script généré par ${APP_NAME} — ${stamp}.
+* Données : ${oneLine(source)}.
+* Les colonnes sont lues par position sous des noms SPSS valides.
+* ========================================================.
 GET DATA /TYPE=TXT
-  /FILE="data_raw.csv"
+  /FILE=${spssString(SCRIPT_DATA_FILE)}
+  /ENCODING='UTF8'
   /DELIMITERS=","
+  /QUALIFIER='"'
   /ARRANGEMENT=DELIMITED
   /FIRSTCASE=2
-  /VARIABLES=.
+  /VARIABLES=
+${variables.join("\n")}.
+
+VARIABLE LABELS
+${labels.join("\n  /")}.
 `;
 }
 
 function footer(lang: CodeLang) {
   if (lang === "r") {
-    return `
-write_csv(clean_data, "data_cleaned.csv")
+    return `write_csv(clean_data, "data_cleaned.csv")
 write_rds(clean_data, "data_cleaned.rds")`;
   }
-  if (lang === "stata") return `\nsave "data_cleaned.dta", replace`;
+  if (lang === "stata") return `save "data_cleaned.dta", replace`;
   if (lang === "python") {
-    return `\ndf.to_csv("data_cleaned.csv", index=False)
+    return `df.to_csv("data_cleaned.csv", index=False)
 print("Lignes restantes:", len(df))`;
   }
-  return `\nSAVE OUTFILE="data_cleaned.sav".\nEXECUTE.`;
+  return `SAVE OUTFILE="data_cleaned.sav".\nEXECUTE.`;
 }
 
-function listLiteral(values: Array<string | number>, lang: CodeLang) {
-  const nums = values.filter((value) => typeof value === "number");
-  const texts = values.filter((value) => typeof value !== "number");
-  if (lang === "r") {
-    const n = nums.length ? `c(${nums.join(", ")})` : "";
-    const t = texts.length ? `c(${texts.map((v) => `"${v}"`).join(", ")})` : "";
-    return [n, t].filter(Boolean).join(", ");
+// ---------------------------------------------------------------------------
+// Règles
+// ---------------------------------------------------------------------------
+
+/**
+ * Liste de valeurs sentinelles adaptée au type de la variable (même test que le moteur :
+ * comparaison du texte de la cellule). Stata et SPSS refusent de comparer texte et nombre.
+ */
+function sentinelList(ctx: ScriptContext, name: string, values: Array<string | number>) {
+  const numbers: number[] = [];
+  const texts: string[] = [];
+  for (const value of values) {
+    const parsed = numberOrNull(value);
+    if (parsed !== null) numbers.push(parsed);
+    else texts.push(String(value));
   }
-  if (lang === "python") return `[${values.map((v) => (typeof v === "number" ? v : `'${v}'`)).join(", ")}]`;
-  if (lang === "stata") return nums.length ? nums.join(", ") : texts.map((v) => `"` + v + `"`).join(", ");
-  return nums.length ? nums.join(", ") : texts.map((v) => `"${v}"`).join(", ");
+  const numeric = ctx.isNumeric(name);
+  if (ctx.lang === "r" || ctx.lang === "python") {
+    const items = [...numbers.map((value) => ctx.num(value)), ...texts.map((value) => ctx.str(value))];
+    // pandas lit parfois des codes en texte : on compare aussi la forme texte des nombres.
+    if (ctx.lang === "python" && !numeric) items.push(...numbers.map((value) => ctx.str(String(value))));
+    return ctx.lang === "r" ? `c(${items.join(", ")})` : `[${items.join(", ")}]`;
+  }
+  const separator = ctx.lang === "spss" ? " " : ", ";
+  if (numeric) return numbers.length ? numbers.map((value) => ctx.num(value)).join(separator) : "";
+  return [...numbers.map(String), ...texts].map((value) => ctx.str(value)).join(separator);
 }
 
-function translateRule(rule: CleaningRule, lang: CodeLang) {
-  const v = rule.targetVar;
+function translateSentinel(ctx: ScriptContext, name: string, values: Array<string | number>) {
+  const v = ctx.col(name);
+  const list = sentinelList(ctx, name, values);
+  if (!list) return ctx.comment(`Aucune valeur sentinelle numérique pour ${name}`);
+  const numeric = ctx.isNumeric(name);
+  if (ctx.lang === "r") return `  mutate(${ctx.lhs(v)} ifelse(${v} %in% ${list}, NA, ${v}))`;
+  if (ctx.lang === "python") return `${v} = ${v}.replace(${list}, np.nan)`;
+  if (ctx.lang === "stata") return `replace ${v} = ${numeric ? "." : '""'} if inlist(${v}, ${list})`;
+  return `RECODE ${v} (${list} = ${numeric ? "SYSMIS" : '""'}).`;
+}
+
+const CMP_SYMBOLS: Record<string, { code: string; spss: string }> = {
+  gt: { code: ">", spss: ">" },
+  gte: { code: ">=", spss: ">=" },
+  lt: { code: "<", spss: "<" },
+  lte: { code: "<=", spss: "<=" },
+  eq: { code: "==", spss: "=" },
+  neq: { code: "!=", spss: "~=" },
+};
+
+function translateRule(rule: CleaningRule, ctx: ScriptContext): string {
+  const lang = ctx.lang;
+  const v = ctx.col(rule.targetVar);
+  const flag = (suffix: string) => ctx.derived(rule.targetVar, suffix);
+  const param = (name: string) => rule.params[name] as Scalar;
   const values = (rule.params.values as Array<string | number> | undefined) ?? [];
+  const other = () => ctx.col(String(param("variable2") ?? ""));
+
   if (rule.kind === "required") {
     if (rule.action === "drop") {
-      if (lang === "r") return `  filter(!is.na(${v}) & ${v} != "")`;
+      if (lang === "r") return `  filter(!is.na(${v}) & trimws(as.character(${v})) != "")`;
       if (lang === "stata") return `drop if missing(${v})`;
-      if (lang === "python") return `df = df[df['${v}'].notna() & (df['${v}'].astype(str).str.strip() != "")]`;
+      if (lang === "python") return `df = df[${v}.notna() & (${v}.astype(str).str.strip() != "")]`;
       return `SELECT IF (NOT MISSING(${v})).`;
     }
-    if (lang === "r") return `  mutate(${v}_missing = ifelse(is.na(${v}) | ${v} == "", 1, 0))`;
-    if (lang === "stata") return `gen ${v}_missing = missing(${v})`;
-    if (lang === "python") return `df['${v}_missing'] = df['${v}'].isna() | (df['${v}'].astype(str).str.strip() == "")`;
-    return `COMPUTE ${v}_missing = (MISSING(${v})).`;
+    const out = flag("missing");
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(is.na(${v}) | trimws(as.character(${v})) == ""))`;
+    if (lang === "stata") return `gen ${out} = missing(${v})`;
+    if (lang === "python") return `${out} = (${v}.isna() | (${v}.astype(str).str.strip() == "")).astype(int)`;
+    return `COMPUTE ${out} = MISSING(${v}).`;
   }
+
   if (rule.kind === "sentinel") {
-    if (lang === "r") return `  mutate(${v} = ifelse(${v} %in% c(${listLiteral(values, "r")}), NA, ${v}))`;
-    if (lang === "stata") return `replace ${v} = . if inlist(${v}, ${listLiteral(values, "stata")})`;
-    if (lang === "python") return `df['${v}'] = df['${v}'].replace(${listLiteral(values, "python")}, np.nan)`;
-    return `RECODE ${v} (${listLiteral(values, "spss")} = SYSMIS).`;
+    if (!values.length) return ctx.comment(`Aucune valeur sentinelle pour ${rule.targetVar}`);
+    return translateSentinel(ctx, rule.targetVar, values);
   }
+
   if (rule.kind === "range") {
-    const min = rule.params.min;
-    const max = rule.params.max;
+    const min = ctx.num(param("min"));
+    const max = ctx.num(param("max"));
     if (rule.action === "drop") {
       if (lang === "r") return `  filter(is.na(${v}) | (${v} >= ${min} & ${v} <= ${max}))`;
       if (lang === "stata") return `drop if !missing(${v}) & (${v} < ${min} | ${v} > ${max})`;
-      if (lang === "python") return `df = df[df['${v}'].isna() | ((df['${v}'] >= ${min}) & (df['${v}'] <= ${max}))]`;
+      if (lang === "python") return `df = df[${v}.isna() | ((${v} >= ${min}) & (${v} <= ${max}))]`;
       return `SELECT IF (MISSING(${v}) OR (${v} >= ${min} AND ${v} <= ${max})).`;
     }
-    if (lang === "r") return `  mutate(${v}_outlier = ifelse(!is.na(${v}) & (${v} < ${min} | ${v} > ${max}), 1, 0))`;
-    if (lang === "stata") return `gen ${v}_outlier = (!missing(${v}) & (${v} < ${min} | ${v} > ${max}))`;
-    if (lang === "python") return `df['${v}_outlier'] = np.where(df['${v}'].notna() & ((df['${v}'] < ${min}) | (df['${v}'] > ${max})), 1, 0)`;
-    return `COMPUTE ${v}_outlier = (${v} < ${min} OR ${v} > ${max}).`;
+    const out = flag("outlier");
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & (${v} < ${min} | ${v} > ${max})))`;
+    if (lang === "stata") return `gen ${out} = (!missing(${v}) & (${v} < ${min} | ${v} > ${max}))`;
+    if (lang === "python") return `${out} = (${v}.notna() & ((${v} < ${min}) | (${v} > ${max}))).astype(int)`;
+    return `COMPUTE ${out} = (NOT MISSING(${v}) AND (${v} < ${min} OR ${v} > ${max})).`;
   }
+
   if (rule.kind === "consent" || rule.kind === "equals") {
-    const equals = rule.params.equals;
+    const equals = ctx.smart(param("equals"));
     if (rule.action === "drop") {
-      if (lang === "r") return `  filter(${v} != ${equals})`;
+      if (lang === "r") return `  filter(is.na(${v}) | ${v} != ${equals})`;
       if (lang === "stata") return `drop if ${v} == ${equals}`;
-      if (lang === "python") return `df = df[df['${v}'] != ${equals}]`;
-      return `SELECT IF (${v} <> ${equals}).`;
+      if (lang === "python") return `df = df[${v} != ${equals}]`;
+      return `SELECT IF (MISSING(${v}) OR ${v} <> ${equals}).`;
     }
-    if (lang === "r") return `  mutate(${v}_flag = ifelse(${v} == ${equals}, 1, 0))`;
-    if (lang === "stata") return `gen ${v}_flag = (${v} == ${equals})`;
-    if (lang === "python") return `df['${v}_flag'] = np.where(df['${v}'] == ${equals}, 1, 0)`;
-    return `COMPUTE ${v}_flag = (${v} = ${equals}).`;
+    const out = flag("flag");
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & ${v} == ${equals}))`;
+    if (lang === "stata") return `gen ${out} = (${v} == ${equals})`;
+    if (lang === "python") return `${out} = (${v} == ${equals}).astype(int)`;
+    return `COMPUTE ${out} = (${v} = ${equals}).`;
   }
+
   if (rule.kind === "outlier_iqr") {
+    const k = ctx.num(param("k") ?? 1.5);
+    const out = flag("iqr_flag");
     if (lang === "r") {
-      return `  mutate(
-    ${v}_iqr_flag = {
-      q <- quantile(${v}, probs = c(0.25, 0.75), na.rm = TRUE)
-      ifelse(${v} < q[1] - 1.5 * IQR(${v}, na.rm = TRUE) | ${v} > q[2] + 1.5 * IQR(${v}, na.rm = TRUE), 1, 0)
+      return `  mutate(${ctx.lhs(out)} {
+    q <- quantile(${v}, probs = c(0.25, 0.75), na.rm = TRUE)
+    iqr <- q[2] - q[1]
+    as.integer(!is.na(${v}) & (${v} < q[1] - ${k} * iqr | ${v} > q[2] + ${k} * iqr))
+  })`;
     }
-  )`;
+    if (lang === "stata") {
+      const q1 = flag("q1");
+      const q3 = flag("q3");
+      return `egen ${q1} = pctile(${v}), p(25)
+egen ${q3} = pctile(${v}), p(75)
+gen ${out} = (${v} < ${q1} - ${k}*(${q3}-${q1}) | ${v} > ${q3} + ${k}*(${q3}-${q1})) if !missing(${v})
+drop ${q1} ${q3}`;
     }
-    if (lang === "stata") return `egen ${v}_q1 = pctile(${v}), p(25)\negen ${v}_q3 = pctile(${v}), p(75)\ngen ${v}_iqr_flag = (${v} < ${v}_q1 - 1.5*(${v}_q3-${v}_q1) | ${v} > ${v}_q3 + 1.5*(${v}_q3-${v}_q1)) if !missing(${v})`;
     if (lang === "python") {
-      return `q1, q3 = df['${v}'].quantile(0.25), df['${v}'].quantile(0.75)
-iqr = q3 - q1
-df['${v}_iqr_flag'] = ((df['${v}'] < q1 - 1.5 * iqr) | (df['${v}'] > q3 + 1.5 * iqr)).astype(int)`;
+      return `_q1, _q3 = ${v}.quantile(0.25), ${v}.quantile(0.75)
+_iqr = _q3 - _q1
+${out} = ((${v} < _q1 - ${k} * _iqr) | (${v} > _q3 + ${k} * _iqr)).astype(int)`;
     }
-    return `COMPUTE ${v}_iqr_flag = (${v} < 0). /* Remplacer par IQR calculé */`;
+    return `${ctx.comment(`IQR non traduit en SPSS : calculer Q1/Q3 (EXAMINE) puis compléter ${out}`)}
+COMPUTE ${out} = $SYSMIS.`;
   }
+
   if (rule.kind === "outlier_z") {
-    if (lang === "r") return `  mutate(${v}_z = scale(${v})[,1], ${v}_z_flag = ifelse(abs(${v}_z) > 3, 1, 0))`;
-    if (lang === "stata") return `egen ${v}_z = std(${v})\ngen ${v}_z_flag = abs(${v}_z) > 3 if !missing(${v}_z)`;
-    if (lang === "python") return `df['${v}_z_flag'] = ((df['${v}'] - df['${v}'].mean()) / df['${v}'].std()).abs().gt(3).astype(int)`;
-    return `COMPUTE ${v}_z_flag = 0.`;
+    const z = ctx.num(param("z") ?? 3);
+    const out = flag("z_flag");
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & abs(as.numeric(scale(${v}))) > ${z}))`;
+    if (lang === "stata") {
+      const score = flag("z");
+      return `egen ${score} = std(${v})\ngen ${out} = abs(${score}) > ${z} if !missing(${score})\ndrop ${score}`;
+    }
+    if (lang === "python") return `${out} = (((${v} - ${v}.mean()) / ${v}.std()).abs() > ${z}).astype(int)`;
+    const mean = flag("mean");
+    const sd = flag("sd");
+    return `AGGREGATE /OUTFILE=* MODE=ADDVARIABLES /${mean}=MEAN(${v}) /${sd}=SD(${v}).
+COMPUTE ${out} = (ABS((${v} - ${mean}) / ${sd}) > ${z}).
+DELETE VARIABLES ${mean} ${sd}.`;
   }
+
   if (rule.kind === "duplicate") {
-    const cols = (rule.params.columns as string[] | undefined) ?? [v];
-    if (lang === "r") return `  distinct(${cols.join(", ")}, .keep_all = TRUE)`;
-    if (lang === "stata") return `duplicates drop ${cols.join(" ")}, force`;
-    if (lang === "python") return `df = df.drop_duplicates(subset=${JSON.stringify(cols)})`;
-    return `SORT CASES BY ${cols.join(" ")}.\nMATCH FILES FILE=* /BY ${cols.join(" ")} /FIRST=first_rec.\nSELECT IF first_rec.`;
-  }
-  if (rule.kind === "repeat_diff") {
-    const other = rule.params.variable2;
-    const threshold = rule.params.threshold;
+    const names = (rule.params.columns as string[] | undefined) ?? [rule.targetVar];
+    const keys = names.map((name) => ctx.key(name));
+    const remove = rule.action === "drop" || rule.action === "dedupe";
+    const out = flag("dup_flag");
     if (lang === "r") {
-      return `  mutate(${v}_repeat_flag = ifelse(!is.na(${v}) & !is.na(${other}) & abs(${v} - ${other}) > ${threshold}, 1, 0))`;
+      const selection = `across(all_of(c(${names.map((name) => rString(name)).join(", ")})))`;
+      return remove
+        ? `  distinct(${selection}, .keep_all = TRUE)`
+        : `  mutate(${ctx.lhs(out)} as.integer(duplicated(${selection})))`;
     }
     if (lang === "stata") {
-      return `gen ${v}_repeat_flag = (abs(${v} - ${other}) > ${threshold}) if !missing(${v}) & !missing(${other})`;
+      const order = flag("order");
+      return remove
+        ? `duplicates drop ${keys.join(" ")}, force`
+        : `gen long ${order} = _n\nbysort ${keys.join(" ")} (${order}): gen ${out} = _n > 1\nsort ${order}\ndrop ${order}`;
     }
     if (lang === "python") {
-      return `df['${v}_repeat_flag'] = ((df['${v}'] - df['${other}']).abs() > ${threshold}).astype(int)`;
+      return remove
+        ? `df = df.drop_duplicates(subset=[${keys.join(", ")}])`
+        : `${out} = df.duplicated(subset=[${keys.join(", ")}]).astype(int)`;
     }
-    return `COMPUTE ${v}_repeat_flag = (ABS(${v} - ${other}) > ${threshold}).`;
+    const first = flag("first");
+    return `SORT CASES BY ${keys.join(" ")}.
+MATCH FILES FILE=* /BY ${keys.join(" ")} /FIRST=${first}.
+${remove ? `SELECT IF ${first}.` : `COMPUTE ${out} = 1 - ${first}.`}
+DELETE VARIABLES ${first}.`;
   }
+
+  if (rule.kind === "repeat_diff") {
+    const second = other();
+    const threshold = ctx.num(param("threshold"));
+    const out = flag("repeat_flag");
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & !is.na(${second}) & abs(${v} - ${second}) > ${threshold}))`;
+    if (lang === "stata") return `gen ${out} = (abs(${v} - ${second}) > ${threshold}) if !missing(${v}) & !missing(${second})`;
+    if (lang === "python") return `${out} = ((${v} - ${second}).abs() > ${threshold}).astype(int)`;
+    return `COMPUTE ${out} = (ABS(${v} - ${second}) > ${threshold}).`;
+  }
+
   if (rule.kind === "panel_delta") {
-    const idVar = rule.params.idVar;
-    const orderVar = rule.params.orderVar;
-    const minDelta = rule.params.minDelta;
-    const maxDelta = rule.params.maxDelta;
-    const scale = rule.params.scale ?? 1;
-    const mode = rule.params.mode;
+    const idName = String(param("idVar") ?? "");
+    const orderName = String(param("orderVar") ?? "");
+    const minDelta = ctx.num(param("minDelta"));
+    const maxDelta = ctx.num(param("maxDelta"));
+    const scale = ctx.num(param("scale") ?? 1);
+    const percent = param("mode") === "percent";
+    const delta = flag("d");
+    const out = flag("panel_flag");
+    const id = ctx.key(idName);
+    const order = ctx.key(orderName);
     if (lang === "stata") {
-      const expr =
-        mode === "percent"
-          ? `((${v} - ${v}[_n-1]) / ${v}[_n-1]) * 100`
-          : `(${v} - ${v}[_n-1]) * ${scale}`;
-      return `sort ${idVar} ${orderVar}\nbysort ${idVar}: gen ${v}_d = ${expr} if _n > 1\ngen ${v}_panel_flag = (${v}_d < ${minDelta} | ${v}_d > ${maxDelta}) if !missing(${v}_d)`;
+      const expr = percent ? `((${v} - ${v}[_n-1]) / ${v}[_n-1]) * 100` : `(${v} - ${v}[_n-1]) * ${scale}`;
+      return `sort ${id} ${order}\nbysort ${id}: gen ${delta} = ${expr} if _n > 1\ngen ${out} = (${delta} < ${minDelta} | ${delta} > ${maxDelta}) if !missing(${delta})`;
     }
     if (lang === "r") {
-      const expr =
-        mode === "percent"
-          ? `((${v} - dplyr::lag(${v})) / dplyr::lag(${v})) * 100`
-          : `(${v} - dplyr::lag(${v})) * ${scale}`;
-      return `  group_by(${idVar}) %>% arrange(${orderVar}, .by_group = TRUE) %>%
-  mutate(${v}_d = ${expr},
-         ${v}_panel_flag = ifelse(!is.na(${v}_d) & (${v}_d < ${minDelta} | ${v}_d > ${maxDelta}), 1, 0)) %>%
+      const expr = percent
+        ? `((${v} - dplyr::lag(${v})) / dplyr::lag(${v})) * 100`
+        : `(${v} - dplyr::lag(${v})) * ${scale}`;
+      return `  group_by(${id}) %>% arrange(${order}, .by_group = TRUE) %>%
+  mutate(${ctx.lhs(delta)} ${expr},
+         ${ctx.lhs(out)} as.integer(!is.na(${delta}) & (${delta} < ${minDelta} | ${delta} > ${maxDelta}))) %>%
   ungroup()`;
     }
     if (lang === "python") {
-      const expr =
-        mode === "percent"
-          ? `(df.groupby('${idVar}')['${v}'].diff() / df.groupby('${idVar}')['${v}'].shift()) * 100`
-          : `df.groupby('${idVar}')['${v}'].diff() * ${scale}`;
-      return `df = df.sort_values(['${idVar}', '${orderVar}'])
-df['${v}_d'] = ${expr}
-df['${v}_panel_flag'] = ((df['${v}_d'] < ${minDelta}) | (df['${v}_d'] > ${maxDelta})).astype(int)`;
+      const expr = percent
+        ? `(df.groupby(${id})[${pyString(rule.targetVar)}].diff() / df.groupby(${id})[${pyString(rule.targetVar)}].shift()) * 100`
+        : `df.groupby(${id})[${pyString(rule.targetVar)}].diff() * ${scale}`;
+      return `df = df.sort_values([${id}, ${order}])
+${delta} = ${expr}
+${out} = ((${delta} < ${minDelta}) | (${delta} > ${maxDelta})).astype(int)`;
     }
-    return `* Contrôle longitudinal ${v} (trier par ${idVar} ${orderVar} puis lag).`;
+    return ctx.comment(`Contrôle longitudinal ${rule.targetVar} (trier par ${idName} ${orderName} puis LAG)`);
   }
+
   if (rule.kind === "logic_if") {
-    const thenVar = String(rule.params.thenVar ?? "");
-    const ifOp = String(rule.params.ifOp ?? "eq") as LogicOp;
-    const thenOp = String(rule.params.thenOp ?? "missing") as LogicOp;
-    const left = logicExpr(v, ifOp, scalarParam(rule.params.ifValue), lang);
-    const right = logicExpr(thenVar, thenOp, scalarParam(rule.params.thenValue), lang);
-    if (lang === "stata") return `gen ${v}_logic_flag = (${left}) & (${right})`;
-    if (lang === "r") return `  mutate(${v}_logic_flag = ifelse(${left} & ${right}, 1, 0))`;
-    if (lang === "python") return `df['${v}_logic_flag'] = ((${left}) & (${right})).astype(int)`;
-    return `COMPUTE ${v}_logic_flag = (${left} AND ${right}).`;
+    const thenName = String(param("thenVar") ?? "");
+    const ifOp = String(param("ifOp") ?? "eq") as LogicOp;
+    const thenOp = String(param("thenOp") ?? "missing") as LogicOp;
+    const left = logicExpr(ctx, rule.targetVar, ifOp, scalarParam(rule.params.ifValue));
+    const right = logicExpr(ctx, thenName, thenOp, scalarParam(rule.params.thenValue));
+    const out = flag("logic_flag");
+    if (lang === "stata") return `gen ${out} = (${left}) & (${right})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer((${left}) & (${right})))`;
+    if (lang === "python") return `${out} = ((${left}) & (${right})).astype(int)`;
+    return `COMPUTE ${out} = ((${left}) AND (${right})).`;
   }
+
   if (rule.kind === "who_flag") {
-    const index = String(rule.params.index ?? "whz") as keyof typeof WHO_LIMITS;
+    const index = String(param("index") ?? "whz") as keyof typeof WHO_LIMITS;
     const limits = WHO_LIMITS[index] ?? WHO_LIMITS.whz;
-    if (lang === "stata") return `gen ${v}_who_flag = (${v} < ${limits.min} | ${v} > ${limits.max}) if !missing(${v})`;
-    if (lang === "r") {
-      return `  mutate(${v}_who_flag = ifelse(!is.na(${v}) & (${v} < ${limits.min} | ${v} > ${limits.max}), 1, 0))`;
-    }
-    if (lang === "python") {
-      return `df['${v}_who_flag'] = ((df['${v}'] < ${limits.min}) | (df['${v}'] > ${limits.max})).astype(int)`;
-    }
-    return `COMPUTE ${v}_who_flag = (${v} < ${limits.min} OR ${v} > ${limits.max}).`;
+    const out = flag("who_flag");
+    if (lang === "stata") return `gen ${out} = (${v} < ${limits.min} | ${v} > ${limits.max}) if !missing(${v})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & (${v} < ${limits.min} | ${v} > ${limits.max})))`;
+    if (lang === "python") return `${out} = ((${v} < ${limits.min}) | (${v} > ${limits.max})).astype(int)`;
+    return `COMPUTE ${out} = (${v} < ${limits.min} OR ${v} > ${limits.max}).`;
   }
+
   if (rule.kind === "cross_compare") {
-    const other = rule.params.variable2;
-    const op = String(rule.params.op ?? "gt");
-    const symbol = op === "gte" ? ">=" : op === "lte" ? "<=" : op === "neq" ? "!=" : op === "eq" ? "==" : op === "lt" ? "<" : ">";
-    if (lang === "stata") return `gen ${v}_cmp_flag = !(${v} ${symbol} ${other}) if !missing(${v}) & !missing(${other})`;
-    if (lang === "r") return `  mutate(${v}_cmp_flag = ifelse(!is.na(${v}) & !is.na(${other}) & !(${v} ${symbol} ${other}), 1, 0))`;
-    if (lang === "python") return `df['${v}_cmp_flag'] = (~(df['${v}'] ${symbol} df['${other}'])).astype(int)`;
-    return `COMPUTE ${v}_cmp_flag = NOT (${v} ${symbol} ${other}).`;
+    const second = other();
+    const symbol = CMP_SYMBOLS[String(param("op") ?? "gt")] ?? CMP_SYMBOLS.gt;
+    const out = flag("cmp_flag");
+    if (lang === "stata") return `gen ${out} = !(${v} ${symbol.code} ${second}) if !missing(${v}) & !missing(${second})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & !is.na(${second}) & !(${v} ${symbol.code} ${second})))`;
+    if (lang === "python") return `${out} = (~(${v} ${symbol.code} ${second})).astype(int)`;
+    return `COMPUTE ${out} = NOT (${v} ${symbol.spss} ${second}).`;
   }
+
   if (rule.kind === "diff_range") {
-    const other = rule.params.variable2;
-    const min = rule.params.min;
-    const max = rule.params.max;
-    if (lang === "stata") return `gen ${v}_diff_flag = ((${v} - ${other}) < ${min} | (${v} - ${other}) > ${max}) if !missing(${v}) & !missing(${other})`;
-    if (lang === "r") return `  mutate(${v}_diff_flag = ifelse(!is.na(${v}) & !is.na(${other}) & ((${v} - ${other}) < ${min} | (${v} - ${other}) > ${max}), 1, 0))`;
-    if (lang === "python") return `df['${v}_diff_flag'] = (((df['${v}'] - df['${other}']) < ${min}) | ((df['${v}'] - df['${other}']) > ${max})).astype(int)`;
-    return `COMPUTE ${v}_diff_flag = ((${v} - ${other}) < ${min} OR (${v} - ${other}) > ${max}).`;
+    const second = other();
+    const min = ctx.num(param("min"));
+    const max = ctx.num(param("max"));
+    const out = flag("diff_flag");
+    if (lang === "stata") return `gen ${out} = ((${v} - ${second}) < ${min} | (${v} - ${second}) > ${max}) if !missing(${v}) & !missing(${second})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & !is.na(${second}) & ((${v} - ${second}) < ${min} | (${v} - ${second}) > ${max})))`;
+    if (lang === "python") return `${out} = (((${v} - ${second}) < ${min}) | ((${v} - ${second}) > ${max})).astype(int)`;
+    return `COMPUTE ${out} = ((${v} - ${second}) < ${min} OR (${v} - ${second}) > ${max}).`;
   }
+
   if (rule.kind === "date_order") {
-    const other = rule.params.variable2;
-    if (lang === "stata") return `gen ${v}_date_flag = (${v} < ${other}) if !missing(${v}) & !missing(${other})`;
-    if (lang === "r") return `  mutate(${v}_date_flag = ifelse(!is.na(${v}) & !is.na(${other}) & ${v} < ${other}, 1, 0))`;
-    if (lang === "python") return `df['${v}_date_flag'] = (pd.to_datetime(df['${v}']) < pd.to_datetime(df['${other}'])).astype(int)`;
-    return `COMPUTE ${v}_date_flag = (${v} < ${other}).`;
+    const second = other();
+    const out = flag("date_flag");
+    if (lang === "stata") return `gen ${out} = (${v} < ${second}) if !missing(${v}) & !missing(${second})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & !is.na(${second}) & as.Date(${v}) < as.Date(${second})))`;
+    if (lang === "python") return `${out} = (pd.to_datetime(${v}, errors="coerce") < pd.to_datetime(${second}, errors="coerce")).astype(int)`;
+    return `COMPUTE ${out} = (${v} < ${second}).`;
   }
+
   if (rule.kind === "date_window") {
-    const other = rule.params.variable2;
-    if (lang === "stata") return `gen ${v}_win_flag = !inrange((${v} - ${other}), ${rule.params.minDays ?? 0}, ${rule.params.maxDays ?? 365})`;
-    if (lang === "r") return `  mutate(${v}_win_flag = ifelse(!is.na(${v}) & !is.na(${other}) & (as.numeric(${v} - ${other}) < ${rule.params.minDays ?? 0} | as.numeric(${v} - ${other}) > ${rule.params.maxDays ?? 365}), 1, 0))`;
-    if (lang === "python") return `df['${v}_win_flag'] = 0  # fenêtre ${other} + [${rule.params.minDays}, ${rule.params.maxDays}] j`;
-    return `* Fenêtre de visite ${v} vs ${other}.`;
+    const second = other();
+    const minDays = ctx.num(param("minDays") ?? 0);
+    const maxDays = ctx.num(param("maxDays") ?? 365);
+    const out = flag("win_flag");
+    if (lang === "stata") return `gen ${out} = !inrange((${v} - ${second}), ${minDays}, ${maxDays})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & !is.na(${second}) & (as.numeric(as.Date(${v}) - as.Date(${second})) < ${minDays} | as.numeric(as.Date(${v}) - as.Date(${second})) > ${maxDays})))`;
+    if (lang === "python") {
+      return `_days = (pd.to_datetime(${v}, errors="coerce") - pd.to_datetime(${second}, errors="coerce")).dt.days
+${out} = ((_days < ${minDays}) | (_days > ${maxDays})).astype(int)`;
+    }
+    return ctx.comment(`Fenêtre de visite ${rule.targetVar} : à compléter`);
   }
+
   if (rule.kind === "skip_logic") {
-    const ifVar = rule.params.ifVar;
-    if (lang === "stata") return `gen ${v}_skip_flag = (${ifVar} == ${literal(scalarParam(rule.params.ifValue), "stata")}) & !missing(${v})`;
-    if (lang === "r") return `  mutate(${v}_skip_flag = ifelse(${ifVar} == ${literal(scalarParam(rule.params.ifValue), "r")} & !is.na(${v}), 1, 0))`;
-    if (lang === "python") return `df['${v}_skip_flag'] = ((df['${ifVar}'] == ${literal(scalarParam(rule.params.ifValue), "python")}) & df['${v}'].notna()).astype(int)`;
-    return `COMPUTE ${v}_skip_flag = (${ifVar} = ${literal(scalarParam(rule.params.ifValue), "spss")}).`;
+    const ifVar = ctx.col(String(param("ifVar") ?? ""));
+    const ifValue = ctx.smart(scalarParam(rule.params.ifValue));
+    const out = flag("skip_flag");
+    if (lang === "stata") return `gen ${out} = (${ifVar} == ${ifValue}) & !missing(${v})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${ifVar}) & ${ifVar} == ${ifValue} & !is.na(${v})))`;
+    if (lang === "python") return `${out} = ((${ifVar} == ${ifValue}) & ${v}.notna()).astype(int)`;
+    return `COMPUTE ${out} = (${ifVar} = ${ifValue} AND NOT MISSING(${v})).`;
   }
+
   if (rule.kind === "digit_heaping") {
-    if (lang === "stata") return `gen ${v}_heap_flag = inlist(mod(abs(int(${v})), 10), 0, 5) if !missing(${v})`;
-    if (lang === "r") return `  mutate(${v}_heap_flag = ifelse(!is.na(${v}) & abs(trunc(${v})) %% 10 %in% c(0, 5), 1, 0))`;
-    if (lang === "python") return `df['${v}_heap_flag'] = (df['${v}'].abs().fillna(0).astype(int) % 10).isin([0, 5]).astype(int)`;
-    return `COMPUTE ${v}_heap_flag = 0.`;
+    const out = flag("heap_flag");
+    if (lang === "stata") return `gen ${out} = inlist(mod(abs(int(${v})), 10), 0, 5) if !missing(${v})`;
+    if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & abs(trunc(${v})) %% 10 %in% c(0, 5)))`;
+    if (lang === "python") return `${out} = (${v}.notna() & (${v}.abs().fillna(0).astype(int) % 10).isin([0, 5])).astype(int)`;
+    return `COMPUTE ${out} = ANY(MOD(ABS(TRUNC(${v})), 10), 0, 5).`;
   }
+
   if (rule.kind === "below_lod") {
-    if (lang === "stata") return `replace ${v} = . if ${v} < ${rule.params.threshold ?? 0}`;
-    if (lang === "r") return `  mutate(${v} = ifelse(${v} < ${rule.params.threshold ?? 0}, NA, ${v}))`;
-    if (lang === "python") return `df.loc[df['${v}'] < ${rule.params.threshold ?? 0}, '${v}'] = np.nan`;
-    return `RECODE ${v} (LOWEST THRU ${rule.params.threshold ?? 0} = SYSMIS).`;
+    const threshold = ctx.num(param("threshold") ?? 0);
+    if (lang === "stata") return `replace ${v} = . if ${v} < ${threshold}`;
+    if (lang === "r") return `  mutate(${ctx.lhs(v)} ifelse(${v} < ${threshold}, NA, ${v}))`;
+    if (lang === "python") return `${v} = ${v}.mask(${v} < ${threshold})`;
+    return `RECODE ${v} (LOWEST THRU ${threshold} = SYSMIS).`;
   }
-  return lang === "r" ? `  identity()` : "* règle personnalisée";
+
+  return lang === "r" ? `  identity()` : ctx.comment("Règle personnalisée : à traduire manuellement");
 }
 
-function literal(value: string | number | boolean | undefined, lang: CodeLang) {
-  if (typeof value === "number") return String(value);
-  if (typeof value === "boolean") return lang === "python" ? (value ? "True" : "False") : value ? "1" : "0";
-  const text = String(value ?? "");
-  if (lang === "python") return `'${text}'`;
-  if (lang === "r") return `"${text}"`;
-  return `"${text}"`;
+function logicExpr(ctx: ScriptContext, name: string, op: LogicOp, value: Scalar) {
+  const v = ctx.col(name);
+  const lang = ctx.lang;
+  if (op === "missing") {
+    if (lang === "stata") return `missing(${v})`;
+    if (lang === "r") return `is.na(${v})`;
+    if (lang === "python") return `${v}.isna()`;
+    return `MISSING(${v})`;
+  }
+  if (op === "not_missing") {
+    if (lang === "stata") return `!missing(${v})`;
+    if (lang === "r") return `!is.na(${v})`;
+    if (lang === "python") return `${v}.notna()`;
+    return `NOT MISSING(${v})`;
+  }
+  const symbol = CMP_SYMBOLS[op] ?? CMP_SYMBOLS.eq;
+  const right = ctx.smart(value);
+  if (lang === "spss") return `${v} ${symbol.spss} ${right}`;
+  if (lang === "r") return `!is.na(${v}) & ${v} ${symbol.code} ${right}`;
+  return `${v} ${symbol.code} ${right}`;
 }
 
-function logicExpr(
-  variable: string,
-  op: LogicOp,
-  value: string | number | boolean | undefined,
-  lang: CodeLang,
-) {
-  if (lang === "stata") {
-    if (op === "missing") return `missing(${variable})`;
-    if (op === "not_missing") return `!missing(${variable})`;
-    if (op === "eq") return `${variable} == ${literal(value, lang)}`;
-    if (op === "neq") return `${variable} != ${literal(value, lang)}`;
-    if (op === "lt") return `${variable} < ${literal(value, lang)}`;
-    if (op === "gt") return `${variable} > ${literal(value, lang)}`;
-    if (op === "lte") return `${variable} <= ${literal(value, lang)}`;
-    return `${variable} >= ${literal(value, lang)}`;
-  }
-  if (lang === "r") {
-    if (op === "missing") return `is.na(${variable})`;
-    if (op === "not_missing") return `!is.na(${variable})`;
-    if (op === "eq") return `${variable} == ${literal(value, lang)}`;
-    if (op === "neq") return `${variable} != ${literal(value, lang)}`;
-    if (op === "lt") return `${variable} < ${literal(value, lang)}`;
-    if (op === "gt") return `${variable} > ${literal(value, lang)}`;
-    if (op === "lte") return `${variable} <= ${literal(value, lang)}`;
-    return `${variable} >= ${literal(value, lang)}`;
-  }
-  if (lang === "python") {
-    if (op === "missing") return `df['${variable}'].isna()`;
-    if (op === "not_missing") return `df['${variable}'].notna()`;
-    if (op === "eq") return `df['${variable}'] == ${literal(value, lang)}`;
-    if (op === "neq") return `df['${variable}'] != ${literal(value, lang)}`;
-    if (op === "lt") return `df['${variable}'] < ${literal(value, lang)}`;
-    if (op === "gt") return `df['${variable}'] > ${literal(value, lang)}`;
-    if (op === "lte") return `df['${variable}'] <= ${literal(value, lang)}`;
-    return `df['${variable}'] >= ${literal(value, lang)}`;
-  }
-  if (op === "missing") return `MISSING(${variable})`;
-  if (op === "not_missing") return `NOT MISSING(${variable})`;
-  if (op === "eq") return `${variable} = ${literal(value, lang)}`;
-  if (op === "neq") return `${variable} <> ${literal(value, lang)}`;
-  if (op === "lt") return `${variable} < ${literal(value, lang)}`;
-  if (op === "gt") return `${variable} > ${literal(value, lang)}`;
-  if (op === "lte") return `${variable} <= ${literal(value, lang)}`;
-  return `${variable} >= ${literal(value, lang)}`;
+function translatePatch(patch: CellPatch, ctx: ScriptContext) {
+  const match = ctx.smart(patch.matchValue);
+  const next = ctx.smart(patch.setValue);
+  const matchVar = ctx.col(patch.matchVar);
+  const setVar = ctx.col(patch.setVar);
+  if (ctx.lang === "stata") return `replace ${setVar} = ${next} if ${matchVar} == ${match}`;
+  if (ctx.lang === "r") return `  mutate(${ctx.lhs(setVar)} ifelse(!is.na(${matchVar}) & ${matchVar} == ${match}, ${next}, ${setVar}))`;
+  if (ctx.lang === "python") return `df.loc[${matchVar} == ${match}, ${pyString(patch.setVar)}] = ${next}`;
+  return `IF (${matchVar} = ${match}) ${setVar} = ${next}.`;
 }
 
-function translatePatch(patch: CellPatch, lang: CodeLang) {
-  const match = literal(patch.matchValue, lang);
-  const next = literal(patch.setValue, lang);
-  if (lang === "stata") return `replace ${patch.setVar} = ${next} if ${patch.matchVar} == ${match}`;
-  if (lang === "r") {
-    return `  mutate(${patch.setVar} = ifelse(${patch.matchVar} == ${match}, ${next}, ${patch.setVar}))`;
-  }
-  if (lang === "python") {
-    return `df.loc[df['${patch.matchVar}'] == ${match}, '${patch.setVar}'] = ${next}`;
-  }
-  return `IF (${patch.matchVar} = ${match}) ${patch.setVar} = ${next}.`;
-}
-
-function translateDerived(item: DerivedVariable, lang: CodeLang) {
+function translateDerived(item: DerivedVariable, ctx: ScriptContext): string {
+  const lang = ctx.lang;
   if (item.kind === "who_zscore") {
     const sex = item.sexVar ?? "sex";
     const age = item.ageVar ?? item.sourceVar;
@@ -356,115 +704,100 @@ function translateDerived(item: DerivedVariable, lang: CodeLang) {
       return `  # HAZ/WAZ/WHZ/BMIZ/ACAZ : tables LMS OMS 2006 (igrowup). Équivalent R : anthro::zscores()
   identity()`;
     }
-    if (lang === "stata") {
-      return `* z-scores OMS 2006 (sex=${sex}, age=${age}). zanthro / igrowup si vous recalculez hors ${APP_NAME}.`;
-    }
-    if (lang === "python") {
-      return `# z-scores OMS calculés dans ${APP_NAME} (sex=${sex}, age=${age}, unit=${item.ageUnit ?? "months"})`;
-    }
-    return `* z-scores OMS 2006 calculés dans ${APP_NAME}.`;
+    return ctx.comment(
+      `z-scores OMS 2006 calculés dans ${APP_NAME} (sexe=${sex}, âge=${age}, unité=${item.ageUnit ?? "months"}) : zanthro / igrowup pour les recalculer`,
+    );
   }
-  const v = item.name;
-  const s = item.sourceVar;
-  const idVar = item.idVar ?? "id";
-  const orderVar = item.orderVar ?? "visit";
-  const scale = item.scale ?? 1;
-  const cuts = item.cuts ?? [];
+  const v = ctx.col(item.name);
+  const s = ctx.col(item.sourceVar);
+  const sKey = pyString(item.sourceVar);
+  const id = ctx.key(item.idVar ?? "id");
+  const order = ctx.key(item.orderVar ?? "visit");
+  const scale = ctx.num(item.scale ?? 1);
+  const cuts = (item.cuts ?? []).map((cut) => ctx.num(cut));
+
   if (item.kind === "date_diff") {
-    const other = item.sourceVar2 ?? "date_end";
+    const other = ctx.col(item.sourceVar2 ?? "date_end");
     const divisor = item.unit === "days" ? 1 : item.unit === "months" ? 30.4375 : 365.25;
     if (lang === "stata") return `gen ${v} = (${other} - ${s}) / ${divisor}`;
-    if (lang === "r") return `  mutate(${v} = as.numeric(${other} - ${s}, units = "days") / ${divisor})`;
-    if (lang === "python") return `df['${v}'] = (pd.to_datetime(df['${other}']) - pd.to_datetime(df['${s}'])).dt.days / ${divisor}`;
+    if (lang === "r") return `  mutate(${ctx.lhs(v)} as.numeric(as.Date(${other}) - as.Date(${s}), units = "days") / ${divisor})`;
+    if (lang === "python") return `${v} = (pd.to_datetime(${other}, errors="coerce") - pd.to_datetime(${s}, errors="coerce")).dt.days / ${divisor}`;
     return `COMPUTE ${v} = (${other} - ${s}) / ${divisor}.`;
   }
   if (item.kind === "cut_bin") {
     const breaks = cuts.join(", ");
     if (lang === "stata") return `egen ${v} = cut(${s}), at(${breaks}) icodes`;
-    if (lang === "r") return `  mutate(${v} = cut(${s}, breaks = c(-Inf, ${breaks}, Inf), labels = FALSE))`;
-    if (lang === "python") return `df['${v}'] = pd.cut(df['${s}'], bins=[-np.inf, ${breaks}, np.inf], labels=False) + 1`;
+    if (lang === "r") return `  mutate(${ctx.lhs(v)} cut(${s}, breaks = c(-Inf, ${breaks}, Inf), labels = FALSE))`;
+    if (lang === "python") return `${v} = pd.cut(${s}, bins=[-np.inf, ${breaks}, np.inf], labels=False) + 1`;
     return `RECODE ${s} (LOWEST THRU ${cuts[0] ?? 0} = 1) INTO ${v}.`;
   }
   if (item.kind === "gain_kgd") {
-    const dateVar = item.sourceVar2 || orderVar;
-    const fallback = item.scale && item.scale > 0 ? item.scale : 7;
+    const dateName = item.sourceVar2 || item.orderVar || "visit";
+    const date = ctx.col(dateName);
+    const fallback = ctx.num(item.scale && item.scale > 0 ? item.scale : 7);
     if (lang === "stata") {
-      return `sort ${idVar} ${orderVar}
-bysort ${idVar}: gen ${v}_days = (${dateVar} - ${dateVar}[_n-1])
-replace ${v}_days = ${fallback} if missing(${v}_days) | ${v}_days <= 0
-bysort ${idVar}: gen ${v} = ((${s} - ${s}[_n-1]) * 1000 / ${s}[_n-1] / ${v}_days) if _n > 1`;
+      const days = ctx.derived(item.name, "days");
+      return `sort ${id} ${order}
+bysort ${id}: gen ${days} = (${date} - ${date}[_n-1])
+replace ${days} = ${fallback} if missing(${days}) | ${days} <= 0
+bysort ${id}: gen ${v} = ((${s} - ${s}[_n-1]) * 1000 / ${s}[_n-1] / ${days}) if _n > 1
+drop ${days}`;
     }
     if (lang === "r") {
-      return `  group_by(${idVar}) %>% arrange(${orderVar}, .by_group = TRUE) %>%
+      return `  group_by(${id}) %>% arrange(${order}, .by_group = TRUE) %>%
   mutate(
-    .days = as.numeric(${dateVar} - dplyr::lag(${dateVar}), units = "days"),
+    .days = as.numeric(as.Date(${date}) - dplyr::lag(as.Date(${date})), units = "days"),
     .days = ifelse(is.na(.days) | .days <= 0, ${fallback}, .days),
-    ${v} = ((${s} - dplyr::lag(${s})) * 1000) / dplyr::lag(${s}) / .days
+    ${ctx.lhs(v)} ((${s} - dplyr::lag(${s})) * 1000) / dplyr::lag(${s}) / .days
   ) %>%
   select(-.days) %>%
   ungroup()`;
     }
     if (lang === "python") {
-      return `df = df.sort_values(['${idVar}', '${orderVar}'])
-_prev = df.groupby('${idVar}')['${s}'].shift()
-_days = pd.to_datetime(df['${dateVar}'], errors='coerce').groupby(df['${idVar}']).diff().dt.days
-_days = _days.where((_days.notna()) & (_days > 0), ${fallback})
-df['${v}'] = (df['${s}'] - _prev) * 1000 / _prev / _days`;
+      return `df = df.sort_values([${id}, ${order}])
+_prev = df.groupby(${id})[${sKey}].shift()
+_days = pd.to_datetime(${date}, errors="coerce").groupby(df[${id}]).diff().dt.days
+_days = _days.where(_days.notna() & (_days > 0), ${fallback})
+${v} = (${s} - _prev) * 1000 / _prev / _days`;
     }
-    return `* ${v} = (${s} - lag) * 1000 / lag / jours.`;
+    return ctx.comment(`${item.name} = (${item.sourceVar} - précédent) * 1000 / précédent / jours`);
   }
-  if (item.kind === "lag_delta") {
+  if (item.kind === "lag_delta" || item.kind === "lag_pct") {
+    const percent = item.kind === "lag_pct";
     if (lang === "stata") {
-      return `sort ${idVar} ${orderVar}\nbysort ${idVar}: gen ${v} = (${s} - ${s}[_n-1]) * ${scale} if _n > 1`;
+      const expr = percent ? `((${s} - ${s}[_n-1]) / ${s}[_n-1]) * 100` : `(${s} - ${s}[_n-1]) * ${scale}`;
+      return `sort ${id} ${order}\nbysort ${id}: gen ${v} = ${expr} if _n > 1`;
     }
     if (lang === "r") {
-      return `  group_by(${idVar}) %>% arrange(${orderVar}, .by_group = TRUE) %>%
-  mutate(${v} = (${s} - dplyr::lag(${s})) * ${scale}) %>%
+      const expr = percent ? `((${s} - dplyr::lag(${s})) / dplyr::lag(${s})) * 100` : `(${s} - dplyr::lag(${s})) * ${scale}`;
+      return `  group_by(${id}) %>% arrange(${order}, .by_group = TRUE) %>%
+  mutate(${ctx.lhs(v)} ${expr}) %>%
   ungroup()`;
     }
     if (lang === "python") {
-      return `df = df.sort_values(['${idVar}', '${orderVar}'])\ndf['${v}'] = df.groupby('${idVar}')['${s}'].diff() * ${scale}`;
+      const expr = percent
+        ? `(df.groupby(${id})[${sKey}].diff() / df.groupby(${id})[${sKey}].shift()) * 100`
+        : `df.groupby(${id})[${sKey}].diff() * ${scale}`;
+      return `df = df.sort_values([${id}, ${order}])\n${v} = ${expr}`;
     }
-    return `* ${v} = écart ${s} vs visite précédente.`;
+    return ctx.comment(`${item.name} = ${percent ? "variation %" : "écart"} de ${item.sourceVar} vs visite précédente`);
   }
-  if (item.kind === "lag_pct") {
-    if (lang === "stata") {
-      return `sort ${idVar} ${orderVar}\nbysort ${idVar}: gen ${v} = ((${s} - ${s}[_n-1]) / ${s}[_n-1]) * 100 if _n > 1`;
-    }
-    if (lang === "r") {
-      return `  group_by(${idVar}) %>% arrange(${orderVar}, .by_group = TRUE) %>%
-  mutate(${v} = ((${s} - dplyr::lag(${s})) / dplyr::lag(${s})) * 100) %>%
-  ungroup()`;
-    }
-    if (lang === "python") {
-      return `df = df.sort_values(['${idVar}', '${orderVar}'])
-df['${v}'] = (df.groupby('${idVar}')['${s}'].diff() / df.groupby('${idVar}')['${s}'].shift()) * 100`;
-    }
-    return `* ${v} = variation % de ${s}.`;
-  }
-  if (item.kind === "first_by_id") {
-    if (lang === "stata") return `sort ${idVar} ${orderVar}\nbysort ${idVar}: gen ${v} = ${s}[1]`;
-    if (lang === "r") {
-      return `  group_by(${idVar}) %>% arrange(${orderVar}, .by_group = TRUE) %>%
-  mutate(${v} = dplyr::first(${s})) %>%
-  ungroup()`;
-    }
-    if (lang === "python") {
-      return `df = df.sort_values(['${idVar}', '${orderVar}'])\ndf['${v}'] = df.groupby('${idVar}')['${s}'].transform('first')`;
-    }
-    return `* ${v} = première valeur de ${s} par ${idVar}.`;
-  }
-  if (lang === "stata") return `sort ${idVar} ${orderVar}\nbysort ${idVar}: gen ${v} = ${s}[_N]`;
+  const first = item.kind === "first_by_id";
+  if (lang === "stata") return `sort ${id} ${order}\nbysort ${id}: gen ${v} = ${s}[${first ? "1" : "_N"}]`;
   if (lang === "r") {
-    return `  group_by(${idVar}) %>% arrange(${orderVar}, .by_group = TRUE) %>%
-  mutate(${v} = dplyr::last(${s})) %>%
+    return `  group_by(${id}) %>% arrange(${order}, .by_group = TRUE) %>%
+  mutate(${ctx.lhs(v)} dplyr::${first ? "first" : "last"}(${s})) %>%
   ungroup()`;
   }
   if (lang === "python") {
-    return `df = df.sort_values(['${idVar}', '${orderVar}'])\ndf['${v}'] = df.groupby('${idVar}')['${s}'].transform('last')`;
+    return `df = df.sort_values([${id}, ${order}])\n${v} = df.groupby(${id})[${sKey}].transform(${pyString(first ? "first" : "last")})`;
   }
-  return `* ${v} = dernière valeur de ${s} par ${idVar}.`;
+  return ctx.comment(`${item.name} = ${first ? "première" : "dernière"} valeur de ${item.sourceVar} par ${item.idVar ?? "id"}`);
 }
+
+// ---------------------------------------------------------------------------
+// Assemblage
+// ---------------------------------------------------------------------------
 
 export function generateScript(
   rules: CleaningRule[],
@@ -472,44 +805,78 @@ export function generateScript(
   lang: CodeLang,
   derived: DerivedVariable[] = [],
   patches: CellPatch[] = [],
+  options: ScriptOptions = {},
 ) {
+  const columns = options.sourceColumns?.length
+    ? options.sourceColumns
+    : codebook.map((variable) => variable.name);
+  const stamp = options.stamp ?? new Date().toISOString().slice(0, 10);
+  const ctx = new ScriptContext(
+    lang,
+    columns,
+    new Map(codebook.map((variable) => [variable.name, variable.type])),
+  );
   const active = rules.filter((rule) => rule.active);
-  const labels =
-    lang === "r"
-      ? codebook
-          .map((variable) => `  ${variable.name} = "${variable.label.replace(/"/g, "'")}"`)
-          .join(",\n")
-      : "";
-  const comment = (text: string) => (lang === "r" || lang === "python" ? `# ${text}` : `* ${text}`);
   const whoFirst = derived.filter((item) => item.kind === "who_zscore");
   const otherDerived = derived.filter((item) => item.kind !== "who_zscore");
-  const body = [
-    ...patches.map(
-      (patch) =>
-        `${comment(`Patch ${patch.matchVar}=${patch.matchValue} → ${patch.setVar}${patch.note ? ` (${patch.note})` : ""}`)}\n${translatePatch(patch, lang)}`,
-    ),
-    ...whoFirst.map((item) => `${comment(item.label || item.name)}\n${translateDerived(item, lang)}`),
-    ...active.map((rule) => `${comment(rule.name)}\n${translateRule(rule, lang)}`),
-    ...otherDerived.map((item) => `${comment(item.label || item.name)}\n${translateDerived(item, lang)}`),
-  ].join("\n\n");
+
+  const steps = [
+    ...patches.map((patch) => ({
+      title: `Correction ${patch.matchVar}=${patch.matchValue} → ${patch.setVar}${patch.note ? ` (${patch.note})` : ""}`,
+      code: translatePatch(patch, ctx),
+    })),
+    // Même ordre que le moteur : corrections, valeurs manquantes du dictionnaire, z-scores, règles.
+    ...codebook
+      .filter((variable) => variable.missingValues.length > 0 && columns.includes(variable.name))
+      .map((variable) => ({
+        title: `Valeurs manquantes déclarées (${variable.name})`,
+        code: translateSentinel(ctx, variable.name, variable.missingValues),
+      })),
+    ...whoFirst.map((item) => ({ title: item.label || item.name, code: translateDerived(item, ctx) })),
+    ...active.map((rule) => ({ title: rule.name, code: translateRule(rule, ctx) })),
+    ...otherDerived.map((item) => ({ title: item.label || item.name, code: translateDerived(item, ctx) })),
+  ];
+  const head = header(ctx, columns, codebook, stamp);
 
   if (lang === "r") {
-    return `${header(lang)} %>%
-${body || "  identity()"} %>%
-  labelled::set_variable_labels(
-${labels}
+    const chain = steps.map((step) => `${ctx.comment(step.title)}\n${step.code}`).join(" %>%\n");
+    const labelled = codebook.filter((variable) => columns.includes(variable.name));
+    const labels = labelled.length
+      ? `
+var_labels <- setNames(
+  list(
+    ${labelled.map((variable) => rString(variable.label || variable.name)).join(",\n    ")}
+  ),
+  c(
+    ${labelled.map((variable) => rString(variable.name)).join(",\n    ")}
   )
-${footer(lang)}`;
+)
+if (requireNamespace("labelled", quietly = TRUE)) {
+  clean_data <- labelled::set_variable_labels(clean_data, .labels = var_labels, .strict = FALSE)
+}
+`
+      : "";
+    return `${head}
+clean_data <- raw_data${chain ? ` %>%\n${chain}` : ""}
+${labels}
+${footer(lang)}
+`;
   }
-  return `${header(lang)}\n${body}\n${footer(lang)}`;
+
+  const body = steps.map((step) => `${ctx.comment(step.title)}\n${step.code}`).join("\n\n");
+  return `${head}\n${body}${body ? "\n\n" : ""}${footer(lang)}\n`;
+}
+
+function markdownCell(text: string) {
+  return oneLine(text).replace(/\|/g, "\\|");
 }
 
 export function generateCodebookMarkdown(codebook: CodebookVariable[]) {
   const rows = codebook
     .map(
       (variable) =>
-        `| \`${variable.name}\` | ${variable.label} | ${variable.type} | ${variable.role} | ${
-          variable.missingValues.length ? variable.missingValues.join(", ") : "—"
+        `| \`${markdownCell(variable.name)}\` | ${markdownCell(variable.label)} | ${variable.type} | ${variable.role} | ${
+          variable.missingValues.length ? markdownCell(variable.missingValues.join(", ")) : "—"
         } | ${variable.min ?? "—"} | ${variable.max ?? "—"} |`,
     )
     .join("\n");

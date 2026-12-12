@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
-import { generateScript } from "@/lib/engine/codegen";
+import { generateScript, SCRIPT_DATA_FILE } from "@/lib/engine/codegen";
+import { tableToCsvParts } from "@/lib/engine/parse";
 import { canUseLanguage } from "@/lib/plans";
 import { downloadText } from "@/lib/utils";
 import type { CodeLang, PlanId, Project } from "@/types";
@@ -22,9 +23,17 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
         allowed ? lang : "r",
         project.derived ?? [],
         project.patches ?? [],
+        { sourceColumns: project.raw.names },
       ),
-    [project.rules, project.codebook, project.derived, project.patches, lang, allowed],
+    [project.rules, project.codebook, project.derived, project.patches, project.raw.names, lang, allowed],
   );
+
+  /** Données brutes telles que l'application les voit : ce que lisent les scripts. */
+  function downloadRawData() {
+    const indices = Uint32Array.from({ length: project.raw.rowCount }, (_, index) => index);
+    downloadText(SCRIPT_DATA_FILE, tableToCsvParts(project.raw, indices, project.raw.names), "text/csv");
+    toast.success(`${SCRIPT_DATA_FILE} téléchargé : placez-le à côté du script.`);
+  }
 
   return (
     <div className="space-y-4 animate-fade-in">
@@ -35,7 +44,14 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
             Traduction automatique des règles actives. Le plan Gratuit déverrouille R ; Pro/Équipe
             ajoutent Stata, Python et SPSS.
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Le script lit <code className="font-mono">{SCRIPT_DATA_FILE}</code> : téléchargez-le ici
+            (mêmes colonnes que dans l&apos;application) et placez-le dans le même dossier.
+          </p>
         </div>
+        <Button size="sm" variant="outline" onClick={downloadRawData}>
+          Télécharger {SCRIPT_DATA_FILE}
+        </Button>
         <div className="flex rounded-xl border border-border bg-background p-1">
           {LANGS.map((item) => (
             <button
