@@ -295,12 +295,7 @@ export const useAppStore = create<AppState>()(
         user: state.user,
         subscription: state.subscription,
         invoices: state.invoices,
-        projects: state.projects.map((project) => {
-          const meta: Partial<Project> = { ...project };
-          delete meta.raw;
-          delete meta.clean;
-          return meta as Project;
-        }),
+        projects: persistedProjects(state.projects),
       }),
       onRehydrateStorage: () => (_state, error) => {
         if (error) {
@@ -316,6 +311,30 @@ export const useAppStore = create<AppState>()(
  * patches). Dès qu'une de ces entrées change (par identité), un calcul est demandé au
  * worker ; seul le résultat de la dernière demande est appliqué.
  * ---------------------------------------------------------------------------------- */
+
+/**
+ * Métadonnées persistées, mémoïsées : tant que `projects` ne change pas, la même
+ * référence est renvoyée — le stockage reconnaît alors qu'il n'y a rien à écrire
+ * (mises à jour du statut moteur, hydratation…).
+ */
+let persistedFor: Project[] | null = null;
+let persistedValue: Project[] = [];
+const persistedMeta = new WeakMap<Project, Project>();
+
+function persistedProjects(projects: Project[]): Project[] {
+  if (projects === persistedFor) return persistedValue;
+  persistedFor = projects;
+  persistedValue = projects.map((project) => {
+    const cached = persistedMeta.get(project);
+    if (cached) return cached;
+    const meta: Partial<Project> = { ...project };
+    delete meta.raw;
+    delete meta.clean;
+    persistedMeta.set(project, meta as Project);
+    return meta as Project;
+  });
+  return persistedValue;
+}
 
 type PipelineKey = Pick<Project, "raw" | "codebook" | "rules" | "derived" | "patches">;
 const requested = new Map<string, PipelineKey>();

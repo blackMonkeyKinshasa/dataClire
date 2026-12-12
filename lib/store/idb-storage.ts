@@ -9,6 +9,22 @@ const TABLE_STORE = "tables";
 const DB_VERSION = 2;
 /** Regroupe les rafales de mises à jour (saisie, recompute de tous les projets…). */
 const WRITE_DEBOUNCE_MS = 400;
+/**
+ * Délai maximal avant écriture : sans lui, une suite de mises à jour rapprochées
+ * repousse indéfiniment la sauvegarde, et tout reposait sur l'écriture de `pagehide`
+ * (asynchrone, interrompue par un rechargement) — projets perdus.
+ */
+const WRITE_MAX_DELAY_MS = 2000;
+
+/** Même contenu persisté (références identiques clé par clé) : rien à écrire. */
+function sameState(a: unknown, b: unknown) {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return false;
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every((key) => left[key] === right[key]);
+}
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -95,6 +111,43 @@ function clearLocalLegacy(name: string) {
   }
 }
 
+/**
+ * Copie de secours synchrone (localStorage) de la dernière écriture en attente quand la
+ * page se ferme : l'écriture IndexedDB lancée sur `pagehide` est asynchrone et peut être
+ * interrompue (rechargement, fermeture d'onglet juste après une modification).
+ */
+function unsavedKey(name: string) {
+  return `${name}:unsaved`;
+}
+
+function savedAtOf(serialized: string | null): number {
+  if (!serialized) return -1;
+  try {
+    const value = JSON.parse(serialized) as { savedAt?: unknown };
+    return typeof value.savedAt === "number" ? value.savedAt : 0;
+  } catch {
+    return -1;
+  }
+}
+
+function readUnsaved(name: string): string | null {
+  try {
+    return localStorage.getItem(unsavedKey(name));
+  } catch {
+    return null;
+  }
+}
+
+function dropUnsaved(name: string, onlyIf?: string) {
+  try {
+    if (onlyIf === undefined || localStorage.getItem(unsavedKey(name)) === onlyIf) {
+      localStorage.removeItem(unsavedKey(name));
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 function hasIdb() {
   return typeof window !== "undefined" && "indexedDB" in window;
 }
@@ -118,10 +171,15 @@ async function writeRaw(name: string, value: string) {
 export function createIdbStorage<S>(): PersistStorage<S> {
   let pending: { name: string; value: StorageValue<S> } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /** Début de la rafale en attente (pour WRITE_MAX_DELAY_MS). */
+  let pendingSince = 0;
+  /** Dernier état confié à l'écriture (en attente ou écrit). */
+  let lastState: unknown = null;
   let chain: Promise<void> = Promise.resolve();
   let legacyCleared = false;
 
-  function flush() {
+  /** `closing` : la page se ferme, une copie synchrone de secours est aussi écrite. */
+  function flush(closing = false) {
     if (timer) {
       clearTimeout(timer);
       timer = null;
@@ -131,14 +189,23 @@ export function createIdbStorage<S>(): PersistStorage<S> {
     pending = null;
     let serialized: string;
     try {
-      serialized = JSON.stringify(value);
+      // `savedAt` départage IndexedDB et la copie de secours au chargement suivant.
+      serialized = JSON.stringify({ ...value, savedAt: Date.now() });
     } catch (error) {
       console.error("DataClira: sérialisation du workbench impossible", error);
       return chain;
     }
+    if (closing && hasIdb()) {
+      try {
+        localStorage.setItem(unsavedKey(name), serialized);
+      } catch {
+        /* quota : l'écriture IndexedDB reste tentée */
+      }
+    }
     chain = chain
       .then(() => writeRaw(name, serialized))
       .then(() => {
+        dropUnsaved(name, serialized);
         if (!legacyCleared) {
           clearLocalLegacy(name);
           legacyCleared = true;
@@ -151,9 +218,9 @@ export function createIdbStorage<S>(): PersistStorage<S> {
   }
 
   if (typeof window !== "undefined") {
-    window.addEventListener("pagehide", () => void flush());
+    window.addEventListener("pagehide", () => void flush(true));
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "hidden") void flush();
+      if (document.visibilityState === "hidden") void flush(true);
     });
   }
 
@@ -174,23 +241,42 @@ export function createIdbStorage<S>(): PersistStorage<S> {
           }
           raw = legacy;
         }
+        // Copie de secours plus récente que IndexedDB : la page s'est fermée avant la fin
+        // de la dernière écriture.
+        const unsaved = readUnsaved(name);
+        if (unsaved != null) {
+          if (savedAtOf(unsaved) > savedAtOf(raw)) {
+            await idbSet(db, name, unsaved);
+            raw = unsaved;
+          }
+          dropUnsaved(name);
+        }
       }
       return raw == null ? null : (JSON.parse(raw) as StorageValue<S>);
     },
     setItem(name, value) {
       if (typeof window === "undefined") return;
+      // Changements hors périmètre persisté (statut du moteur, hydratation…) : ni écriture
+      // ni report de l'écriture en attente.
+      if (sameState(value.state, lastState) && (!pending || pending.name === name)) return;
+      lastState = value.state;
+      const now = Date.now();
+      if (!pending) pendingSince = now;
       pending = { name, value };
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void flush(), WRITE_DEBOUNCE_MS);
+      const remaining = WRITE_MAX_DELAY_MS - (now - pendingSince);
+      timer = setTimeout(() => void flush(), Math.max(0, Math.min(WRITE_DEBOUNCE_MS, remaining)));
     },
     async removeItem(name) {
       if (typeof window === "undefined") return;
       pending = null;
+      lastState = null;
       if (timer) {
         clearTimeout(timer);
         timer = null;
       }
       clearLocalLegacy(name);
+      dropUnsaved(name);
       if (!hasIdb()) return;
       await chain;
       const db = await getDb();
