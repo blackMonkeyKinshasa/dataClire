@@ -3,6 +3,15 @@ import { APP_NAME } from "@/lib/brand";
 import { completeness, crosstab, frequencyTable, histogramBins } from "@/lib/engine/stats";
 import { ensureReport, roleLabel, summarizeGroups } from "@/lib/engine/report-doc";
 import { zipBlob, type ZipEntry } from "@/lib/engine/office-zip";
+import {
+  CHART_CONTENT_TYPE,
+  CHART_REL_TYPE,
+  chartHeightEmu,
+  chartRels,
+  chartWorkbook,
+  chartXml,
+  type ChartSpec,
+} from "@/lib/engine/office-chart";
 import type { Project, ReportBlock } from "@/types";
 import { cleanRowCount } from "@/lib/engine/result";
 
@@ -14,6 +23,8 @@ export type ReportSection = {
   paragraphs: string[];
   table?: ReportTable;
   image?: ReportImage;
+  /** Graphique natif (Word / PowerPoint), calculé à partir des données : pas de capture. */
+  chart?: ChartSpec;
 };
 
 export type ReportModel = {
@@ -35,6 +46,12 @@ function xml(value: string) {
 function cell(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
   return String(value);
+}
+
+/** Libellé lisible d'une variable (« Statut nutritionnel… ») plutôt que son nom technique. */
+function labelOf(project: Project, name: string) {
+  const label = project.codebook.find((variable) => variable.name === name)?.label;
+  return label && label !== name ? label : name;
 }
 
 function blockTitle(block: ReportBlock) {
@@ -80,7 +97,20 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
   }
   if (block.kind === "completeness") {
     const { summaries, leftover } = summarizeGroups(project, project.report?.groups);
+    const bars = [
+      ...summaries.map((group) => ({ label: group.name, value: group.avgCompleteness })),
+      ...leftover.map((variable) => ({ label: variable.name, value: completeness(project.clean.table, variable) })),
+    ].slice(0, 30);
     return {
+      chart: bars.length
+        ? {
+            direction: "bar" as const,
+            title: "Complétude par variable (% de cellules renseignées)",
+            categories: bars.map((bar) => bar.label),
+            series: [{ name: "Complétude", values: bars.map((bar) => bar.value) }],
+            percent: true,
+          }
+        : undefined,
       id: block.id,
       title,
       paragraphs: summaries.length
@@ -111,6 +141,15 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       table: name
         ? { headers: ["Classe", "Effectif"], rows: data.map((row) => [row.label, String(row.count)]) }
         : undefined,
+      chart:
+        name && data.length
+          ? {
+              direction: "column",
+              title: `Distribution — ${labelOf(project, name)}`,
+              categories: data.map((row) => row.label),
+              series: [{ name: "Effectif", values: data.map((row) => row.count) }],
+            }
+          : undefined,
     };
   }
   if (block.kind === "frequencies") {
@@ -125,6 +164,15 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       table: name
         ? { headers: ["Modalité", "Effectif"], rows: data.map((row) => [row.label, String(row.count)]) }
         : undefined,
+      chart:
+        name && data.length
+          ? {
+              direction: "bar",
+              title: `Effectifs — ${labelOf(project, name)}`,
+              categories: data.map((row) => row.label),
+              series: [{ name: "Effectif", values: data.map((row) => row.count) }],
+            }
+          : undefined,
     };
   }
   if (block.kind === "crosstab") {
@@ -132,6 +180,8 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       return { id: block.id, title, paragraphs: ["Choisissez deux variables."] };
     }
     const table = crosstab(project.clean.table, block.variable, block.variable2);
+    // Au-delà de 6 séries, la palette se répéterait : tableau seul.
+    const chartable = table.columns.length > 0 && table.columns.length <= 6 && table.data.length <= 20;
     return {
       id: block.id,
       title,
@@ -140,6 +190,17 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
         headers: [block.variable, ...table.columns],
         rows: table.data.map((row) => [cell(row.row), ...table.columns.map((col) => cell(row[col]))]),
       },
+      chart: chartable
+        ? {
+            direction: "column",
+            title: `${labelOf(project, block.variable)} selon ${labelOf(project, block.variable2)}`,
+            categories: table.data.map((row) => String(row.row)),
+            series: table.columns.map((col) => ({
+              name: `${block.variable2} = ${col}`,
+              values: table.data.map((row) => Number(row[col] ?? 0)),
+            })),
+          }
+        : undefined,
     };
   }
   if (block.kind === "codebook") {
@@ -290,7 +351,7 @@ function wordParagraph(text: string, style = "Normal") {
   return lines
     .map(
       (line) =>
-        `<w:p><w:pPr><w:pStyle w:val="${style}"/></w:pPr><w:r><w:t xml:space="preserve">${xml(line)}</w:t></w:r></w:p>`,
+        `<w:p><w:pPr><w:pStyle w:val="${style}"/>${style.startsWith("Heading") ? "<w:keepNext/>" : ""}</w:pPr><w:r><w:t xml:space="preserve">${xml(line)}</w:t></w:r></w:p>`,
     )
     .join("");
 }
@@ -329,7 +390,7 @@ function wordImage(relId: string, image: ReportImage) {
   const cx = maxCx;
   const cy = Math.round(maxCx * ratio);
   const docId = relId.replace(/\D/g, "") || "1";
-  return `<w:p><w:r>
+  return `<w:p><w:pPr><w:keepNext/></w:pPr><w:r>
     <w:drawing>
       <wp:inline distT="0" distB="0" distL="0" distR="0">
         <wp:extent cx="${cx}" cy="${cy}"/>
@@ -362,18 +423,42 @@ function wordImage(relId: string, image: ReportImage) {
   </w:r></w:p>`;
 }
 
+function wordChart(index: number, spec: ChartSpec) {
+  const cx = 5943600;
+  const cy = chartHeightEmu(spec, cx);
+  return `<w:p><w:pPr><w:keepNext/></w:pPr><w:r>
+    <w:drawing>
+      <wp:inline distT="0" distB="0" distL="0" distR="0">
+        <wp:extent cx="${cx}" cy="${cy}"/>
+        <wp:effectExtent l="0" t="0" r="0" b="0"/>
+        <wp:docPr id="${1000 + index}" name="Graphique ${index}" descr="${xml(spec.title)}"/>
+        <wp:cNvGraphicFramePr/>
+        <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+          <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">
+            <c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rIdChart${index}"/>
+          </a:graphicData>
+        </a:graphic>
+      </wp:inline>
+    </w:drawing>
+  </w:r></w:p>`;
+}
+
 export function reportDocx(model: ReportModel) {
-  const images = model.sections.filter((section) => section.image);
+  // Graphique natif prioritaire ; la capture d'écran ne sert qu'aux blocs sans graphique.
+  const charts = model.sections.filter((section) => section.chart);
+  const images = model.sections.filter((section) => section.image && !section.chart);
   const body = [
     wordParagraph(model.title, "Title"),
     wordParagraph([model.subtitle, model.authors].filter(Boolean).join(" · ") || APP_NAME, "Subtitle"),
     ...model.sections.flatMap((section, index) => {
       const relId = section.image ? `rIdImg${index + 1}` : "";
+      const chartIndex = charts.indexOf(section) + 1;
       return [
         wordParagraph(section.title, "Heading1"),
         ...section.paragraphs.map((paragraph) => wordParagraph(paragraph)),
+        section.chart ? wordChart(chartIndex, section.chart) : "",
         section.table ? wordTable(section.table) : "",
-        section.image ? wordImage(relId, section.image) : "",
+        section.image && !section.chart ? wordImage(relId, section.image) : "",
       ];
     }),
   ].join("");
@@ -399,12 +484,17 @@ export function reportDocx(model: ReportModel) {
       (section) =>
         `<Relationship Id="rIdImg${model.sections.indexOf(section) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${section.id}.png"/>`,
     ),
+    ...charts.map(
+      (_, index) => `<Relationship Id="rIdChart${index + 1}" Type="${CHART_REL_TYPE}" Target="charts/chart${index + 1}.xml"/>`,
+    ),
   ].join("");
 
   const contentTypes = [
     `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`,
     `<Default Extension="xml" ContentType="application/xml"/>`,
     `<Default Extension="png" ContentType="image/png"/>`,
+    `<Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>`,
+    ...charts.map((_, index) => `<Override PartName="/word/charts/chart${index + 1}.xml" ContentType="${CHART_CONTENT_TYPE}"/>`),
     `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>`,
     `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>`,
     `<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>`,
@@ -416,7 +506,7 @@ export function reportDocx(model: ReportModel) {
   <w:style w:type="paragraph" w:styleId="Normal" w:default="1"><w:name w:val="Normal"/><w:rPr><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:style>
   <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:rPr><w:b/><w:sz w:val="40"/><w:szCs w:val="40"/><w:color w:val="0E7490"/></w:rPr></w:style>
   <w:style w:type="paragraph" w:styleId="Subtitle"><w:name w:val="Subtitle"/><w:basedOn w:val="Normal"/><w:rPr><w:sz w:val="20"/><w:color w:val="475569"/></w:rPr></w:style>
-  <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="240" w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="0F172A"/></w:rPr></w:style>
+  <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/></w:pPr><w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="0F172A"/></w:rPr></w:style>
 </w:styles>`;
 
   const files: ZipEntry[] = [
@@ -445,6 +535,14 @@ export function reportDocx(model: ReportModel) {
       data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`,
     },
     ...images.map((section) => ({ path: `word/media/${section.id}.png`, data: section.image!.png })),
+    ...charts.flatMap((section, index) => [
+      { path: `word/charts/chart${index + 1}.xml`, data: chartXml(section.chart!) },
+      {
+        path: `word/charts/_rels/chart${index + 1}.xml.rels`,
+        data: chartRels(`../embeddings/Microsoft_Excel_Worksheet${index + 1}.xlsx`),
+      },
+      { path: `word/embeddings/Microsoft_Excel_Worksheet${index + 1}.xlsx`, data: chartWorkbook(section.chart!) },
+    ]),
   ];
 
   return zipBlob(files, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
@@ -515,6 +613,14 @@ function pptPicture(id: number, relId: string, image: ReportImage, x: number, y:
   </p:pic>`;
 }
 
+function pptChart(id: number, relId: string, x: number, y: number, cx: number, cy: number) {
+  return `<p:graphicFrame>
+    <p:nvGraphicFramePr><p:cNvPr id="${id}" name="Graphique"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+    <p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm>
+    <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="${relId}"/></a:graphicData></a:graphic>
+  </p:graphicFrame>`;
+}
+
 function pptSlideXml(shapes: string) {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main">
@@ -561,7 +667,7 @@ function tableAsLines(table: ReportTable, limit = 10) {
 }
 
 export function reportPptx(model: ReportModel) {
-  const slides: Array<{ xml: string; image?: ReportImage; imageName?: string }> = [];
+  const slides: Array<{ xml: string; image?: ReportImage; imageName?: string; chart?: ChartSpec }> = [];
   slides.push({
     xml: pptSlideXml(
       pptShape(2, "Title", 457200, 1400000, 11277600, 1200000, pptTxBody([model.title], 3600, true)) +
@@ -582,23 +688,29 @@ export function reportPptx(model: ReportModel) {
   });
 
   for (const section of model.sections) {
+    const image = section.chart ? undefined : section.image;
+    const visual = Boolean(section.chart || image);
     const textLines = [
       ...section.paragraphs,
-      ...(section.table && !section.image ? tableAsLines(section.table, section.table.rows.length > 12 ? 8 : 12) : []),
+      ...(section.table && !image ? tableAsLines(section.table, visual ? 8 : section.table.rows.length > 12 ? 8 : 12) : []),
     ];
     const shapes = [
       pptShape(2, "Title", 457200, 274638, 11277600, 800000, pptTxBody([section.title], 2400, true)),
-      pptShape(3, "Body", 457200, 1143000, section.image ? 5486400 : 11277600, 5200000, pptTxBody(textLines, 1400)),
+      pptShape(3, "Body", 457200, 1143000, visual ? 4800000 : 11277600, 5200000, pptTxBody(textLines, visual ? 1100 : 1400)),
     ];
-    if (section.image) {
-      shapes.push(pptPicture(4, "rId2", section.image, 6400800, 1200000, 5200000, 4800000));
+    if (section.chart) {
+      shapes.push(pptChart(4, "rId2", 5486400, 1143000, 6248400, 5257800));
+    } else if (image) {
+      shapes.push(pptPicture(4, "rId2", image, 6400800, 1200000, 5200000, 4800000));
     }
     slides.push({
       xml: pptSlideXml(shapes.join("")),
-      image: section.image,
-      imageName: section.image ? `${section.id}.png` : undefined,
+      image,
+      imageName: image ? `${section.id}.png` : undefined,
+      chart: section.chart,
     });
   }
+  const chartSlides = slides.filter((slide) => slide.chart);
 
   const presentationRels = [
     `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/>`,
@@ -620,6 +732,8 @@ export function reportPptx(model: ReportModel) {
   <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Default Extension="png" ContentType="image/png"/>
+  <Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+  ${chartSlides.map((_, index) => `<Override PartName="/ppt/charts/chart${index + 1}.xml" ContentType="${CHART_CONTENT_TYPE}"/>`).join("")}
   <Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>
   <Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>
   <Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>
@@ -693,6 +807,16 @@ export function reportPptx(model: ReportModel) {
         `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${slide.imageName}"/>`,
       );
       files.push({ path: `ppt/media/${slide.imageName}`, data: slide.image.png });
+    }
+    if (slide.chart) {
+      const c = chartSlides.indexOf(slide) + 1;
+      rels.push(`<Relationship Id="rId2" Type="${CHART_REL_TYPE}" Target="../charts/chart${c}.xml"/>`);
+      files.push({ path: `ppt/charts/chart${c}.xml`, data: chartXml(slide.chart) });
+      files.push({
+        path: `ppt/charts/_rels/chart${c}.xml.rels`,
+        data: chartRels(`../embeddings/Microsoft_Excel_Worksheet${c}.xlsx`),
+      });
+      files.push({ path: `ppt/embeddings/Microsoft_Excel_Worksheet${c}.xlsx`, data: chartWorkbook(slide.chart) });
     }
     files.push({
       path: `ppt/slides/_rels/slide${n}.xml.rels`,

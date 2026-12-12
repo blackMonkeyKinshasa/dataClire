@@ -1,5 +1,7 @@
 import { APP_NAME } from "@/lib/brand";
 import { generateCodebookMarkdown } from "@/lib/engine/codegen";
+import { textBars } from "@/lib/engine/office-chart";
+import { buildReportModel } from "@/lib/engine/report-export";
 import { completeness } from "@/lib/engine/stats";
 import type { Project } from "@/types";
 import { countRowsWithMessage, cleanRowCount } from "@/lib/engine/result";
@@ -21,6 +23,12 @@ export function qualityReportMarkdown(project: Project) {
     })
     .join("\n");
 
+  // Graphiques du rapport (mêmes données que Word / PowerPoint), en barres de texte.
+  const charts = buildReportModel(project)
+    .sections.filter((section) => section.chart && section.chart.series.length === 1)
+    .map((section) => `### ${section.chart!.title}\n\n\`\`\`text\n${textBars(section.chart!)}\n\`\`\``)
+    .join("\n\n");
+
   return `# Rapport d'audit de qualité des données
 
 **Projet :** ${project.name}  
@@ -40,7 +48,7 @@ export function qualityReportMarkdown(project: Project) {
 | Règles actives | ${project.rules.filter((rule) => rule.active).length} |
 | Statut Open Science | Conforme — pipeline reproductible |
 
-## Complétude par variable
+${charts ? `## Graphiques\n\n${charts}\n\n` : ""}## Complétude par variable
 
 | Variable | Libellé | Complétude | Flags |
 | --- | --- | --- | --- |

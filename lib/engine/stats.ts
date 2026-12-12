@@ -136,24 +136,44 @@ export function frequencyTable(source: StatSource, name: string, limit = 8) {
     .map(([label, count]) => ({ label, count }));
 }
 
+/** Pas « rond » (1, 2, 2,5, 5 × 10^k) le plus proche de l'étendue / nombre de classes visé. */
+function niceStep(raw: number) {
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const fraction = raw / power;
+  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 2.5 ? 2.5 : fraction <= 5 ? 5 : 10;
+  return nice * power;
+}
+
+function formatBound(value: number, step: number) {
+  const digits = step >= 1 ? 0 : Math.min(4, Math.ceil(-Math.log10(step)));
+  return value.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
+}
+
+/**
+ * Histogramme à classes de largeur « ronde » (80–90, 90–100…) : lisible dans un rapport.
+ * `bins` est un nombre de classes visé ; la valeur max tombe dans la dernière classe.
+ */
 export function histogramBins(source: StatSource, name: string, bins = 8) {
   const values = numericValues(source, name);
   const range = extent(values);
   if (!range) return [];
   const { min, max } = range;
   if (min === max) return [{ label: String(min), count: values.length, x: min }];
-  const width = (max - min) / bins;
-  const buckets = Array.from({ length: bins }, (_, index) => ({
-    from: min + index * width,
-    to: min + (index + 1) * width,
+  const step = niceStep((max - min) / bins);
+  const start = Math.floor(min / step) * step;
+  // Une valeur max posée sur une borne reste dans la dernière classe (fermée à droite).
+  const count = Math.max(1, Math.ceil((max - start) / step - 1e-9));
+  const buckets = Array.from({ length: count }, (_, index) => ({
+    from: start + index * step,
+    to: start + (index + 1) * step,
     count: 0,
   }));
   for (const value of values) {
-    const idx = Math.min(bins - 1, Math.floor((value - min) / width));
+    const idx = Math.min(count - 1, Math.floor((value - start) / step + 1e-9));
     buckets[idx].count += 1;
   }
   return buckets.map((bucket) => ({
-    label: `${bucket.from.toFixed(0)}–${bucket.to.toFixed(0)}`,
+    label: `${formatBound(bucket.from, step)}–${formatBound(bucket.to, step)}`,
     count: bucket.count,
     x: bucket.from,
   }));
