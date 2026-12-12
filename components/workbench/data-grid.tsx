@@ -42,6 +42,7 @@ import { allIndices, isAlertAt, materializeRow } from "@/lib/engine/result";
 import { cellOf, getColumn } from "@/lib/engine/table";
 import { cn } from "@/lib/utils";
 import type { CellImputation, DataRow, Project } from "@/types";
+import { formatNumber, tr } from "@/lib/i18n";
 
 const ROW_H = 34;
 const MIN_COL_PX = 96;
@@ -339,13 +340,13 @@ export function DataGrid({
 
   function treatAll() {
     onChange(applyRecommendedTreatments(project));
-    toast.success("Traitements recommandés appliqués.");
+    toast.success(tr("Traitements recommandés appliqués.", "Recommended treatments applied."));
   }
 
   function exportClean(format: "csv" | "xlsx") {
     const mode = clean.anomalyRows ? "treated" : "compliant";
     const result = downloadDataset(project, mode, format);
-    toast.success(`${result.filename} téléchargé (${result.rows} lignes).`);
+    toast.success(tr(`${result.filename} téléchargé (${result.rows} lignes).`, `${result.filename} downloaded (${result.rows} rows).`));
   }
 
   function startEdit(row: DataRow, column: string) {
@@ -362,7 +363,7 @@ export function DataGrid({
       note: "Correction depuis la Matrice",
     });
     onChange(next);
-    toast.success(`Ligne #${editing.rowId} · ${editing.column} corrigée (audit).`);
+    toast.success(tr(`Ligne #${editing.rowId} · ${editing.column} corrigée (audit).`, `Row #${editing.rowId} · ${editing.column} corrected (audited).`));
     setEditing(null);
   }
 
@@ -373,9 +374,9 @@ export function DataGrid({
     setSelectedRows(new Set());
     if (count) {
       setEstimatesOnly(true);
-      toast.success(`${count.toLocaleString("fr-FR")} estimation(s) à valider (couleur teal).`);
+      toast.success(tr(`${formatNumber(count)} estimation(s) à valider (couleur teal).`, `${formatNumber(count)} estimate(s) to review (teal colour).`));
     } else {
-      toast.message("Aucune estimation possible pour les manquants actuels.");
+      toast.message(tr("Aucune estimation possible pour les manquants actuels.", "No estimate possible for the current missing values."));
     }
   }
 
@@ -407,7 +408,7 @@ export function DataGrid({
     const after = pendingImputations(next).length;
     onChange(next);
     setSelectedRows(new Set());
-    toast.success(`${Math.max(0, before - after)} estimation(s) acceptée(s).`);
+    toast.success(tr(`${Math.max(0, before - after)} estimation(s) acceptée(s).`, `${Math.max(0, before - after)} estimate(s) accepted.`));
   }
 
   function rejectScope(scope: { all?: boolean; rowIds?: number[] }) {
@@ -416,7 +417,7 @@ export function DataGrid({
     const after = pendingImputations(next).length;
     onChange(next);
     setSelectedRows(new Set());
-    toast.message(`${Math.max(0, before - after)} estimation(s) refusée(s).`);
+    toast.message(tr(`${Math.max(0, before - after)} estimation(s) refusée(s).`, `${Math.max(0, before - after)} estimate(s) rejected.`));
   }
 
   return (
@@ -424,15 +425,18 @@ export function DataGrid({
       <Card className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold">Incohérences du fichier importé</h3>
+            <h3 className="text-sm font-bold">{tr("Incohérences du fichier importé", "Inconsistencies in the imported file")}</h3>
             <p className="text-xs text-muted-foreground">
               {remainingCount
-                ? `${remainingCount.toLocaleString("fr-FR")} ligne(s) à traiter sur ${clean.table.rowCount.toLocaleString("fr-FR")}. Cliquez une cellule ambre pour corriger.`
-                : "Aucune anomalie restante. Le dataset est prêt à extraire."}
+                ? tr(
+                    `${formatNumber(remainingCount)} ligne(s) à traiter sur ${formatNumber(clean.table.rowCount)}. Cliquez une cellule ambre pour corriger.`,
+                    `${formatNumber(remainingCount)} of ${formatNumber(clean.table.rowCount)} row(s) to review. Click an amber cell to correct it.`,
+                  )
+                : tr("Aucune anomalie restante. Le dataset est prêt à extraire.", "No issue left. The dataset is ready to extract.")}
             </p>
           </div>
           <Badge tone={remainingCount ? "amber" : "emerald"}>
-            {remainingCount ? `${remainingCount} à traiter` : "Prêt à extraire"}
+            {remainingCount ? tr(`${remainingCount} à traiter`, `${remainingCount} to review`) : tr("Prêt à extraire", "Ready to extract")}
           </Badge>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -442,26 +446,26 @@ export function DataGrid({
             disabled={!remainingCount && view !== "anomalies"}
           >
             <ListFilter className="size-4" />
-            {view === "anomalies" ? "Matrice complète" : "Afficher les anomalies"}
+            {view === "anomalies" ? tr("Matrice complète", "Full grid") : tr("Afficher les anomalies", "Show issues")}
           </Button>
           <Button onClick={treatAll} disabled={!remainingCount}>
             <Sparkles className="size-4" />
-            Traiter les incohérences
+            {tr("Traiter les incohérences", "Treat inconsistencies")}
           </Button>
           <Button variant="outline" disabled={computing} onClick={() => exportClean("csv")}>
             <Download className="size-4" />
-            Extraire CSV
+            {tr("Extraire CSV", "Extract CSV")}
           </Button>
           <Button variant="outline" disabled={computing} onClick={() => exportClean("xlsx")}>
             <Download className="size-4" />
-            Extraire Excel
+            {tr("Extraire Excel", "Extract Excel")}
           </Button>
         </div>
 
         {byVariable.length > 0 && (
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Anomalies par variable
+              {tr("Anomalies par variable", "Issues by variable")}
             </p>
             <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
               {byVariable.map((item) => (
@@ -484,7 +488,7 @@ export function DataGrid({
         {anomalySummary.length > 0 && (
           <div className="space-y-2 border-t border-border pt-3">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-              Types d&apos;anomalies ({anomalySummary.length})
+              {tr("Types d'anomalies", "Issue types")} ({anomalySummary.length})
             </p>
             <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
               <button
@@ -500,7 +504,7 @@ export function DataGrid({
                     : "border-border text-muted-foreground hover:bg-muted",
                 )}
               >
-                Toutes · {remainingCount}
+                {tr("Toutes", "All")} · {remainingCount}
               </button>
               {anomalySummary.map((item) => (
                 <button
@@ -531,7 +535,7 @@ export function DataGrid({
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Filtrer par id, valeur ou texte d'anomalie..."
+            placeholder={tr("Filtrer par id, valeur ou texte d'anomalie...", "Filter by id, value or issue text...")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -543,7 +547,7 @@ export function DataGrid({
         <div className="flex flex-wrap items-center gap-2">
           <Button variant={view === "full" ? "default" : "outline"} size="sm" onClick={() => switchView("full")}>
             <Columns3 className="size-4" />
-            Matrice
+            {tr("Matrice", "Grid")}
           </Button>
           <Button
             variant={view === "anomalies" ? "default" : "outline"}
@@ -552,7 +556,7 @@ export function DataGrid({
             disabled={!remainingCount && view !== "anomalies"}
           >
             <AlertTriangle className="size-4" />
-            Vue anomalies
+            {tr("Vue anomalies", "Issues view")}
           </Button>
           <Button
             variant={anomaliesOnly ? "default" : "outline"}
@@ -560,15 +564,15 @@ export function DataGrid({
             onClick={() => setAnomaliesOnly((value) => !value)}
             disabled={view === "anomalies"}
           >
-            Anomalies seulement
+            {tr("Anomalies seulement", "Issues only")}
           </Button>
           <Button variant="outline" size="sm" onClick={() => onChange(scanOutliers(project))}>
             <Zap className="size-4 text-cyan-700 dark:text-cyan-400" />
-            Scanner outliers
+            {tr("Scanner outliers", "Scan outliers")}
           </Button>
           <Button variant="outline" size="sm" disabled={computing} onClick={estimateMissing}>
             <Wand2 className="size-4 text-estimate" />
-            Estimer les manquants
+            {tr("Estimer les manquants", "Estimate missing values")}
           </Button>
           <Button
             variant={estimatesOnly ? "default" : "outline"}
@@ -576,7 +580,7 @@ export function DataGrid({
             onClick={() => setEstimatesOnly((value) => !value)}
             disabled={!pending.length && !estimatesOnly}
           >
-            Estimations seulement
+            {tr("Estimations seulement", "Estimates only")}
           </Button>
         </div>
       </Card>
@@ -585,23 +589,24 @@ export function DataGrid({
         <Card className="space-y-3 border-estimate/40 bg-estimate/5 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-estimate">Estimations en attente</h3>
+              <h3 className="text-sm font-bold text-estimate">{tr("Estimations en attente", "Pending estimates")}</h3>
               <p className="text-xs text-muted-foreground">
-                {pending.length.toLocaleString("fr-FR")} valeur(s) proposée(s) sur{" "}
-                {pendingRowIds.size.toLocaleString("fr-FR")} ligne(s). Les cellules teal sont des
-                suggestions — acceptez-les pour les écrire dans les données.
+                {tr(
+                  `${formatNumber(pending.length)} valeur(s) proposée(s) sur ${formatNumber(pendingRowIds.size)} ligne(s). Les cellules teal sont des suggestions — acceptez-les pour les écrire dans les données.`,
+                  `${formatNumber(pending.length)} value(s) suggested on ${formatNumber(pendingRowIds.size)} row(s). Teal cells are suggestions — accept them to write them into the data.`,
+                )}
               </p>
             </div>
-            <Badge tone="cyan">{pending.length} en attente</Badge>
+            <Badge tone="cyan">{tr(`${pending.length} en attente`, `${pending.length} pending`)}</Badge>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => acceptScope({ all: true })}>
               <CheckCheck className="size-4" />
-              Tout accepter
+              {tr("Tout accepter", "Accept all")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => rejectScope({ all: true })}>
               <X className="size-4" />
-              Tout refuser
+              {tr("Tout refuser", "Reject all")}
             </Button>
             <Button
               size="sm"
@@ -610,7 +615,7 @@ export function DataGrid({
               onClick={() => acceptScope({ rowIds: [...selectedRows] })}
             >
               <Check className="size-4" />
-              Accepter la sélection ({selectedRows.size})
+              {tr("Accepter la sélection", "Accept selection")} ({selectedRows.size})
             </Button>
             <Button
               size="sm"
@@ -618,15 +623,15 @@ export function DataGrid({
               disabled={!selectedRows.size}
               onClick={() => rejectScope({ rowIds: [...selectedRows] })}
             >
-              Refuser la sélection
+              {tr("Refuser la sélection", "Reject selection")}
             </Button>
             <Button size="sm" variant="ghost" onClick={toggleSelectAllPending}>
               {filtered.some((index) => {
                 const id = clean.table.ids[index];
                 return pendingRowIds.has(id) && selectedRows.has(id);
               })
-                ? "Désélectionner"
-                : "Tout cocher (visibles)"}
+                ? tr("Désélectionner", "Deselect")
+                : tr("Tout cocher (visibles)", "Select all (visible)")}
             </Button>
           </div>
         </Card>
@@ -636,7 +641,7 @@ export function DataGrid({
         <Card className="flex flex-wrap items-end gap-3 border-amber-500/40 bg-amber-500/5 p-4">
           <div className="min-w-48 flex-1">
             <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
-              Corriger · ligne #{editing.rowId} · {editing.column}
+              {tr("Corriger · ligne", "Correct · row")} #{editing.rowId} · {editing.column}
             </p>
             <Input
               className="mt-2"
@@ -647,12 +652,12 @@ export function DataGrid({
                 if (e.key === "Enter") saveEdit();
                 if (e.key === "Escape") setEditing(null);
               }}
-              placeholder="Nouvelle valeur (laisser vide = cellule vide)"
+              placeholder={tr("Nouvelle valeur (laisser vide = cellule vide)", "New value (leave empty = empty cell)")}
             />
           </div>
-          <Button onClick={saveEdit}>Enregistrer (audit)</Button>
+          <Button onClick={saveEdit}>{tr("Enregistrer (audit)", "Save (audited)")}</Button>
           <Button variant="ghost" onClick={() => setEditing(null)}>
-            Annuler
+            {tr("Annuler", "Cancel")}
           </Button>
         </Card>
       )}
@@ -661,13 +666,16 @@ export function DataGrid({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
           <p>
             {view === "anomalies"
-              ? `${visibleColumns.length} colonnes liées · `
+              ? tr(`${visibleColumns.length} colonnes liées · `, `${visibleColumns.length} linked columns · `)
               : `${columns.length} variables · `}
-            {filtered.length.toLocaleString("fr-FR")} lignes
+            {tr(`${formatNumber(filtered.length)} lignes`, `${formatNumber(filtered.length)} rows`)}
             {" · "}
-            virtualisé ({rowEnd - rowStart}/{filtered.length} visibles)
+            {tr(
+              `virtualisé (${rowEnd - rowStart}/${filtered.length} visibles)`,
+              `virtualised (${rowEnd - rowStart}/${filtered.length} visible)`,
+            )}
             {" · "}
-            glissez le bord d&apos;une colonne pour ajuster
+            {tr("glissez le bord d'une colonne pour ajuster", "drag a column edge to adjust")}
           </p>
           {hasWidthOverrides && (
             <Button
@@ -676,7 +684,7 @@ export function DataGrid({
               className="h-8 text-xs"
               onClick={() => setWidthOverrides({})}
             >
-              Réinitialiser les largeurs
+              {tr("Réinitialiser les largeurs", "Reset widths")}
             </Button>
           )}
         </div>
@@ -703,7 +711,7 @@ export function DataGrid({
               >
                 <span className="truncate">#</span>
                 <ColumnResizeHandle
-                  label="Redimensionner la colonne #"
+                  label={tr("Redimensionner la colonne #", "Resize column #")}
                   active={resizingCol === STICKY_ID_KEY}
                   onResizeStart={(event) => startColumnResize(STICKY_ID_KEY, event)}
                   onReset={() => resetColumnWidth(STICKY_ID_KEY)}
@@ -714,9 +722,9 @@ export function DataGrid({
                 className="sticky z-40 flex items-center border-r border-border bg-background px-2"
                 style={{ left: idColW, width: anomaliesColW }}
               >
-                <span className="truncate">Anomalies</span>
+                <span className="truncate">{tr("Anomalies", "Issues")}</span>
                 <ColumnResizeHandle
-                  label="Redimensionner la colonne Anomalies"
+                  label={tr("Redimensionner la colonne Anomalies", "Resize the Issues column")}
                   active={resizingCol === STICKY_ANOMALIES_KEY}
                   onResizeStart={(event) => startColumnResize(STICKY_ANOMALIES_KEY, event)}
                   onReset={() => resetColumnWidth(STICKY_ANOMALIES_KEY)}
@@ -728,13 +736,13 @@ export function DataGrid({
                   {windowColumns.map((column) => (
                     <div
                       key={column}
-                      title={`${column} — glisser le bord droit pour redimensionner`}
+                      title={tr(`${column} — glisser le bord droit pour redimensionner`, `${column} — drag the right edge to resize`)}
                       className="relative flex h-full items-center border-r border-border/60 px-2 font-mono"
                       style={{ width: columnWidths[column], minWidth: columnWidths[column] }}
                     >
                       <span className="truncate pr-1">{column}</span>
                       <ColumnResizeHandle
-                        label={`Redimensionner la colonne ${column}`}
+                        label={tr(`Redimensionner la colonne ${column}`, `Resize column ${column}`)}
                         active={resizingCol === column}
                         onResizeStart={(event) => startColumnResize(column, event)}
                         onReset={() => resetColumnWidth(column)}
@@ -771,7 +779,7 @@ export function DataGrid({
                         type="checkbox"
                         className="size-3.5 accent-estimate"
                         checked={selected}
-                        aria-label={`Sélectionner la ligne ${row._id}`}
+                        aria-label={tr(`Sélectionner la ligne ${row._id}`, `Select row ${row._id}`)}
                         onChange={() => toggleRowSelected(row._id)}
                       />
                     ) : (
@@ -788,7 +796,7 @@ export function DataGrid({
                         <div className="flex min-w-0 items-center gap-1">
                           <button
                             type="button"
-                            title="Accepter les estimations de cette ligne"
+                            title={tr("Accepter les estimations de cette ligne", "Accept this row's estimates")}
                             className="rounded border border-estimate/40 p-0.5 text-estimate hover:bg-estimate/10"
                             onClick={() => acceptScope({ rowIds: [row._id] })}
                           >
@@ -796,19 +804,19 @@ export function DataGrid({
                           </button>
                           <button
                             type="button"
-                            title="Refuser les estimations de cette ligne"
+                            title={tr("Refuser les estimations de cette ligne", "Reject this row's estimates")}
                             className="rounded border border-border p-0.5 text-muted-foreground hover:bg-muted"
                             onClick={() => rejectScope({ rowIds: [row._id] })}
                           >
                             <X className="size-3" />
                           </button>
                           <span className="truncate text-[10px] font-semibold text-estimate">
-                            Estim. · {pendingCountByRow.get(row._id) ?? 0}
+                            {tr("Estim.", "Est.")} · {pendingCountByRow.get(row._id) ?? 0}
                           </span>
                         </div>
                         {row._anomalies.length > 0 && (
                           <span className="truncate text-[9px] text-amber-700 dark:text-amber-400" title={row._anomalies.join(" · ")}>
-                            +{row._anomalies.length} anomalie(s)
+                            +{row._anomalies.length} {tr("anomalie(s)", "issue(s)")}
                           </span>
                         )}
                       </div>
@@ -853,9 +861,12 @@ export function DataGrid({
                             key={column}
                             title={
                               estimate
-                                ? `${text} — estimation (${sourceLabel(estimate.source)}) · accepter/refuser la ligne`
+                                ? tr(
+                                    `${text} — estimation (${sourceLabel(estimate.source)}) · accepter/refuser la ligne`,
+                                    `${text} — estimate (${sourceLabel(estimate.source)}) · accept/reject the row`,
+                                  )
                                 : alert
-                                  ? `${text} — cliquer pour corriger`
+                                  ? tr(`${text} — cliquer pour corriger`, `${text} — click to correct`)
                                   : text
                             }
                             style={{ width: columnWidths[column], minWidth: columnWidths[column] }}
@@ -891,7 +902,7 @@ export function DataGrid({
 
             {!filtered.length && (
               <p className="absolute left-1/2 top-24 -translate-x-1/2 text-sm text-muted-foreground">
-                Aucune ligne à afficher.
+                {tr("Aucune ligne à afficher.", "No rows to show.")}
               </p>
             )}
           </div>
@@ -919,7 +930,7 @@ function ColumnResizeHandle({
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
-      title="Glisser pour redimensionner · double-clic pour réinitialiser"
+      title={tr("Glisser pour redimensionner · double-clic pour réinitialiser", "Drag to resize · double-click to reset")}
       tabIndex={0}
       className={cn(
         "absolute right-0 top-0 z-20 h-full w-2 -translate-x-1/2 cursor-col-resize touch-none",
@@ -984,13 +995,13 @@ function isAlertCell(row: DataRow, column: string) {
 function sourceLabel(source: CellImputation["source"]) {
   switch (source) {
     case "formula":
-      return "formule";
+      return tr("formule", "formula");
     case "group_mode":
-      return "mode du groupe";
+      return tr("mode du groupe", "group mode");
     case "group_median":
-      return "médiane du groupe";
+      return tr("médiane du groupe", "group median");
     case "global":
-      return "référence globale";
+      return tr("référence globale", "overall reference");
     default:
       return source;
   }

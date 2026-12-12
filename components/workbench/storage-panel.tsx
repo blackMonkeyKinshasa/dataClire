@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn, formatBytes } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 interface StorageInfo {
   usage: number;
@@ -60,8 +61,8 @@ export function StoragePanel({ refreshKey }: { refreshKey?: unknown }) {
     setAsking(true);
     try {
       const granted = await navigator.storage.persist();
-      if (granted) toast.success("Stockage protégé : le navigateur ne l'effacera plus automatiquement.");
-      else toast.message("Le navigateur a refusé pour l'instant (il accorde souvent après quelques visites).");
+      if (granted) toast.success(tr("Stockage protégé : le navigateur ne l'effacera plus automatiquement.", "Storage protected: the browser will no longer erase it automatically."));
+      else toast.message(tr("Le navigateur a refusé pour l'instant (il accorde souvent après quelques visites).", "The browser refused for now (it often agrees after a few visits)."));
     } finally {
       setAsking(false);
       refresh();
@@ -76,7 +77,7 @@ export function StoragePanel({ refreshKey }: { refreshKey?: unknown }) {
     <Card className="flex flex-wrap items-center gap-4 p-4">
       <HardDrive className="size-5 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden />
       <div className="min-w-[12rem] flex-1">
-        <p className="text-sm font-semibold">Stockage local du navigateur</p>
+        <p className="text-sm font-semibold">{tr("Stockage local du navigateur", "Browser local storage")}</p>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
           <div
             className={cn("h-full rounded-full", tight ? "bg-amber-600 dark:bg-amber-400" : "bg-cyan-600 dark:bg-cyan-400")}
@@ -84,19 +85,22 @@ export function StoragePanel({ refreshKey }: { refreshKey?: unknown }) {
           />
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
-          {formatBytes(info.usage)} utilisés sur {formatBytes(info.quota)} disponibles
-          {tight ? " — espace presque plein, supprimez un ancien projet." : "."}
+          {tr(
+            `${formatBytes(info.usage)} utilisés sur ${formatBytes(info.quota)} disponibles`,
+            `${formatBytes(info.usage)} used of ${formatBytes(info.quota)} available`,
+          )}
+          {tight ? tr(" — espace presque plein, supprimez un ancien projet.", " — almost full, delete an old project.") : "."}
         </p>
       </div>
       {info.persisted ? (
         <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
           <ShieldCheck className="size-4" aria-hidden />
-          Protégé contre l&apos;effacement automatique
+          {tr("Protégé contre l'effacement automatique", "Protected from automatic erasing")}
         </p>
       ) : (
         <Button variant="outline" size="sm" onClick={() => void protect()} disabled={asking}>
           <ShieldCheck className="size-4" />
-          {asking ? "Demande en cours…" : "Protéger mes données"}
+          {asking ? tr("Demande en cours…", "Asking…") : tr("Protéger mes données", "Protect my data")}
         </Button>
       )}
     </Card>

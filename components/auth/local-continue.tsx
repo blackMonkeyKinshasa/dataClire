@@ -6,14 +6,20 @@ import { HardDrive, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useAppStore } from "@/lib/store/app-store";
+import { tr } from "@/lib/i18n";
 
 export function LocalContinue({
-  title = "Continuer sans compte",
-  description = "Vos projets restent dans ce navigateur (sauvegarde locale). Aucun email ni code requis pour explorer DataClira.",
+  title,
+  description,
 }: {
   title?: string;
   description?: string;
 }) {
+  title ??= tr("Continuer sans compte", "Continue without an account");
+  description ??= tr(
+    "Vos projets restent dans ce navigateur (sauvegarde locale). Aucun email ni code requis pour explorer DataClira.",
+    "Your projects stay in this browser (local save). No email or code needed to explore DataClira.",
+  );
   const router = useRouter();
   const user = useAppStore((state) => state.user);
   const signIn = useAppStore((state) => state.signIn);
@@ -26,7 +32,7 @@ export function LocalContinue({
         institution: "Mode démonstration",
       });
     }
-    toast.success("Mode local activé — données enregistrées sur cet appareil.");
+    toast.success(tr("Mode local activé — données enregistrées sur cet appareil.", "Local mode on — data saved on this device."));
     router.push("/app");
   }
 
@@ -41,10 +47,10 @@ export function LocalContinue({
       </div>
       <Button type="button" className="min-h-11 w-full" variant="accent" onClick={continueLocal}>
         <Sparkles className="size-4" />
-        Ouvrir le workbench
+        {tr("Ouvrir le workbench", "Open the workbench")}
       </Button>
       <Button asChild type="button" variant="outline" className="min-h-11 w-full">
-        <Link href="/app/onboarding">Importer un fichier</Link>
+        <Link href="/app/onboarding">{tr("Importer un fichier", "Import a file")}</Link>
       </Button>
     </div>
   );

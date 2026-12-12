@@ -7,6 +7,7 @@ import { OtpForm } from "@/components/auth/otp-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card } from "@/components/ui/card";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
+import { tr } from "@/lib/i18n";
 
 export default function LoginPage() {
   const cloudAuth = isCloudAuthEnabled();
@@ -16,27 +17,27 @@ export default function LoginPage() {
       <div className="hidden flex-col justify-between bg-slate-950 p-10 text-slate-100 lg:flex">
         <Logo />
         <div>
-          <h1 className="text-3xl font-black">Explorez le pipeline de recherche.</h1>
+          <h1 className="text-3xl font-black">{tr("Explorez le pipeline de recherche.", "Explore the research pipeline.")}</h1>
           <p className="mt-3 max-w-md text-slate-400">
             {cloudAuth
-              ? "Connexion par email et code à 6 chiffres. Aucun mot de passe à retenir."
-              : "Mode démonstration : sauvegarde locale dans le navigateur, sans compte."}
+              ? tr("Connexion par email et code à 6 chiffres. Aucun mot de passe à retenir.", "Sign in with email and a 6-digit code. No password to remember.")
+              : tr("Mode démonstration : sauvegarde locale dans le navigateur, sans compte.", "Demo mode: saved locally in the browser, no account.")}
           </p>
         </div>
       </div>
       <div className="flex items-center justify-center p-6">
         <Card className="w-full max-w-md p-6">
           <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-xl font-black">{cloudAuth ? "Connexion" : "Accès local"}</h2>
+            <h2 className="text-xl font-black">{cloudAuth ? tr("Connexion", "Sign in") : tr("Accès local", "Local access")}</h2>
             <ThemeToggle />
           </div>
           {cloudAuth ? (
             <>
-              <OtpForm mode="login" submitLabel="Recevoir un code" />
+              <OtpForm mode="login" submitLabel={tr("Recevoir un code", "Get a code")} />
               <p className="mt-4 text-center text-sm text-muted-foreground">
-                Pas de compte ?{" "}
+                {tr("Pas de compte ?", "No account?")}{" "}
                 <Link href="/signup" className="text-cyan-500">
-                  Créer un essai
+                  {tr("Créer un essai", "Start a trial")}
                 </Link>
               </p>
             </>
@@ -44,7 +45,7 @@ export default function LoginPage() {
             <>
               <LocalContinue />
               <p className="mt-4 text-center text-xs text-muted-foreground">
-                L&apos;authentification cloud (email + OTP) est en pause pour cette phase produit.
+                {tr("L'authentification cloud (email + OTP) est en pause pour cette phase produit.", "Cloud sign-in (email + OTP) is paused for this product phase.")}
               </p>
             </>
           )}

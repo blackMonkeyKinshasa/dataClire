@@ -1,5 +1,6 @@
 import { anthroKindFromName, classifyAcuteMalnutrition, type AnthroKind } from "@/lib/engine/anthropometry";
 import { withCell } from "@/lib/engine/row";
+import { tr } from "@/lib/i18n";
 import { uid } from "@/lib/utils";
 import type {
   CellValue,
@@ -551,15 +552,15 @@ export function intervalDays(prev: DataRow, current: DataRow, dateVar: string, f
 }
 
 export function derivedKindLabel(kind: DerivedKind) {
-  if (kind === "lag_delta") return "Écart vs visite précédente";
-  if (kind === "lag_pct") return "Variation % vs visite précédente";
-  if (kind === "first_by_id") return "Valeur à l'admission (1re visite)";
-  if (kind === "last_by_id") return "Valeur à la sortie (dernière visite)";
-  if (kind === "date_diff") return "Écart entre deux dates (âge, durée)";
-  if (kind === "who_zscore") return "Z-scores OMS 2006 (LMS officielles)";
-  if (kind === "gain_kgd") return "Gain pondéral (g/kg/jour)";
-  if (kind === "cmam_status") return "Statut nutritionnel MAS / MAM (OMS, CMAM)";
-  return "Trancher (catégories d'âge, etc.)";
+  if (kind === "lag_delta") return tr("Écart vs visite précédente", "Change vs previous visit");
+  if (kind === "lag_pct") return tr("Variation % vs visite précédente", "% change vs previous visit");
+  if (kind === "first_by_id") return tr("Valeur à l'admission (1re visite)", "Value at admission (first visit)");
+  if (kind === "last_by_id") return tr("Valeur à la sortie (dernière visite)", "Value at discharge (last visit)");
+  if (kind === "date_diff") return tr("Écart entre deux dates (âge, durée)", "Gap between two dates (age, duration)");
+  if (kind === "who_zscore") return tr("Z-scores OMS 2006 (LMS officielles)", "WHO 2006 z-scores (official LMS)");
+  if (kind === "gain_kgd") return tr("Gain pondéral (g/kg/jour)", "Weight gain (g/kg/day)");
+  if (kind === "cmam_status") return tr("Statut nutritionnel MAS / MAM (OMS, CMAM)", "SAM / MAM nutrition status (WHO, CMAM)");
+  return tr("Trancher (catégories d'âge, etc.)", "Cut into classes (age groups, etc.)");
 }
 
 export function compareNumbers(left: number, op: CompareOp, right: number) {

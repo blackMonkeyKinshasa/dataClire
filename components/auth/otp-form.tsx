@@ -9,6 +9,7 @@ import { MISSING_SUPABASE_ENV, authErrorMessage } from "@/lib/auth/errors";
 import { applyAuthUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { tr } from "@/lib/i18n";
 
 const RESEND_SECONDS = 60;
 
@@ -59,8 +60,8 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
         authErrorMessage(
           error,
           mode === "signup"
-            ? "Impossible d’envoyer le code. Réessayez dans une minute."
-            : "Impossible d’envoyer le code. Vérifiez l’email, ou créez un essai.",
+            ? tr("Impossible d’envoyer le code. Réessayez dans une minute.", "Could not send the code. Try again in a minute.")
+            : tr("Impossible d’envoyer le code. Vérifiez l’email, ou créez un essai.", "Could not send the code. Check the email, or start a trial."),
         ),
       );
       return false;
@@ -69,14 +70,14 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
     setStep("code");
     setOtp("");
     setCooldown(RESEND_SECONDS);
-    toast.success(`Un code à 6 chiffres a été envoyé à ${email}.`);
+    toast.success(tr(`Un code à 6 chiffres a été envoyé à ${email}.`, `A 6-digit code was sent to ${email}.`));
     return true;
   }
 
   async function onEmailSubmit(event: FormEvent) {
     event.preventDefault();
     if (mode === "signup" && fullName.trim().length < 2) {
-      toast.error("Indiquez votre nom complet.");
+      toast.error(tr("Indiquez votre nom complet.", "Enter your full name."));
       return;
     }
     setPending(true);
@@ -91,7 +92,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
     event.preventDefault();
     const token = otp.replace(/\s/g, "");
     if (!/^\d{6}$/.test(token)) {
-      toast.error("Le code comporte 6 chiffres.");
+      toast.error(tr("Le code comporte 6 chiffres.", "The code has 6 digits."));
       return;
     }
     if (!isSupabaseConfigured()) {
@@ -109,15 +110,15 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
       });
       if (error || !data.user) {
         toast.error(
-          authErrorMessage(error, "Code invalide ou expiré. Demandez un nouveau code."),
+          authErrorMessage(error, tr("Code invalide ou expiré. Demandez un nouveau code.", "Invalid or expired code. Ask for a new code.")),
         );
         return;
       }
       await applyAuthUser(data.user);
       toast.success(
         mode === "signup"
-          ? "Compte créé. Bienvenue dans le workbench."
-          : "Session ouverte. Bienvenue dans le workbench.",
+          ? tr("Compte créé. Bienvenue dans le workbench.", "Account created. Welcome to the workbench.")
+          : tr("Session ouverte. Bienvenue dans le workbench.", "Signed in. Welcome to the workbench."),
       );
       router.push("/app");
       router.refresh();
@@ -130,11 +131,12 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
     return (
       <form className="space-y-4" onSubmit={onCodeSubmit}>
         <p className="text-sm text-muted-foreground">
-          Saisissez le code reçu à <span className="font-semibold text-foreground">{email}</span>.
-          Il expire dans une heure.
+          {tr("Saisissez le code reçu à", "Enter the code sent to")}{" "}
+          <span className="font-semibold text-foreground">{email}</span>.{" "}
+          {tr("Il expire dans une heure.", "It expires in one hour.")}
         </p>
         <div>
-          <Label htmlFor="otp">Code à 6 chiffres</Label>
+          <Label htmlFor="otp">{tr("Code à 6 chiffres", "6-digit code")}</Label>
           <Input
             id="otp"
             inputMode="numeric"
@@ -148,11 +150,11 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
             aria-describedby="otp-help"
           />
           <p id="otp-help" className="mt-1.5 text-xs text-muted-foreground">
-            Vérifiez aussi les spams. Un nouveau code toutes les 60 secondes.
+            {tr("Vérifiez aussi les spams. Un nouveau code toutes les 60 secondes.", "Check your spam folder too. One new code every 60 seconds.")}
           </p>
         </div>
         <Button type="submit" className="min-h-11 w-full" variant="accent" disabled={pending || otp.length !== 6}>
-          {pending ? "Vérification…" : "Valider le code"}
+          {pending ? tr("Vérification…", "Checking…") : tr("Valider le code", "Confirm the code")}
         </Button>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <button
@@ -170,7 +172,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
               })();
             }}
           >
-            {cooldown > 0 ? `Renvoyer le code (${cooldown}s)` : "Renvoyer le code"}
+            {cooldown > 0 ? tr(`Renvoyer le code (${cooldown}s)`, `Resend the code (${cooldown}s)`) : tr("Renvoyer le code", "Resend the code")}
           </button>
           <button
             type="button"
@@ -181,7 +183,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
               setOtp("");
             }}
           >
-            Changer d’email
+            {tr("Changer d’email", "Change email")}
           </button>
         </div>
       </form>
@@ -193,7 +195,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
       {mode === "signup" ? (
         <>
           <div>
-            <Label htmlFor="name">Nom complet</Label>
+            <Label htmlFor="name">{tr("Nom complet", "Full name")}</Label>
             <Input
               id="name"
               autoComplete="name"
@@ -203,7 +205,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
             />
           </div>
           <div>
-            <Label htmlFor="institution">Institution / laboratoire</Label>
+            <Label htmlFor="institution">{tr("Institution / laboratoire", "Institution / laboratory")}</Label>
             <Input
               id="institution"
               autoComplete="organization"
@@ -225,7 +227,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
         />
       </div>
       <Button type="submit" className="min-h-11 w-full" variant="accent" disabled={pending}>
-        {pending ? "Envoi du code…" : submitLabel}
+        {pending ? tr("Envoi du code…", "Sending the code…") : submitLabel}
       </Button>
     </form>
   );

@@ -13,6 +13,7 @@ import { patchPatches } from "@/lib/store/app-store";
 import { uid } from "@/lib/utils";
 import type { CellPatch, DataRow, Project } from "@/types";
 import { FieldSelect } from "@/components/workbench/rules/shared";
+import { tr } from "@/lib/i18n";
 
 function cellText(row: DataRow, aliases: string[]) {
   for (const alias of aliases) {
@@ -62,7 +63,7 @@ export function PatchCard({
   function addPatch(event: FormEvent) {
     event.preventDefault();
     if (!matchVar || matchValue.trim() === "" || !setVar) {
-      toast.error("Indiquez la variable de matching, sa valeur, et la colonne à corriger.");
+      toast.error(tr("Indiquez la variable de matching, sa valeur, et la colonne à corriger.", "Give the matching variable, its value, and the column to correct."));
       return;
     }
     const item: CellPatch = {
@@ -77,7 +78,7 @@ export function PatchCard({
     setMatchValue("");
     setSetValue("");
     setNote("");
-    toast.success("Correction ajoutée.");
+    toast.success(tr("Correction ajoutée.", "Correction added."));
   }
 
   async function importCsv(file: File | undefined) {
@@ -85,27 +86,30 @@ export function PatchCard({
     const text = await file.text();
     const imported = patchesFromCsv(text);
     if (!imported.length) {
-      toast.error("Aucune ligne lisible. Colonnes attendues : match_var, match_value, set_var, set_value, note.");
+      toast.error(tr("Aucune ligne lisible. Colonnes attendues : match_var, match_value, set_var, set_value, note.", "No readable row. Expected columns: match_var, match_value, set_var, set_value, note."));
       return;
     }
     onChange(patchPatches(project, [...patches, ...imported]));
-    toast.success(`${imported.length} correction(s) importée(s).`);
+    toast.success(tr(`${imported.length} correction(s) importée(s).`, `${imported.length} correction(s) imported.`));
   }
 
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <HeadingWithHelp help={HELP.patches.section}>Corrections ligne par ligne</HeadingWithHelp>
+        <HeadingWithHelp help={HELP.patches.section}>{tr("Corrections ligne par ligne", "Row-by-row corrections")}</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
-          Équivalent générique des milliers de <span className="font-mono">replace</span> Stata : si
-          une clé (uuid, ID, visite) égale une valeur, alors corriger une autre colonne. Rien n&apos;est
-          appliqué sans votre CSV ou votre saisie.
+          {tr("Équivalent générique des milliers de", "Generic equivalent of the thousands of")}{" "}
+          <span className="font-mono">replace</span>{" "}
+          {tr(
+            "Stata : si une clé (uuid, ID, visite) égale une valeur, alors corriger une autre colonne. Rien n'est appliqué sans votre CSV ou votre saisie.",
+            "Stata lines: if a key (uuid, ID, visit) equals a value, then correct another column. Nothing is applied without your CSV or your input.",
+          )}
         </p>
       </div>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={addPatch}>
         <FieldSelect
           id="patch-match-var"
-          label="Si cette variable…"
+          label={tr("Si cette variable…", "If this variable…")}
           help={HELP.patches.matchVar}
           value={matchVar}
           onChange={setMatchVar}
@@ -113,18 +117,18 @@ export function PatchCard({
         />
         <div>
           <LabelWithHelp htmlFor="patch-match-value" help={HELP.patches.matchValue}>
-            vaut
+            {tr("vaut", "equals")}
           </LabelWithHelp>
           <Input
             id="patch-match-value"
             value={matchValue}
             onChange={(e) => setMatchValue(e.target.value)}
-            placeholder="uuid ou ID erroné"
+            placeholder={tr("uuid ou ID erroné", "wrong uuid or ID")}
           />
         </div>
         <FieldSelect
           id="patch-set-var"
-          label="alors corriger"
+          label={tr("alors corriger", "then correct")}
           help={HELP.patches.setVar}
           value={setVar}
           onChange={setSetVar}
@@ -132,34 +136,34 @@ export function PatchCard({
         />
         <div>
           <LabelWithHelp htmlFor="patch-set-value" help={HELP.patches.setValue}>
-            Nouvelle valeur
+            {tr("Nouvelle valeur", "New value")}
           </LabelWithHelp>
           <Input
             id="patch-set-value"
             value={setValue}
             onChange={(e) => setSetValue(e.target.value)}
-            placeholder="ID corrigé"
+            placeholder={tr("ID corrigé", "corrected ID")}
           />
         </div>
         <div>
           <LabelWithHelp htmlFor="patch-note" help={HELP.patches.note}>
-            Note (optionnel)
+            {tr("Note (optionnel)", "Note (optional)")}
           </LabelWithHelp>
           <Input id="patch-note" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="flex items-end gap-2">
           <Button type="submit" className="flex-1">
-            Ajouter
+            {tr("Ajouter", "Add")}
           </Button>
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs">
             <Upload className="size-4" />
             CSV
-            <FieldHelp text={HELP.patches.csv} label="Aide import CSV corrections" />
+            <FieldHelp text={HELP.patches.csv} label={tr("Aide import CSV corrections", "Corrections CSV import help")} />
             <input
               type="file"
               accept=".csv,text/csv"
               className="sr-only"
-              aria-label="Importer un CSV de corrections"
+              aria-label={tr("Importer un CSV de corrections", "Import a corrections CSV")}
               onChange={(e) => {
                 void importCsv(e.target.files?.[0]);
                 e.target.value = "";
@@ -189,7 +193,7 @@ export function PatchCard({
                 type="button"
                 size="sm"
                 variant="ghost"
-                aria-label={`Supprimer le patch ${item.matchValue}`}
+                aria-label={tr(`Supprimer le patch ${item.matchValue}`, `Delete the patch ${item.matchValue}`)}
                 onClick={() => onChange(patchPatches(project, patches.filter((row) => row.id !== item.id)))}
               >
                 <Trash2 className="size-4" />

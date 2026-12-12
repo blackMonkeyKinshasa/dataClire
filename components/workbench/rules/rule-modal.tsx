@@ -12,6 +12,7 @@ import { COMPARE_OPS } from "@/lib/engine/engines";
 import { uid } from "@/lib/utils";
 import type { CleaningRule, CompareOp, LogicOp, Project, RuleAction, RuleKind } from "@/types";
 import { RULE_KIND_LABEL, logicOps, parseScalar, FieldSelect } from "@/components/workbench/rules/shared";
+import { tr } from "@/lib/i18n";
 
 export function RuleModal({
   project,
@@ -142,12 +143,12 @@ export function RuleModal({
       <Card className="flex max-h-[min(90vh,720px)] w-full max-w-lg flex-col overflow-hidden shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
           <h3 id="rule-modal-title" className="font-bold">
-            Ajouter une règle
+            {tr("Ajouter une règle", "Add a rule")}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={tr("Fermer", "Close")}
             className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-5" />
@@ -156,7 +157,7 @@ export function RuleModal({
         <form className="space-y-4 overflow-y-auto p-6" onSubmit={onSubmit}>
           <div>
             <LabelWithHelp htmlFor="rule-name" help={HELP.rule.name}>
-              Nom
+              {tr("Nom", "Name")}
             </LabelWithHelp>
             <Input id="rule-name" required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
@@ -171,7 +172,7 @@ export function RuleModal({
             />
             <FieldSelect
               id="kind"
-              label="Type de règle"
+              label={tr("Type de règle", "Rule type")}
               help={`${HELP.rule.kind} ${RULE_KIND_HELP[kind]}`}
               value={kind}
               onChange={(value) => {
@@ -188,8 +189,7 @@ export function RuleModal({
           </div>
           {kind === "required" ? (
             <p className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 px-3 py-2 text-xs text-muted-foreground">
-              Signale les lignes où la variable est vide (null / NA). Ce n’est pas une sentinelle :
-              les codes −99 / 999 se règlent avec « Codes sentinelles ».
+              {tr("Signale les lignes où la variable est vide (null / NA). Ce n’est pas une sentinelle : les codes −99 / 999 se règlent avec « Codes sentinelles ».", "Flags rows where the variable is empty (null / NA). This is not a sentinel code: −99 / 999 codes are handled with “Sentinel codes”.")}
             </p>
           ) : null}
           <div>
@@ -202,15 +202,15 @@ export function RuleModal({
               value={action}
               onChange={(e) => setAction(e.target.value as RuleAction)}
             >
-              <option value="flag">Signaler (flag)</option>
+              <option value="flag">{tr("Signaler (flag)", "Flag")}</option>
               {kind !== "required" ? (
-                <option value="recode_missing">Recoder en manquant</option>
+                <option value="recode_missing">{tr("Recoder en manquant", "Recode to missing")}</option>
               ) : null}
-              <option value="drop">Exclure la ligne</option>
+              <option value="drop">{tr("Exclure la ligne", "Exclude the row")}</option>
               {kind !== "required" ? (
                 <>
-                  <option value="winsorize">Winsoriser</option>
-                  <option value="dedupe">Dédupliquer</option>
+                  <option value="winsorize">{tr("Winsoriser", "Winsorize")}</option>
+                  <option value="dedupe">{tr("Dédupliquer", "Remove duplicates")}</option>
                 </>
               ) : null}
             </select>
@@ -218,7 +218,7 @@ export function RuleModal({
           {kind === "sentinel" && (
             <div>
               <LabelWithHelp htmlFor="values" help={HELP.rule.sentinel}>
-                Valeurs sentinelles
+                {tr("Valeurs sentinelles", "Sentinel values")}
               </LabelWithHelp>
               <Input id="values" value={values} onChange={(e) => setValues(e.target.value)} />
             </div>
@@ -242,7 +242,7 @@ export function RuleModal({
           {(kind === "equals" || kind === "consent") && (
             <div>
               <LabelWithHelp htmlFor="equals" help={HELP.rule.equals}>
-                Valeur cible
+                {tr("Valeur cible", "Target value")}
               </LabelWithHelp>
               <Input id="equals" value={equals} onChange={(e) => setEquals(e.target.value)} />
             </div>
@@ -251,15 +251,15 @@ export function RuleModal({
             <div className="grid grid-cols-2 gap-3">
               <FieldSelect
                 id="variable2"
-                label="Seconde mesure"
-                help="Deuxième colonne du même item (retest / double saisie)."
+                label={tr("Seconde mesure", "Second measurement")}
+                help={tr("Deuxième colonne du même item (retest / double saisie).", "Second column of the same item (retest / double entry).")}
                 value={variable2}
                 onChange={setVariable2}
                 options={vars}
               />
               <div>
                 <LabelWithHelp htmlFor="threshold" help={HELP.rule.threshold}>
-                  Écart max toléré
+                  {tr("Écart max toléré", "Maximum allowed gap")}
                 </LabelWithHelp>
                 <Input id="threshold" value={threshold} onChange={(e) => setThreshold(e.target.value)} />
               </div>
@@ -269,7 +269,7 @@ export function RuleModal({
             <div className="grid grid-cols-2 gap-3">
               <FieldSelect
                 id="panel-id-rule"
-                label="Identifiant"
+                label={tr("Identifiant", "Identifier")}
                 help={HELP.engines.idVar}
                 value={panelId}
                 onChange={setPanelId}
@@ -277,7 +277,7 @@ export function RuleModal({
               />
               <FieldSelect
                 id="panel-order-rule"
-                label="Visite / date"
+                label={tr("Visite / date", "Visit / date")}
                 help={HELP.engines.orderVar}
                 value={panelOrder}
                 onChange={setPanelOrder}
@@ -297,19 +297,19 @@ export function RuleModal({
               </div>
               <div>
                 <LabelWithHelp htmlFor="scale" help={HELP.derived.scale}>
-                  Échelle
+                  {tr("Échelle", "Scale")}
                 </LabelWithHelp>
                 <Input id="scale" value={scale} onChange={(e) => setScale(e.target.value)} />
               </div>
               <FieldSelect
                 id="mode"
                 label="Mode"
-                help="Absolu = différence brute ; % = variation relative entre deux visites."
+                help={tr("Absolu = différence brute ; % = variation relative entre deux visites.", "Absolute = raw difference; % = relative change between two visits.")}
                 value={mode}
                 onChange={(value) => setMode(value as "abs" | "percent")}
                 options={[
-                  { value: "abs", label: "Écart absolu" },
-                  { value: "percent", label: "Variation %" },
+                  { value: "abs", label: tr("Écart absolu", "Absolute gap") },
+                  { value: "percent", label: tr("Variation %", "Change %") },
                 ]}
               />
             </div>
@@ -318,28 +318,28 @@ export function RuleModal({
             <div className="grid grid-cols-2 gap-3">
               <FieldSelect
                 id="if-op"
-                label="Si la variable…"
+                label={tr("Si la variable…", "If the variable…")}
                 value={ifOp}
                 onChange={(value) => setIfOp(value as LogicOp)}
                 options={logicOps()}
               />
               {ifOp !== "missing" && ifOp !== "not_missing" && (
                 <div>
-                  <Label htmlFor="if-value">Valeur</Label>
+                  <Label htmlFor="if-value">{tr("Valeur", "Value")}</Label>
                   <Input id="if-value" value={ifValue} onChange={(e) => setIfValue(e.target.value)} />
                 </div>
               )}
-              <FieldSelect id="then-var" label="Alors, la variable…" value={thenVar} onChange={setThenVar} options={vars} />
+              <FieldSelect id="then-var" label={tr("Alors, la variable…", "Then the variable…")} value={thenVar} onChange={setThenVar} options={vars} />
               <FieldSelect
                 id="then-op"
-                label="doit être"
+                label={tr("doit être", "must be")}
                 value={thenOp}
                 onChange={(value) => setThenOp(value as LogicOp)}
                 options={logicOps()}
               />
               {thenOp !== "missing" && thenOp !== "not_missing" && (
                 <div className="col-span-2">
-                  <Label htmlFor="then-value">Valeur</Label>
+                  <Label htmlFor="then-value">{tr("Valeur", "Value")}</Label>
                   <Input id="then-value" value={thenValue} onChange={(e) => setThenValue(e.target.value)} />
                 </div>
               )}
@@ -348,22 +348,22 @@ export function RuleModal({
           {kind === "who_flag" && (
             <FieldSelect
               id="who-index"
-              label="Indice OMS (colonne déjà calculée)"
+              label={tr("Indice OMS (colonne déjà calculée)", "WHO index (column already computed)")}
               value={whoIndex}
               onChange={(value) => setWhoIndex(value as "haz" | "waz" | "whz" | "bmiz" | "acaz")}
               options={[
-                { value: "haz", label: "HAZ hors [-6 ; 6]" },
-                { value: "waz", label: "WAZ hors [-6 ; 5]" },
-                { value: "whz", label: "WHZ hors [-5 ; 5]" },
-                { value: "bmiz", label: "BMIZ hors [-5 ; 5]" },
-                { value: "acaz", label: "ACAZ hors [-5 ; 5]" },
+                { value: "haz", label: tr("HAZ hors [-6 ; 6]", "HAZ outside [-6; 6]") },
+                { value: "waz", label: tr("WAZ hors [-6 ; 5]", "WAZ outside [-6; 5]") },
+                { value: "whz", label: tr("WHZ hors [-5 ; 5]", "WHZ outside [-5; 5]") },
+                { value: "bmiz", label: tr("BMIZ hors [-5 ; 5]", "BMIZ outside [-5; 5]") },
+                { value: "acaz", label: tr("ACAZ hors [-5 ; 5]", "ACAZ outside [-5; 5]") },
               ]}
             />
           )}
           {(kind === "cross_compare" || kind === "diff_range" || kind === "date_order" || kind === "date_window") && (
             <FieldSelect
               id="variable2-generic"
-              label={kind.startsWith("date") ? "Date de référence" : "Seconde variable"}
+              label={kind.startsWith("date") ? tr("Date de référence", "Reference date") : tr("Seconde variable", "Second variable")}
               value={variable2}
               onChange={setVariable2}
               options={vars}
@@ -372,7 +372,7 @@ export function RuleModal({
           {kind === "cross_compare" && (
             <FieldSelect
               id="compare-op"
-              label="La cible doit être"
+              label={tr("La cible doit être", "The target must be")}
               value={compareOp}
               onChange={(value) => setCompareOp(value as CompareOp)}
               options={COMPARE_OPS}
@@ -381,11 +381,11 @@ export function RuleModal({
           {kind === "diff_range" && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="diff-min">Écart min</Label>
+                <Label htmlFor="diff-min">{tr("Écart min", "Min gap")}</Label>
                 <Input id="diff-min" value={min} onChange={(e) => setMin(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="diff-max">Écart max</Label>
+                <Label htmlFor="diff-max">{tr("Écart max", "Max gap")}</Label>
                 <Input id="diff-max" value={max} onChange={(e) => setMax(e.target.value)} />
               </div>
             </div>
@@ -394,13 +394,13 @@ export function RuleModal({
             <div className="grid grid-cols-2 gap-3">
               <FieldSelect
                 id="date-op"
-                label="Ordre attendu"
+                label={tr("Ordre attendu", "Expected order")}
                 value={compareOp}
                 onChange={(value) => setCompareOp(value as CompareOp)}
                 options={COMPARE_OPS}
               />
               <div>
-                <Label htmlFor="offset-days">Décalage (jours)</Label>
+                <Label htmlFor="offset-days">{tr("Décalage (jours)", "Offset (days)")}</Label>
                 <Input id="offset-days" value={offsetDays} onChange={(e) => setOffsetDays(e.target.value)} />
               </div>
             </div>
@@ -408,21 +408,21 @@ export function RuleModal({
           {kind === "date_window" && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="min-days">Jours min</Label>
+                <Label htmlFor="min-days">{tr("Jours min", "Min days")}</Label>
                 <Input id="min-days" value={minDays} onChange={(e) => setMinDays(e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="max-days">Jours max</Label>
+                <Label htmlFor="max-days">{tr("Jours max", "Max days")}</Label>
                 <Input id="max-days" value={maxDays} onChange={(e) => setMaxDays(e.target.value)} />
               </div>
             </div>
           )}
           {kind === "skip_logic" && (
             <div className="grid grid-cols-2 gap-3">
-              <FieldSelect id="if-var" label="Si cette question…" value={ifVar} onChange={setIfVar} options={vars} />
+              <FieldSelect id="if-var" label={tr("Si cette question…", "If this question…")} value={ifVar} onChange={setIfVar} options={vars} />
               <FieldSelect
                 id="skip-if-op"
-                label="vaut"
+                label={tr("vaut", "equals")}
                 value={ifOp}
                 onChange={(value) => setIfOp(value as LogicOp)}
                 options={logicOps()}
@@ -430,7 +430,7 @@ export function RuleModal({
               {ifOp !== "missing" && ifOp !== "not_missing" && (
                 <div className="col-span-2">
                   <LabelWithHelp htmlFor="skip-if-value" help={HELP.rule.skipLogic}>
-                    Valeur filtre (le détail doit alors être vide)
+                    {tr("Valeur filtre (le détail doit alors être vide)", "Filter value (the detail must then be empty)")}
                   </LabelWithHelp>
                   <Input id="skip-if-value" value={ifValue} onChange={(e) => setIfValue(e.target.value)} />
                 </div>
@@ -440,7 +440,7 @@ export function RuleModal({
           {kind === "digit_heaping" && (
             <div>
               <LabelWithHelp htmlFor="digits" help={HELP.rule.digits}>
-                Chiffres à signaler
+                {tr("Chiffres à signaler", "Digits to flag")}
               </LabelWithHelp>
               <Input id="digits" value={digits} onChange={(e) => setDigits(e.target.value)} />
             </div>
@@ -448,16 +448,16 @@ export function RuleModal({
           {kind === "below_lod" && (
             <div>
               <LabelWithHelp htmlFor="lod" help={HELP.rule.lod}>
-                Seuil de détection
+                {tr("Seuil de détection", "Detection limit")}
               </LabelWithHelp>
               <Input id="lod" value={lodThreshold} onChange={(e) => setLodThreshold(e.target.value)} />
             </div>
           )}
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={onClose}>
-              Annuler
+              {tr("Annuler", "Cancel")}
             </Button>
-            <Button type="submit">Enregistrer</Button>
+            <Button type="submit">{tr("Enregistrer", "Save")}</Button>
           </div>
         </form>
       </Card>

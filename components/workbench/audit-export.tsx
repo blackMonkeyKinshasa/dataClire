@@ -10,6 +10,7 @@ import { applyRecommendedTreatments, usePipelineStatus } from "@/lib/store/app-s
 import { downloadText, uid } from "@/lib/utils";
 import type { Project } from "@/types";
 import { countRowsWithMessage } from "@/lib/engine/result";
+import { tr } from "@/lib/i18n";
 
 export function AuditPanel({ project }: { project: Project }) {
   return (
@@ -17,10 +18,10 @@ export function AuditPanel({ project }: { project: Project }) {
       <Card className="p-5">
         <h3 className="flex items-center gap-2 text-base font-bold">
           <History className="size-5 text-cyan-500" />
-          Journal de traçabilité (provenance Open Science)
+          {tr("Journal de traçabilité (provenance Open Science)", "Audit log (Open Science provenance)")}
         </h3>
         <p className="text-xs text-muted-foreground">
-          Historique immuable des imports, règles, traitements et exports de ce projet.
+          {tr("Historique immuable des imports, règles, traitements et exports de ce projet.", "Unchangeable history of this project's imports, rules, treatments and exports.")}
         </p>
       </Card>
       <Card className="space-y-3 p-4">
@@ -78,7 +79,7 @@ export function ExportPanel({
           timestamp: new Date().toISOString(),
           user: "Research_User",
           action: `Export ${format}`,
-          details: `${filename} · ${rows} lignes`,
+          details: tr(`${filename} · ${rows} lignes`, `${filename} · ${rows} rows`),
         },
         ...project.auditLog,
       ],
@@ -88,7 +89,7 @@ export function ExportPanel({
   function exportFile(mode: "treated" | "compliant", format: "csv" | "xlsx") {
     const result = downloadDataset(project, mode, format);
     track(format, result.filename, result.rows);
-    toast.success(`${result.filename} prêt (${result.rows} lignes).`);
+    toast.success(tr(`${result.filename} prêt (${result.rows} lignes).`, `${result.filename} ready (${result.rows} rows).`));
   }
 
   return (
@@ -96,32 +97,32 @@ export function ExportPanel({
       <Card className="space-y-4 p-6">
         <h3 className="flex items-center gap-2 text-base font-bold">
           <FileCheck2 className="size-5 text-emerald-500" />
-          Qualité avant extraction
+          {tr("Qualité avant extraction", "Quality before extraction")}
         </h3>
         <div className="space-y-2 rounded-xl border border-border bg-background p-4 text-xs">
-          <Row label="Lignes après pipeline" value={String(treatedCount)} tone="text-cyan-500" />
-          <Row label="Lignes sans anomalie restante" value={String(compliantCount)} tone="text-emerald-500" />
+          <Row label={tr("Lignes après pipeline", "Rows after the pipeline")} value={String(treatedCount)} tone="text-cyan-500" />
+          <Row label={tr("Lignes sans anomalie restante", "Rows with no remaining issue")} value={String(compliantCount)} tone="text-emerald-500" />
           <Row
-            label="Incohérences encore ouvertes"
-            value={`${remaining} cas`}
+            label={tr("Incohérences encore ouvertes", "Inconsistencies still open")}
+            value={tr(`${remaining} cas`, `${remaining} case(s)`)}
             tone={remaining ? "text-amber-500" : "text-emerald-500"}
           />
-          <Row label="Incohérences éthiques ouvertes" value={`${ethics} cas`} tone="text-rose-400" />
+          <Row label={tr("Incohérences éthiques ouvertes", "Open ethics issues")} value={tr(`${ethics} cas`, `${ethics} case(s)`)} tone="text-rose-400" />
         </div>
         {remaining > 0 && (
           <Button
             className="w-full"
             onClick={() => {
               onChange(applyRecommendedTreatments(project));
-              toast.success("Incohérences traitées. Vous pouvez extraire le fichier propre.");
+              toast.success(tr("Incohérences traitées. Vous pouvez extraire le fichier propre.", "Inconsistencies treated. You can extract the clean file."));
             }}
           >
-            Traiter puis préparer l&apos;export
+            {tr("Traiter puis préparer l'export", "Treat, then prepare the export")}
           </Button>
         )}
         {onOpenReport && (
           <Button className="w-full" onClick={onOpenReport}>
-            Ouvrir le rédacteur de rapport
+            {tr("Ouvrir le rédacteur de rapport", "Open the report writer")}
           </Button>
         )}
         <Button
@@ -132,29 +133,28 @@ export function ExportPanel({
             const markdown = qualityReportMarkdown(project);
             downloadText(`${project.dataset.name}_quality_report.md`, markdown, "text/markdown");
             track("markdown", `${project.dataset.name}_quality_report.md`, project.clean.table.rowCount);
-            toast.success("Rapport Markdown généré.");
+            toast.success(tr("Rapport Markdown généré.", "Markdown report generated."));
           }}
         >
-          Télécharger le rapport d&apos;audit (.md)
+          {tr("Télécharger le rapport d'audit (.md)", "Download the audit report (.md)")}
         </Button>
       </Card>
       <Card className="space-y-4 p-6">
         <div className="flex items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-base font-bold">
             <Download className="size-5 text-cyan-500" />
-            Extraire le fichier nettoyé
+            {tr("Extraire le fichier nettoyé", "Extract the cleaned file")}
           </h3>
           <Badge tone={remaining ? "amber" : "emerald"}>
-            {remaining ? "Traitement conseillé" : "Prêt"}
+            {remaining ? tr("Traitement conseillé", "Treatment advised") : tr("Prêt", "Ready")}
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
-          Le CSV/Excel exporté ne contient que les variables du codebook (sans colonnes internes). Les
-          sentinelles déjà recodées apparaissent en cellules vides (NA).
+          {tr("Le CSV/Excel exporté ne contient que les variables du codebook (sans colonnes internes). Les sentinelles déjà recodées apparaissent en cellules vides (NA).", "The exported CSV/Excel only holds the codebook variables (no internal columns). Sentinel codes already recoded appear as empty cells (NA).")}
         </p>
         {computing && (
           <p role="status" className="text-xs font-medium text-cyan-600 dark:text-cyan-400">
-            Nettoyage en cours de recalcul… les exports se débloquent dès qu&apos;il est terminé.
+            {tr("Nettoyage en cours de recalcul… les exports se débloquent dès qu'il est terminé.", "Cleaning is being recalculated… exports unlock as soon as it is done.")}
           </p>
         )}
         <button
@@ -164,8 +164,8 @@ export function ExportPanel({
           onClick={() => exportFile("treated", "csv")}
         >
           <span>
-            <span className="block font-bold">CSV traité ({treatedCount} lignes)</span>
-            <span className="text-muted-foreground">Valeurs corrigées, y compris lignes encore flaguées</span>
+            <span className="block font-bold">{tr(`CSV traité (${treatedCount} lignes)`, `Treated CSV (${treatedCount} rows)`)}</span>
+            <span className="text-muted-foreground">{tr("Valeurs corrigées, y compris lignes encore flaguées", "Corrected values, including rows still flagged")}</span>
           </span>
           <Download className="size-4 text-cyan-500" />
         </button>
@@ -176,8 +176,8 @@ export function ExportPanel({
           onClick={() => exportFile("treated", "xlsx")}
         >
           <span>
-            <span className="block font-bold">Excel traité (.xlsx)</span>
-            <span className="text-muted-foreground">Même contenu, ouverture directe dans Excel</span>
+            <span className="block font-bold">{tr("Excel traité (.xlsx)", "Treated Excel (.xlsx)")}</span>
+            <span className="text-muted-foreground">{tr("Même contenu, ouverture directe dans Excel", "Same content, opens directly in Excel")}</span>
           </span>
           <Download className="size-4 text-cyan-500" />
         </button>
@@ -188,8 +188,8 @@ export function ExportPanel({
           onClick={() => exportFile("compliant", "csv")}
         >
           <span>
-            <span className="block font-bold">CSV conforme ({compliantCount} lignes)</span>
-            <span className="text-muted-foreground">Uniquement les lignes sans anomalie restante</span>
+            <span className="block font-bold">{tr(`CSV conforme (${compliantCount} lignes)`, `Compliant CSV (${compliantCount} rows)`)}</span>
+            <span className="text-muted-foreground">{tr("Uniquement les lignes sans anomalie restante", "Only rows with no remaining issue")}</span>
           </span>
           <Download className="size-4 text-cyan-500" />
         </button>

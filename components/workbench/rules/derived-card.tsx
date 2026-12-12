@@ -13,6 +13,7 @@ import { patchDerived } from "@/lib/store/app-store";
 import { uid } from "@/lib/utils";
 import type { DerivedKind, DerivedVariable, Project } from "@/types";
 import { FieldSelect } from "@/components/workbench/rules/shared";
+import { tr } from "@/lib/i18n";
 
 export function DerivedCard({
   project,
@@ -48,22 +49,22 @@ export function DerivedCard({
     event.preventDefault();
     const slug = (name.trim() || (kind === "who_zscore" ? "who_zscore" : "")).replace(/\s+/g, "_");
     if (!slug) {
-      toast.error("Donnez un nom à la variable calculée.");
+      toast.error(tr("Donnez un nom à la variable calculée.", "Give the computed variable a name."));
       return;
     }
     if (kind !== "who_zscore") {
       if (project.codebook.some((variable) => variable.name === slug) || derived.some((item) => item.name === slug)) {
-        toast.error("Ce nom existe déjà dans le codebook.");
+        toast.error(tr("Ce nom existe déjà dans le codebook.", "This name already exists in the codebook."));
         return;
       }
     }
     const needsPanel = kind !== "cut_bin" && kind !== "date_diff" && kind !== "who_zscore";
     if (needsPanel && (!idVar || !orderVar)) {
-      toast.error("Choisissez d'abord l'identifiant et la visite ci-dessus.");
+      toast.error(tr("Choisissez d'abord l'identifiant et la visite ci-dessus.", "First choose the identifier and the visit above."));
       return;
     }
     if (kind === "who_zscore" && (!sexVar || !sourceVar)) {
-      toast.error("Les z-scores OMS demandent le sexe et l'âge.");
+      toast.error(tr("Les z-scores OMS demandent le sexe et l'âge.", "WHO z-scores need sex and age."));
       return;
     }
     const item: DerivedVariable = {
@@ -71,7 +72,11 @@ export function DerivedCard({
       name: slug,
       label:
         label.trim() ||
-        (kind === "who_zscore" ? "Z-scores OMS 2006" : kind === "gain_kgd" ? "Gain de poids (g/kg/jour)" : slug),
+        (kind === "who_zscore"
+          ? tr("Z-scores OMS 2006", "WHO 2006 z-scores")
+          : kind === "gain_kgd"
+            ? tr("Gain de poids (g/kg/jour)", "Weight gain (g/kg/day)")
+            : slug),
       kind,
       sourceVar,
       sourceVar2: kind === "date_diff" || kind === "gain_kgd" ? sourceVar2 || undefined : undefined,
@@ -96,41 +101,48 @@ export function DerivedCard({
     onChange(patchDerived(project, [...derived, item]));
     setName("");
     setLabel("");
-    toast.success(kind === "who_zscore" ? "Z-scores OMS ajoutés (haz, waz, whz, bmiz, acaz)." : `Variable ${slug} ajoutée.`);
+    toast.success(
+      kind === "who_zscore"
+        ? tr("Z-scores OMS ajoutés (haz, waz, whz, bmiz, acaz).", "WHO z-scores added (haz, waz, whz, bmiz, acaz).")
+        : tr(`Variable ${slug} ajoutée.`, `Variable ${slug} added.`),
+    );
   }
 
   return (
     <Card className="space-y-4 p-5">
       <div>
         <HeadingWithHelp help={HELP.derived.section}>
-          Variables de suivi (admission, sortie, lag, tranches)
+          {tr("Variables de suivi (admission, sortie, lag, tranches)", "Follow-up variables (admission, discharge, lag, classes)")}
         </HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
-          Équivalent générique de <span className="font-mono">bysort id:</span> dans Stata : écart
-          vs visite précédente, valeur à la 1re / dernière visite, découpage en classes.
+          {tr("Équivalent générique de", "Generic equivalent of")} <span className="font-mono">bysort id:</span>{" "}
+          {tr(
+            "dans Stata : écart vs visite précédente, valeur à la 1re / dernière visite, découpage en classes.",
+            "in Stata: change vs previous visit, value at first / last visit, cutting into classes.",
+          )}
         </p>
       </div>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={addDerived}>
         <div>
           <LabelWithHelp htmlFor="drv-name" help={HELP.derived.name}>
-            Nom
+            {tr("Nom", "Name")}
           </LabelWithHelp>
           <Input id="drv-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="wgain_w" />
         </div>
         <div>
           <LabelWithHelp htmlFor="drv-label" help={HELP.derived.label}>
-            Libellé
+            {tr("Libellé", "Label")}
           </LabelWithHelp>
           <Input
             id="drv-label"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Gain de poids (g)"
+            placeholder={tr("Gain de poids (g)", "Weight gain (g)")}
           />
         </div>
         <FieldSelect
           id="drv-kind"
-          label="Calcul"
+          label={tr("Calcul", "Calculation")}
           help={`${HELP.derived.kind} ${DERIVED_KIND_HELP[kind]}`}
           value={kind}
           onChange={(value) => {
@@ -148,7 +160,7 @@ export function DerivedCard({
         />
         <FieldSelect
           id="drv-source"
-          label={kind === "who_zscore" ? "Âge" : "Variable source"}
+          label={kind === "who_zscore" ? tr("Âge", "Age") : tr("Variable source", "Source variable")}
           help={kind === "who_zscore" ? HELP.derived.whoAge : HELP.derived.source}
           value={sourceVar}
           onChange={setSourceVar}
@@ -161,7 +173,7 @@ export function DerivedCard({
           <>
             <FieldSelect
               id="drv-sex"
-              label="Sexe"
+              label={tr("Sexe", "Sex")}
               help={HELP.derived.whoSex}
               value={sexVar}
               onChange={setSexVar}
@@ -169,19 +181,19 @@ export function DerivedCard({
             />
             <FieldSelect
               id="drv-age-unit"
-              label="Unité d'âge"
+              label={tr("Unité d'âge", "Age unit")}
               help={HELP.derived.whoAgeUnit}
               value={ageUnit}
               onChange={(value) => setAgeUnit(value as "days" | "months" | "years")}
               options={[
-                { value: "days", label: "Jours" },
-                { value: "months", label: "Mois" },
-                { value: "years", label: "Années" },
+                { value: "days", label: tr("Jours", "Days") },
+                { value: "months", label: tr("Mois", "Months") },
+                { value: "years", label: tr("Années", "Years") },
               ]}
             />
             <FieldSelect
               id="drv-weight"
-              label="Poids (kg)"
+              label={tr("Poids (kg)", "Weight (kg)")}
               help={HELP.derived.whoWeight}
               value={weightVar}
               onChange={setWeightVar}
@@ -189,7 +201,7 @@ export function DerivedCard({
             />
             <FieldSelect
               id="drv-height"
-              label="Taille (cm)"
+              label={tr("Taille (cm)", "Height (cm)")}
               help={HELP.derived.whoHeight}
               value={heightVar}
               onChange={setHeightVar}
@@ -197,7 +209,7 @@ export function DerivedCard({
             />
             <FieldSelect
               id="drv-muac"
-              label="PB / MUAC"
+              label={tr("PB / MUAC", "MUAC")}
               help={HELP.derived.whoMuac}
               value={muacVar}
               onChange={setMuacVar}
@@ -208,7 +220,7 @@ export function DerivedCard({
         {kind === "lag_delta" && (
           <div>
             <LabelWithHelp htmlFor="drv-scale" help={HELP.derived.scale}>
-              Échelle (ex. 1000 pour kg → g)
+              {tr("Échelle (ex. 1000 pour kg → g)", "Scale (e.g. 1000 for kg → g)")}
             </LabelWithHelp>
             <Input id="drv-scale" value={scale} onChange={(e) => setScale(e.target.value)} />
           </div>
@@ -217,7 +229,7 @@ export function DerivedCard({
           <>
             <FieldSelect
               id="drv-gain-date"
-              label="Date (si la visite n'est pas une date)"
+              label={tr("Date (si la visite n'est pas une date)", "Date (if the visit is not a date)")}
               help={HELP.derived.gainDate}
               value={sourceVar2}
               onChange={setSourceVar2}
@@ -225,7 +237,7 @@ export function DerivedCard({
             />
             <div>
               <LabelWithHelp htmlFor="drv-gain-days" help={HELP.derived.gainDays}>
-                Jours par visite si date absente
+                {tr("Jours par visite si date absente", "Days per visit if no date")}
               </LabelWithHelp>
               <Input
                 id="drv-gain-days"
@@ -239,7 +251,7 @@ export function DerivedCard({
         {kind === "cut_bin" && (
           <div>
             <LabelWithHelp htmlFor="drv-cuts" help={HELP.derived.cuts}>
-              Seuils (virgules)
+              {tr("Seuils (virgules)", "Cut-offs (commas)")}
             </LabelWithHelp>
             <Input id="drv-cuts" value={cuts} onChange={(e) => setCuts(e.target.value)} />
           </div>
@@ -248,8 +260,8 @@ export function DerivedCard({
           <>
             <FieldSelect
               id="drv-source-2"
-              label="Date de fin"
-              help="Date de fin de l’intervalle (ex. sortie, date de mesure 2)."
+              label={tr("Date de fin", "End date")}
+              help={tr("Date de fin de l’intervalle (ex. sortie, date de mesure 2).", "End date of the interval (e.g. discharge, date of measurement 2).")}
               value={sourceVar2}
               onChange={setSourceVar2}
               options={project.codebook.map((variable) => ({
@@ -259,21 +271,21 @@ export function DerivedCard({
             />
             <FieldSelect
               id="drv-unit"
-              label="Unité"
-              help="Unité d’affichage de la durée calculée (années, mois ou jours)."
+              label={tr("Unité", "Unit")}
+              help={tr("Unité d’affichage de la durée calculée (années, mois ou jours).", "Display unit of the computed duration (years, months or days).")}
               value={unit}
               onChange={(value) => setUnit(value as "years" | "months" | "days")}
               options={[
-                { value: "years", label: "Années" },
-                { value: "months", label: "Mois" },
-                { value: "days", label: "Jours" },
+                { value: "years", label: tr("Années", "Years") },
+                { value: "months", label: tr("Mois", "Months") },
+                { value: "days", label: tr("Jours", "Days") },
               ]}
             />
           </>
         )}
         <div className="flex items-end">
           <Button type="submit" className="w-full">
-            Ajouter la variable
+            {tr("Ajouter la variable", "Add the variable")}
           </Button>
         </div>
       </form>
@@ -291,14 +303,14 @@ export function DerivedCard({
                   · {derivedKindLabel(item.kind)}
                   {item.kind === "who_zscore"
                     ? ` (${item.sexVar}, ${item.ageVar ?? item.sourceVar})`
-                    : ` de ${item.sourceVar}`}
+                    : tr(` de ${item.sourceVar}`, ` from ${item.sourceVar}`)}
                 </span>
               </span>
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                aria-label={`Supprimer ${item.name}`}
+                aria-label={tr(`Supprimer ${item.name}`, `Delete ${item.name}`)}
                 onClick={() => onChange(patchDerived(project, derived.filter((row) => row.id !== item.id)))}
               >
                 <Trash2 className="size-4" />

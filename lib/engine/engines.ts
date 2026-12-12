@@ -1032,3 +1032,10 @@ export const COMPARE_OPS: Array<{ value: CompareOp; label: string }> = [
   { value: "eq", label: "égal à" },
   { value: "neq", label: "différent de" },
 ];
+const COMPARE_EN: Record<string, string> = {
+  "supérieur à": "greater than",
+  "inférieur à": "less than",
+  "égal à": "equal to",
+  "différent de": "not equal to",
+};
+for (const op of COMPARE_OPS) if (COMPARE_EN[op.label]) withEnglish(op, { label: COMPARE_EN[op.label] });

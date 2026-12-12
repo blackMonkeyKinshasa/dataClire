@@ -10,6 +10,7 @@ import { canUseLanguage } from "@/lib/plans";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { downloadText } from "@/lib/utils";
 import type { CodeLang, PlanId, Project } from "@/types";
+import { tr } from "@/lib/i18n";
 
 const LANGS: CodeLang[] = ["r", "stata", "python", "spss"];
 
@@ -33,25 +34,35 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
   function downloadRawData() {
     const indices = Uint32Array.from({ length: project.raw.rowCount }, (_, index) => index);
     downloadText(SCRIPT_DATA_FILE, tableToCsvParts(project.raw, indices, project.raw.names), "text/csv");
-    toast.success(`${SCRIPT_DATA_FILE} téléchargé : placez-le à côté du script.`);
+    toast.success(tr(`${SCRIPT_DATA_FILE} téléchargé : placez-le à côté du script.`, `${SCRIPT_DATA_FILE} downloaded: put it next to the script.`));
   }
 
   return (
     <div className="space-y-4 animate-fade-in">
       <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <h3 className="text-base font-bold">Générateur Open Science</h3>
+          <h3 className="text-base font-bold">{tr("Générateur Open Science", "Open Science generator")}</h3>
           <p className="text-xs text-muted-foreground">
-            Traduction automatique des règles actives en R, Stata, Python ou SPSS.
-            {isSaasEnabled() && " Le plan Gratuit déverrouille R ; Pro/Équipe ajoutent Stata, Python et SPSS."}
+            {tr(
+              "Traduction automatique des règles actives en R, Stata, Python ou SPSS.",
+              "Automatic translation of the active rules into R, Stata, Python or SPSS.",
+            )}
+            {isSaasEnabled() &&
+              tr(
+                " Le plan Gratuit déverrouille R ; Pro/Équipe ajoutent Stata, Python et SPSS.",
+                " The Free plan unlocks R; Pro/Team add Stata, Python and SPSS.",
+              )}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Le script lit <code className="font-mono">{SCRIPT_DATA_FILE}</code> : téléchargez-le ici
-            (mêmes colonnes que dans l&apos;application) et placez-le dans le même dossier.
+            {tr("Le script lit", "The script reads")} <code className="font-mono">{SCRIPT_DATA_FILE}</code>
+            {tr(
+              " : téléchargez-le ici (mêmes colonnes que dans l'application) et placez-le dans le même dossier.",
+              ": download it here (same columns as in the app) and put it in the same folder.",
+            )}
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={downloadRawData}>
-          Télécharger {SCRIPT_DATA_FILE}
+          {tr("Télécharger", "Download")} {SCRIPT_DATA_FILE}
         </Button>
         <div className="flex rounded-xl border border-border bg-background p-1">
           {LANGS.map((item) => (
@@ -69,7 +80,12 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
         </div>
       </Card>
       {!allowed && (
-        <Badge tone="amber">Langage {lang.toUpperCase()} réservé aux plans Pro et Institution.</Badge>
+        <Badge tone="amber">
+          {tr(
+            `Langage ${lang.toUpperCase()} réservé aux plans Pro et Institution.`,
+            `${lang.toUpperCase()} is reserved for the Pro and Institution plans.`,
+          )}
+        </Badge>
       )}
       <Card className="relative overflow-x-auto bg-slate-950 p-4 font-mono text-xs text-emerald-400">
         <Button
@@ -79,10 +95,10 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
           onClick={() => {
             navigator.clipboard.writeText(script);
             downloadText(`${project.dataset.name}.${extension(lang)}`, script);
-            toast.success("Script copié et téléchargé.");
+            toast.success(tr("Script copié et téléchargé.", "Script copied and downloaded."));
           }}
         >
-          Copier / télécharger
+          {tr("Copier / télécharger", "Copy / download")}
         </Button>
         <pre className="pt-10 pb-4 whitespace-pre-wrap">{script}</pre>
       </Card>

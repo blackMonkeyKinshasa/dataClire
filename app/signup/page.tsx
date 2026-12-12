@@ -6,6 +6,7 @@ import { LocalContinue } from "@/components/auth/local-continue";
 import { OtpForm } from "@/components/auth/otp-form";
 import { Card } from "@/components/ui/card";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
+import { tr } from "@/lib/i18n";
 
 export default function SignupPage() {
   const cloudAuth = isCloudAuthEnabled();
@@ -15,35 +16,35 @@ export default function SignupPage() {
       <Card className="w-full max-w-lg p-6">
         <Logo />
         <h1 className="mt-6 text-2xl font-black">
-          {cloudAuth ? "Créer un espace chercheur" : "Essayer DataClira sans compte"}
+          {cloudAuth ? tr("Créer un espace chercheur", "Create a researcher space") : tr("Essayer DataClira sans compte", "Try DataClira without an account")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {cloudAuth
-            ? "Plan Gratuit : 3 projets, 25 000 lignes, scripts R. Un code à 6 chiffres arrive par email — pas de mot de passe."
-            : "Importez, nettoyez, explorez et exportez dès maintenant. Tout est stocké localement sur cet appareil."}
+            ? tr("Plan Gratuit : 3 projets, 25 000 lignes, scripts R. Un code à 6 chiffres arrive par email — pas de mot de passe.", "Free plan: 3 projects, 25,000 rows, R scripts. A 6-digit code arrives by email — no password.")
+            : tr("Importez, nettoyez, explorez et exportez dès maintenant. Tout est stocké localement sur cet appareil.", "Import, clean, explore and export right now. Everything is stored locally on this device.")}
         </p>
         <div className="mt-6">
           {cloudAuth ? (
-            <OtpForm mode="signup" submitLabel="Envoyer le code d’essai" />
+            <OtpForm mode="signup" submitLabel={tr("Envoyer le code d’essai", "Send the trial code")} />
           ) : (
             <LocalContinue
-              title="Démarrer en local"
-              description="Pas d’email, pas d’OTP. Vos jeux de données et règles restent dans le navigateur jusqu’à ce que le cloud soit réactivé."
+              title={tr("Démarrer en local", "Start locally")}
+              description={tr("Pas d’email, pas d’OTP. Vos jeux de données et règles restent dans le navigateur jusqu’à ce que le cloud soit réactivé.", "No email, no OTP. Your datasets and rules stay in the browser until the cloud is switched back on.")}
             />
           )}
         </div>
         {cloudAuth ? (
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            Déjà inscrit ?{" "}
+            {tr("Déjà inscrit ?", "Already signed up?")}{" "}
             <Link href="/login" className="text-cyan-500">
-              Connexion
+              {tr("Connexion", "Sign in")}
             </Link>
           </p>
         ) : (
           <p className="mt-4 text-center text-sm text-muted-foreground">
-            Déjà un projet démo ?{" "}
+            {tr("Déjà un projet démo ?", "Already have a demo project?")}{" "}
             <Link href="/app" className="text-cyan-500">
-              Ouvrir le studio
+              {tr("Ouvrir le studio", "Open the studio")}
             </Link>
           </p>
         )}

@@ -17,6 +17,7 @@ import { completeness, crosstab, describeNumeric, frequencyTable, histogramBins 
 import { HELP } from "@/lib/help/copy";
 import { formatNumber } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
+import { tr } from "@/lib/i18n";
 
 export function EdaPanel({
   project,
@@ -48,7 +49,7 @@ export function EdaPanel({
           <div className="mb-1 flex items-center gap-2">
             <BarChart3 className="size-5 shrink-0 text-cyan-500" aria-hidden />
             <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.completeness}>
-              Matrice de complétude des variables
+              {tr("Matrice de complétude des variables", "Variable completeness matrix")}
             </HeadingWithHelp>
           </div>
           <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.completeness}</p>
@@ -63,7 +64,7 @@ export function EdaPanel({
                       <span className="font-sans font-normal text-muted-foreground">({variable.label})</span>
                     </span>
                     <span className={`font-mono font-bold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}>
-                      {pct}% complétude
+                      {tr(`${pct} % complétude`, `${pct}% complete`)}
                     </span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -82,12 +83,12 @@ export function EdaPanel({
             <div className="mb-1 flex items-center gap-2">
               <Globe className="size-5 shrink-0 text-indigo-400" aria-hidden />
               <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.sources}>
-                Sources d&apos;importation
+                {tr("Sources d'importation", "Import sources")}
               </HeadingWithHelp>
             </div>
             <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.sources}</p>
             <p className="mb-4 text-xs text-muted-foreground">
-              Fichier actuel : {project.dataset.originalFilename || project.dataset.name} ({project.dataset.source})
+              {tr("Fichier actuel", "Current file")} : {project.dataset.originalFilename || project.dataset.name} ({project.dataset.source})
             </p>
             <div className="space-y-2">
               {["KoboToolbox Server API", "ODK Central", "REDCap", "CSV / XLSX / Stata"].map((src) => (
@@ -96,7 +97,7 @@ export function EdaPanel({
                   className="flex items-center justify-between rounded-xl border border-border bg-background p-3 text-xs"
                 >
                   <span>{src}</span>
-                  <Badge tone="emerald">Prêt</Badge>
+                  <Badge tone="emerald">{tr("Prêt", "Ready")}</Badge>
                 </div>
               ))}
             </div>
@@ -106,14 +107,14 @@ export function EdaPanel({
             onClick={() => onOpenTab("data")}
             className="mt-6 min-h-11 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-xs font-bold text-slate-950"
           >
-            Explorer les données brutes
+            {tr("Explorer les données brutes", "Explore the raw data")}
           </button>
           <button
             type="button"
             onClick={() => onOpenTab("report")}
             className="mt-2 min-h-11 rounded-xl border border-border text-xs font-bold"
           >
-            Rédiger un rapport illustré
+            {tr("Rédiger un rapport illustré", "Write an illustrated report")}
           </button>
         </Card>
       </div>
@@ -123,7 +124,7 @@ export function EdaPanel({
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.numeric}>
-                Distribution numérique
+                {tr("Distribution numérique", "Numeric distribution")}
               </HeadingWithHelp>
               <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.numeric}</p>
             </div>
@@ -131,7 +132,7 @@ export function EdaPanel({
               className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
               value={numeric}
               onChange={(e) => setNumeric(e.target.value)}
-              aria-label="Variable numérique"
+              aria-label={tr("Variable numérique", "Numeric variable")}
             >
               {numericVars.map((variable) => (
                 <option key={variable.name} value={variable.name}>
@@ -153,11 +154,11 @@ export function EdaPanel({
           </div>
           {desc && (
             <div className="mt-4 grid grid-cols-4 gap-2 text-center text-xs">
-              <Stat label="Moyenne" value={formatNumber(desc.mean ?? NaN)} />
-              <Stat label="Médiane" value={formatNumber(desc.median ?? NaN)} />
-              <Stat label="Écart-type" value={formatNumber(desc.sd ?? NaN)} />
+              <Stat label={tr("Moyenne", "Mean")} value={formatNumber(desc.mean ?? NaN)} />
+              <Stat label={tr("Médiane", "Median")} value={formatNumber(desc.median ?? NaN)} />
+              <Stat label={tr("Écart-type", "Std. dev.")} value={formatNumber(desc.sd ?? NaN)} />
               <Stat
-                label="Boîte"
+                label={tr("Boîte (Q1 · Q3)", "Box (Q1 · Q3)")}
                 value={`${formatNumber(desc.q1 ?? NaN)} · ${formatNumber(desc.q3 ?? NaN)}`}
               />
             </div>
@@ -167,7 +168,7 @@ export function EdaPanel({
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.frequencies}>
-                Fréquences catégorielles
+                {tr("Fréquences catégorielles", "Category frequencies")}
               </HeadingWithHelp>
               <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.frequencies}</p>
             </div>
@@ -175,7 +176,7 @@ export function EdaPanel({
               className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
               value={rowVar}
               onChange={(e) => setRowVar(e.target.value)}
-              aria-label="Variable catégorielle"
+              aria-label={tr("Variable catégorielle", "Categorical variable")}
             >
               {factorVars.map((variable) => (
                 <option key={variable.name} value={variable.name}>
@@ -203,7 +204,7 @@ export function EdaPanel({
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.crosstab}>
-                Tableau croisé dynamique
+                {tr("Tableau croisé dynamique", "Pivot table")}
               </HeadingWithHelp>
               <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.crosstab}</p>
             </div>
@@ -212,11 +213,11 @@ export function EdaPanel({
                 className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
                 value={rowVar}
                 onChange={(e) => setRowVar(e.target.value)}
-                aria-label="Variable en lignes"
+                aria-label={tr("Variable en lignes", "Row variable")}
               >
                 {factorVars.map((variable) => (
                   <option key={variable.name} value={variable.name}>
-                    Lignes : {variable.name}
+                    {tr("Lignes", "Rows")} : {variable.name}
                   </option>
                 ))}
               </select>
@@ -224,11 +225,11 @@ export function EdaPanel({
                 className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
                 value={colVar}
                 onChange={(e) => setColVar(e.target.value)}
-                aria-label="Variable en colonnes"
+                aria-label={tr("Variable en colonnes", "Column variable")}
               >
                 {factorVars.map((variable) => (
                   <option key={variable.name} value={variable.name}>
-                    Colonnes : {variable.name}
+                    {tr("Colonnes", "Columns")} : {variable.name}
                   </option>
                 ))}
               </select>

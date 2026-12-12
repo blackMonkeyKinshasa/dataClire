@@ -38,18 +38,21 @@ import { usePipelineStatus } from "@/lib/store/app-store";
 import { printReportHtml, reportPrintHtml } from "@/lib/engine/report-print";
 import { downloadBlob, downloadText, nowIso, uid } from "@/lib/utils";
 import type { Project, ReportBlock, ReportBlockKind, ReportCondensedGroup, ReportDocument } from "@/types";
+import { tr } from "@/lib/i18n";
 
-const PALETTE: Array<{ kind: ReportBlockKind; label: string; hint: string }> = [
-  { kind: "heading", label: "Titre", hint: "Titre de section" },
-  { kind: "text", label: "Paragraphe", hint: "Texte libre, rédigeable" },
-  { kind: "kpis", label: "Indicateurs", hint: "N, P, qualité" },
-  { kind: "completeness", label: "Complétude", hint: "Barres / groupes" },
-  { kind: "histogram", label: "Histogramme", hint: "Distribution numérique" },
-  { kind: "frequencies", label: "Fréquences", hint: "Camembert en barres" },
-  { kind: "crosstab", label: "Tableau croisé", hint: "Deux facteurs" },
-  { kind: "codebook", label: "Dictionnaire", hint: "Variables ou groupes" },
-  { kind: "rules", label: "Pipeline", hint: "Règles appliquées" },
-];
+function palette(): Array<{ kind: ReportBlockKind; label: string; hint: string }> {
+  return [
+    { kind: "heading", label: tr("Titre", "Heading"), hint: tr("Titre de section", "Section heading") },
+    { kind: "text", label: tr("Paragraphe", "Paragraph"), hint: tr("Texte libre, rédigeable", "Free text you can write") },
+    { kind: "kpis", label: tr("Indicateurs", "Indicators"), hint: tr("N, P, qualité", "N, P, quality") },
+    { kind: "completeness", label: tr("Complétude", "Completeness"), hint: tr("Barres / groupes", "Bars / groups") },
+    { kind: "histogram", label: tr("Histogramme", "Histogram"), hint: tr("Distribution numérique", "Numeric distribution") },
+    { kind: "frequencies", label: tr("Fréquences", "Frequencies"), hint: tr("Camembert en barres", "Pie chart as bars") },
+    { kind: "crosstab", label: tr("Tableau croisé", "Cross table"), hint: tr("Deux facteurs", "Two factors") },
+    { kind: "codebook", label: tr("Dictionnaire", "Dictionary"), hint: tr("Variables ou groupes", "Variables or groups") },
+    { kind: "rules", label: tr("Pipeline", "Pipeline"), hint: tr("Règles appliquées", "Applied rules") },
+  ];
+}
 
 export function ReportBuilder({
   project,
@@ -79,7 +82,7 @@ export function ReportBuilder({
     const blocks = [...report.blocks];
     blocks.splice(at, 0, newBlock(kind, project));
     save({ ...report, blocks });
-    toast.success("Bloc ajouté au rapport.");
+    toast.success(tr("Bloc ajouté au rapport.", "Block added to the report."));
   }
 
   function updateBlock(id: string, patch: Partial<ReportBlock>) {
@@ -110,7 +113,7 @@ export function ReportBuilder({
     if (report.groups.length === 0) {
       saveGroups([newCondensedGroup("")]);
     }
-    toast.message("Nommez le groupe, puis cochez les variables à y regrouper.");
+    toast.message(tr("Nommez le groupe, puis cochez les variables à y regrouper.", "Name the group, then tick the variables to put in it."));
   }
 
   function addGroup() {
@@ -151,8 +154,8 @@ export function ReportBuilder({
       insert("text", 1);
       return;
     }
-    updateBlock(intro.id, { title: "Synthèse", body: draftNarrative(project) });
-    toast.success("Paragraphe de synthèse mis à jour. Vous pouvez le réécrire.");
+    updateBlock(intro.id, { title: tr("Synthèse", "Summary"), body: draftNarrative(project) });
+    toast.success(tr("Paragraphe de synthèse mis à jour. Vous pouvez le réécrire.", "Summary paragraph updated. You can rewrite it."));
   }
 
   function trackExport(format: string, filename: string) {
@@ -183,9 +186,9 @@ export function ReportBuilder({
       downloadBlob(filename, blob);
       trackExport(kind, filename);
       const labels = { docx: "Word", pptx: "PowerPoint", xlsx: "Excel" };
-      toast.success(`Rapport ${labels[kind]} téléchargé.`);
+      toast.success(tr(`Rapport ${labels[kind]} téléchargé.`, `${labels[kind]} report downloaded.`));
     } catch {
-      toast.error("L'export a échoué. Réessayez ou utilisez HTML / PDF.");
+      toast.error(tr("L'export a échoué. Réessayez ou utilisez HTML / PDF.", "The export failed. Try again or use HTML / PDF."));
     }
   }
 
@@ -201,9 +204,9 @@ export function ReportBuilder({
       const filename = `${project.dataset.name}_rapport.html`;
       downloadText(filename, html, "text/html");
       trackExport("html", filename);
-      toast.success("Rapport HTML téléchargé (tableaux et graphiques inclus).");
+      toast.success(tr("Rapport HTML téléchargé (tableaux et graphiques inclus).", "HTML report downloaded (tables and charts included)."));
     } catch {
-      toast.error("L'export HTML a échoué. Réessayez.");
+      toast.error(tr("L'export HTML a échoué. Réessayez.", "The HTML export failed. Try again."));
     }
   }
 
@@ -211,9 +214,9 @@ export function ReportBuilder({
     try {
       printReportHtml(await printableHtml());
       trackExport("pdf", `${project.dataset.name}_rapport.pdf`);
-      toast.success("Choisissez « Enregistrer en PDF » dans la fenêtre d'impression.");
+      toast.success(tr("Choisissez « Enregistrer en PDF » dans la fenêtre d'impression.", "Choose “Save as PDF” in the print window."));
     } catch {
-      toast.error("L'impression a échoué. Réessayez ou utilisez l'export Word.");
+      toast.error(tr("L'impression a échoué. Réessayez ou utilisez l'export Word.", "Printing failed. Try again or use the Word export."));
     }
   }
 
@@ -254,12 +257,12 @@ export function ReportBuilder({
     <div className="grid gap-4 lg:grid-cols-[240px_1fr] animate-fade-in">
       <aside className="no-print space-y-3 lg:sticky lg:top-20 lg:self-start">
         <Card className="p-4">
-          <HeadingWithHelp help={HELP.report.blocks}>Blocs à glisser</HeadingWithHelp>
+          <HeadingWithHelp help={HELP.report.blocks}>{tr("Blocs à glisser", "Blocks to drag")}</HeadingWithHelp>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Glissez un graphique ou un paragraphe dans le rapport, ou utilisez Ajouter.
+            {tr("Glissez un graphique ou un paragraphe dans le rapport, ou utilisez Ajouter.", "Drag a chart or a paragraph into the report, or use Add.")}
           </p>
           <div className="mt-3 space-y-2">
-            {PALETTE.map((item) => (
+            {palette().map((item) => (
               <div
                 key={item.kind}
                 draggable
@@ -290,21 +293,21 @@ export function ReportBuilder({
             <div>
               <h2 className="flex items-center gap-2 text-base font-black">
                 <FileText className="size-5 text-cyan-500" />
-                Rédacteur de rapport
+                {tr("Rédacteur de rapport", "Report writer")}
               </h2>
               <p className="text-xs text-muted-foreground">
-                Rédigez, insérez des graphiques, condensez les dizaines de variables, puis exportez Word, PowerPoint, Excel, HTML ou PDF.
+                {tr("Rédigez, insérez des graphiques, condensez les dizaines de variables, puis exportez Word, PowerPoint, Excel, HTML ou PDF.", "Write, insert charts, condense dozens of variables, then export to Word, PowerPoint, Excel, HTML or PDF.")}
               </p>
             </div>
             <Badge tone={project.codebook.length > 12 ? "amber" : "cyan"}>
               {project.codebook.length} variables
-              {report.groups.length ? ` · ${report.groups.length} groupe${report.groups.length > 1 ? "s" : ""}` : ""}
+              {report.groups.length ? ` · ${report.groups.length} ${tr("groupe", "group")}${report.groups.length > 1 ? "s" : ""}` : ""}
             </Badge>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             <div>
               <LabelWithHelp htmlFor="rep-title" help={HELP.report.title}>
-                Titre du rapport
+                {tr("Titre du rapport", "Report title")}
               </LabelWithHelp>
               <Input
                 id="rep-title"
@@ -314,7 +317,7 @@ export function ReportBuilder({
             </div>
             <div>
               <LabelWithHelp htmlFor="rep-sub" help={HELP.report.subtitle}>
-                Sous-titre
+                {tr("Sous-titre", "Subtitle")}
               </LabelWithHelp>
               <Input
                 id="rep-sub"
@@ -324,11 +327,11 @@ export function ReportBuilder({
             </div>
             <div>
               <LabelWithHelp htmlFor="rep-auth" help={HELP.report.authors}>
-                Auteur·es
+                {tr("Auteur·es", "Authors")}
               </LabelWithHelp>
               <Input
                 id="rep-auth"
-                placeholder="Équipe, laboratoire"
+                placeholder={tr("Équipe, laboratoire", "Team, laboratory")}
                 value={report.authors}
                 onChange={(e) => save({ ...report, authors: e.target.value })}
               />
@@ -336,19 +339,18 @@ export function ReportBuilder({
           </div>
           {project.codebook.length > 12 && report.groups.length === 0 && (
             <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-              Beaucoup de variables : vous pouvez les condenser sous des noms que vous choisissez, pour alléger le
-              rapport.
+              {tr("Beaucoup de variables : vous pouvez les condenser sous des noms que vous choisissez, pour alléger le rapport.", "Many variables: you can condense them under names you choose, to keep the report light.")}
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" onClick={report.groups.length ? addGroup : inviteCondense}>
               <Sparkles className="size-4" />
-              {report.groups.length ? "Ajouter un groupe condensé" : "Condenser des variables"}
+              {report.groups.length ? tr("Ajouter un groupe condensé", "Add a condensed group") : tr("Condenser des variables", "Condense variables")}
             </Button>
-            <FieldHelp text={HELP.report.groups} label="Aide condensation" />
+            <FieldHelp text={HELP.report.groups} label={tr("Aide condensation", "Condensing help")} />
             <Button type="button" variant="outline" onClick={regenerateIntro}>
               <Type className="size-4" />
-              Générer la synthèse
+              {tr("Générer la synthèse", "Generate the summary")}
             </Button>
             <Button type="button" variant="outline" disabled={computing} onClick={() => void exportOffice("docx")}>
               <FileText className="size-4" />
@@ -367,10 +369,10 @@ export function ReportBuilder({
             </Button>
             <Button type="button" variant="outline" disabled={computing} onClick={() => void exportPdf()}>
               <Printer className="size-4" />
-              Imprimer / PDF
+              {tr("Imprimer / PDF", "Print / PDF")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => save(defaultReport(project))}>
-              Réinitialiser le modèle
+              {tr("Réinitialiser le modèle", "Reset the template")}
             </Button>
           </div>
         </Card>
@@ -378,24 +380,23 @@ export function ReportBuilder({
         {(editingGroups || report.groups.length > 0) && (
           <Card className="no-print space-y-4 p-4">
             <div>
-              <HeadingWithHelp help={HELP.report.groups}>Groupes condensés</HeadingWithHelp>
+              <HeadingWithHelp help={HELP.report.groups}>{tr("Groupes condensés", "Condensed groups")}</HeadingWithHelp>
               <p className="mt-1 text-xs text-muted-foreground">
-                Donnez un nom à chaque groupe, puis cochez les variables qu&apos;il représente. Les variables non
-                cochées restent listées une à une dans le rapport.
+                {tr("Donnez un nom à chaque groupe, puis cochez les variables qu'il représente. Les variables non cochées restent listées une à une dans le rapport.", "Name each group, then tick the variables it stands for. Unticked variables stay listed one by one in the report.")}
               </p>
             </div>
             <div>
               <LabelWithHelp
                 htmlFor="grp-filter"
-                help="Filtre la liste pour cocher plus vite les variables à regrouper."
+                help={tr("Filtre la liste pour cocher plus vite les variables à regrouper.", "Filters the list so you can tick the variables to group faster.")}
               >
-                Filtrer les variables
+                {tr("Filtrer les variables", "Filter variables")}
               </LabelWithHelp>
               <Input
                 id="grp-filter"
                 value={variableFilter}
                 onChange={(e) => setVariableFilter(e.target.value)}
-                placeholder="Nom ou libellé…"
+                placeholder={tr("Nom ou libellé…", "Name or label…")}
               />
             </div>
             {report.groups.map((group, index) => {
@@ -412,15 +413,15 @@ export function ReportBuilder({
                     <div className="min-w-[12rem] flex-1">
                       <LabelWithHelp
                         htmlFor={`grp-name-${group.id}`}
-                        help="Nom affiché dans le rapport à la place de la liste longue de variables."
+                        help={tr("Nom affiché dans le rapport à la place de la liste longue de variables.", "Name shown in the report instead of the long list of variables.")}
                       >
-                        Nom du groupe condensé {report.groups.length > 1 ? index + 1 : ""}
+                        {tr("Nom du groupe condensé", "Condensed group name")} {report.groups.length > 1 ? index + 1 : ""}
                       </LabelWithHelp>
                       <Input
                         id={`grp-name-${group.id}`}
                         value={group.name}
                         onChange={(e) => renameGroup(group.id, e.target.value)}
-                        placeholder="ex. Profil socio-démographique"
+                        placeholder={tr("ex. Profil socio-démographique", "e.g. Socio-demographic profile")}
                       />
                     </div>
                     <Badge tone={group.variables.length ? "cyan" : "slate"}>
@@ -429,7 +430,7 @@ export function ReportBuilder({
                   </div>
                   <fieldset>
                     <legend className="mb-2 text-xs font-semibold text-muted-foreground">
-                      Variables de ce groupe
+                      {tr("Variables de ce groupe", "Variables in this group")}
                     </legend>
                     <div className="grid max-h-56 gap-1 overflow-y-auto sm:grid-cols-2">
                       {visibleVars.map((variable) => {
@@ -454,7 +455,10 @@ export function ReportBuilder({
                               <span className="block text-muted-foreground">{variable.label}</span>
                               {owner ? (
                                 <span className="block text-amber-600 dark:text-amber-400">
-                                  Déjà dans « {owner.name.trim() || "un autre groupe"} »
+                                  {tr(
+                                    `Déjà dans « ${owner.name.trim() || "un autre groupe"} »`,
+                                    `Already in “${owner.name.trim() || "another group"}”`,
+                                  )}
                                 </span>
                               ) : null}
                             </span>
@@ -463,19 +467,19 @@ export function ReportBuilder({
                       })}
                     </div>
                     {visibleVars.length === 0 && (
-                      <p className="text-xs text-muted-foreground">Aucune variable ne correspond au filtre.</p>
+                      <p className="text-xs text-muted-foreground">{tr("Aucune variable ne correspond au filtre.", "No variable matches the filter.")}</p>
                     )}
                   </fieldset>
                   <Button type="button" variant="ghost" onClick={() => removeGroup(group.id)}>
                     <Trash2 className="size-4" />
-                    Supprimer ce groupe
+                    {tr("Supprimer ce groupe", "Delete this group")}
                   </Button>
                 </div>
               );
             })}
             <Button type="button" variant="outline" onClick={addGroup}>
               <Plus className="size-4" />
-              Ajouter un groupe condensé
+              {tr("Ajouter un groupe condensé", "Add a condensed group")}
             </Button>
           </Card>
         )}
@@ -519,7 +523,7 @@ export function ReportBuilder({
                     }}
                   >
                     <GripVertical className="size-4" />
-                    {PALETTE.find((item) => item.kind === block.kind)?.label}
+                    {palette().find((item) => item.kind === block.kind)?.label}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
                     {block.kind === "histogram" && (
@@ -527,7 +531,7 @@ export function ReportBuilder({
                         className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
                         value={block.variable ?? ""}
                         onChange={(e) => updateBlock(block.id, { variable: e.target.value })}
-                        aria-label="Variable de l'histogramme"
+                        aria-label={tr("Variable de l'histogramme", "Histogram variable")}
                       >
                         {numerics.map((variable) => (
                           <option key={variable.name} value={variable.name}>
@@ -541,7 +545,7 @@ export function ReportBuilder({
                         className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
                         value={block.variable ?? ""}
                         onChange={(e) => updateBlock(block.id, { variable: e.target.value })}
-                        aria-label="Variable des fréquences"
+                        aria-label={tr("Variable des fréquences", "Frequencies variable")}
                       >
                         {factors.map((variable) => (
                           <option key={variable.name} value={variable.name}>
@@ -556,7 +560,7 @@ export function ReportBuilder({
                           className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
                           value={block.variable ?? ""}
                           onChange={(e) => updateBlock(block.id, { variable: e.target.value })}
-                          aria-label="Variable en ligne"
+                          aria-label={tr("Variable en ligne", "Row variable")}
                         >
                           {factors.map((variable) => (
                             <option key={variable.name} value={variable.name}>
@@ -568,7 +572,7 @@ export function ReportBuilder({
                           className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
                           value={block.variable2 ?? ""}
                           onChange={(e) => updateBlock(block.id, { variable2: e.target.value })}
-                          aria-label="Variable en colonne"
+                          aria-label={tr("Variable en colonne", "Column variable")}
                         >
                           {factors.map((variable) => (
                             <option key={variable.name} value={variable.name}>
@@ -582,7 +586,7 @@ export function ReportBuilder({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      aria-label="Supprimer le bloc"
+                      aria-label={tr("Supprimer le bloc", "Delete the block")}
                       onClick={() => removeBlock(block.id)}
                     >
                       <Trash2 className="size-4" />
@@ -594,7 +598,7 @@ export function ReportBuilder({
                     className="w-full bg-transparent text-xl font-black outline-none"
                     value={block.body ?? ""}
                     onChange={(e) => updateBlock(block.id, { body: e.target.value })}
-                    aria-label="Titre de section"
+                    aria-label={tr("Titre de section", "Section heading")}
                   />
                 )}
                 {block.kind === "text" && (
@@ -603,13 +607,13 @@ export function ReportBuilder({
                       className="w-full bg-transparent text-sm font-bold outline-none"
                       value={block.title ?? ""}
                       onChange={(e) => updateBlock(block.id, { title: e.target.value })}
-                      aria-label="Titre du paragraphe"
+                      aria-label={tr("Titre du paragraphe", "Paragraph title")}
                     />
                     <Textarea
                       value={block.body ?? ""}
                       onChange={(e) => updateBlock(block.id, { body: e.target.value })}
                       className="min-h-28 text-sm leading-7"
-                      aria-label="Corps du paragraphe"
+                      aria-label={tr("Corps du paragraphe", "Paragraph body")}
                     />
                   </div>
                 )}
@@ -617,7 +621,7 @@ export function ReportBuilder({
                   <div>
                     <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
                       <BarChart3 className="size-4 text-cyan-500" />
-                      {PALETTE.find((item) => item.kind === block.kind)?.label}
+                      {palette().find((item) => item.kind === block.kind)?.label}
                     </h3>
                     <ReportBlockView project={project} block={block} />
                   </div>
@@ -632,7 +636,7 @@ export function ReportBuilder({
             onDragOver={(event) => onCanvasDragOver(report.blocks.length, event)}
             onDrop={(event) => onCanvasDrop(report.blocks.length, event)}
           >
-            Déposez un graphique ou un paragraphe ici
+            {tr("Déposez un graphique ou un paragraphe ici", "Drop a chart or a paragraph here")}
           </div>
         </div>
       </div>

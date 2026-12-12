@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useAppStore } from "@/lib/store/app-store";
 import { downloadText } from "@/lib/utils";
+import { tr } from "@/lib/i18n";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -22,24 +23,23 @@ export default function AccountPage() {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     updateProfile({ fullName, institution, country });
-    toast.success("Profil mis à jour.");
+    toast.success(tr("Profil mis à jour.", "Profile updated."));
   }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-black">Profil local & données</h1>
+      <h1 className="text-2xl font-black">{tr("Profil local & données", "Local profile & data")}</h1>
       <p className="text-sm text-muted-foreground">
-        Pas de compte cloud pour l&apos;instant : le profil et les projets sont stockés dans ce
-        navigateur (Zustand). Vous pouvez les exporter ou les effacer à tout moment.
+        {tr("Pas de compte cloud pour l'instant : le profil et les projets sont stockés dans ce navigateur. Vous pouvez les exporter ou les effacer à tout moment.", "No cloud account for now: the profile and projects are stored in this browser. You can export or erase them at any time.")}
       </p>
       <Card className="p-6">
         <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit}>
           <div className="md:col-span-2">
-            <Label htmlFor="email">Identifiant local</Label>
+            <Label htmlFor="email">{tr("Identifiant local", "Local ID")}</Label>
             <Input id="email" value={user?.email ?? "local@dataclera.demo"} disabled />
           </div>
           <div>
-            <Label htmlFor="fullName">Nom</Label>
+            <Label htmlFor="fullName">{tr("Nom", "Name")}</Label>
             <Input id="fullName" value={fullName} onChange={(e) => setFullName(e.target.value)} />
           </div>
           <div>
@@ -47,19 +47,18 @@ export default function AccountPage() {
             <Input id="institution" value={institution} onChange={(e) => setInstitution(e.target.value)} />
           </div>
           <div className="md:col-span-2">
-            <Label htmlFor="country">Pays</Label>
+            <Label htmlFor="country">{tr("Pays", "Country")}</Label>
             <Input id="country" value={country} onChange={(e) => setCountry(e.target.value)} />
           </div>
           <div className="md:col-span-2">
-            <Button type="submit">Enregistrer le profil</Button>
+            <Button type="submit">{tr("Enregistrer le profil", "Save the profile")}</Button>
           </div>
         </form>
       </Card>
       <Card className="space-y-4 p-6">
-        <h2 className="font-bold">Portabilité et oubli</h2>
+        <h2 className="font-bold">{tr("Portabilité et oubli", "Portability and erasure")}</h2>
         <p className="text-sm text-muted-foreground">
-          Exportez une copie JSON de vos projets, ou supprimez définitivement toutes les données
-          locales (droit à l&apos;effacement).
+          {tr("Exportez une copie JSON de vos projets, ou supprimez définitivement toutes les données locales (droit à l'effacement).", "Export a JSON copy of your projects, or permanently delete all local data (right to erasure).")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -72,17 +71,17 @@ export default function AccountPage() {
               )
             }
           >
-            Télécharger mes données
+            {tr("Télécharger mes données", "Download my data")}
           </Button>
           <Button
             variant="destructive"
             onClick={() => {
               deleteAccount();
-              toast.success("Compte et projets supprimés de cet appareil.");
+              toast.success(tr("Compte et projets supprimés de cet appareil.", "Account and projects deleted from this device."));
               router.push("/");
             }}
           >
-            Effacer les données locales
+            {tr("Effacer les données locales", "Erase local data")}
           </Button>
         </div>
       </Card>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
+import { Download, Loader2, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -17,6 +17,7 @@ import {
 import { patchCodebook, patchColumnMap } from "@/lib/store/app-store";
 import { cn, downloadText } from "@/lib/utils";
 import type { CodebookVariable, Project, VariableRole, VariableType } from "@/types";
+import { tr } from "@/lib/i18n";
 
 const TYPES: VariableType[] = ["numeric", "categorical", "text", "date", "id", "binary"];
 const ROLES: VariableRole[] = [
@@ -63,17 +64,17 @@ export function CodebookPanel({
 
   function discardDraft() {
     setDraft(cloneCodebook(project.codebook));
-    toast.message("Modifications du dictionnaire annulées.");
+    toast.message(tr("Modifications du dictionnaire annulées.", "Dictionary changes discarded."));
   }
 
   async function synchronize() {
     if (!dirty) {
-      toast.message("Aucune modification à synchroniser.");
+      toast.message(tr("Aucune modification à synchroniser.", "Nothing to synchronise."));
       return;
     }
     if (busy) return;
     setBusy(true);
-    toast.loading("Synchronisation du dictionnaire…", { id: "codebook-sync" });
+    toast.loading(tr("Synchronisation du dictionnaire…", "Synchronising the dictionary…"), { id: "codebook-sync" });
     // Laisse React peindre l’état loading avant le pipeline (synchrone / lourd).
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
@@ -81,12 +82,14 @@ export function CodebookPanel({
     try {
       const next = patchCodebook(project, draft);
       onChange(next);
-      toast.success("Dictionnaire synchronisé. Pipeline et données mises à jour.", {
+      toast.success(tr("Dictionnaire synchronisé. Pipeline et données mises à jour.", "Dictionary synchronised. Pipeline and data updated."), {
         id: "codebook-sync",
       });
     } catch (error) {
       toast.error(
-        error instanceof Error ? `Échec : ${error.message}` : "Échec de la synchronisation.",
+        error instanceof Error
+          ? tr(`Échec : ${error.message}`, `Failed: ${error.message}`)
+          : tr("Échec de la synchronisation.", "Synchronisation failed."),
         { id: "codebook-sync" },
       );
     } finally {
@@ -100,16 +103,19 @@ export function CodebookPanel({
     try {
       pairs = await parseColumnMappingFile(file);
     } catch {
-      toast.error("Fichier illisible. Utilisez un CSV ou un Excel à deux colonnes.");
+      toast.error(tr("Fichier illisible. Utilisez un CSV ou un Excel à deux colonnes.", "Unreadable file. Use a two-column CSV or Excel file."));
       return;
     }
     if (!pairs.length) {
-      toast.error("Aucune paire lisible. Colonnes attendues : actuel, nouveau (ou from, to).");
+      toast.error(tr("Aucune paire lisible. Colonnes attendues : actuel, nouveau (ou from, to).", "No readable pair. Expected columns: current, new (or from, to)."));
       return;
     }
     if (dirty) {
       const accepted = window.confirm(
-        "Des modifications du dictionnaire ne sont pas encore synchronisées. Continuer le mapping (elles seront perdues) ?",
+        tr(
+          "Des modifications du dictionnaire ne sont pas encore synchronisées. Continuer le mapping (elles seront perdues) ?",
+          "Some dictionary changes are not synchronised yet. Continue the mapping (they will be lost)?",
+        ),
       );
       if (!accepted) return;
     }
@@ -117,16 +123,22 @@ export function CodebookPanel({
     if (!applied) {
       toast.error(
         skipped.length
-          ? `Aucune colonne renommée. Ignorées : ${skipped.slice(0, 4).join(" · ")}`
-          : "Aucune colonne du codebook ne correspond au fichier.",
+          ? tr(
+              `Aucune colonne renommée. Ignorées : ${skipped.slice(0, 4).join(" · ")}`,
+              `No column renamed. Skipped: ${skipped.slice(0, 4).join(" · ")}`,
+            )
+          : tr("Aucune colonne du codebook ne correspond au fichier.", "No codebook column matches the file."),
       );
       return;
     }
     onChange(next);
     toast.success(
-      `${applied} colonne${applied > 1 ? "s" : ""} renommée${applied > 1 ? "s" : ""}${
-        skipped.length ? ` · ${skipped.length} ignorée${skipped.length > 1 ? "s" : ""}` : ""
-      }.`,
+      tr(
+        `${applied} colonne${applied > 1 ? "s" : ""} renommée${applied > 1 ? "s" : ""}${
+          skipped.length ? ` · ${skipped.length} ignorée${skipped.length > 1 ? "s" : ""}` : ""
+        }.`,
+        `${applied} column${applied > 1 ? "s" : ""} renamed${skipped.length ? ` · ${skipped.length} skipped` : ""}.`,
+      ),
     );
   }
 
@@ -135,21 +147,21 @@ export function CodebookPanel({
       <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <HeadingWithHelp as="h3" className="text-base" help={HELP.codebook.section}>
-            Dictionnaire des variables
+            {tr("Dictionnaire des variables", "Variable dictionary")}
           </HeadingWithHelp>
           <p className="text-xs text-muted-foreground">
-            Éditez librement : les données et le pipeline ne bougent qu’au clic sur Synchroniser.
+            {tr("Éditez librement : les données et le pipeline ne bougent qu’au clic sur Synchroniser.", "Edit freely: the data and the pipeline only change when you click Synchronise.")}
           </p>
           {dirty ? (
             <p className="mt-2 text-xs font-semibold text-amber-500">
-              Modifications en attente — synchronisez pour les appliquer au jeu nettoyé.
+              {tr("Modifications en attente — synchronisez pour les appliquer au jeu nettoyé.", "Pending changes — synchronise to apply them to the cleaned data.")}
             </p>
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {dirty ? (
             <Button variant="ghost" size="sm" onClick={discardDraft} disabled={busy}>
-              Annuler
+              {tr("Annuler", "Cancel")}
             </Button>
           ) : null}
           <Button
@@ -161,7 +173,7 @@ export function CodebookPanel({
             className={cn(!dirty && "opacity-60")}
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-            {busy ? "Synchronisation…" : "Synchroniser"}
+            {busy ? tr("Synchronisation…", "Synchronising…") : tr("Synchroniser", "Synchronise")}
           </Button>
           <Button
             variant="outline"
@@ -172,22 +184,22 @@ export function CodebookPanel({
                 mappingTemplateCsv(draft),
                 "text/csv",
               );
-              toast.success("Modèle CSV téléchargé : remplissez la colonne « nouveau ».");
+              toast.success(tr("Modèle CSV téléchargé : remplissez la colonne « nouveau ».", "CSV template downloaded: fill in the “nouveau” (new) column."));
             }}
           >
             <Download className="size-4" />
-            Modèle de mapping
-            <FieldHelp text={HELP.codebook.mapping} label="Aide modèle mapping" />
+            {tr("Modèle de mapping", "Mapping template")}
+            <FieldHelp text={HELP.codebook.mapping} label={tr("Aide modèle mapping", "Mapping template help")} />
           </Button>
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs font-semibold hover:bg-muted">
             <Upload className="size-4" />
-            Importer un mapping
-            <FieldHelp text={HELP.codebook.mapping} label="Aide import mapping" />
+            {tr("Importer un mapping", "Import a mapping")}
+            <FieldHelp text={HELP.codebook.mapping} label={tr("Aide import mapping", "Mapping import help")} />
             <input
               type="file"
               accept=".csv,.tsv,.xlsx,.xls,text/csv"
               className="sr-only"
-              aria-label="Importer un mapping de colonnes CSV ou Excel"
+              aria-label={tr("Importer un mapping de colonnes CSV ou Excel", "Import a CSV or Excel column mapping")}
               onChange={(event) => {
                 void importMapping(event.target.files?.[0]);
                 event.target.value = "";
@@ -203,23 +215,29 @@ export function CodebookPanel({
                 generateCodebookMarkdown(draft),
                 "text/markdown",
               );
-              toast.success("Codebook exporté en Markdown.");
+              toast.success(tr("Codebook exporté en Markdown.", "Codebook exported as Markdown."));
             }}
           >
             <Download className="size-4" />
-            Exporter le dictionnaire
+            {tr("Exporter le dictionnaire", "Export the dictionary")}
           </Button>
         </div>
       </Card>
       <Card className="space-y-2 p-4">
         <HeadingWithHelp as="h4" help={HELP.codebook.mapping}>
-          Renommer les colonnes en lot
+          {tr("Renommer les colonnes en lot", "Rename columns in bulk")}
         </HeadingWithHelp>
         <p className="text-xs text-muted-foreground">
-          CSV ou Excel à deux colonnes : <span className="font-mono">actuel,nouveau</span> (aliases
-          acceptés : from/to, old/new, kobo/cible). Les noms cibles gardent la casse (
-          <span className="font-mono">RUTF_nb</span>). Le mapping applique tout de suite le
-          renommage (pipeline inclus).
+          {tr("CSV ou Excel à deux colonnes :", "Two-column CSV or Excel:")} <span className="font-mono">actuel,nouveau</span>{" "}
+          {tr(
+            "(aliases acceptés : from/to, old/new, kobo/cible). Les noms cibles gardent la casse (",
+            "(accepted aliases: from/to, old/new, kobo/cible). Target names keep their case (",
+          )}
+          <span className="font-mono">RUTF_nb</span>
+          {tr(
+            "). Le mapping applique tout de suite le renommage (pipeline inclus).",
+            "). The mapping renames right away (pipeline included).",
+          )}
         </p>
       </Card>
       <Card className="overflow-x-auto">
@@ -229,7 +247,7 @@ export function CodebookPanel({
               <th className="px-4 py-3.5 font-mono">Variable</th>
               <th className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
-                  Libellé
+                  {tr("Libellé", "Label")}
                   <FieldHelp text={HELP.codebook.label} side="bottom" />
                 </span>
               </th>
@@ -237,14 +255,14 @@ export function CodebookPanel({
                 <span className="inline-flex items-center gap-1">
                   Type
                   <FieldHelp
-                    text={`${HELP.codebook.type} Ex. : ${VARIABLE_TYPE_HELP.numeric}`}
+                    text={`${HELP.codebook.type} ${tr("Ex. :", "E.g.:")} ${VARIABLE_TYPE_HELP.numeric}`}
                     side="bottom"
                   />
                 </span>
               </th>
               <th className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
-                  Rôle
+                  {tr("Rôle", "Role")}
                   <FieldHelp text={HELP.codebook.role} side="bottom" />
                 </span>
               </th>
@@ -256,7 +274,7 @@ export function CodebookPanel({
               </th>
               <th className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
-                  Sentinelles
+                  {tr("Sentinelles", "Sentinel codes")}
                   <FieldHelp text={HELP.codebook.sentinels} side="bottom" />
                 </span>
               </th>
@@ -353,9 +371,9 @@ export function CodebookPanel({
       {dirty ? (
         <div className="sticky bottom-3 z-20 flex justify-end">
           <Card className="flex flex-wrap items-center gap-2 border-amber-500/40 bg-amber-500/10 p-3 shadow-lg">
-            <p className="text-xs font-semibold text-amber-500">Modifications non appliquées</p>
+            <p className="text-xs font-semibold text-amber-500">{tr("Modifications non appliquées", "Changes not applied")}</p>
             <Button variant="ghost" size="sm" onClick={discardDraft} disabled={busy}>
-              Annuler
+              {tr("Annuler", "Cancel")}
             </Button>
             <Button
               variant="accent"
@@ -365,7 +383,7 @@ export function CodebookPanel({
               aria-busy={busy}
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
-              {busy ? "Synchronisation…" : "Synchroniser"}
+              {busy ? tr("Synchronisation…", "Synchronising…") : tr("Synchroniser", "Synchronise")}
             </Button>
           </Card>
         </div>

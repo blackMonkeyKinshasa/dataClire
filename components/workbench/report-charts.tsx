@@ -14,6 +14,8 @@ import { roleLabel, summarizeGroups } from "@/lib/engine/report-doc";
 import { formatNumber } from "@/lib/utils";
 import type { Project, ReportBlock } from "@/types";
 import { cleanRowCount } from "@/lib/engine/result";
+import { tr } from "@/lib/i18n";
+import { RULE_ACTION_LABEL } from "@/components/workbench/rules/shared";
 
 function CompletenessBar({
   label,
@@ -51,8 +53,10 @@ export function CompletenessBlock({ project }: { project: Project }) {
     <div className="space-y-3">
       {summaries.length > 0 && (
         <p className="text-[11px] text-muted-foreground">
-          {summaries.reduce((sum, group) => sum + group.count, 0)} variables regroupées en {summaries.length}{" "}
-          groupe{summaries.length > 1 ? "s" : ""}.
+          {tr(
+            `${summaries.reduce((sum, group) => sum + group.count, 0)} variables regroupées en ${summaries.length} groupe${summaries.length > 1 ? "s" : ""}.`,
+            `${summaries.reduce((sum, group) => sum + group.count, 0)} variables grouped into ${summaries.length} group${summaries.length > 1 ? "s" : ""}.`,
+          )}
         </p>
       )}
       {summaries.map((group) => (
@@ -78,7 +82,7 @@ export function CompletenessBlock({ project }: { project: Project }) {
 export function HistogramBlock({ project, variable }: { project: Project; variable?: string }) {
   const name = variable || project.codebook.find((item) => item.type === "numeric")?.name;
   const data = name ? histogramBins(project.clean.table, name) : [];
-  if (!name) return <p className="text-xs text-muted-foreground">Aucune variable numérique.</p>;
+  if (!name) return <p className="text-xs text-muted-foreground">{tr("Aucune variable numérique.", "No numeric variable.")}</p>;
   return (
     <div className="h-52">
       <p className="mb-2 font-mono text-xs text-muted-foreground">{name}</p>
@@ -100,7 +104,7 @@ export function FrequenciesBlock({ project, variable }: { project: Project; vari
     variable ||
     project.codebook.find((item) => item.type === "categorical" || item.type === "binary")?.name;
   const data = name ? frequencyTable(project.clean.table, name) : [];
-  if (!name) return <p className="text-xs text-muted-foreground">Aucune variable catégorielle.</p>;
+  if (!name) return <p className="text-xs text-muted-foreground">{tr("Aucune variable catégorielle.", "No categorical variable.")}</p>;
   return (
     <div className="h-52">
       <p className="mb-2 font-mono text-xs text-muted-foreground">{name}</p>
@@ -167,10 +171,10 @@ export function CodebookBlock({ project }: { project: Project }) {
     <table className="w-full text-left text-xs">
       <thead className="text-muted-foreground">
         <tr>
-          <th className="p-2">{summaries.length ? "Groupe / variable" : "Variable"}</th>
-          <th className="p-2">{summaries.length ? "N var." : "Libellé"}</th>
-          <th className="p-2">{summaries.length ? "Complétude moy." : "Type"}</th>
-          <th className="p-2">{summaries.length ? "Contenu" : "Rôle"}</th>
+          <th className="p-2">{summaries.length ? tr("Groupe / variable", "Group / variable") : "Variable"}</th>
+          <th className="p-2">{summaries.length ? "N var." : tr("Libellé", "Label")}</th>
+          <th className="p-2">{summaries.length ? tr("Complétude moy.", "Avg. completeness") : "Type"}</th>
+          <th className="p-2">{summaries.length ? tr("Contenu", "Content") : tr("Rôle", "Role")}</th>
         </tr>
       </thead>
       <tbody>
@@ -204,8 +208,8 @@ export function KpiBlock({ project }: { project: Project }) {
   const items = [
     ["N", String(project.clean.table.rowCount)],
     ["P", String(project.codebook.length)],
-    ["Sans anomalie", `${rate}%`],
-    ["Règles", String(project.rules.filter((rule) => rule.active).length)],
+    [tr("Sans anomalie", "Without issues"), `${rate}%`],
+    [tr("Règles", "Rules"), String(project.rules.filter((rule) => rule.active).length)],
   ];
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -225,7 +229,7 @@ export function RulesBlock({ project }: { project: Project }) {
     <ul className="space-y-1 text-xs">
       {active.map((rule) => (
         <li key={rule.id}>
-          <span className="font-mono text-cyan-500">{rule.id}</span> — {rule.name} ({rule.action})
+          <span className="font-mono text-cyan-500">{rule.id}</span> — {rule.name} ({RULE_ACTION_LABEL[rule.action] ?? rule.action})
         </li>
       ))}
     </ul>
