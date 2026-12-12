@@ -168,9 +168,15 @@ export function computeWhoZscores(input: {
     const wfaRow = lookupAge(wfa[sex], days);
     if (wfaRow) result.waz = lmsZ(weight, wfaRow.L, wfaRow.M, wfaRow.S);
     if (height !== null) {
-      const primary = days < 731 ? wfl[sex] : wfh[sex];
-      const secondary = days < 731 ? wfh[sex] : wfl[sex];
-      const row = lookupCm(primary, height) ?? lookupCm(secondary, height);
+      // OMS 2006 (igrowup, zscore06) : avant 24 mois on lit la table poids-longueur, après la
+      // table poids-taille, avec la mesure ramenée à la bonne position (± 0,7 cm) —
+      // un enfant de 30 mois mesuré couché : taille = longueur − 0,7 cm.
+      const young = days < 731;
+      let lenhei = height;
+      if (young && measure === "H") lenhei = height + MEASURE_CORRECTION;
+      if (!young && measure === "L") lenhei = height - MEASURE_CORRECTION;
+      // Hors de la table (longueur 45–110 cm, taille 65–120 cm) : pas de z-score, comme l'OMS.
+      const row = lookupCm(young ? wfl[sex] : wfh[sex], lenhei);
       if (row) result.whz = lmsZ(weight, row.L, row.M, row.S);
     }
   }

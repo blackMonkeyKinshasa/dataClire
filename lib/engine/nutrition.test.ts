@@ -17,6 +17,7 @@ import { matrixToTable, tableToCsvParts } from "@/lib/engine/parse";
 import { materializeRow } from "@/lib/engine/result";
 import { defaultReport, nutritionPrevalence } from "@/lib/engine/report-doc";
 import { defaultRulesFromCodebook } from "@/lib/engine/wrangle";
+import { computeWhoZscores } from "@/lib/engine/who-zscore";
 import { createSampleProject } from "@/lib/sample-data";
 import { applyAutoNutritionEngines } from "@/lib/store/app-store";
 import type { DataRow, Project } from "@/types";
@@ -294,5 +295,25 @@ describe("nutrition · scripts générés pour le statut MAS / MAM", () => {
     const run = spawnSync("Rscript", ["--vanilla", "clean.R"], { cwd: dir, encoding: "utf8" });
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(readStatus(dir), reference);
+  });
+});
+
+describe("z-score poids-taille (WHZ) : position de mesure, comme l'OMS et zscore06", () => {
+  const whz = (ageMonths: number, height: number, measure: "H" | "L", weight = 11) =>
+    computeWhoZscores({ sex: 1, age: ageMonths, ageUnit: "months", weight, height, measure }).whz;
+
+  it("≥ 24 mois mesuré couché : taille = longueur − 0,7 cm (table poids-taille)", () => {
+    assert.equal(whz(30, 85, "L"), whz(30, 84.3, "H"));
+    assert.notEqual(whz(30, 85, "L"), whz(30, 85, "H"));
+  });
+
+  it("< 24 mois mesuré debout : longueur = taille + 0,7 cm (table poids-longueur)", () => {
+    assert.equal(whz(18, 75, "H", 9), whz(18, 75.7, "L", 9));
+  });
+
+  it("hors table après correction : pas de z-score (pas de bascule sur l'autre table)", () => {
+    // 27 mois, 65,0 cm couché → 64,3 cm : sous la table poids-taille (65–120 cm).
+    assert.equal(whz(27, 65, "L", 6.1), null);
+    assert.notEqual(whz(27, 65.7, "L", 6.1), null);
   });
 });
