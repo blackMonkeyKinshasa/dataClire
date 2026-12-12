@@ -14,11 +14,12 @@ import { sampleRows } from "@/lib/engine/table";
 import { DEFAULT_RESEARCH_TYPE, researchTypeMeta } from "@/lib/engine/research-types";
 import { applyRuleEngine, patchRules, setResearchType, setRuleAction } from "@/lib/store/app-store";
 import type { Project, ResearchType, RuleAction, RuleEngineId } from "@/types";
-import { RULE_KIND_LABEL } from "@/components/workbench/rules/shared";
+import { RULE_ACTION_LABEL, RULE_KIND_LABEL } from "@/components/workbench/rules/shared";
 import { EngineCatalog, EngineMappingModal } from "@/components/workbench/rules/engine-catalog";
 import { PatchCard } from "@/components/workbench/rules/patch-card";
 import { DerivedCard } from "@/components/workbench/rules/derived-card";
 import { RuleModal } from "@/components/workbench/rules/rule-modal";
+import { tr } from "@/lib/i18n";
 
 export function RulesPanel({
   project,
@@ -95,17 +96,25 @@ export function RulesPanel({
     );
     if (!preset.rules.length && !preset.derived.length && !preset.allowEmpty) {
       toast.warning(
-        `Aucune règle générée pour « ${meta?.name ?? engineId} ». Vérifiez les colonnes choisies ou créez la règle à la main.`,
+        tr(
+          `Aucune règle générée pour « ${meta?.name ?? engineId} ». Vérifiez les colonnes choisies ou créez la règle à la main.`,
+          `No rule generated for “${meta?.name ?? engineId}”. Check the chosen columns or create the rule by hand.`,
+        ),
       );
       return;
     }
     onChange(applyRuleEngine(project, engineId, { idVar, orderVar }, mapping));
     setPendingEngine(null);
     if (engineId === "id_corrections") {
-      toast.success("Ajoutez des corrections dans le tableau ci-dessous, ou importez un CSV.");
+      toast.success(tr("Ajoutez des corrections dans le tableau ci-dessous, ou importez un CSV.", "Add corrections in the table below, or import a CSV."));
       return;
     }
-    toast.success(`${preset.rules.length} règle(s) et ${preset.derived.length} variable(s) ajoutées.`);
+    toast.success(
+      tr(
+        `${preset.rules.length} règle(s) et ${preset.derived.length} variable(s) ajoutées.`,
+        `${preset.rules.length} rule(s) and ${preset.derived.length} variable(s) added.`,
+      ),
+    );
   }
 
   return (
@@ -118,25 +127,28 @@ export function RulesPanel({
               className="text-base"
               help={HELP.engines.catalog}
             >
-              Moteur de règles de nettoyage
+              {tr("Moteur de règles de nettoyage", "Cleaning rules engine")}
             </HeadingWithHelp>
             <p className="text-xs text-muted-foreground">
-              Cherchez un moteur (tension, dates, skip, OMS…), appliquez-le, puis ajustez l&apos;action.
+              {tr(
+                "Cherchez un moteur (tension, dates, skip, OMS…), appliquez-le, puis ajustez l'action.",
+                "Search for an engine (blood pressure, dates, skips, WHO…), apply it, then adjust the action.",
+              )}
             </p>
           </div>
           <Button onClick={() => setOpen(true)}>
             <Plus className="size-4" />
-            Créer une règle
+            {tr("Créer une règle", "Create a rule")}
           </Button>
         </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="engine-search"
-            aria-label="Rechercher un moteur de règles"
+            aria-label={tr("Rechercher un moteur de règles", "Search for a rules engine")}
             aria-describedby="engine-search-help"
             className="pl-9"
-            placeholder="Rechercher : z-score OMS, RUTF, EI, patches ID, tension…"
+            placeholder={tr("Rechercher : z-score OMS, RUTF, EI, patches ID, tension…", "Search: WHO z-score, RUTF, AE, ID patches, blood pressure…")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -144,7 +156,7 @@ export function RulesPanel({
             {HELP.engines.search}
           </span>
           <span className="absolute right-2 top-1/2 -translate-y-1/2">
-            <FieldHelp text={HELP.engines.search} label="Aide recherche moteurs" />
+            <FieldHelp text={HELP.engines.search} label={tr("Aide recherche moteurs", "Engine search help")} />
           </span>
         </div>
       </Card>
@@ -183,7 +195,7 @@ export function RulesPanel({
 
       <div className="grid gap-4">
         {visibleRules.length === 0 && (
-          <p className="text-sm text-muted-foreground">Aucune règle ne correspond à cette recherche.</p>
+          <p className="text-sm text-muted-foreground">{tr("Aucune règle ne correspond à cette recherche.", "No rule matches this search.")}</p>
         )}
         {visibleRules.map((rule) => (
           <Card key={rule.id} className="space-y-3 p-5">
@@ -195,27 +207,27 @@ export function RulesPanel({
                 <div>
                   <h4 className="text-sm font-bold">{rule.name}</h4>
                   <p className="text-xs text-muted-foreground">
-                    Cible: <span className="font-mono text-foreground">{rule.targetVar}</span> ·{" "}
-                    {RULE_KIND_LABEL[rule.kind] ?? rule.kind} · {rule.action}
+                    {tr("Cible :", "Target:")} <span className="font-mono text-foreground">{rule.targetVar}</span> ·{" "}
+                    {RULE_KIND_LABEL[rule.kind] ?? rule.kind} · {RULE_ACTION_LABEL[rule.action] ?? rule.action}
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <select
-                  aria-label={`Action de ${rule.name}`}
+                  aria-label={tr(`Action de ${rule.name}`, `Action for ${rule.name}`)}
                   className="h-10 rounded-xl border border-input bg-background px-2 text-xs"
                   value={rule.action}
                   onChange={(e) => onChange(setRuleAction(project, rule.id, e.target.value as RuleAction))}
                 >
-                  <option value="flag">Signaler seulement</option>
-                  <option value="recode_missing">Recoder en NA</option>
-                  <option value="winsorize">Plafonner</option>
-                  <option value="drop">Exclure la ligne</option>
-                  <option value="dedupe">Supprimer le doublon</option>
+                  {(["flag", "recode_missing", "winsorize", "drop", "dedupe"] as const).map((action) => (
+                    <option key={action} value={action}>
+                      {RULE_ACTION_LABEL[action]}
+                    </option>
+                  ))}
                 </select>
                 <label className="flex min-h-11 items-center gap-2 text-xs">
                   <input type="checkbox" checked={rule.active} onChange={() => toggle(rule.id)} />
-                  Active
+                  {tr("Active", "Active")}
                 </label>
               </div>
             </div>
@@ -233,8 +245,11 @@ export function RulesPanel({
             setOpen(false);
             toast.success(
               rule.kind === "required"
-                ? `Règle « ${rule.name} » active : les lignes où ${rule.targetVar} est vide seront signalées.`
-                : `Règle « ${rule.name} » ajoutée et appliquée au pipeline.`,
+                ? tr(
+                    `Règle « ${rule.name} » active : les lignes où ${rule.targetVar} est vide seront signalées.`,
+                    `Rule “${rule.name}” is active: rows where ${rule.targetVar} is empty will be flagged.`,
+                  )
+                : tr(`Règle « ${rule.name} » ajoutée et appliquée au pipeline.`, `Rule “${rule.name}” added and applied to the pipeline.`),
             );
           }}
         />

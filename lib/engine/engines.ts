@@ -1,3 +1,4 @@
+import { withEnglish } from "@/lib/i18n";
 import {
   nutritionPresets,
   numericCell,
@@ -151,6 +152,80 @@ export const RULE_ENGINES: RuleEngineMeta[] = [
   },
 ];
 
+/** Noms et descriptions en anglais (le français reste la valeur d'origine). */
+const ENGINE_EN: Record<RuleEngineId, { name: string; description: string }> = {
+  who_zscore: {
+    name: "WHO 2006 z-scores",
+    description:
+      "Computes the child's z-scores (height-for-age, weight-for-age, weight-for-height, BMI, MUAC) with the WHO tables, and flags impossible values.",
+  },
+  nutrition: {
+    name: "Growth follow-up",
+    description:
+      "For children seen several times: double measurement, change in weight or MUAC between two visits, daily weight gain, values at admission and discharge.",
+  },
+  program_outcomes: {
+    name: "SAM / MAM status and CMAM outcomes",
+    description:
+      "Checks MUAC, classifies each child as SAM, MAM or Normal, and checks the programme outcome (cured, died, defaulted, transferred) and length of stay.",
+  },
+  rutf: {
+    name: "RUTF rations",
+    description:
+      "Sachets given and eaten, plausible ration size, and no sachets recorded when the child did not receive RUTF.",
+  },
+  adverse_events: {
+    name: "Adverse events",
+    description:
+      "If an adverse event is recorded, its description, date and severity must be filled in, and the date must come after enrolment.",
+  },
+  id_corrections: {
+    name: "Row-by-row corrections",
+    description: "Fixes one specific value (e.g. a mistyped ID). You say which row and which value; nothing is invented.",
+  },
+  vitals: {
+    name: "Vital signs",
+    description: "Possible values for pulse, blood pressure, temperature, oxygen saturation (SpO₂), breathing rate and BMI.",
+  },
+  blood_pressure: {
+    name: "Blood pressure",
+    description: "Systolic pressure must be higher than diastolic, with a gap between 20 and 80 mmHg.",
+  },
+  clinical_dates: {
+    name: "Clinical dates",
+    description: "Dates must be in the right order: birth before visit, admission before discharge. Computes age when dates exist.",
+  },
+  skip_logic: {
+    name: "Skipped questions (survey)",
+    description:
+      "If a filter question is “No”, the follow-up question must stay empty (pregnancy, tobacco, reason for absence, “other, specify”).",
+  },
+  survey_likert: {
+    name: "Rating scales",
+    description: "Agreement or satisfaction scores must stay between 1 and 5 (or 1 and 7 if the column name says so).",
+  },
+  digit_heaping: {
+    name: "Rounded measurements (0 and 5)",
+    description: "Flags measurements that end too often in 0 or 5: a sign of rounded values instead of precise readings.",
+  },
+  lab_lod: {
+    name: "Lab detection limit",
+    description: "Finds results written “< threshold” or smaller than the laboratory detection limit.",
+  },
+};
+
+const DOMAIN_EN: Record<string, string> = {
+  Nutrition: "Nutrition",
+  Clinique: "Clinical",
+  Qualité: "Quality",
+  Enquête: "Survey",
+  Laboratoire: "Laboratory",
+};
+
+for (const engine of RULE_ENGINES) {
+  withEnglish(engine, { ...ENGINE_EN[engine.id], domain: DOMAIN_EN[engine.domain] ?? engine.domain });
+}
+
 export function searchEngines(query: string) {
   const needle = normalizeSearch(query);
   if (!needle) return RULE_ENGINES;
@@ -287,6 +362,76 @@ export const ENGINE_SLOTS: Record<RuleEngineId, EngineSlot[]> = {
     },
   ],
 };
+
+/** Libellés anglais des rôles de colonnes (clé = libellé français). */
+const SLOT_LABEL_EN: Record<string, string> = {
+  Sexe: "Sex",
+  Âge: "Age",
+  Poids: "Weight",
+  "Taille / longueur": "Height / length",
+  "Périmètre brachial (PB / MUAC)": "Mid-upper arm circumference (MUAC)",
+  Œdème: "Oedema",
+  "Type de mesure (debout / couché)": "Measurement type (standing / lying)",
+  Taille: "Height",
+  "PB / MUAC": "MUAC",
+  "Poids mesure 1": "Weight, measure 1",
+  "Poids mesure 2": "Weight, measure 2",
+  "Taille mesure 1": "Height, measure 1",
+  "Taille mesure 2": "Height, measure 2",
+  "PB mesure 1": "MUAC, measure 1",
+  "PB mesure 2": "MUAC, measure 2",
+  Présence: "Presence",
+  Absence: "Absence",
+  "Motif d'absence": "Reason for absence",
+  "HAZ déjà calculé": "HAZ already computed",
+  "WAZ déjà calculé": "WAZ already computed",
+  "WHZ déjà calculé": "WHZ already computed",
+  "BMIZ déjà calculé": "BMIZ already computed",
+  "Issue / statut de sortie": "Outcome / exit status",
+  "Date de décès": "Date of death",
+  "Date d'admission": "Admission date",
+  "Date de sortie": "Discharge date",
+  "ATPE reçu (oui/non)": "RUTF received (yes/no)",
+  "Nombre de sachets donnés": "Number of sachets given",
+  "Sachets consommés": "Sachets eaten",
+  "Sachets restants": "Sachets left",
+  "EI survenu (oui/non)": "Adverse event (yes/no)",
+  "Description EI": "Adverse event description",
+  "Date EI": "Adverse event date",
+  Gravité: "Severity",
+  "EIGI / SAE": "SAE",
+  "Date d'inclusion": "Enrolment date",
+  "Fréquence cardiaque": "Heart rate",
+  PAS: "SBP",
+  PAD: "DBP",
+  Température: "Temperature",
+  "SpO₂": "SpO₂",
+  "Fréquence respiratoire": "Respiratory rate",
+  IMC: "BMI",
+  "PAS (systolique)": "SBP (systolic)",
+  "PAD (diastolique)": "DBP (diastolic)",
+  "Date de naissance": "Date of birth",
+  Admission: "Admission",
+  Sortie: "Discharge",
+  Début: "Start",
+  Fin: "End",
+  "Date de visite": "Visit date",
+  "Inclusion / baseline": "Enrolment / baseline",
+  "Grossesse (filtre)": "Pregnancy (filter)",
+  "Âge gestationnel (détail)": "Gestational age (detail)",
+  "Tabac (filtre)": "Smoking (filter)",
+  "Nb cigarettes (détail)": "Number of cigarettes (detail)",
+  "Variables d'échelle (plusieurs possibles)": "Scale variables (several allowed)",
+  "Mesures à contrôler (plusieurs possibles)": "Measurements to check (several allowed)",
+  "Variables de labo (plusieurs possibles)": "Lab variables (several allowed)",
+};
+
+for (const slots of Object.values(ENGINE_SLOTS)) {
+  for (const slot of slots) {
+    const en = SLOT_LABEL_EN[slot.label];
+    if (en) withEnglish(slot, { label: en });
+  }
+}
 
 export function guessEngineMapping(
   id: RuleEngineId,

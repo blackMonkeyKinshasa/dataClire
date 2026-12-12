@@ -5,6 +5,7 @@
  * - des plages plausibles enfant 6–59 mois dans le dictionnaire (nutrition seulement).
  * Les autres moteurs restent toujours disponibles dans le catalogue.
  */
+import { withEnglish } from "@/lib/i18n";
 import type { ResearchType, RuleEngineId } from "@/types";
 
 export interface ResearchTypeMeta {
@@ -56,6 +57,36 @@ export const RESEARCH_TYPES: ResearchTypeMeta[] = [
     recommended: ["id_corrections", "digit_heaping"],
   },
 ];
+
+const RESEARCH_EN: Record<ResearchType, Pick<ResearchTypeMeta, "label" | "hint" | "discipline">> = {
+  nutrition: {
+    label: "Child malnutrition (6–59 months)",
+    hint: "MUAC, weight, height and oedema screening. WHO z-scores and SAM / MAM status computed automatically.",
+    discipline: "Child nutrition",
+  },
+  clinique: {
+    label: "Clinical follow-up or trial",
+    hint: "Vital signs, blood pressure, visit dates, adverse events.",
+    discipline: "Clinical research",
+  },
+  enquete: {
+    label: "Survey or questionnaire",
+    hint: "Filtered (skipped) questions, agreement scales, rounded ages.",
+    discipline: "Field survey",
+  },
+  laboratoire: {
+    label: "Laboratory results",
+    hint: "Values below the detection limit (“< 0.5”), sampling dates.",
+    discipline: "Biology / laboratory",
+  },
+  autre: {
+    label: "Other kind of data",
+    hint: "General checks: duplicates, IDs, rounded values.",
+    discipline: "",
+  },
+};
+
+for (const item of RESEARCH_TYPES) withEnglish(item, RESEARCH_EN[item.id]);
 
 export function researchTypeMeta(id: ResearchType | undefined): ResearchTypeMeta {
   return RESEARCH_TYPES.find((item) => item.id === id) ?? RESEARCH_TYPES[0];

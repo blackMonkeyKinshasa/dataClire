@@ -14,10 +14,12 @@ import {
   UserRound,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { signOutWorkbench } from "@/lib/auth/session";
+import { tr } from "@/lib/i18n";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
@@ -43,12 +45,14 @@ function subscribeSidebar(onChange: () => void) {
   };
 }
 
-const links = [
-  { href: "/app", label: "Projets", icon: FolderKanban },
-  { href: "/app/onboarding", label: "Nouveau projet", icon: Plus },
-  { href: "/app/billing", label: "Abonnement", icon: CreditCard, saas: true },
-  { href: "/app/account", label: "Compte & RGPD", icon: UserRound },
-].filter((link) => !link.saas || isSaasEnabled());
+function navLinks() {
+  return [
+    { href: "/app", label: tr("Projets", "Projects"), icon: FolderKanban },
+    { href: "/app/onboarding", label: tr("Nouveau projet", "New project"), icon: Plus },
+    { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
+    { href: "/app/account", label: tr("Compte & RGPD", "Account & GDPR"), icon: UserRound },
+  ].filter((link) => !link.saas || isSaasEnabled());
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -59,6 +63,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Préférence lue depuis localStorage sans setState dans un effet (pas de double rendu),
   // `false` côté serveur pour une hydratation stable ; synchronisée entre onglets.
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
+  const links = navLinks();
+  const toggleLabel = collapsed ? tr("Déplier le menu", "Expand menu") : tr("Replier le menu", "Collapse menu");
 
   function toggleSidebar() {
     try {
@@ -83,7 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             collapsed ? "flex-col justify-center" : "justify-between",
           )}
         >
-          <Link href="/" aria-label="Accueil DataClira" className="shrink-0">
+          <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className="shrink-0">
             <Logo compact className={cn(collapsed ? "flex" : "lg:hidden")} />
             <Logo className={cn("hidden", collapsed ? "hidden" : "lg:flex")} />
           </Link>
@@ -94,8 +100,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="size-9 shrink-0"
             onClick={toggleSidebar}
             aria-expanded={!collapsed}
-            aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}
-            title={collapsed ? "Déplier le menu" : "Replier le menu"}
+            aria-label={toggleLabel}
+            title={toggleLabel}
           >
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </Button>
@@ -136,7 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className={cn("mt-auto hidden px-3 pb-4 lg:block", collapsed && "px-2")}>
             <Link
               href="/pricing"
-              title="Voir la tarification"
+              title={tr("Voir la tarification", "See pricing")}
               className={cn(
                 "block rounded-2xl border border-border bg-card p-3 transition-colors hover:border-cyan-500/50 hover:bg-cyan-500/5",
                 collapsed && "p-2 text-center",
@@ -148,7 +154,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   collapsed && "sr-only",
                 )}
               >
-                Plan actuel
+                {tr("Plan actuel", "Current plan")}
               </p>
               <p className={cn("mt-1 font-bold", collapsed && "mt-0 text-xs")}>
                 {collapsed ? plan.label.slice(0, 1) : plan.label}
@@ -161,7 +167,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   >
                     {subscription.status}
                   </Badge>
-                  <p className="mt-2 text-[11px] text-cyan-500">Voir les tarifs →</p>
+                  <p className="mt-2 text-[11px] text-cyan-500">{tr("Voir les tarifs →", "See pricing →")}</p>
                 </>
               )}
             </Link>
@@ -179,16 +185,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="size-9"
               onClick={toggleSidebar}
               aria-expanded={!collapsed}
-              aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}
-              title={collapsed ? "Déplier le menu" : "Replier le menu"}
+              aria-label={toggleLabel}
+              title={toggleLabel}
             >
               {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </Button>
             <Sparkles className="size-4 text-cyan-500" />
-            <span>{user ? user.fullName : "Mode démo chercheur"}</span>
-            <Badge tone="cyan">Mode local</Badge>
+            <span className="hidden sm:inline">{user ? (user.fullName === "Chercheur local" ? tr("Chercheur local", "Local researcher") : user.fullName) : tr("Mode démo chercheur", "Researcher demo mode")}</span>
+            <Badge tone="cyan">{tr("Mode local", "Local mode")}</Badge>
           </div>
           <div className="flex items-center gap-2">
+            <LanguageSwitch />
             <ThemeToggle />
             {user ? (
               <Button
@@ -199,11 +206,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }}
               >
                 <LogOut className="size-4" />
-                <span className="hidden sm:inline">Quitter la session locale</span>
+                <span className="hidden sm:inline">{tr("Quitter la session locale", "Leave local session")}</span>
               </Button>
             ) : (
               <Button asChild size="sm" variant="outline">
-                <Link href="/app/onboarding">Nouveau projet</Link>
+                <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
               </Button>
             )}
           </div>

@@ -11,7 +11,7 @@ import { HELP, RULE_ACTION_HELP, RULE_KIND_HELP } from "@/lib/help/copy";
 import { COMPARE_OPS } from "@/lib/engine/engines";
 import { uid } from "@/lib/utils";
 import type { CleaningRule, CompareOp, LogicOp, Project, RuleAction, RuleKind } from "@/types";
-import { RULE_KIND_LABEL, LOGIC_OPS, parseScalar, FieldSelect } from "@/components/workbench/rules/shared";
+import { RULE_KIND_LABEL, logicOps, parseScalar, FieldSelect } from "@/components/workbench/rules/shared";
 
 export function RuleModal({
   project,
@@ -321,7 +321,7 @@ export function RuleModal({
                 label="Si la variable…"
                 value={ifOp}
                 onChange={(value) => setIfOp(value as LogicOp)}
-                options={LOGIC_OPS}
+                options={logicOps()}
               />
               {ifOp !== "missing" && ifOp !== "not_missing" && (
                 <div>
@@ -335,7 +335,7 @@ export function RuleModal({
                 label="doit être"
                 value={thenOp}
                 onChange={(value) => setThenOp(value as LogicOp)}
-                options={LOGIC_OPS}
+                options={logicOps()}
               />
               {thenOp !== "missing" && thenOp !== "not_missing" && (
                 <div className="col-span-2">
@@ -425,7 +425,7 @@ export function RuleModal({
                 label="vaut"
                 value={ifOp}
                 onChange={(value) => setIfOp(value as LogicOp)}
-                options={LOGIC_OPS}
+                options={logicOps()}
               />
               {ifOp !== "missing" && ifOp !== "not_missing" && (
                 <div className="col-span-2">

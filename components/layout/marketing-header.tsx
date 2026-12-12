@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
+import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
 
@@ -11,8 +13,8 @@ export function MarketingHeader() {
   const user = useAppStore((state) => state.user);
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-header backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" aria-label="Accueil DataClira">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
+        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
           <Logo />
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
@@ -20,21 +22,24 @@ export function MarketingHeader() {
             Modules
           </Link>
           <Link href="/#workflow" className="hover:text-foreground">
-            Parcours
+            {tr("Parcours", "How it works")}
           </Link>
           {isSaasEnabled() && (
             <Link href="/pricing" className="hover:text-foreground">
-              Tarifs
+              {tr("Tarifs", "Pricing")}
             </Link>
           )}
         </nav>
         <div className="flex items-center gap-2">
+          <LanguageSwitch />
           <ThemeToggle />
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/app/onboarding">Nouveau projet</Link>
+          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+            <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
           </Button>
           <Button asChild size="sm">
-            <Link href="/app">{user ? "Ouvrir le studio" : "Essayer sans compte"}</Link>
+            <Link href="/app">
+              {user ? tr("Ouvrir le studio", "Open the studio") : tr("Essayer sans compte", "Try without an account")}
+            </Link>
           </Button>
         </div>
       </div>
@@ -46,11 +51,14 @@ export function MarketingFooter() {
   return (
     <footer className="border-t border-border py-10 text-sm text-muted-foreground">
       <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>© {new Date().getFullYear()} DataClira — science ouverte, données maîtrisées.</p>
+        <p>
+          © {new Date().getFullYear()} DataClira —{" "}
+          {tr("science ouverte, données maîtrisées.", "open science, data under your control.")}
+        </p>
         <div className="flex gap-4">
-          {isSaasEnabled() && <Link href="/pricing">Tarifs</Link>}
-          <Link href="/app">Studio local</Link>
-          <span>Sauvegarde navigateur · Open Science</span>
+          {isSaasEnabled() && <Link href="/pricing">{tr("Tarifs", "Pricing")}</Link>}
+          <Link href="/app">{tr("Studio local", "Local studio")}</Link>
+          <span>{tr("Sauvegarde navigateur · Open Science", "Saved in your browser · Open Science")}</span>
         </div>
       </div>
     </footer>

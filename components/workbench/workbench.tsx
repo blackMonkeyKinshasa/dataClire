@@ -35,24 +35,27 @@ import { tableBytes } from "@/lib/engine/table";
 import { usePipelineStatus } from "@/lib/store/app-store";
 import { cn, formatBytes } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
+import { formatNumber, tr } from "@/lib/i18n";
 
 /** Ordre du parcours : explorer → préparer → analyser → livrer (cf. docs/ARCHITECTURE.md). */
-const TABS: Array<{
+function workbenchTabs(): Array<{
   id: WorkbenchTab;
   label: string;
   icon: typeof Table;
   help: string;
-}> = [
-  { id: "eda", label: "Exploration (EDA)", icon: BarChart3, help: HELP.workbench.eda },
-  { id: "codebook", label: "Dictionnaire", icon: Database, help: HELP.workbench.codebook },
-  { id: "rules", label: "Moteur de règles", icon: SlidersHorizontal, help: HELP.workbench.rules },
-  { id: "data", label: "Matrice", icon: Table, help: HELP.workbench.data },
-  { id: "report", label: "Rédacteur", icon: FileText, help: HELP.workbench.report },
-  { id: "script", label: "Traducteur code", icon: Code2, help: HELP.workbench.script },
-  { id: "audit", label: "Audit trail", icon: History, help: HELP.workbench.audit },
-  { id: "export", label: "Export", icon: FileCheck2, help: HELP.workbench.export },
-  { id: "import", label: "Sources", icon: Upload, help: HELP.workbench.import },
-];
+}> {
+  return [
+    { id: "eda", label: tr("Exploration (EDA)", "Exploration (EDA)"), icon: BarChart3, help: HELP.workbench.eda },
+    { id: "codebook", label: tr("Dictionnaire", "Dictionary"), icon: Database, help: HELP.workbench.codebook },
+    { id: "rules", label: tr("Moteur de règles", "Rules engine"), icon: SlidersHorizontal, help: HELP.workbench.rules },
+    { id: "data", label: tr("Matrice", "Data grid"), icon: Table, help: HELP.workbench.data },
+    { id: "report", label: tr("Rédacteur", "Report writer"), icon: FileText, help: HELP.workbench.report },
+    { id: "script", label: tr("Traducteur code", "Code translator"), icon: Code2, help: HELP.workbench.script },
+    { id: "audit", label: tr("Audit trail", "Audit trail"), icon: History, help: HELP.workbench.audit },
+    { id: "export", label: tr("Export", "Export"), icon: FileCheck2, help: HELP.workbench.export },
+    { id: "import", label: tr("Sources", "Sources"), icon: Upload, help: HELP.workbench.import },
+  ];
+}
 
 export function Workbench({ projectId }: { projectId: string }) {
   const project = useAppStore((state) => state.projects.find((item) => item.id === projectId));
@@ -65,16 +68,16 @@ export function Workbench({ projectId }: { projectId: string }) {
 
   const tabs = useMemo(
     () =>
-      TABS.map((item) =>
+      workbenchTabs().map((item) =>
         item.id === "data" && project
-          ? { ...item, label: `Matrice (${project.clean.table.rowCount})`, help: item.help }
+          ? { ...item, label: `${item.label} (${project.clean.table.rowCount})`, help: item.help }
           : item,
       ),
     [project],
   );
 
   if (!project) {
-    return <p className="text-sm text-muted-foreground">Projet introuvable. Retournez au tableau de bord.</p>;
+    return <p className="text-sm text-muted-foreground">{tr("Projet introuvable. Retournez au tableau de bord.", "Project not found. Go back to the dashboard.")}</p>;
   }
 
   function save(next: Project) {
@@ -94,13 +97,13 @@ export function Workbench({ projectId }: { projectId: string }) {
           )}
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="font-mono">{project.dataset.originalFilename || project.dataset.name}</span>
-            <span>{project.raw.rowCount.toLocaleString("fr-FR")} lignes brutes</span>
-            <span title="Mémoire occupée par les données brutes (stockage colonnaire)">
-              {formatBytes(rawBytes)} en mémoire
+            <span>{tr(`${formatNumber(project.raw.rowCount)} lignes brutes`, `${formatNumber(project.raw.rowCount)} raw rows`)}</span>
+            <span title={tr("Mémoire occupée par les données brutes (stockage colonnaire)", "Memory used by the raw data (column storage)")}>
+              {formatBytes(rawBytes)} {tr("en mémoire", "in memory")}
             </span>
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
-              Traitement local
+              {tr("Traitement local", "Local processing")}
             </span>
           </p>
         </div>
@@ -141,7 +144,7 @@ export function Workbench({ projectId }: { projectId: string }) {
             </button>
             <FieldHelp
               text={item.help}
-              label={`Aide onglet ${item.label}`}
+              label={tr(`Aide onglet ${item.label}`, `${item.label} tab help`)}
               side="bottom"
               className={tab === item.id ? "text-slate-950" : undefined}
             />
@@ -167,20 +170,22 @@ export function Workbench({ projectId }: { projectId: string }) {
       )}
       {tab === "import" && (
         <div className="animate-fade-in rounded-2xl border border-border bg-card p-6">
-          <h3 className="text-base font-bold">Sources du projet</h3>
+          <h3 className="text-base font-bold">{tr("Sources du projet", "Project sources")}</h3>
           <p className="mt-2 text-sm text-muted-foreground">
-            Fichier : {project.dataset.originalFilename || project.dataset.name} · source{" "}
-            {project.dataset.source} · {project.raw.rowCount.toLocaleString("fr-FR")} lignes brutes.
+            {tr("Fichier", "File")} : {project.dataset.originalFilename || project.dataset.name} · source{" "}
+            {project.dataset.source} · {tr(`${formatNumber(project.raw.rowCount)} lignes brutes.`, `${formatNumber(project.raw.rowCount)} raw rows.`)}
           </p>
           <p className="mt-4 text-sm text-muted-foreground">
-            Pour travailler sur un autre fichier, ou récupérer directement les réponses d&apos;un
-            formulaire KoboToolbox ou ODK Central, créez un nouveau projet et choisissez la source.
+            {tr(
+              "Pour travailler sur un autre fichier, ou récupérer directement les réponses d'un formulaire KoboToolbox ou ODK Central, créez un nouveau projet et choisissez la source.",
+              "To work on another file, or to fetch the responses of a KoboToolbox or ODK Central form directly, create a new project and choose the source.",
+            )}
           </p>
           <a
             className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-cyan-500 px-4 text-sm font-bold text-slate-950"
             href="/app/onboarding"
           >
-            Importer un autre jeu
+            {tr("Importer un autre jeu", "Import another dataset")}
           </a>
         </div>
       )}
@@ -207,22 +212,22 @@ function PipelineIndicator({ projectId }: { projectId: string }) {
       {state === "running" && (
         <>
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          Nettoyage en cours…
+          {tr("Nettoyage en cours…", "Cleaning in progress…")}
         </>
       )}
       {state === "idle" && (
         <>
           <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden />
-          À jour
+          {tr("À jour", "Up to date")}
           {status?.ms !== undefined && (
-            <span className="font-mono tabular-nums">· {(status.ms / 1000).toFixed(2).replace(".", ",")} s</span>
+            <span className="font-mono tabular-nums">· {formatNumber(status.ms / 1000, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} s</span>
           )}
         </>
       )}
       {state === "error" && (
         <>
           <AlertTriangle className="size-3.5" aria-hidden />
-          Calcul impossible — vérifiez la dernière règle
+          {tr("Calcul impossible — vérifiez la dernière règle", "Calculation failed — check the last rule")}
         </>
       )}
     </p>

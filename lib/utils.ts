@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { numberLocale } from "@/lib/i18n";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -11,7 +12,7 @@ export function uid(prefix = "id") {
 
 export function formatNumber(value: number, digits = 1) {
   if (!Number.isFinite(value)) return "—";
-  return new Intl.NumberFormat("fr-FR", {
+  return new Intl.NumberFormat(numberLocale(), {
     maximumFractionDigits: digits,
     minimumFractionDigits: 0,
   }).format(value);
@@ -20,7 +21,7 @@ export function formatNumber(value: number, digits = 1) {
 export function formatDateTime(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("fr-FR", {
+  return new Intl.DateTimeFormat(numberLocale(), {
     dateStyle: "short",
     timeStyle: "short",
   }).format(date);
@@ -49,8 +50,9 @@ export function downloadBlob(filename: string, blob: Blob) {
 
 export function formatBytes(bytes: number) {
   if (!Number.isFinite(bytes) || bytes < 0) return "—";
-  if (bytes < 1024) return `${bytes} o`;
-  const units = ["Ko", "Mo", "Go"];
+  const en = numberLocale() === "en-US";
+  if (bytes < 1024) return `${bytes} ${en ? "B" : "o"}`;
+  const units = en ? ["KB", "MB", "GB"] : ["Ko", "Mo", "Go"];
   let value = bytes / 1024;
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) {

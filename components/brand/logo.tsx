@@ -1,4 +1,5 @@
 import { Brain } from "lucide-react";
+import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export function Logo({ compact = false, className }: { compact?: boolean; className?: string }) {
@@ -16,7 +17,7 @@ export function Logo({ compact = false, className }: { compact?: boolean; classN
             </span>
           </p>
           <p className="text-[11px] text-muted-foreground">
-            Données nutritionnelles 6–59 mois
+            {tr("Données nutritionnelles 6–59 mois", "Nutrition data, 6–59 months")}
           </p>
         </div>
       )}

@@ -12,6 +12,7 @@ import { RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
 import { sampleRows } from "@/lib/engine/table";
 import type { Project, ResearchType, RuleEngineId } from "@/types";
 import { FieldSelect } from "@/components/workbench/rules/shared";
+import { tr } from "@/lib/i18n";
 
 export function EngineCatalog({
   project,
@@ -47,16 +48,17 @@ export function EngineCatalog({
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <HeadingWithHelp help={HELP.engines.catalog}>Catalogue de moteurs</HeadingWithHelp>
+        <HeadingWithHelp help={HELP.engines.catalog}>{tr("Catalogue de moteurs", "Engine catalogue")}</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
-          Un moteur ajoute d&apos;un coup plusieurs contrôles prêts à l&apos;emploi. Ceux qui
-          conviennent à votre type de recherche sont en premier. En cliquant sur « Ajouter », vous
-          vérifiez quelles colonnes utiliser (elles sont déjà proposées).
+          {tr(
+            "Un moteur ajoute d'un coup plusieurs contrôles prêts à l'emploi. Ceux qui conviennent à votre type de recherche sont en premier. En cliquant sur « Ajouter », vous vérifiez quelles colonnes utiliser (elles sont déjà proposées).",
+            "An engine adds several ready-made checks at once. Those that suit your type of research come first. When you click “Add”, you confirm which columns to use (they are already suggested).",
+          )}
         </p>
       </div>
       <FieldSelect
         id="research-type"
-        label="Type de recherche"
+        label={tr("Type de recherche", "Type of research")}
         help={HELP.engines.researchType}
         value={research.id}
         onChange={(value) => onResearchType(value as ResearchType)}
@@ -65,7 +67,7 @@ export function EngineCatalog({
       <div className="grid gap-3 sm:grid-cols-2">
         <FieldSelect
           id="panel-id"
-          label="Identifiant sujet (suivi)"
+          label={tr("Identifiant sujet (suivi)", "Subject ID (follow-up)")}
           help={HELP.engines.idVar}
           value={idVar}
           onChange={onIdVar}
@@ -73,7 +75,7 @@ export function EngineCatalog({
         />
         <FieldSelect
           id="panel-order"
-          label="Visite ou date"
+          label={tr("Visite ou date", "Visit or date")}
           help={HELP.engines.orderVar}
           value={orderVar}
           onChange={onOrderVar}
@@ -81,31 +83,33 @@ export function EngineCatalog({
         />
       </div>
       {chosen.length > 0 && (
-        <EngineList title="Moteurs choisis" engines={chosen} chosen onApply={onApply} />
+        <EngineList title={tr("Moteurs choisis", "Chosen engines")} engines={chosen} chosen onApply={onApply} />
       )}
       {recommended.length > 0 && (
         <EngineList
-          title={`Recommandés pour : ${research.label}`}
+          title={tr(`Recommandés pour : ${research.label}`, `Recommended for: ${research.label}`)}
           engines={recommended}
           chosen={false}
           onApply={onApply}
         />
       )}
       {others.length > 0 && (
-        <EngineList title="Ajouter d'autres moteurs" engines={others} chosen={false} onApply={onApply} secondary />
+        <EngineList title={tr("Ajouter d'autres moteurs", "Add other engines")} engines={others} chosen={false} onApply={onApply} secondary />
       )}
       {chosen.length === 0 && rest.length === 0 && (
-        <p className="text-sm text-muted-foreground">Aucun moteur ne correspond à « {query} ».</p>
+        <p className="text-sm text-muted-foreground">{tr(`Aucun moteur ne correspond à « ${query} ».`, `No engine matches “${query}”.`)}</p>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border p-4">
         <p className="text-xs text-muted-foreground">
-          <strong className="font-semibold text-foreground">Il vous manque un contrôle ?</strong>{" "}
-          Créez votre propre règle : une plage de valeurs, une liste de réponses permises, une
-          condition entre deux colonnes…
+          <strong className="font-semibold text-foreground">{tr("Il vous manque un contrôle ?", "Missing a check?")}</strong>{" "}
+          {tr(
+            "Créez votre propre règle : une plage de valeurs, une liste de réponses permises, une condition entre deux colonnes…",
+            "Create your own rule: a range of values, a list of allowed answers, a condition between two columns…",
+          )}
         </p>
         <Button type="button" size="sm" variant="outline" onClick={onCreateRule}>
           <Plus className="size-4" />
-          Créer une règle personnalisée
+          {tr("Créer une règle personnalisée", "Create a custom rule")}
         </Button>
       </div>
     </Card>
@@ -139,7 +143,7 @@ function EngineList({
               <div className="flex flex-wrap items-center gap-2">
                 <h4 className="text-sm font-bold">{engine.name}</h4>
                 <Badge tone={chosen ? "emerald" : "slate"}>{engine.domain}</Badge>
-                {chosen && <Badge tone="cyan">Choisi</Badge>}
+                {chosen && <Badge tone="cyan">{tr("Choisi", "Chosen")}</Badge>}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{engine.description}</p>
             </div>
@@ -149,7 +153,7 @@ function EngineList({
               variant={chosen || secondary ? "outline" : "accent"}
               onClick={() => onApply(engine.id)}
             >
-              {chosen ? "Réappliquer" : "Ajouter"}
+              {chosen ? tr("Réappliquer", "Re-apply") : tr("Ajouter", "Add")}
             </Button>
           </li>
         ))}
@@ -203,16 +207,16 @@ export function EngineMappingModal({
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
           <div>
             <h3 id="engine-mapping-title" className="font-bold">
-              Colonnes pour « {meta?.name ?? engineId} »
+              {tr(`Colonnes pour « ${meta?.name ?? engineId} »`, `Columns for “${meta?.name ?? engineId}”`)}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              Préremplies automatiquement — ajustez avant d&apos;ajouter le moteur.
+              {tr("Préremplies automatiquement — ajustez avant d'ajouter le moteur.", "Filled in automatically — adjust before adding the engine.")}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fermer"
+            aria-label={tr("Fermer", "Close")}
             className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-5" />
@@ -263,20 +267,20 @@ export function EngineMappingModal({
                 key={slot.key}
                 id={`engine-slot-${slot.key}`}
                 label={slot.label + (slot.required ? " *" : "")}
-                help="Laissez vide pour ignorer ce rôle dans le moteur."
+                help={tr("Laissez vide pour ignorer ce rôle dans le moteur.", "Leave empty to skip this role in the engine.")}
                 value={mapping[slot.key] ?? ""}
                 onChange={(value) => setSlot(slot, value)}
-                options={[{ value: "", label: "— Ignorer —" }, ...vars]}
+                options={[{ value: "", label: tr("— Ignorer —", "— Skip —") }, ...vars]}
               />
             );
           })}
         </div>
         <div className="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-4">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Annuler
+            {tr("Annuler", "Cancel")}
           </Button>
           <Button type="button" variant="accent" onClick={() => onConfirm(mapping)}>
-            Ajouter le moteur
+            {tr("Ajouter le moteur", "Add the engine")}
           </Button>
         </div>
       </Card>

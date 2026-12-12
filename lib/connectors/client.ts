@@ -2,6 +2,7 @@
  * Côté navigateur : appels au relais /api/connectors (même origine) et
  * conversion des soumissions en table colonnaire.
  */
+import { bilingual, withEnglish } from "@/lib/i18n";
 import { matrixToTable } from "@/lib/engine/parse";
 import type { ColumnarTable } from "@/lib/engine/table";
 import type { ConnectorProvider } from "@/lib/connectors/records";
@@ -23,9 +24,15 @@ export interface RemoteForm {
 
 /** Serveurs proposés par défaut. */
 export const KOBO_SERVERS = [
-  { value: "https://kf.kobotoolbox.org", label: "KoboToolbox — serveur mondial (kf.kobotoolbox.org)" },
-  { value: "https://eu.kobotoolbox.org", label: "KoboToolbox — serveur Europe (eu.kobotoolbox.org)" },
-] as const;
+  withEnglish(
+    { value: "https://kf.kobotoolbox.org", label: "KoboToolbox — serveur mondial (kf.kobotoolbox.org)" },
+    { label: "KoboToolbox — global server (kf.kobotoolbox.org)" },
+  ),
+  withEnglish(
+    { value: "https://eu.kobotoolbox.org", label: "KoboToolbox — serveur Europe (eu.kobotoolbox.org)" },
+    { label: "KoboToolbox — Europe server (eu.kobotoolbox.org)" },
+  ),
+];
 
 export class ConnectorRequestError extends Error {
   constructor(readonly code: string) {
@@ -71,7 +78,7 @@ export async function importRemoteForm(
 }
 
 /** Message simple pour chaque erreur du relais. */
-export const CONNECTOR_ERROR_FR: Record<string, string> = {
+const CONNECTOR_ERROR_TEXT_FR: Record<string, string> = {
   bad_request: "Demande incomplète. Vérifiez les champs.",
   invalid_server: "Adresse du serveur invalide. Exemple : https://kf.kobotoolbox.org",
   blocked_server: "Ce serveur n'est pas joignable par DataClira (adresse interne ou privée).",
@@ -82,3 +89,18 @@ export const CONNECTOR_ERROR_FR: Record<string, string> = {
   upstream: "Le serveur a renvoyé une erreur. Réessayez plus tard.",
   forbidden: "Demande refusée.",
 };
+
+const CONNECTOR_ERROR_TEXT_EN: Record<string, string> = {
+  bad_request: "Incomplete request. Check the fields.",
+  invalid_server: "Invalid server address. Example: https://kf.kobotoolbox.org",
+  blocked_server: "DataClira cannot reach this server (internal or private address).",
+  auth: "Credentials refused. Check the token (Kobo) or the e-mail and password (ODK).",
+  not_found: "Form or project not found on this server.",
+  timeout: "The server is taking too long to answer. Try again.",
+  network: "Server unreachable. Check the address and your Internet connection.",
+  upstream: "The server returned an error. Try again later.",
+  forbidden: "Request refused.",
+};
+
+/** Messages d'erreur dans la langue choisie. */
+export const CONNECTOR_ERROR_FR = bilingual(CONNECTOR_ERROR_TEXT_FR, CONNECTOR_ERROR_TEXT_EN);

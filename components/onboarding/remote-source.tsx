@@ -15,6 +15,7 @@ import {
   type RemoteForm,
 } from "@/lib/connectors/client";
 import { HELP } from "@/lib/help/copy";
+import { formatNumber, tr } from "@/lib/i18n";
 
 export type RemoteSelection = { access: ConnectorAccess; form: RemoteForm };
 
@@ -113,7 +114,7 @@ export function RemoteSource({
       {kobo ? (
         <div>
           <LabelWithHelp htmlFor="remote-server" help={HELP.connectors.koboServer}>
-            Serveur KoboToolbox
+            {tr("Serveur KoboToolbox", "KoboToolbox server")}
           </LabelWithHelp>
           <select
             id="remote-server"
@@ -130,20 +131,20 @@ export function RemoteSource({
                 {item.label}
               </option>
             ))}
-            <option value={OTHER}>Autre serveur (adresse personnalisée)</option>
+            <option value={OTHER}>{tr("Autre serveur (adresse personnalisée)", "Other server (custom address)")}</option>
           </select>
         </div>
       ) : null}
       {!kobo || preset === OTHER ? (
         <div>
           <LabelWithHelp htmlFor="remote-url" help={kobo ? HELP.connectors.koboServer : HELP.connectors.odkServer}>
-            Adresse du serveur
+            {tr("Adresse du serveur", "Server address")}
           </LabelWithHelp>
           <Input
             id="remote-url"
             inputMode="url"
             autoComplete="url"
-            placeholder={kobo ? "https://kobo.mon-organisation.org" : "https://central.mon-organisation.org"}
+            placeholder={kobo ? tr("https://kobo.mon-organisation.org", "https://kobo.my-organisation.org") : tr("https://central.mon-organisation.org", "https://central.my-organisation.org")}
             value={server}
             disabled={disabled || loading}
             onChange={(event) => {
@@ -156,7 +157,7 @@ export function RemoteSource({
       {kobo ? (
         <div>
           <LabelWithHelp htmlFor="remote-token" help={HELP.connectors.koboToken}>
-            Jeton d&apos;API (API key)
+            {tr("Jeton d'API (API key)", "API key")}
           </LabelWithHelp>
           <Input
             id="remote-token"
@@ -174,7 +175,7 @@ export function RemoteSource({
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <LabelWithHelp htmlFor="remote-email" help={HELP.connectors.odkAccount}>
-              E-mail ODK Central
+              {tr("E-mail ODK Central", "ODK Central e-mail")}
             </LabelWithHelp>
             <Input
               id="remote-email"
@@ -189,7 +190,7 @@ export function RemoteSource({
             />
           </div>
           <div>
-            <Label htmlFor="remote-password">Mot de passe</Label>
+            <Label htmlFor="remote-password">{tr("Mot de passe", "Password")}</Label>
             <Input
               id="remote-password"
               type="password"
@@ -208,12 +209,12 @@ export function RemoteSource({
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" disabled={!ready || disabled || loading} onClick={() => void connect()}>
           {loading ? <Loader2 className="size-4 animate-spin" /> : <PlugZap className="size-4" />}
-          {loading ? "Connexion…" : forms ? "Actualiser la liste" : "Se connecter"}
+          {loading ? tr("Connexion…", "Connecting…") : forms ? tr("Actualiser la liste", "Refresh the list") : tr("Se connecter", "Connect")}
         </Button>
         {forms && !error ? (
           <span className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 className="size-3.5" aria-hidden />
-            Connecté · {forms.length} formulaire(s)
+            {tr("Connecté", "Connected")} · {forms.length} {tr("formulaire(s)", "form(s)")}
           </span>
         ) : null}
       </div>
@@ -225,13 +226,16 @@ export function RemoteSource({
 
       {forms && forms.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          Aucun formulaire déployé sur ce compte. Déployez le formulaire puis cliquez « Actualiser la liste ».
+          {tr(
+            "Aucun formulaire déployé sur ce compte. Déployez le formulaire puis cliquez « Actualiser la liste ».",
+            "No deployed form on this account. Deploy the form, then click “Refresh the list”.",
+          )}
         </p>
       ) : null}
       {forms && forms.length > 0 ? (
         <div>
           <LabelWithHelp htmlFor="remote-form" help={HELP.connectors.form}>
-            Formulaire à importer
+            {tr("Formulaire à importer", "Form to import")}
           </LabelWithHelp>
           <select
             id="remote-form"
@@ -243,7 +247,7 @@ export function RemoteSource({
             {forms.map((form) => (
               <option key={form.id} value={form.id}>
                 {form.name}
-                {form.submissions !== null ? ` — ${form.submissions.toLocaleString("fr-FR")} soumission(s)` : ""}
+                {form.submissions !== null ? ` — ${formatNumber(form.submissions)} ${tr("soumission(s)", "submission(s)")}` : ""}
               </option>
             ))}
           </select>
@@ -251,8 +255,14 @@ export function RemoteSource({
       ) : null}
       <p className="text-xs text-muted-foreground">
         {kobo
-          ? "Le jeton n'est jamais enregistré. Seule l'adresse du serveur est mémorisée sur cet appareil."
-          : "Le mot de passe n'est jamais enregistré. Seuls l'adresse du serveur et l'e-mail sont mémorisés sur cet appareil."}
+          ? tr(
+              "Le jeton n'est jamais enregistré. Seule l'adresse du serveur est mémorisée sur cet appareil.",
+              "The token is never saved. Only the server address is remembered on this device.",
+            )
+          : tr(
+              "Le mot de passe n'est jamais enregistré. Seuls l'adresse du serveur et l'e-mail sont mémorisés sur cet appareil.",
+              "The password is never saved. Only the server address and the e-mail are remembered on this device.",
+            )}
       </p>
     </div>
   );

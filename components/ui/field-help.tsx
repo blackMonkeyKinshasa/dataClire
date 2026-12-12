@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { CircleHelp } from "lucide-react";
+import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type FieldHelpProps = {
@@ -20,7 +21,8 @@ type FieldHelpProps = {
   side?: "top" | "bottom";
 };
 
-export function FieldHelp({ text, label = "Aide", className, side = "top" }: FieldHelpProps) {
+export function FieldHelp({ text, label, className, side = "top" }: FieldHelpProps) {
+  label ??= tr("Aide", "Help");
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);

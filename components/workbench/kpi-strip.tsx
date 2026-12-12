@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { completeness } from "@/lib/engine/stats";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/types";
+import { formatNumber, tr } from "@/lib/i18n";
 
 type Tone = "neutral" | "good" | "warn" | "bad";
 
@@ -27,7 +28,7 @@ function shareTone(percent: number): Tone {
   return "bad";
 }
 
-const fr = (value: number) => value.toLocaleString("fr-FR");
+const fr = (value: number) => formatNumber(value);
 
 /**
  * Indicateurs de qualité en une seule bande (et non cinq cartes identiques).
@@ -59,9 +60,9 @@ export function KpiStrip({ project }: { project: Project }) {
   const completenessTone = shareTone(stats.meanCompleteness);
   const cleanTone = shareTone(stats.cleanShare);
   const verdict: Record<Tone, string> = {
-    good: "correct",
-    warn: "à surveiller",
-    bad: "insuffisant",
+    good: tr("correct", "good"),
+    warn: tr("à surveiller", "to watch"),
+    bad: tr("insuffisant", "too low"),
     neutral: "",
   };
 
@@ -73,42 +74,49 @@ export function KpiStrip({ project }: { project: Project }) {
     bar?: number;
   }> = [
     {
-      label: "Observations",
+      label: tr("Observations", "Records"),
       value: fr(stats.totalRows),
-      hint: dropped ? `${fr(dropped)} exclue(s) par les règles` : "Toutes les lignes conservées",
+      hint: dropped
+        ? tr(`${fr(dropped)} exclue(s) par les règles`, `${fr(dropped)} excluded by the rules`)
+        : tr("Toutes les lignes conservées", "All rows kept"),
       tone: "neutral",
     },
     {
       label: "Variables",
       value: fr(stats.totalVars),
-      hint: "Colonnes du dictionnaire",
+      hint: tr("Colonnes du dictionnaire", "Dictionary columns"),
       tone: "neutral",
     },
     {
-      label: "Complétude moyenne",
-      value: `${stats.meanCompleteness} %`,
-      hint: `Remplissage ${verdict[completenessTone]}`,
+      label: tr("Complétude moyenne", "Average completeness"),
+      value: tr(`${stats.meanCompleteness} %`, `${stats.meanCompleteness}%`),
+      hint: tr(`Remplissage ${verdict[completenessTone]}`, `Completeness ${verdict[completenessTone]}`),
       tone: completenessTone,
       bar: stats.meanCompleteness,
     },
     {
-      label: "Lignes sans anomalie",
-      value: `${stats.cleanShare.toFixed(1).replace(".", ",")} %`,
+      label: tr("Lignes sans anomalie", "Rows without issues"),
+      value: tr(
+        `${formatNumber(stats.cleanShare, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`,
+        `${formatNumber(stats.cleanShare, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
+      ),
       hint: `${fr(stats.clean)} / ${fr(stats.totalRows)} · ${verdict[cleanTone]}`,
       tone: cleanTone,
       bar: stats.cleanShare,
     },
     {
-      label: "Anomalies ouvertes",
+      label: tr("Anomalies ouvertes", "Open issues"),
       value: fr(stats.anomalies),
-      hint: stats.anomalies ? "Signalées par les règles actives" : "Aucune règle ne signale de problème",
+      hint: stats.anomalies
+        ? tr("Signalées par les règles actives", "Flagged by the active rules")
+        : tr("Aucune règle ne signale de problème", "No rule flags a problem"),
       tone: stats.anomalies ? "warn" : "good",
     },
   ];
 
   return (
     <section
-      aria-label="Indicateurs de qualité du jeu de données"
+      aria-label={tr("Indicateurs de qualité du jeu de données", "Dataset quality indicators")}
       className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-3 lg:grid-cols-5"
     >
       {items.map((item, index) => (

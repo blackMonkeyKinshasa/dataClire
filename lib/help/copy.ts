@@ -1,3 +1,13 @@
+import { bilingual } from "@/lib/i18n";
+import {
+  DERIVED_KIND_HELP_EN,
+  HELP_EN,
+  RULE_ACTION_HELP_EN,
+  RULE_KIND_HELP_EN,
+  VARIABLE_ROLE_HELP_EN,
+  VARIABLE_ROLE_LABEL_EN,
+  VARIABLE_TYPE_HELP_EN,
+} from "@/lib/help/copy-en";
 import type { DerivedKind, RuleAction, RuleKind, VariableRole, VariableType } from "@/types";
 
 /**
@@ -6,7 +16,7 @@ import type { DerivedKind, RuleAction, RuleKind, VariableRole, VariableType } fr
  * Une aide dit 1) à quoi ça sert, 2) quand l'utiliser, 3) un exemple.
  * Les retours à la ligne (\n) sont affichés tels quels.
  */
-export const HELP = {
+export const HELP_FR = {
   engines: {
     researchType:
       "Le type d’étude que vous menez.\nDataClira place en premier les moteurs utiles pour ce type. Vous pouvez en changer à tout moment : les règles déjà ajoutées restent en place.",
@@ -136,9 +146,9 @@ export const HELP = {
     intro:
       "Les étapes conseillées pour passer d’un fichier brut à un rapport. Cliquez sur une étape pour y aller. Vous pouvez masquer ce guide et le rouvrir avec le bouton « Guide ».",
   },
-} as const;
+};
 
-export const RULE_KIND_HELP: Record<RuleKind, string> = {
+const RULE_KIND_HELP_FR: Record<RuleKind, string> = {
   required:
     "Champ obligatoire : signale les lignes où la colonne est vide.\nExemple : le PB doit toujours être mesuré.",
   sentinel:
@@ -162,7 +172,7 @@ export const RULE_KIND_HELP: Record<RuleKind, string> = {
   below_lod: "Valeur sous la limite de détection du laboratoire.",
 };
 
-export const RULE_ACTION_HELP: Record<RuleAction, string> = {
+const RULE_ACTION_HELP_FR: Record<RuleAction, string> = {
   flag: "Signaler : la valeur reste, mais elle est marquée pour vérification. Le choix le plus sûr.",
   recode_missing: "Vider : la valeur fausse est remplacée par « pas de valeur ».",
   drop: "Exclure : toute la ligne est retirée du tableau propre. À utiliser avec prudence.",
@@ -170,7 +180,7 @@ export const RULE_ACTION_HELP: Record<RuleAction, string> = {
   dedupe: "Garder une seule ligne parmi les doublons.",
 };
 
-export const DERIVED_KIND_HELP: Record<DerivedKind, string> = {
+const DERIVED_KIND_HELP_FR: Record<DerivedKind, string> = {
   lag_delta: "Différence avec la visite précédente du même enfant.\nExemple : poids aujourd’hui − poids la semaine dernière.",
   lag_pct: "Variation en % par rapport à la visite précédente.",
   gain_kgd: "Gain de poids en grammes par kg et par jour (suivi CMAM). Il faut une date ou un nombre de jours entre les visites.",
@@ -183,7 +193,7 @@ export const DERIVED_KIND_HELP: Record<DerivedKind, string> = {
     "Statut nutritionnel :\n• MAS si PB < 115 mm, WHZ < −3 ou œdèmes\n• MAM si PB entre 115 et 124 mm, ou WHZ entre −3 et −2\n• sinon Normal.",
 };
 
-export const VARIABLE_TYPE_HELP: Record<VariableType, string> = {
+const VARIABLE_TYPE_HELP_FR: Record<VariableType, string> = {
   numeric: "Nombre : pour les calculs, les plages et les z-scores.",
   categorical: "Catégorie : une réponse parmi une liste (village, sexe…). Sert à compter.",
   text: "Texte libre (commentaires). Peu de contrôles possibles.",
@@ -192,7 +202,7 @@ export const VARIABLE_TYPE_HELP: Record<VariableType, string> = {
   binary: "Oui / non (ou 0 / 1) : consentement, œdèmes…",
 };
 
-export const VARIABLE_ROLE_LABEL: Record<VariableRole, string> = {
+const VARIABLE_ROLE_LABEL_FR: Record<VariableRole, string> = {
   ID: "Identifiant",
   Anthropometry: "Anthropométrie",
   Demographic: "Démographie",
@@ -204,7 +214,7 @@ export const VARIABLE_ROLE_LABEL: Record<VariableRole, string> = {
   Other: "Autre",
 };
 
-export const VARIABLE_ROLE_HELP: Record<VariableRole, string> = {
+const VARIABLE_ROLE_HELP_FR: Record<VariableRole, string> = {
   ID: "Ce qui reconnaît chaque enfant : sert à relier les visites et à corriger une ligne.",
   Anthropometry: "Les mesures de l’enfant : poids (kg), taille (cm), PB (mm), œdèmes, z-scores.",
   Demographic: "Le profil : âge, sexe, village, ménage…",
@@ -215,3 +225,12 @@ export const VARIABLE_ROLE_HELP: Record<VariableRole, string> = {
   Ethics: "Consentement, confidentialité.",
   Other: "Pas encore classée.",
 };
+
+/** Textes bilingues : chaque lecture renvoie la langue choisie (voir lib/i18n). */
+export const HELP = bilingual(HELP_FR, HELP_EN);
+export const RULE_KIND_HELP = bilingual(RULE_KIND_HELP_FR, RULE_KIND_HELP_EN);
+export const RULE_ACTION_HELP = bilingual(RULE_ACTION_HELP_FR, RULE_ACTION_HELP_EN);
+export const DERIVED_KIND_HELP = bilingual(DERIVED_KIND_HELP_FR, DERIVED_KIND_HELP_EN);
+export const VARIABLE_TYPE_HELP = bilingual(VARIABLE_TYPE_HELP_FR, VARIABLE_TYPE_HELP_EN);
+export const VARIABLE_ROLE_LABEL = bilingual(VARIABLE_ROLE_LABEL_FR, VARIABLE_ROLE_LABEL_EN);
+export const VARIABLE_ROLE_HELP = bilingual(VARIABLE_ROLE_HELP_FR, VARIABLE_ROLE_HELP_EN);

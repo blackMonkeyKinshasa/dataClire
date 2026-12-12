@@ -8,6 +8,7 @@ import { HELP } from "@/lib/help/copy";
 import { researchTypeMeta } from "@/lib/engine/research-types";
 import { cn } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
+import { formatNumber, tr } from "@/lib/i18n";
 
 /** Préférence d'affichage, propre au navigateur (hors projet persisté). */
 const HIDDEN_KEY = "dataclira.guide.hidden";
@@ -21,36 +22,54 @@ function steps(project: Project): Step[] {
   return [
     {
       tab: "codebook",
-      title: "Vérifier le dictionnaire",
-      text: "DataClira a deviné le nom, le type et les limites de chaque colonne. Vérifiez surtout les unités : âge en mois, PB en mm, poids en kg.",
-      action: "Ouvrir le dictionnaire",
+      title: tr("Vérifier le dictionnaire", "Check the dictionary"),
+      text: tr(
+        "DataClira a deviné le nom, le type et les limites de chaque colonne. Vérifiez surtout les unités : âge en mois, PB en mm, poids en kg.",
+        "DataClira guessed the name, type and limits of each column. Check the units first: age in months, MUAC in mm, weight in kg.",
+      ),
+      action: tr("Ouvrir le dictionnaire", "Open the dictionary"),
     },
     {
       tab: "data",
-      title: "Regarder les erreurs trouvées",
+      title: tr("Regarder les erreurs trouvées", "Look at the errors found"),
       text:
         anomalies > 0
-          ? `${anomalies.toLocaleString("fr-FR")} valeur(s) à vérifier. Les cases colorées posent problème : passez la souris dessus pour savoir pourquoi.`
-          : "Aucune erreur trouvée pour l'instant. Le tableau montre chaque ligne après nettoyage.",
-      action: "Voir le tableau",
+          ? tr(
+              `${formatNumber(anomalies)} valeur(s) à vérifier. Les cases colorées posent problème : passez la souris dessus pour savoir pourquoi.`,
+              `${formatNumber(anomalies)} value(s) to check. Coloured cells have a problem: hover over them to see why.`,
+            )
+          : tr(
+              "Aucune erreur trouvée pour l'instant. Le tableau montre chaque ligne après nettoyage.",
+              "No errors found so far. The table shows each row after cleaning.",
+            ),
+      action: tr("Voir le tableau", "See the table"),
     },
     {
       tab: "rules",
-      title: "Ajouter ou ajuster les contrôles",
-      text: `Des contrôles sont déjà en place. Les moteurs recommandés pour « ${research.label} » sont en haut du catalogue. Vous pouvez aussi créer votre propre règle.`,
-      action: "Voir les contrôles",
+      title: tr("Ajouter ou ajuster les contrôles", "Add or adjust the checks"),
+      text: tr(
+        `Des contrôles sont déjà en place. Les moteurs recommandés pour « ${research.label} » sont en haut du catalogue. Vous pouvez aussi créer votre propre règle.`,
+        `Some checks are already in place. The engines recommended for “${research.label}” are at the top of the catalogue. You can also create your own rule.`,
+      ),
+      action: tr("Voir les contrôles", "See the checks"),
     },
     {
       tab: "report",
-      title: "Préparer le rapport",
-      text: "Chiffres clés, graphiques et tableaux sont déjà proposés. Ajoutez votre interprétation, puis exportez en Word, PowerPoint ou PDF.",
-      action: "Ouvrir le rapport",
+      title: tr("Préparer le rapport", "Prepare the report"),
+      text: tr(
+        "Chiffres clés, graphiques et tableaux sont déjà proposés. Ajoutez votre interprétation, puis exportez en Word, PowerPoint ou PDF.",
+        "Key figures, charts and tables are already suggested. Add your interpretation, then export to Word, PowerPoint or PDF.",
+      ),
+      action: tr("Ouvrir le rapport", "Open the report"),
     },
     {
       tab: "export",
-      title: "Télécharger le tableau propre",
-      text: "Récupérez le fichier nettoyé (CSV ou Excel) et le dictionnaire. Le code R, Stata, Python ou SPSS est dans l'onglet « Traducteur code ».",
-      action: "Aller à l'export",
+      title: tr("Télécharger le tableau propre", "Download the clean table"),
+      text: tr(
+        "Récupérez le fichier nettoyé (CSV ou Excel) et le dictionnaire. Le code R, Stata, Python ou SPSS est dans l'onglet « Traducteur code ».",
+        "Get the cleaned file (CSV or Excel) and the dictionary. The R, Stata, Python or SPSS code is in the “Code translator” tab.",
+      ),
+      action: tr("Aller à l'export", "Go to export"),
     },
   ];
 }
@@ -107,18 +126,21 @@ export function StartGuide({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 id="start-guide-title" className="flex items-center gap-1 text-sm font-bold">
-            Par où commencer ?
-            <FieldHelp text={HELP.guide.intro} label="Aide du guide" side="bottom" />
+            {tr("Par où commencer ?", "Where to start?")}
+            <FieldHelp text={HELP.guide.intro} label={tr("Aide du guide", "Guide help")} side="bottom" />
           </h2>
           <p className="text-xs text-muted-foreground">
             {doneCount === list.length
-              ? "Toutes les étapes ont été vues. Vous pouvez masquer ce guide."
-              : `${doneCount} étape(s) sur ${list.length} déjà vue(s). Le bouton en couleur indique la prochaine.`}
+              ? tr("Toutes les étapes ont été vues. Vous pouvez masquer ce guide.", "All steps have been seen. You can hide this guide.")
+              : tr(
+                  `${doneCount} étape(s) sur ${list.length} déjà vue(s). Le bouton en couleur indique la prochaine.`,
+                  `${doneCount} of ${list.length} step(s) seen. The coloured button shows the next one.`,
+                )}
           </p>
         </div>
-        <Button type="button" size="sm" variant="ghost" onClick={onHide} aria-label="Masquer le guide">
+        <Button type="button" size="sm" variant="ghost" onClick={onHide} aria-label={tr("Masquer le guide", "Hide the guide")}>
           <X className="size-4" />
-          Masquer
+          {tr("Masquer", "Hide")}
         </Button>
       </div>
       <ol className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
@@ -149,7 +171,7 @@ export function StartGuide({
                 </span>
                 <h3 className="text-xs font-bold">
                   {step.title}
-                  {isDone && <span className="sr-only"> (vu)</span>}
+                  {isDone && <span className="sr-only"> {tr("(vu)", "(seen)")}</span>}
                 </h3>
               </div>
               <p className="flex-1 text-xs leading-relaxed text-muted-foreground">{step.text}</p>

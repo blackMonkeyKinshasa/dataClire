@@ -12,6 +12,7 @@ import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
 import { formatDateTime } from "@/lib/utils";
 import type { Project } from "@/types";
+import { formatNumber, tr } from "@/lib/i18n";
 
 export default function ProjectsPage() {
   const projects = useAppStore((state) => state.projects);
@@ -23,23 +24,29 @@ export default function ProjectsPage() {
   function remove(project: Project) {
     deleteProject(project.id);
     setConfirming(null);
-    toast.success(`« ${project.name} » supprimé de cet appareil.`);
+    toast.success(tr(`« ${project.name} » supprimé de cet appareil.`, `“${project.name}” deleted from this device.`));
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black">Projets de recherche</h1>
+          <h1 className="text-2xl font-black">{tr("Projets de recherche", "Research projects")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isSaasEnabled()
-              ? `${projects.length} / ${limits.projects} projet(s) · limite ${limits.rows.toLocaleString("fr-FR")} lignes · ${limits.languages.join(", ").toUpperCase()}`
-              : `${projects.length} projet(s) sur cet appareil · scripts ${limits.languages.join(", ").toUpperCase()}`}
+              ? tr(
+                  `${projects.length} / ${limits.projects} projet(s) · limite ${formatNumber(limits.rows)} lignes · ${limits.languages.join(", ").toUpperCase()}`,
+                  `${projects.length} / ${limits.projects} project(s) · limit ${formatNumber(limits.rows)} rows · ${limits.languages.join(", ").toUpperCase()}`,
+                )
+              : tr(
+                  `${projects.length} projet(s) sur cet appareil · scripts ${limits.languages.join(", ").toUpperCase()}`,
+                  `${projects.length} project(s) on this device · scripts ${limits.languages.join(", ").toUpperCase()}`,
+                )}
           </p>
         </div>
         <LinkButton href="/app/onboarding" variant="accent">
           <Plus className="size-4" />
-          Nouveau projet
+          {tr("Nouveau projet", "New project")}
         </LinkButton>
       </div>
 
@@ -48,13 +55,15 @@ export default function ProjectsPage() {
       {projects.length === 0 ? (
         <Card className="p-8 text-center">
           <FolderKanban className="mx-auto size-6 text-cyan-700 dark:text-cyan-400" aria-hidden />
-          <h2 className="mt-3 font-bold">Aucun projet pour l&apos;instant</h2>
+          <h2 className="mt-3 font-bold">{tr("Aucun projet pour l'instant", "No projects yet")}</h2>
           <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            Importez un CSV ou un classeur Excel : le dictionnaire et les contrôles de qualité sont
-            préparés automatiquement.
+            {tr(
+              "Importez un CSV ou un classeur Excel, ou connectez KoboToolbox / ODK : le dictionnaire et les contrôles de qualité sont préparés automatiquement.",
+              "Import a CSV or an Excel workbook, or connect KoboToolbox / ODK: the dictionary and quality checks are prepared automatically.",
+            )}
           </p>
           <LinkButton href="/app/onboarding" className="mt-4">
-            Importer un jeu de données
+            {tr("Importer un jeu de données", "Import a dataset")}
           </LinkButton>
         </Card>
       ) : (
@@ -110,9 +119,9 @@ function ProjectCard({
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
         <div>
-          <dt className="text-muted-foreground">Observations</dt>
+          <dt className="text-muted-foreground">{tr("Observations", "Records")}</dt>
           <dd className="font-mono text-sm font-semibold tabular-nums">
-            {project.raw.rowCount.toLocaleString("fr-FR")}
+            {formatNumber(project.raw.rowCount)}
           </dd>
         </div>
         <div>
@@ -120,7 +129,7 @@ function ProjectCard({
           <dd className="font-mono text-sm font-semibold tabular-nums">{project.codebook.length}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Règles actives</dt>
+          <dt className="text-muted-foreground">{tr("Règles actives", "Active rules")}</dt>
           <dd className="font-mono text-sm font-semibold tabular-nums">
             {project.rules.filter((rule) => rule.active).length}
           </dd>
@@ -131,47 +140,50 @@ function ProjectCard({
         {computing ? (
           <>
             <Loader2 className="size-3.5 animate-spin text-cyan-700 dark:text-cyan-400" aria-hidden />
-            <span className="text-muted-foreground">Nettoyage en cours…</span>
+            <span className="text-muted-foreground">{tr("Nettoyage en cours…", "Cleaning in progress…")}</span>
           </>
         ) : open ? (
           <>
             <AlertTriangle className="size-3.5 text-amber-700 dark:text-amber-400" aria-hidden />
             <span className="text-amber-700 dark:text-amber-400">
-              {open.toLocaleString("fr-FR")} ligne(s) à traiter
+              {tr(`${formatNumber(open)} ligne(s) à traiter`, `${formatNumber(open)} row(s) to review`)}
             </span>
           </>
         ) : (
           <>
             <CheckCircle2 className="size-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden />
-            <span className="text-emerald-700 dark:text-emerald-400">Aucune anomalie ouverte</span>
+            <span className="text-emerald-700 dark:text-emerald-400">{tr("Aucune anomalie ouverte", "No open issues")}</span>
           </>
         )}
-        <span className="ml-auto text-muted-foreground">MAJ {formatDateTime(project.updatedAt)}</span>
+        <span className="ml-auto text-muted-foreground">{tr("MAJ", "Updated")} {formatDateTime(project.updatedAt)}</span>
       </p>
 
       <div className="mt-auto pt-4">
         {confirming ? (
           <div
             role="alertdialog"
-            aria-label={`Confirmer la suppression de ${project.name}`}
+            aria-label={tr(`Confirmer la suppression de ${project.name}`, `Confirm deletion of ${project.name}`)}
             className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/5 p-3"
           >
             <p className="min-w-40 flex-1 text-xs text-foreground">
-              Supprimer définitivement ce projet et ses données de cet appareil ?
+              {tr(
+                "Supprimer définitivement ce projet et ses données de cet appareil ?",
+                "Permanently delete this project and its data from this device?",
+              )}
             </p>
             <Button size="sm" variant="destructive" onClick={onDelete}>
-              Supprimer
+              {tr("Supprimer", "Delete")}
             </Button>
             <Button size="sm" variant="ghost" onClick={onCancelDelete} autoFocus>
-              Annuler
+              {tr("Annuler", "Cancel")}
             </Button>
           </div>
         ) : (
           <div className="flex gap-2">
             <LinkButton href={`/app/projects/${project.id}`} size="sm">
-              Ouvrir le workbench
+              {tr("Ouvrir le workbench", "Open the workbench")}
             </LinkButton>
-            <Button size="sm" variant="ghost" onClick={onAskDelete} aria-label={`Supprimer ${project.name}`}>
+            <Button size="sm" variant="ghost" onClick={onAskDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
               <Trash2 className="size-4" />
             </Button>
           </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "sonner";
+import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { StoreProvider } from "@/components/store-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
@@ -32,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full bg-background font-sans text-foreground antialiased">
         <ThemeProvider>
           <StoreProvider>
-            {children}
+            <LocaleProvider>{children}</LocaleProvider>
             <Toaster richColors position="top-right" />
             <Analytics />
           </StoreProvider>

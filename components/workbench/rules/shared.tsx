@@ -2,9 +2,10 @@
 
 import { LabelWithHelp } from "@/components/ui/field-help";
 import { Label } from "@/components/ui/input";
-import type { LogicOp, RuleKind } from "@/types";
+import { bilingual, tr } from "@/lib/i18n";
+import type { LogicOp, RuleAction, RuleKind } from "@/types";
 
-export const RULE_KIND_LABEL: Record<RuleKind, string> = {
+const RULE_KIND_LABEL_FR: Record<RuleKind, string> = {
   required: "Champ obligatoire (non vide)",
   sentinel: "Codes sentinelles (−99, 999…) → manquant",
   range: "Plage min-max",
@@ -26,16 +27,59 @@ export const RULE_KIND_LABEL: Record<RuleKind, string> = {
   below_lod: "Sous la limite de détection",
 };
 
-export const LOGIC_OPS: Array<{ value: LogicOp; label: string }> = [
-  { value: "eq", label: "égal à" },
-  { value: "neq", label: "différent de" },
-  { value: "lt", label: "inférieur à" },
-  { value: "gt", label: "supérieur à" },
-  { value: "lte", label: "≤" },
-  { value: "gte", label: "≥" },
-  { value: "missing", label: "manquant" },
-  { value: "not_missing", label: "non manquant" },
-];
+const RULE_KIND_LABEL_EN: Record<RuleKind, string> = {
+  required: "Required field (not empty)",
+  sentinel: "Sentinel codes (−99, 999…) → missing",
+  range: "Min–max range",
+  equals: "Equal to a value",
+  outlier_iqr: "IQR outlier",
+  outlier_z: "Z-score outlier",
+  duplicate: "Duplicates",
+  consent: "Consent",
+  repeat_diff: "Double measurement",
+  panel_delta: "Change between visits",
+  logic_if: "If… then (consistency)",
+  who_flag: "WHO z-score flag",
+  cross_compare: "Compare two variables",
+  diff_range: "Gap between two variables",
+  date_order: "Date order",
+  date_window: "Visit window",
+  skip_logic: "Skip logic (forbidden detail)",
+  digit_heaping: "Digit preference",
+  below_lod: "Below the detection limit",
+};
+
+export const RULE_KIND_LABEL = bilingual(RULE_KIND_LABEL_FR, RULE_KIND_LABEL_EN);
+
+export const RULE_ACTION_LABEL = bilingual<Record<RuleAction, string>>(
+  {
+    flag: "Signaler seulement",
+    recode_missing: "Recoder en NA",
+    winsorize: "Plafonner",
+    drop: "Exclure la ligne",
+    dedupe: "Supprimer le doublon",
+  },
+  {
+    flag: "Flag only",
+    recode_missing: "Recode to NA",
+    winsorize: "Cap (winsorize)",
+    drop: "Exclude the row",
+    dedupe: "Remove the duplicate",
+  },
+);
+
+export function logicOps(): Array<{ value: LogicOp; label: string }> {
+  return [
+    { value: "eq", label: tr("égal à", "equal to") },
+    { value: "neq", label: tr("différent de", "not equal to") },
+    { value: "lt", label: tr("inférieur à", "less than") },
+    { value: "gt", label: tr("supérieur à", "greater than") },
+    { value: "lte", label: "≤" },
+    { value: "gte", label: "≥" },
+    { value: "missing", label: tr("manquant", "missing") },
+    { value: "not_missing", label: tr("non manquant", "not missing") },
+  ];
+}
 
 export function parseScalar(raw: string): string | number {
   const trimmed = raw.trim();
