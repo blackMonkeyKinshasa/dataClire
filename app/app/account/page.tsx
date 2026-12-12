@@ -51,7 +51,7 @@ export default function AccountPage() {
             <Input id="country" value={country} onChange={(e) => setCountry(e.target.value)} />
           </div>
           <div className="md:col-span-2">
-            <Button type="submit">{tr("Enregistrer le profil", "Save the profile")}</Button>
+            <Button tip={tr("Enregistrer votre nom et votre institution sur cet ordinateur", "Save your name and institution on this computer")} type="submit">{tr("Enregistrer le profil", "Save the profile")}</Button>
           </div>
         </form>
       </Card>
@@ -62,7 +62,7 @@ export default function AccountPage() {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
-            variant="outline"
+            tip={tr("Télécharger une copie de votre profil et de tous vos projets (fichier JSON)", "Download a copy of your profile and all your projects (JSON file)")} variant="outline"
             onClick={() =>
               downloadText(
                 "dataclera-export.json",
@@ -74,7 +74,7 @@ export default function AccountPage() {
             {tr("Télécharger mes données", "Download my data")}
           </Button>
           <Button
-            variant="destructive"
+            tip={tr("Effacer définitivement le profil et tous les projets de cet ordinateur", "Permanently erase the profile and all projects from this computer")} variant="destructive"
             onClick={() => {
               deleteAccount();
               toast.success(tr("Compte et projets supprimés de cet appareil.", "Account and projects deleted from this device."));

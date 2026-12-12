@@ -13,6 +13,7 @@ import { uid } from "@/lib/utils";
 import type { CleaningRule, CompareOp, LogicOp, Project, RuleAction, RuleKind } from "@/types";
 import { RULE_KIND_LABEL, logicOps, parseScalar, FieldSelect } from "@/components/workbench/rules/shared";
 import { tr } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 
 export function RuleModal({
   project,
@@ -147,7 +148,7 @@ export function RuleModal({
           </h3>
           <button
             type="button"
-            onClick={onClose}
+            {...tipProps(tr("Fermer", "Close"))} onClick={onClose}
             aria-label={tr("Fermer", "Close")}
             className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
@@ -454,10 +455,10 @@ export function RuleModal({
             </div>
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={onClose}>
+            <Button type="button" tip={tr("Fermer sans créer la règle", "Close without creating the rule")} variant="ghost" onClick={onClose}>
               {tr("Annuler", "Cancel")}
             </Button>
-            <Button type="submit">{tr("Enregistrer", "Save")}</Button>
+            <Button tip={tr("Ajouter cette règle au projet ; elle sera vérifiée sur toutes les lignes", "Add this rule to the project; it will be checked on every row")} type="submit">{tr("Enregistrer", "Save")}</Button>
           </div>
         </form>
       </Card>

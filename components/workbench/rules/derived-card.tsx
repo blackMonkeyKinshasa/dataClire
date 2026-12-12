@@ -284,7 +284,7 @@ export function DerivedCard({
           </>
         )}
         <div className="flex items-end">
-          <Button type="submit" className="w-full">
+          <Button tip={tr("Créer la nouvelle variable calculée à partir de la formule", "Create the new computed variable from the formula")} type="submit" className="w-full">
             {tr("Ajouter la variable", "Add the variable")}
           </Button>
         </div>
@@ -311,7 +311,7 @@ export function DerivedCard({
                 size="sm"
                 variant="ghost"
                 aria-label={tr(`Supprimer ${item.name}`, `Delete ${item.name}`)}
-                onClick={() => onChange(patchDerived(project, derived.filter((row) => row.id !== item.id)))}
+                tip={tr("Supprimer cette variable calculée", "Delete this computed variable")} onClick={() => onChange(patchDerived(project, derived.filter((row) => row.id !== item.id)))}
               >
                 <Trash2 className="size-4" />
               </Button>

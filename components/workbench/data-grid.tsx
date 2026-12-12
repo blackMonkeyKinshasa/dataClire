@@ -43,6 +43,7 @@ import { cellOf, getColumn } from "@/lib/engine/table";
 import { cn } from "@/lib/utils";
 import type { CellImputation, DataRow, Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 
 const ROW_H = 34;
 const MIN_COL_PX = 96;
@@ -442,21 +443,21 @@ export function DataGrid({
         <div className="flex flex-wrap gap-2">
           <Button
             variant={view === "anomalies" ? "default" : "outline"}
-            onClick={() => switchView(view === "anomalies" ? "full" : "anomalies")}
+            tip={tr("Basculer entre la matrice complète et la liste des lignes qui ont une anomalie", "Switch between the full grid and the list of rows that have an issue")} onClick={() => switchView(view === "anomalies" ? "full" : "anomalies")}
             disabled={!remainingCount && view !== "anomalies"}
           >
             <ListFilter className="size-4" />
             {view === "anomalies" ? tr("Matrice complète", "Full grid") : tr("Afficher les anomalies", "Show issues")}
           </Button>
-          <Button onClick={treatAll} disabled={!remainingCount}>
+          <Button tip={tr("Appliquer en une fois toutes les corrections automatiques proposées (chaque changement est noté dans l'audit)", "Apply every suggested automatic fix at once (each change is recorded in the audit trail)")} onClick={treatAll} disabled={!remainingCount}>
             <Sparkles className="size-4" />
             {tr("Traiter les incohérences", "Treat inconsistencies")}
           </Button>
-          <Button variant="outline" disabled={computing} onClick={() => exportClean("csv")}>
+          <Button variant="outline" disabled={computing} tip={tr("Télécharger le tableau nettoyé au format CSV", "Download the cleaned table as CSV")} onClick={() => exportClean("csv")}>
             <Download className="size-4" />
             {tr("Extraire CSV", "Extract CSV")}
           </Button>
-          <Button variant="outline" disabled={computing} onClick={() => exportClean("xlsx")}>
+          <Button variant="outline" disabled={computing} tip={tr("Télécharger le tableau nettoyé au format Excel", "Download the cleaned table as Excel")} onClick={() => exportClean("xlsx")}>
             <Download className="size-4" />
             {tr("Extraire Excel", "Extract Excel")}
           </Button>
@@ -473,7 +474,7 @@ export function DataGrid({
                   key={item.column}
                   type="button"
                   className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-400"
-                  onClick={() => {
+                  {...tipProps(tr("Afficher uniquement les anomalies de cette variable", "Show only the issues for this variable"))} onClick={() => {
                     setQuery(item.column);
                     switchView("anomalies");
                   }}
@@ -493,7 +494,7 @@ export function DataGrid({
             <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
               <button
                 type="button"
-                onClick={() => {
+                {...tipProps(tr("Retirer le filtre par type et afficher toutes les anomalies", "Clear the type filter and show every issue"))} onClick={() => {
                   setAnomalyType(null);
                   if (view !== "anomalies") switchView("anomalies");
                 }}
@@ -510,7 +511,7 @@ export function DataGrid({
                 <button
                   key={item.message}
                   type="button"
-                  title={item.message}
+                  {...tipProps(tr(`Afficher seulement : ${item.message}`, `Show only: ${item.message}`))}
                   onClick={() => {
                     setAnomalyType((current) => (current === item.message ? null : item.message));
                     if (view !== "anomalies") switchView("anomalies");
@@ -545,14 +546,14 @@ export function DataGrid({
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant={view === "full" ? "default" : "outline"} size="sm" onClick={() => switchView("full")}>
+          <Button variant={view === "full" ? "default" : "outline"} size="sm" tip={tr("Afficher toutes les lignes et toutes les colonnes", "Show every row and every column")} onClick={() => switchView("full")}>
             <Columns3 className="size-4" />
             {tr("Matrice", "Grid")}
           </Button>
           <Button
             variant={view === "anomalies" ? "default" : "outline"}
             size="sm"
-            onClick={() => switchView("anomalies")}
+            tip={tr("Afficher une liste des anomalies à corriger, ligne par ligne", "Show a list of issues to fix, row by row")} onClick={() => switchView("anomalies")}
             disabled={!remainingCount && view !== "anomalies"}
           >
             <AlertTriangle className="size-4" />
@@ -561,23 +562,23 @@ export function DataGrid({
           <Button
             variant={anomaliesOnly ? "default" : "outline"}
             size="sm"
-            onClick={() => setAnomaliesOnly((value) => !value)}
+            tip={tr("Masquer les lignes sans anomalie dans la matrice", "Hide rows without issues in the grid")} onClick={() => setAnomaliesOnly((value) => !value)}
             disabled={view === "anomalies"}
           >
             {tr("Anomalies seulement", "Issues only")}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => onChange(scanOutliers(project))}>
+          <Button variant="outline" size="sm" tip={tr("Rechercher les valeurs extrêmes (très éloignées des autres) dans les colonnes numériques", "Look for extreme values (far from the others) in numeric columns")} onClick={() => onChange(scanOutliers(project))}>
             <Zap className="size-4 text-cyan-700 dark:text-cyan-400" />
             {tr("Scanner outliers", "Scan outliers")}
           </Button>
-          <Button variant="outline" size="sm" disabled={computing} onClick={estimateMissing}>
+          <Button variant="outline" size="sm" disabled={computing} tip={tr("Proposer une estimation pour les cellules vides ; rien n'est appliqué tant que vous n'acceptez pas", "Suggest an estimate for empty cells; nothing is applied until you accept")} onClick={estimateMissing}>
             <Wand2 className="size-4 text-estimate" />
             {tr("Estimer les manquants", "Estimate missing values")}
           </Button>
           <Button
             variant={estimatesOnly ? "default" : "outline"}
             size="sm"
-            onClick={() => setEstimatesOnly((value) => !value)}
+            tip={tr("Afficher uniquement les lignes qui ont une estimation en attente", "Show only rows with a pending estimate")} onClick={() => setEstimatesOnly((value) => !value)}
             disabled={!pending.length && !estimatesOnly}
           >
             {tr("Estimations seulement", "Estimates only")}
@@ -600,11 +601,11 @@ export function DataGrid({
             <Badge tone="cyan">{tr(`${pending.length} en attente`, `${pending.length} pending`)}</Badge>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => acceptScope({ all: true })}>
+            <Button size="sm" tip={tr("Accepter toutes les estimations en attente et les écrire dans le tableau", "Accept every pending estimate and write it into the table")} onClick={() => acceptScope({ all: true })}>
               <CheckCheck className="size-4" />
               {tr("Tout accepter", "Accept all")}
             </Button>
-            <Button size="sm" variant="outline" onClick={() => rejectScope({ all: true })}>
+            <Button size="sm" variant="outline" tip={tr("Refuser toutes les estimations en attente : les cellules restent vides", "Reject every pending estimate: the cells stay empty")} onClick={() => rejectScope({ all: true })}>
               <X className="size-4" />
               {tr("Tout refuser", "Reject all")}
             </Button>
@@ -612,7 +613,7 @@ export function DataGrid({
               size="sm"
               variant="outline"
               disabled={!selectedRows.size}
-              onClick={() => acceptScope({ rowIds: [...selectedRows] })}
+              tip={tr("Accepter les estimations des lignes cochées", "Accept the estimates of the ticked rows")} onClick={() => acceptScope({ rowIds: [...selectedRows] })}
             >
               <Check className="size-4" />
               {tr("Accepter la sélection", "Accept selection")} ({selectedRows.size})
@@ -621,11 +622,11 @@ export function DataGrid({
               size="sm"
               variant="ghost"
               disabled={!selectedRows.size}
-              onClick={() => rejectScope({ rowIds: [...selectedRows] })}
+              tip={tr("Refuser les estimations des lignes cochées", "Reject the estimates of the ticked rows")} onClick={() => rejectScope({ rowIds: [...selectedRows] })}
             >
               {tr("Refuser la sélection", "Reject selection")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={toggleSelectAllPending}>
+            <Button size="sm" variant="ghost" tip={tr("Cocher ou décocher toutes les lignes qui ont une estimation", "Tick or untick every row that has an estimate")} onClick={toggleSelectAllPending}>
               {filtered.some((index) => {
                 const id = clean.table.ids[index];
                 return pendingRowIds.has(id) && selectedRows.has(id);
@@ -655,8 +656,8 @@ export function DataGrid({
               placeholder={tr("Nouvelle valeur (laisser vide = cellule vide)", "New value (leave empty = empty cell)")}
             />
           </div>
-          <Button onClick={saveEdit}>{tr("Enregistrer (audit)", "Save (audited)")}</Button>
-          <Button variant="ghost" onClick={() => setEditing(null)}>
+          <Button tip={tr("Enregistrer la nouvelle valeur ; la correction est notée dans l'audit", "Save the new value; the fix is recorded in the audit trail")} onClick={saveEdit}>{tr("Enregistrer (audit)", "Save (audited)")}</Button>
+          <Button variant="ghost" tip={tr("Fermer sans modifier la cellule", "Close without changing the cell")} onClick={() => setEditing(null)}>
             {tr("Annuler", "Cancel")}
           </Button>
         </Card>
@@ -682,7 +683,7 @@ export function DataGrid({
               variant="ghost"
               size="sm"
               className="h-8 text-xs"
-              onClick={() => setWidthOverrides({})}
+              tip={tr("Revenir aux largeurs de colonnes automatiques", "Go back to automatic column widths")} onClick={() => setWidthOverrides({})}
             >
               {tr("Réinitialiser les largeurs", "Reset widths")}
             </Button>
@@ -796,7 +797,7 @@ export function DataGrid({
                         <div className="flex min-w-0 items-center gap-1">
                           <button
                             type="button"
-                            title={tr("Accepter les estimations de cette ligne", "Accept this row's estimates")}
+                            {...tipProps(tr("Accepter les estimations de cette ligne", "Accept this row's estimates"))}
                             className="rounded border border-estimate/40 p-0.5 text-estimate hover:bg-estimate/10"
                             onClick={() => acceptScope({ rowIds: [row._id] })}
                           >
@@ -804,7 +805,7 @@ export function DataGrid({
                           </button>
                           <button
                             type="button"
-                            title={tr("Refuser les estimations de cette ligne", "Reject this row's estimates")}
+                            {...tipProps(tr("Refuser les estimations de cette ligne", "Reject this row's estimates"))}
                             className="rounded border border-border p-0.5 text-muted-foreground hover:bg-muted"
                             onClick={() => rejectScope({ rowIds: [row._id] })}
                           >
@@ -824,7 +825,7 @@ export function DataGrid({
                       <button
                         type="button"
                         className="flex min-w-0 flex-col text-left"
-                        onClick={() =>
+                        {...tipProps(tr("Afficher ou masquer le détail des anomalies de cette ligne", "Show or hide the details of this row's issues"))} onClick={() =>
                           setExpandedRow((current) => (current === row._id ? null : row._id))
                         }
                       >
@@ -837,7 +838,6 @@ export function DataGrid({
                             "text-[10px] text-amber-700/90 dark:text-amber-400/90",
                             open ? "whitespace-normal" : "truncate",
                           )}
-                          title={row._anomalies.join(" · ")}
                         >
                           {open ? row._anomalies.join(" · ") : row._anomalies[0]}
                         </span>
@@ -883,7 +883,7 @@ export function DataGrid({
                               <button
                                 type="button"
                                 className="flex min-w-0 items-center gap-1"
-                                onClick={() => startEdit(row, column)}
+                                {...tipProps(tr("Cliquer pour corriger cette valeur", "Click to fix this value"))} onClick={() => startEdit(row, column)}
                               >
                                 <Pencil className="size-3 shrink-0 opacity-70" />
                                 <span className="truncate">{text}</span>

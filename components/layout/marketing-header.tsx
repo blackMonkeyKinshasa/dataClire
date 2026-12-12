@@ -33,10 +33,10 @@ export function MarketingHeader() {
         <div className="flex items-center gap-2">
           <LanguageSwitch />
           <ThemeToggle />
-          <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
+          <Button asChild tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
           </Button>
-          <Button asChild size="sm">
+          <Button asChild tip={tr("Ouvrir la liste de vos projets", "Open your project list")} size="sm">
             <Link href="/app">
               {user ? tr("Ouvrir le studio", "Open the studio") : tr("Essayer sans compte", "Try without an account")}
             </Link>

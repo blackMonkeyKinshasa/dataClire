@@ -207,7 +207,7 @@ export function RemoteSource({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" disabled={!ready || disabled || loading} onClick={() => void connect()}>
+        <Button type="button" variant="outline" disabled={!ready || disabled || loading} tip={tr("Se connecter au serveur avec vos identifiants et lister les formulaires disponibles", "Connect to the server with your credentials and list the available forms")} onClick={() => void connect()}>
           {loading ? <Loader2 className="size-4 animate-spin" /> : <PlugZap className="size-4" />}
           {loading ? tr("Connexion…", "Connecting…") : forms ? tr("Actualiser la liste", "Refresh the list") : tr("Se connecter", "Connect")}
         </Button>

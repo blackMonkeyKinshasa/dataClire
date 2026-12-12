@@ -100,10 +100,10 @@ export default function HomePage() {
                 )}
               </p>
               <div className="flex flex-wrap gap-3">
-                <Button asChild size="lg" variant="accent">
+                <Button asChild tip={tr("Ouvrir l'application tout de suite ; vos données restent sur cet ordinateur", "Open the app right away; your data stays on this computer")} size="lg" variant="accent">
                   <Link href="/app">{tr("Essayer sans compte", "Try without an account")}</Link>
                 </Button>
-                <Button asChild size="lg" variant="outline">
+                <Button asChild tip={tr("Créer un projet à partir d'un fichier, de KoboToolbox ou d'ODK Central", "Create a project from a file, KoboToolbox or ODK Central")} size="lg" variant="outline">
                   <Link href="/app/onboarding">{tr("Importer des données", "Import data")}</Link>
                 </Button>
               </div>

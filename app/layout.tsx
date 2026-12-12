@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "sonner";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
+import { ActionTipLayer } from "@/components/ui/action-tip";
 import { StoreProvider } from "@/components/store-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <StoreProvider>
             <LocaleProvider>{children}</LocaleProvider>
             <Toaster richColors position="top-right" />
+            <ActionTipLayer />
             <Analytics />
           </StoreProvider>
         </ThemeProvider>

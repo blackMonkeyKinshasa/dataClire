@@ -44,7 +44,7 @@ export default function ProjectsPage() {
                 )}
           </p>
         </div>
-        <LinkButton href="/app/onboarding" variant="accent">
+        <LinkButton tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} href="/app/onboarding" variant="accent">
           <Plus className="size-4" />
           {tr("Nouveau projet", "New project")}
         </LinkButton>
@@ -62,7 +62,7 @@ export default function ProjectsPage() {
               "Import a CSV or an Excel workbook, or connect KoboToolbox / ODK: the dictionary and quality checks are prepared automatically.",
             )}
           </p>
-          <LinkButton href="/app/onboarding" className="mt-4">
+          <LinkButton tip={tr("Créer votre premier projet à partir d'un fichier ou d'un serveur de collecte", "Create your first project from a file or a data-collection server")} href="/app/onboarding" className="mt-4">
             {tr("Importer un jeu de données", "Import a dataset")}
           </LinkButton>
         </Card>
@@ -171,19 +171,19 @@ function ProjectCard({
                 "Permanently delete this project and its data from this device?",
               )}
             </p>
-            <Button size="sm" variant="destructive" onClick={onDelete}>
+            <Button size="sm" variant="destructive" tip={tr("Supprimer définitivement ce projet de cet ordinateur", "Permanently delete this project from this computer")} onClick={onDelete}>
               {tr("Supprimer", "Delete")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={onCancelDelete} autoFocus>
+            <Button size="sm" variant="ghost" tip={tr("Garder le projet", "Keep the project")} onClick={onCancelDelete} autoFocus>
               {tr("Annuler", "Cancel")}
             </Button>
           </div>
         ) : (
           <div className="flex gap-2">
-            <LinkButton href={`/app/projects/${project.id}`} size="sm">
+            <LinkButton tip={tr("Ouvrir ce projet pour nettoyer les données et rédiger le rapport", "Open this project to clean the data and write the report")} href={`/app/projects/${project.id}`} size="sm">
               {tr("Ouvrir le workbench", "Open the workbench")}
             </LinkButton>
-            <Button size="sm" variant="ghost" onClick={onAskDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
+            <Button size="sm" variant="ghost" tip={tr("Supprimer ce projet (une confirmation sera demandée)", "Delete this project (you will be asked to confirm)")} onClick={onAskDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
               <Trash2 className="size-4" />
             </Button>
           </div>

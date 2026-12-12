@@ -39,6 +39,7 @@ import { printReportHtml, reportPrintHtml } from "@/lib/engine/report-print";
 import { downloadBlob, downloadText, nowIso, uid } from "@/lib/utils";
 import type { Project, ReportBlock, ReportBlockKind, ReportCondensedGroup, ReportDocument } from "@/types";
 import { tr } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 
 function palette(): Array<{ kind: ReportBlockKind; label: string; hint: string }> {
   return [
@@ -276,8 +277,8 @@ export function ReportBuilder({
                 <button
                   type="button"
                   className="min-h-11 min-w-11 text-cyan-500"
-                  aria-label={`Ajouter ${item.label}`}
-                  onClick={() => insert(item.kind)}
+                  aria-label={tr(`Ajouter ${item.label}`, `Add ${item.label}`)}
+                  {...tipProps(tr("Ajouter ce bloc à la fin du rapport (vous pouvez aussi le glisser)", "Add this block at the end of the report (you can also drag it)"))} onClick={() => insert(item.kind)}
                 >
                   <Plus className="mx-auto size-4" />
                 </button>
@@ -343,35 +344,35 @@ export function ReportBuilder({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" onClick={report.groups.length ? addGroup : inviteCondense}>
+            <Button type="button" tip={tr("Regrouper plusieurs variables sous un nom que vous choisissez, pour alléger le rapport", "Group several variables under a name you choose, to keep the report short")} onClick={report.groups.length ? addGroup : inviteCondense}>
               <Sparkles className="size-4" />
               {report.groups.length ? tr("Ajouter un groupe condensé", "Add a condensed group") : tr("Condenser des variables", "Condense variables")}
             </Button>
             <FieldHelp text={HELP.report.groups} label={tr("Aide condensation", "Condensing help")} />
-            <Button type="button" variant="outline" onClick={regenerateIntro}>
+            <Button type="button" variant="outline" tip={tr("Réécrire le texte de synthèse à partir des données actuelles", "Rewrite the summary text from the current data")} onClick={regenerateIntro}>
               <Type className="size-4" />
               {tr("Générer la synthèse", "Generate the summary")}
             </Button>
-            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportOffice("docx")}>
+            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en document Word (.docx), avec tableaux et graphiques", "Download the report as a Word document (.docx), with tables and charts")} onClick={() => void exportOffice("docx")}>
               <FileText className="size-4" />
               Word
             </Button>
-            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportOffice("pptx")}>
+            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en présentation PowerPoint (.pptx), une diapositive par section", "Download the report as a PowerPoint deck (.pptx), one slide per section")} onClick={() => void exportOffice("pptx")}>
               <Presentation className="size-4" />
               PowerPoint
             </Button>
-            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportOffice("xlsx")}>
+            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en classeur Excel (.xlsx), un onglet par tableau", "Download the report as an Excel workbook (.xlsx), one sheet per table")} onClick={() => void exportOffice("xlsx")}>
               <FileSpreadsheet className="size-4" />
               Excel
             </Button>
-            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportHtml()}>
+            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en page web autonome (.html), lisible dans tout navigateur", "Download the report as a standalone web page (.html), readable in any browser")} onClick={() => void exportHtml()}>
               HTML
             </Button>
-            <Button type="button" variant="outline" disabled={computing} onClick={() => void exportPdf()}>
+            <Button type="button" variant="outline" disabled={computing} tip={tr("Ouvrir la version imprimable ; choisissez « Enregistrer en PDF » pour obtenir un PDF", "Open the print version; choose “Save as PDF” to get a PDF")} onClick={() => void exportPdf()}>
               <Printer className="size-4" />
               {tr("Imprimer / PDF", "Print / PDF")}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => save(defaultReport(project))}>
+            <Button type="button" variant="ghost" tip={tr("Remplacer le rapport actuel par le modèle de départ (vos modifications seront perdues)", "Replace the current report with the starting template (your changes will be lost)")} onClick={() => save(defaultReport(project))}>
               {tr("Réinitialiser le modèle", "Reset the template")}
             </Button>
           </div>
@@ -470,14 +471,14 @@ export function ReportBuilder({
                       <p className="text-xs text-muted-foreground">{tr("Aucune variable ne correspond au filtre.", "No variable matches the filter.")}</p>
                     )}
                   </fieldset>
-                  <Button type="button" variant="ghost" onClick={() => removeGroup(group.id)}>
+                  <Button type="button" variant="ghost" tip={tr("Supprimer ce groupe ; les variables redeviennent séparées", "Delete this group; the variables become separate again")} onClick={() => removeGroup(group.id)}>
                     <Trash2 className="size-4" />
                     {tr("Supprimer ce groupe", "Delete this group")}
                   </Button>
                 </div>
               );
             })}
-            <Button type="button" variant="outline" onClick={addGroup}>
+            <Button type="button" tip={tr("Ajouter un nouveau groupe de variables condensées", "Add a new group of condensed variables")} variant="outline" onClick={addGroup}>
               <Plus className="size-4" />
               {tr("Ajouter un groupe condensé", "Add a condensed group")}
             </Button>
@@ -587,7 +588,7 @@ export function ReportBuilder({
                       size="icon"
                       variant="ghost"
                       aria-label={tr("Supprimer le bloc", "Delete the block")}
-                      onClick={() => removeBlock(block.id)}
+                      tip={tr("Retirer ce bloc du rapport", "Remove this block from the report")} onClick={() => removeBlock(block.id)}
                     >
                       <Trash2 className="size-4" />
                     </Button>

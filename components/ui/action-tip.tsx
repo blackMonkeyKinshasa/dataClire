@@ -1,0 +1,143 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+/**
+ * Bulles d'information des boutons d'action.
+ *
+ * Un seul composant pour toute l'application : tout élément portant `data-tip="…"`
+ * affiche une bulle au survol (après un court délai, pour ne pas gêner) et dès qu'il
+ * reçoit le focus au clavier. Le texte est aussi exposé aux lecteurs d'écran via
+ * `aria-description` (posé par `Button` / `LinkButton`).
+ */
+const SHOW_DELAY_MS = 350;
+const GAP = 8;
+const MARGIN = 8;
+
+type Tip = { text: string; target: HTMLElement };
+type Place = { tip: Tip; top: number; left: number; below: boolean };
+
+function tipTarget(node: EventTarget | null): HTMLElement | null {
+  return node instanceof Element ? (node.closest("[data-tip]") as HTMLElement | null) : null;
+}
+
+export function ActionTipLayer() {
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const timer = useRef<number | null>(null);
+  const current = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    function clearTimer() {
+      if (timer.current !== null) window.clearTimeout(timer.current);
+      timer.current = null;
+    }
+    function hide() {
+      clearTimer();
+      current.current = null;
+      setTip(null);
+    }
+    function show(target: HTMLElement, delay: number) {
+      const text = target.dataset.tip?.trim();
+      if (!text) return;
+      clearTimer();
+      current.current = target;
+      timer.current = window.setTimeout(() => {
+        if (current.current === target && target.isConnected) setTip({ text, target });
+      }, delay);
+    }
+    function onOver(event: PointerEvent) {
+      // Au doigt, la bulle resterait collée : on s'en tient au survol souris / stylet.
+      if (event.pointerType === "touch") return;
+      const target = tipTarget(event.target);
+      if (target === current.current) return;
+      if (!target) return hide();
+      show(target, SHOW_DELAY_MS);
+    }
+    function onOut(event: PointerEvent) {
+      const from = tipTarget(event.target);
+      const to = tipTarget(event.relatedTarget);
+      if (from && from !== to) hide();
+    }
+    function onFocusIn(event: FocusEvent) {
+      const target = tipTarget(event.target);
+      if (!target) return;
+      // Seulement au clavier (pas après un clic souris).
+      if (!(event.target as Element).matches?.(":focus-visible")) return;
+      show(target, 0);
+    }
+    function follow() {
+      // Au défilement, la bulle suit son bouton ; elle se ferme s'il sort de l'écran.
+      setTip((value) => {
+        if (!value) return value;
+        const rect = value.target.getBoundingClientRect();
+        const visible = value.target.isConnected && rect.bottom > 0 && rect.top < window.innerHeight;
+        return visible ? { ...value } : null;
+      });
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") hide();
+    }
+    document.addEventListener("pointerover", onOver);
+    document.addEventListener("pointerout", onOut);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", hide);
+    document.addEventListener("pointerdown", hide, true);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", follow, true);
+    window.addEventListener("resize", follow);
+    return () => {
+      clearTimer();
+      document.removeEventListener("pointerover", onOver);
+      document.removeEventListener("pointerout", onOut);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", hide);
+      document.removeEventListener("pointerdown", hide, true);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", follow, true);
+      window.removeEventListener("resize", follow);
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!tip) return;
+    const bubble = bubbleRef.current;
+    if (!bubble) return;
+    // Au-dessus du bouton ; en dessous s'il manque la place. Toujours dans l'écran.
+    const rect = tip.target.getBoundingClientRect();
+    const { width, height } = bubble.getBoundingClientRect();
+    const below = rect.top - GAP - height < MARGIN;
+    const top = below ? rect.bottom + GAP : rect.top - GAP - height;
+    const centered = rect.left + rect.width / 2 - width / 2;
+    const left = Math.min(Math.max(MARGIN, centered), window.innerWidth - width - MARGIN);
+    setPlace({ tip, top, left, below });
+  }, [tip]);
+
+  if (!tip || typeof document === "undefined") return null;
+  // Position mesurée pour une autre bulle : on attend la nouvelle mesure.
+  const placed = place?.tip === tip ? place : null;
+  return createPortal(
+    <div
+      ref={bubbleRef}
+      role="tooltip"
+      className="pointer-events-none fixed z-200 max-w-72 rounded-xl border border-border bg-popover px-3 py-2 text-left text-xs leading-relaxed text-popover-foreground shadow-lg"
+      style={{
+        top: placed?.top ?? 0,
+        left: placed?.left ?? 0,
+        // Mesurée avant d'être montrée : pas de saut visible.
+        visibility: placed ? "visible" : "hidden",
+      }}
+    >
+      {/* Espace insécable avant ; : ! ? » : la ponctuation ne passe pas seule à la ligne. */}
+      {tip.text.replace(/ ([;:!?»])/g, "\u00a0$1")}
+    </div>,
+    document.body,
+  );
+}
+
+/** Attributs d'une bulle pour un élément qui n'est pas un `Button` (bouton brut, lien). */
+export function tipProps(text: string) {
+  return { "data-tip": text, "aria-description": text };
+}

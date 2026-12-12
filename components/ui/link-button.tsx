@@ -10,13 +10,21 @@ export function LinkButton({
   variant,
   size,
   children,
+  tip,
 }: {
   href: string;
   className?: string;
   children: ReactNode;
+  /** Bulle d'information au survol (voir ActionTipLayer). */
+  tip?: string;
 } & VariantProps<typeof buttonVariants>) {
   return (
-    <Link href={href} className={cn(buttonVariants({ variant, size }), className)}>
+    <Link
+      href={href}
+      className={cn(buttonVariants({ variant, size }), className)}
+      data-tip={tip}
+      aria-description={tip}
+    >
       {children}
     </Link>
   );

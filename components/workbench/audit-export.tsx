@@ -11,6 +11,7 @@ import { downloadText, uid } from "@/lib/utils";
 import type { Project } from "@/types";
 import { countRowsWithMessage } from "@/lib/engine/result";
 import { tr } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 
 export function AuditPanel({ project }: { project: Project }) {
   return (
@@ -112,7 +113,7 @@ export function ExportPanel({
         {remaining > 0 && (
           <Button
             className="w-full"
-            onClick={() => {
+            tip={tr("Appliquer toutes les corrections recommandées avant de télécharger le fichier", "Apply every recommended fix before downloading the file")} onClick={() => {
               onChange(applyRecommendedTreatments(project));
               toast.success(tr("Incohérences traitées. Vous pouvez extraire le fichier propre.", "Inconsistencies treated. You can extract the clean file."));
             }}
@@ -121,7 +122,7 @@ export function ExportPanel({
           </Button>
         )}
         {onOpenReport && (
-          <Button className="w-full" onClick={onOpenReport}>
+          <Button className="w-full" tip={tr("Aller à l'onglet Rédacteur pour composer le rapport final", "Go to the Report writer tab to build the final report")} onClick={onOpenReport}>
             {tr("Ouvrir le rédacteur de rapport", "Open the report writer")}
           </Button>
         )}
@@ -129,7 +130,7 @@ export function ExportPanel({
           variant="outline"
           className="w-full"
           disabled={computing}
-          onClick={() => {
+          tip={tr("Télécharger un compte rendu de la qualité des données et des corrections faites", "Download a summary of the data quality and of the fixes made")} onClick={() => {
             const markdown = qualityReportMarkdown(project);
             downloadText(`${project.dataset.name}_quality_report.md`, markdown, "text/markdown");
             track("markdown", `${project.dataset.name}_quality_report.md`, project.clean.table.rowCount);
@@ -161,7 +162,7 @@ export function ExportPanel({
           type="button"
           className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           disabled={computing}
-          onClick={() => exportFile("treated", "csv")}
+          {...tipProps(tr("Télécharger toutes les lignes corrigées au format CSV", "Download every corrected row as CSV"))} onClick={() => exportFile("treated", "csv")}
         >
           <span>
             <span className="block font-bold">{tr(`CSV traité (${treatedCount} lignes)`, `Treated CSV (${treatedCount} rows)`)}</span>
@@ -173,7 +174,7 @@ export function ExportPanel({
           type="button"
           className="flex min-h-11 w-full items-center justify-between rounded-xl border border-border bg-background p-3 text-left text-xs hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
           disabled={computing}
-          onClick={() => exportFile("treated", "xlsx")}
+          {...tipProps(tr("Télécharger toutes les lignes corrigées au format Excel", "Download every corrected row as Excel"))} onClick={() => exportFile("treated", "xlsx")}
         >
           <span>
             <span className="block font-bold">{tr("Excel traité (.xlsx)", "Treated Excel (.xlsx)")}</span>
@@ -185,7 +186,7 @@ export function ExportPanel({
           type="button"
           className="flex min-h-11 w-full items-center justify-between rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3 text-left text-xs hover:bg-cyan-500/10 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={computing}
-          onClick={() => exportFile("compliant", "csv")}
+          {...tipProps(tr("Télécharger seulement les lignes sans aucune anomalie restante", "Download only the rows with no remaining issue"))} onClick={() => exportFile("compliant", "csv")}
         >
           <span>
             <span className="block font-bold">{tr(`CSV conforme (${compliantCount} lignes)`, `Compliant CSV (${compliantCount} rows)`)}</span>

@@ -3,6 +3,7 @@
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
+import { tr } from "@/lib/i18n";
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
@@ -12,7 +13,8 @@ export function ThemeToggle() {
       type="button"
       variant="outline"
       size="icon"
-      aria-label={next === "dark" ? "Activer le mode sombre" : "Activer le mode clair"}
+      aria-label={next === "dark" ? tr("Activer le mode sombre", "Turn on dark mode") : tr("Activer le mode clair", "Turn on light mode")}
+      tip={next === "dark" ? tr("Passer en affichage sombre (fond foncé)", "Switch to dark display (dark background)") : tr("Passer en affichage clair (fond blanc)", "Switch to light display (white background)")}
       onClick={() => setTheme(next)}
     >
       <Sun className="size-4 dark:hidden" />

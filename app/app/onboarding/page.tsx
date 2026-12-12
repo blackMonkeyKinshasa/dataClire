@@ -448,7 +448,7 @@ export default function OnboardingPage() {
             <RemoteSource provider={sourceKind} disabled={busy} onChange={setRemote} />
           )}
           <Button
-            type="submit"
+            tip={tr("Créer le projet, lancer le nettoyage automatique et ouvrir l'atelier", "Create the project, run the automatic cleaning and open the workbench")} type="submit"
             variant="accent"
             disabled={busy || (sourceKind === "file" ? Boolean(fileError) : !remote)}
             className="w-full"

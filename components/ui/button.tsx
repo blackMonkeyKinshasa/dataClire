@@ -37,9 +37,21 @@ export function Button({
   variant,
   size,
   asChild = false,
+  tip,
   ...props
 }: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean;
+    /** Bulle d'information au survol : ce que fait le bouton (voir ActionTipLayer). */
+    tip?: string;
+  }) {
   const Comp = asChild ? Slot : "button";
-  return <Comp className={cn(buttonVariants({ variant, size, className }))} {...props} />;
+  return (
+    <Comp
+      className={cn(buttonVariants({ variant, size, className }))}
+      data-tip={tip}
+      aria-description={tip}
+      {...props}
+    />
+  );
 }

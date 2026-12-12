@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             onClick={toggleSidebar}
             aria-expanded={!collapsed}
             aria-label={toggleLabel}
-            title={toggleLabel}
+            tip={toggleLabel}
           >
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </Button>
@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               onClick={toggleSidebar}
               aria-expanded={!collapsed}
               aria-label={toggleLabel}
-              title={toggleLabel}
+              tip={toggleLabel}
             >
               {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
             </Button>
@@ -201,7 +201,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
+                tip={tr("Fermer la session ; vos projets restent enregistrés sur cet ordinateur", "Close the session; your projects stay saved on this computer")} onClick={() => {
                   void signOutWorkbench().then(() => router.push("/"));
                 }}
               >
@@ -209,7 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <span className="hidden sm:inline">{tr("Quitter la session locale", "Leave local session")}</span>
               </Button>
             ) : (
-              <Button asChild size="sm" variant="outline">
+              <Button asChild tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} size="sm" variant="outline">
                 <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
               </Button>
             )}

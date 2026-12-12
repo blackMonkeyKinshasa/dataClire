@@ -45,11 +45,11 @@ export function LocalContinue({
         </p>
         <p className="mt-2 text-sm text-muted-foreground">{description}</p>
       </div>
-      <Button type="button" className="min-h-11 w-full" variant="accent" onClick={continueLocal}>
+      <Button type="button" className="min-h-11 w-full" variant="accent" tip={tr("Entrer dans l'application sans compte ; tout reste sur cet ordinateur", "Enter the app without an account; everything stays on this computer")} onClick={continueLocal}>
         <Sparkles className="size-4" />
         {tr("Ouvrir le workbench", "Open the workbench")}
       </Button>
-      <Button asChild type="button" variant="outline" className="min-h-11 w-full">
+      <Button asChild type="button" tip={tr("Créer un projet à partir d'un fichier de données", "Create a project from a data file")} variant="outline" className="min-h-11 w-full">
         <Link href="/app/onboarding">{tr("Importer un fichier", "Import a file")}</Link>
       </Button>
     </div>

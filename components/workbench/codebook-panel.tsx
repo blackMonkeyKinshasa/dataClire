@@ -160,14 +160,14 @@ export function CodebookPanel({
         </div>
         <div className="flex flex-wrap gap-2">
           {dirty ? (
-            <Button variant="ghost" size="sm" onClick={discardDraft} disabled={busy}>
+            <Button variant="ghost" size="sm" tip={tr("Abandonner les modifications du dictionnaire non encore appliquées", "Discard the dictionary changes not yet applied")} onClick={discardDraft} disabled={busy}>
               {tr("Annuler", "Cancel")}
             </Button>
           ) : null}
           <Button
             variant="accent"
             size="sm"
-            onClick={() => void synchronize()}
+            tip={tr("Appliquer vos modifications du dictionnaire aux données et relancer le nettoyage", "Apply your dictionary changes to the data and re-run the cleaning")} onClick={() => void synchronize()}
             disabled={!dirty || busy}
             aria-busy={busy}
             className={cn(!dirty && "opacity-60")}
@@ -178,7 +178,7 @@ export function CodebookPanel({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
+            tip={tr("Télécharger un fichier CSV listant les colonnes, à compléter avec les nouveaux noms", "Download a CSV listing the columns, to fill in with the new names")} onClick={() => {
               downloadText(
                 `${project.dataset.name}_mapping.csv`,
                 mappingTemplateCsv(draft),
@@ -209,7 +209,7 @@ export function CodebookPanel({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
+            tip={tr("Télécharger le dictionnaire des variables en Markdown (document texte)", "Download the variable dictionary as Markdown (text document)")} onClick={() => {
               downloadText(
                 `${project.dataset.name}_codebook.md`,
                 generateCodebookMarkdown(draft),
@@ -372,13 +372,13 @@ export function CodebookPanel({
         <div className="sticky bottom-3 z-20 flex justify-end">
           <Card className="flex flex-wrap items-center gap-2 border-amber-500/40 bg-amber-500/10 p-3 shadow-lg">
             <p className="text-xs font-semibold text-amber-500">{tr("Modifications non appliquées", "Changes not applied")}</p>
-            <Button variant="ghost" size="sm" onClick={discardDraft} disabled={busy}>
+            <Button variant="ghost" size="sm" tip={tr("Abandonner les modifications du dictionnaire non encore appliquées", "Discard the dictionary changes not yet applied")} onClick={discardDraft} disabled={busy}>
               {tr("Annuler", "Cancel")}
             </Button>
             <Button
               variant="accent"
               size="sm"
-              onClick={() => void synchronize()}
+              tip={tr("Appliquer vos modifications du dictionnaire aux données et relancer le nettoyage", "Apply your dictionary changes to the data and re-run the cleaning")} onClick={() => void synchronize()}
               disabled={busy}
               aria-busy={busy}
             >

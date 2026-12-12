@@ -136,7 +136,7 @@ export function RulesPanel({
               )}
             </p>
           </div>
-          <Button onClick={() => setOpen(true)}>
+          <Button tip={tr("Ouvrir le formulaire pour écrire votre propre règle de contrôle", "Open the form to write your own check rule")} onClick={() => setOpen(true)}>
             <Plus className="size-4" />
             {tr("Créer une règle", "Create a rule")}
           </Button>

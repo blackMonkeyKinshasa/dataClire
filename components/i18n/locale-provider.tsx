@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Languages } from "lucide-react";
 import { getLocale, initLocale, setLocale, subscribeLocale, tr, type Locale } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 import { cn } from "@/lib/utils";
 
 /** Langue courante, pour les composants qui en dépendent hors re-montage. */
@@ -37,7 +38,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
           type="button"
           lang={item}
           aria-pressed={locale === item}
-          title={item === "fr" ? "Français" : "English"}
+          {...tipProps(item === "fr" ? "Afficher l'application en français" : "Show the app in English")}
           onClick={() => setLocale(item)}
           className={cn(
             "min-h-8 rounded-lg px-2 font-bold uppercase",

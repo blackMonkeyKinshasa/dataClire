@@ -152,7 +152,7 @@ export function PatchCard({
           <Input id="patch-note" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <div className="flex items-end gap-2">
-          <Button type="submit" className="flex-1">
+          <Button tip={tr("Enregistrer cette correction ; elle s'appliquera à chaque nettoyage", "Save this correction; it will apply at every cleaning")} type="submit" className="flex-1">
             {tr("Ajouter", "Add")}
           </Button>
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs">
@@ -194,7 +194,7 @@ export function PatchCard({
                 size="sm"
                 variant="ghost"
                 aria-label={tr(`Supprimer le patch ${item.matchValue}`, `Delete the patch ${item.matchValue}`)}
-                onClick={() => onChange(patchPatches(project, patches.filter((row) => row.id !== item.id)))}
+                tip={tr("Supprimer cette correction", "Delete this correction")} onClick={() => onChange(patchPatches(project, patches.filter((row) => row.id !== item.id)))}
               >
                 <Trash2 className="size-4" />
               </Button>

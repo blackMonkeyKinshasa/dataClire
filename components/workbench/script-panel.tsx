@@ -11,6 +11,7 @@ import { isSaasEnabled } from "@/lib/saas/mode";
 import { downloadText } from "@/lib/utils";
 import type { CodeLang, PlanId, Project } from "@/types";
 import { tr } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 
 const LANGS: CodeLang[] = ["r", "stata", "python", "spss"];
 
@@ -61,7 +62,7 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
             )}
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={downloadRawData}>
+        <Button size="sm" variant="outline" tip={tr("Télécharger les données d'origine, que le script lira pour refaire le nettoyage", "Download the original data, which the script reads to redo the cleaning")} onClick={downloadRawData}>
           {tr("Télécharger", "Download")} {SCRIPT_DATA_FILE}
         </Button>
         <div className="flex rounded-xl border border-border bg-background p-1">
@@ -69,7 +70,7 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
             <button
               key={item}
               type="button"
-              onClick={() => setLang(item)}
+              {...tipProps(tr("Afficher le script dans ce langage", "Show the script in this language"))} onClick={() => setLang(item)}
               className={`rounded-lg px-3 py-1.5 font-mono text-xs font-bold uppercase ${
                 lang === item ? "bg-indigo-600 text-white" : "text-muted-foreground"
               }`}
@@ -92,7 +93,7 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
           size="sm"
           variant="outline"
           className="absolute right-4 top-4"
-          onClick={() => {
+          tip={tr("Copier le script dans le presse-papiers et le télécharger en fichier", "Copy the script to the clipboard and download it as a file")} onClick={() => {
             navigator.clipboard.writeText(script);
             downloadText(`${project.dataset.name}.${extension(lang)}`, script);
             toast.success(tr("Script copié et téléchargé.", "Script copied and downloaded."));

@@ -138,7 +138,7 @@ export function StartGuide({
                 )}
           </p>
         </div>
-        <Button type="button" size="sm" variant="ghost" onClick={onHide} aria-label={tr("Masquer le guide", "Hide the guide")}>
+        <Button type="button" size="sm" variant="ghost" tip={tr("Masquer ce guide ; le bouton « Guide » en haut permet de le réafficher", "Hide this guide; the “Guide” button at the top brings it back")} onClick={onHide} aria-label={tr("Masquer le guide", "Hide the guide")}>
           <X className="size-4" />
           {tr("Masquer", "Hide")}
         </Button>
@@ -179,7 +179,7 @@ export function StartGuide({
                 type="button"
                 size="sm"
                 variant={isNext ? "accent" : "outline"}
-                onClick={() => onOpenTab(step.tab)}
+                tip={tr("Aller à l'onglet de cette étape", "Go to this step's tab")} onClick={() => onOpenTab(step.tab)}
                 className="self-start"
               >
                 {step.action}

@@ -13,6 +13,7 @@ import { sampleRows } from "@/lib/engine/table";
 import type { Project, ResearchType, RuleEngineId } from "@/types";
 import { FieldSelect } from "@/components/workbench/rules/shared";
 import { tr } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 
 export function EngineCatalog({
   project,
@@ -107,7 +108,7 @@ export function EngineCatalog({
             "Create your own rule: a range of values, a list of allowed answers, a condition between two columns…",
           )}
         </p>
-        <Button type="button" size="sm" variant="outline" onClick={onCreateRule}>
+        <Button type="button" size="sm" variant="outline" tip={tr("Écrire une règle qui n'existe pas dans le catalogue", "Write a rule that is not in the catalogue")} onClick={onCreateRule}>
           <Plus className="size-4" />
           {tr("Créer une règle personnalisée", "Create a custom rule")}
         </Button>
@@ -151,7 +152,7 @@ function EngineList({
               type="button"
               size="sm"
               variant={chosen || secondary ? "outline" : "accent"}
-              onClick={() => onApply(engine.id)}
+              tip={tr("Ajouter les règles de ce moteur à votre projet (vous associerez ensuite vos colonnes)", "Add this engine's rules to your project (you then match your columns)")} onClick={() => onApply(engine.id)}
             >
               {chosen ? tr("Réappliquer", "Re-apply") : tr("Ajouter", "Add")}
             </Button>
@@ -215,7 +216,7 @@ export function EngineMappingModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            {...tipProps(tr("Fermer", "Close"))} onClick={onClose}
             aria-label={tr("Fermer", "Close")}
             className="inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
@@ -276,10 +277,10 @@ export function EngineMappingModal({
           })}
         </div>
         <div className="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-4">
-          <Button type="button" variant="ghost" onClick={onClose}>
+          <Button type="button" tip={tr("Fermer sans ajouter le moteur", "Close without adding the engine")} variant="ghost" onClick={onClose}>
             {tr("Annuler", "Cancel")}
           </Button>
-          <Button type="button" variant="accent" onClick={() => onConfirm(mapping)}>
+          <Button type="button" variant="accent" tip={tr("Ajouter le moteur avec les colonnes choisies", "Add the engine with the chosen columns")} onClick={() => onConfirm(mapping)}>
             {tr("Ajouter le moteur", "Add the engine")}
           </Button>
         </div>

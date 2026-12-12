@@ -98,7 +98,7 @@ export function StoragePanel({ refreshKey }: { refreshKey?: unknown }) {
           {tr("Protégé contre l'effacement automatique", "Protected from automatic erasing")}
         </p>
       ) : (
-        <Button variant="outline" size="sm" onClick={() => void protect()} disabled={asking}>
+        <Button variant="outline" size="sm" tip={tr("Demander au navigateur de ne jamais effacer automatiquement vos projets enregistrés sur cet ordinateur", "Ask the browser never to erase your projects saved on this computer automatically")} onClick={() => void protect()} disabled={asking}>
           <ShieldCheck className="size-4" />
           {asking ? tr("Demande en cours…", "Asking…") : tr("Protéger mes données", "Protect my data")}
         </Button>

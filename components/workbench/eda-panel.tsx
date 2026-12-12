@@ -18,6 +18,7 @@ import { HELP } from "@/lib/help/copy";
 import { formatNumber } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
 import { tr } from "@/lib/i18n";
+import { tipProps } from "@/components/ui/action-tip";
 
 export function EdaPanel({
   project,
@@ -104,14 +105,14 @@ export function EdaPanel({
           </div>
           <button
             type="button"
-            onClick={() => onOpenTab("data")}
+            {...tipProps(tr("Ouvrir la matrice pour parcourir et corriger les données ligne par ligne", "Open the grid to browse and fix the data row by row"))} onClick={() => onOpenTab("data")}
             className="mt-6 min-h-11 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-xs font-bold text-slate-950"
           >
             {tr("Explorer les données brutes", "Explore the raw data")}
           </button>
           <button
             type="button"
-            onClick={() => onOpenTab("report")}
+            {...tipProps(tr("Ouvrir le rédacteur pour composer un rapport avec tableaux et graphiques", "Open the writer to build a report with tables and charts"))} onClick={() => onOpenTab("report")}
             className="mt-2 min-h-11 rounded-xl border border-border text-xs font-bold"
           >
             {tr("Rédiger un rapport illustré", "Write an illustrated report")}
