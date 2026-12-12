@@ -34,6 +34,16 @@ describe("graphiques des rapports", () => {
     assert.ok(pptx.includes("ppt/embeddings/Microsoft_Excel_Worksheet1.xlsx"));
   });
 
+  it("PowerPoint : les tableaux sont de vrais tableaux (a:tbl), complets, sans texte « | »", async () => {
+    // Archive sans compression (office-zip) : le XML des diapositives se lit en clair.
+    const all = Buffer.from(await reportPptx(model).arrayBuffer()).toString("utf8");
+    const slides = all.split("<p:sld ").slice(1);
+    assert.ok(slides.some((slide) => slide.includes("<a:tbl>")));
+    assert.ok(!slides.some((slide) => slide.includes("  |  ")));
+    // Toutes les lignes du dictionnaire sont présentes (aucune coupure à 8–12 lignes).
+    for (const variable of project.codebook) assert.ok(all.includes(`<a:t>${variable.name}</a:t>`), variable.name);
+  });
+
   it("le XML de graphique en pourcentage reste bien formé (guillemets échappés)", () => {
     const spec: ChartSpec = {
       direction: "bar",

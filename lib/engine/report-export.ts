@@ -585,7 +585,7 @@ const PPT_THEME = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 function pptTxBody(lines: string[], size = 1600, bold = false) {
   const paragraphs = (lines.length ? lines : [""]).map(
     (line, index) =>
-      `<a:p>${index === 0 ? '<a:pPr algn="l"/>' : ""}<a:r><a:rPr lang="fr-FR" sz="${size}"${bold ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${bold ? "0F172A" : "334155"}"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>${xml(line.slice(0, 400))}</a:t></a:r></a:p>`,
+      `<a:p>${index === 0 ? '<a:pPr algn="l"/>' : ""}<a:r><a:rPr lang="fr-FR" sz="${size}"${bold ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${bold ? "0F172A" : "334155"}"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>${xml(line.slice(0, 2000))}</a:t></a:r></a:p>`,
   );
   return `<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/>${paragraphs.join("")}</p:txBody>`;
 }
@@ -618,6 +618,32 @@ function pptChart(id: number, relId: string, x: number, y: number, cx: number, c
     <p:nvGraphicFramePr><p:cNvPr id="${id}" name="Graphique"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
     <p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm>
     <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="${relId}"/></a:graphicData></a:graphic>
+  </p:graphicFrame>`;
+}
+
+/** Hauteur d'une ligne de tableau PowerPoint (EMU), police 11 pt. */
+const PPT_ROW_HEIGHT = 300000;
+
+function pptCell(text: string, header: boolean, size: number) {
+  const fill = header ? "E2E8F0" : "FFFFFF";
+  const border = (tag: string) =>
+    `<a:${tag} w="6350"><a:solidFill><a:srgbClr val="CBD5E1"/></a:solidFill></a:${tag}>`;
+  return `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="fr-FR" sz="${size}"${header ? ' b="1"' : ""} dirty="0"><a:solidFill><a:srgbClr val="${header ? "0F172A" : "334155"}"/></a:solidFill><a:latin typeface="Calibri"/></a:rPr><a:t>${xml(text.slice(0, 200))}</a:t></a:r></a:p></a:txBody><a:tcPr marL="72000" marR="72000" marT="36000" marB="36000" anchor="ctr">${border("lnL")}${border("lnR")}${border("lnT")}${border("lnB")}<a:solidFill><a:srgbClr val="${fill}"/></a:solidFill></a:tcPr></a:tc>`;
+}
+
+/** Vrai tableau PowerPoint (a:tbl) : cellules, en-tête en gras, bordures — comme dans Word. */
+function pptTable(id: number, headers: string[], rows: string[][], x: number, y: number, cx: number) {
+  const columns = Math.max(1, headers.length);
+  const size = columns > 5 ? 900 : 1100;
+  const colWidth = Math.floor(cx / columns);
+  const grid = headers.map(() => `<a:gridCol w="${colWidth}"/>`).join("");
+  const rowXml = (cells: string[], header = false) =>
+    `<a:tr h="${PPT_ROW_HEIGHT}">${headers.map((_, index) => pptCell(cells[index] ?? "", header, size)).join("")}</a:tr>`;
+  const height = PPT_ROW_HEIGHT * (rows.length + 1);
+  return `<p:graphicFrame>
+    <p:nvGraphicFramePr><p:cNvPr id="${id}" name="Tableau"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
+    <p:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${colWidth * columns}" cy="${height}"/></p:xfrm>
+    <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/><a:tblGrid>${grid}</a:tblGrid>${rowXml(headers, true)}${rows.map((row) => rowXml(row)).join("")}</a:tbl></a:graphicData></a:graphic>
   </p:graphicFrame>`;
 }
 
@@ -659,13 +685,6 @@ const PPT_MASTER = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>
 </p:sldMaster>`;
 
-function tableAsLines(table: ReportTable, limit = 10) {
-  const header = table.headers.join("  |  ");
-  const rows = table.rows.slice(0, limit).map((row) => row.join("  |  "));
-  const extra = table.rows.length > limit ? [`… ${table.rows.length - limit} ligne(s) de plus`] : [];
-  return [header, ...rows, ...extra];
-}
-
 export function reportPptx(model: ReportModel) {
   const slides: Array<{ xml: string; image?: ReportImage; imageName?: string; chart?: ChartSpec }> = [];
   slides.push({
@@ -687,19 +706,32 @@ export function reportPptx(model: ReportModel) {
     ),
   });
 
+  // Zone utile sous le titre : y 1 143 000 → 6 400 000 EMU.
+  const TOP = 1143000;
+  const BOTTOM = 6400000;
+  const MAX_CONTINUATION_SLIDES = 5;
   for (const section of model.sections) {
     const image = section.chart ? undefined : section.image;
     const visual = Boolean(section.chart || image);
-    const textLines = [
-      ...section.paragraphs,
-      ...(section.table && !image ? tableAsLines(section.table, visual ? 8 : section.table.rows.length > 12 ? 8 : 12) : []),
-    ];
-    const shapes = [
-      pptShape(2, "Title", 457200, 274638, 11277600, 800000, pptTxBody([section.title], 2400, true)),
-      pptShape(3, "Body", 457200, 1143000, visual ? 4800000 : 11277600, 5200000, pptTxBody(textLines, visual ? 1100 : 1400)),
-    ];
+    const table = section.table && !image ? section.table : undefined;
+    const width = visual ? 4800000 : 11277600;
+    // Texte au-dessus du tableau : ~0,25 pouce par ligne de 11–14 pt.
+    const textHeight = section.paragraphs.length
+      ? Math.min(2400000, 240000 * section.paragraphs.reduce((sum, line) => sum + Math.ceil(line.length / (visual ? 60 : 130)), 0) + 120000)
+      : 0;
+    const tableTop = TOP + textHeight;
+    const firstCapacity = Math.max(3, Math.floor((BOTTOM - tableTop) / PPT_ROW_HEIGHT) - 1);
+    const nextCapacity = Math.floor((BOTTOM - TOP) / PPT_ROW_HEIGHT) - 1;
+    const rows = table?.rows ?? [];
+    const shapes = [pptShape(2, "Title", 457200, 274638, 11277600, 800000, pptTxBody([section.title], 2400, true))];
+    if (section.paragraphs.length) {
+      shapes.push(
+        pptShape(3, "Body", 457200, TOP, width, textHeight || 800000, pptTxBody(section.paragraphs, visual ? 1100 : 1400)),
+      );
+    }
+    if (table) shapes.push(pptTable(5, table.headers, rows.slice(0, firstCapacity), 457200, tableTop, width));
     if (section.chart) {
-      shapes.push(pptChart(4, "rId2", 5486400, 1143000, 6248400, 5257800));
+      shapes.push(pptChart(4, "rId2", 5486400, TOP, 6248400, 5257800));
     } else if (image) {
       shapes.push(pptPicture(4, "rId2", image, 6400800, 1200000, 5200000, 4800000));
     }
@@ -709,6 +741,26 @@ export function reportPptx(model: ReportModel) {
       imageName: image ? `${section.id}.png` : undefined,
       chart: section.chart,
     });
+    // Tableau long : la suite sur des diapositives dédiées, pleine largeur.
+    let offset = firstCapacity;
+    let continuation = 0;
+    while (table && offset < rows.length && continuation < MAX_CONTINUATION_SLIDES) {
+      const chunk = rows.slice(offset, offset + nextCapacity);
+      offset += chunk.length;
+      continuation += 1;
+      const rest = rows.length - offset;
+      const last = continuation === MAX_CONTINUATION_SLIDES && rest > 0;
+      const continued = [
+        pptShape(2, "Title", 457200, 274638, 11277600, 800000, pptTxBody([`${section.title} (suite)`], 2400, true)),
+        pptTable(5, table.headers, last ? chunk.slice(0, -1) : chunk, 457200, TOP, 11277600),
+      ];
+      if (last) {
+        continued.push(
+          pptShape(3, "Note", 457200, BOTTOM, 11277600, 300000, pptTxBody([`… ${rest + 1} ligne(s) de plus : voir le rapport Excel.`], 1100)),
+        );
+      }
+      slides.push({ xml: pptSlideXml(continued.join("")) });
+    }
   }
   const chartSlides = slides.filter((slide) => slide.chart);
 
