@@ -21,7 +21,8 @@
     "vercel:env:local-first": "node scripts/vercel-env-local-first.mjs",
     "wasm:build": "cargo build --release --target wasm32-unknown-unknown --manifest-path engine-rs/Cargo.toml && node scripts/copy-wasm.mjs",
     "wasm:test": "cargo test --release --manifest-path engine-rs/Cargo.toml",
-    "wasm:bench": "tsx --tsconfig ./tsconfig.json engine-rs/bench/bench.ts"
+    "wasm:bench": "tsx --tsconfig ./tsconfig.json engine-rs/bench/bench.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -44,6 +45,7 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.63.0",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/papaparse": "^5.3.16",
