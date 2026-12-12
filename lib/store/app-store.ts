@@ -6,6 +6,8 @@ import { APP_PERSIST_KEY } from "@/lib/brand";
 import { pipelineScheduler } from "@/lib/engine/client";
 import { applyColumnMapping, type ColumnRename } from "@/lib/engine/column-map";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
+import { joinTables, type JoinOptions } from "@/lib/engine/join";
+import { formulaColumns, parseFormula } from "@/lib/engine/formula";
 import { DEFAULT_RESEARCH_TYPE, researchTypeMeta, usesChildNutritionDefaults } from "@/lib/engine/research-types";
 import { buildEngine, engineById, type EngineMapping } from "@/lib/engine/engines";
 import { codebookForDerived, derivedOutputNames } from "@/lib/engine/panel";
@@ -43,6 +45,7 @@ import type {
   DataSource,
   DerivedVariable,
   Invoice,
+  JoinRecord,
   PlanId,
   Project,
   RuleEngineId,
@@ -534,6 +537,13 @@ function derivedUsesVariable(item: DerivedVariable, removed: Set<string>) {
     const value = item[key];
     if (typeof value === "string" && removed.has(value)) return true;
   }
+  if (item.kind === "formula" && item.expression) {
+    try {
+      if (formulaColumns(parseFormula(item.expression)).some((name) => removed.has(name))) return true;
+    } catch {
+      // formule illisible : laissée telle quelle (colonne vide dans le pipeline)
+    }
+  }
   return derivedOutputNames(item).some((name) => removed.has(name));
 }
 
@@ -816,6 +826,60 @@ export function patchDerived(project: Project, derived: DerivedVariable[]) {
     tr("Variables de suivi", "Follow-up variables"),
     tr(`${derived.length} variable(s) calculée(s) (lag, g/kg/jour, admission, sortie, z-scores OMS, tranches)`, `${derived.length} computed variable(s) (lag, g/kg/day, admission, discharge, WHO z-scores, classes)`),
   );
+}
+
+/**
+ * Fusionne une autre base dans les données brutes (`merge m:1 cle using autre`).
+ * Les nouvelles colonnes sont décrites dans le dictionnaire (inférence) et reçoivent
+ * leurs contrôles par défaut ; la fusion est tracée dans `joins` et l'historique.
+ */
+export function mergeDataset(project: Project, other: ColumnarTable, source: string, options: JoinOptions) {
+  const { table, preview } = joinTables(project.raw, other, options);
+  const derivedNames = new Set((project.derived ?? []).flatMap(derivedOutputNames));
+  const childDefaults = usesChildNutritionDefaults(project.researchType ?? DEFAULT_RESEARCH_TYPE);
+  const addedTable = { ...table, names: preview.added };
+  const addedVars = preview.added.length ? inferCodebookFromTable(addedTable, { childRanges: childDefaults }) : [];
+  const base = project.codebook.filter((variable) => !derivedNames.has(variable.name));
+  const codebook = codebookForDerived([...base, ...addedVars], project.derived ?? []);
+  const ruleIds = new Set(project.rules.map((rule) => rule.id));
+  const extraRules = defaultRulesFromCodebook(addedVars).filter((rule) => !ruleIds.has(rule.id));
+  const rules = ensureIdRequiredRules([...project.rules, ...extraRules], codebook);
+  const record: JoinRecord = {
+    id: uid("join"),
+    createdAt: nowIso(),
+    source,
+    leftKey: options.leftKey,
+    rightKey: options.rightKey,
+    how: options.how,
+    conflict: options.conflict,
+    added: preview.added,
+    updated: options.conflict === "suffix" ? [] : preview.conflicts,
+    rowsBefore: preview.rowsBefore,
+    rowsAfter: preview.rowsAfter,
+    matchedRows: preview.matchedRows,
+    unusedKeys: preview.unusedKeys,
+    duplicateKeys: preview.duplicateKeys.length,
+  };
+  const next: Project = {
+    ...project,
+    raw: table,
+    codebook,
+    rules,
+    joins: [...(project.joins ?? []), record],
+    dataset: { ...project.dataset, rowCount: table.rowCount, columnCount: codebook.length },
+  };
+  const dropped = preview.rowsBefore - preview.rowsAfter;
+  return {
+    project: log(
+      next,
+      tr("Fusion de bases", "Dataset merge"),
+      tr(
+        `${source} par ${options.leftKey} = ${options.rightKey} : ${preview.matchedRows}/${preview.rowsBefore} ligne(s) retrouvée(s), ${preview.added.length} colonne(s) ajoutée(s)${record.updated.length ? `, ${record.updated.length} mise(s) à jour` : ""}${dropped ? `, ${dropped} ligne(s) sans correspondance retirée(s)` : ""}`,
+        `${source} on ${options.leftKey} = ${options.rightKey}: ${preview.matchedRows}/${preview.rowsBefore} row(s) matched, ${preview.added.length} column(s) added${record.updated.length ? `, ${record.updated.length} updated` : ""}${dropped ? `, ${dropped} unmatched row(s) removed` : ""}`,
+      ),
+    ),
+    preview,
+  };
 }
 
 export function patchColumnMap(project: Project, pairs: ColumnRename[]) {

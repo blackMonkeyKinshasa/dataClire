@@ -15,6 +15,7 @@ import {
   VARIABLE_TYPE_HELP,
 } from "@/lib/help/copy";
 import { patchCodebook, patchColumnMap } from "@/lib/store/app-store";
+import { MergeCard } from "@/components/workbench/merge-card";
 import { cn, downloadText } from "@/lib/utils";
 import type { CodebookVariable, Project, VariableRole, VariableType } from "@/types";
 import { tr } from "@/lib/i18n";
@@ -240,6 +241,7 @@ export function CodebookPanel({
           )}
         </p>
       </Card>
+      <MergeCard project={project} onChange={onChange} />
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-background text-muted-foreground">

@@ -1,6 +1,7 @@
 import { tr } from "@/lib/i18n";
 import Papa from "papaparse";
 import { readMatrixInWorker } from "@/lib/engine/client";
+import { renameFormulaColumns } from "@/lib/engine/formula";
 import { renameColumns } from "@/lib/engine/table";
 import type {
   CleaningRule,
@@ -168,6 +169,7 @@ function renameDerived(item: DerivedVariable, map: Map<string, string>): Derived
     measureVar: renameKey(item.measureVar, map),
     oedemaVar: renameKey(item.oedemaVar, map),
     whzVar: renameKey(item.whzVar, map),
+    expression: item.expression === undefined ? undefined : renameFormulaColumns(item.expression, map),
   };
 }
 

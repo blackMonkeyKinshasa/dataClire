@@ -1,6 +1,7 @@
 import { CMAM_THRESHOLDS, OEDEMA_YES_VALUES, plausibleRange } from "@/lib/engine/anthropometry";
 import { APP_NAME } from "@/lib/brand";
 import { tr } from "@/lib/i18n";
+import { translateFormula } from "@/lib/engine/codegen-formula";
 import { scalarParam, WHO_LIMITS } from "@/lib/engine/panel";
 import type {
   CellPatch,
@@ -8,6 +9,7 @@ import type {
   CodeLang,
   CodebookVariable,
   DerivedVariable,
+  JoinRecord,
   LogicOp,
 } from "@/types";
 
@@ -36,6 +38,8 @@ export interface ScriptOptions {
   sourceColumns?: string[];
   /** Date imprimée dans l'en-tête (tests reproductibles). */
   stamp?: string;
+  /** Fusions de bases déjà présentes dans `data_raw.csv` (rappelées en commentaire). */
+  joins?: JoinRecord[];
 }
 
 // ---------------------------------------------------------------------------
@@ -112,11 +116,14 @@ function numberOrNull(value: unknown): number | null {
 
 const NUMERIC_TEXT = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 
-class ScriptContext {
+export class ScriptContext {
   private readonly ids = new Map<string, string>();
   private readonly used = new Set<string>();
   private readonly maxLength: number;
   private readonly sources: Set<string>;
+  /** Colonnes créées plus haut dans le script (variables calculées). */
+  private readonly scripted = new Set<string>();
+  private readonly flags = new Set<string>();
 
   constructor(
     readonly lang: CodeLang,
@@ -222,6 +229,26 @@ class ScriptContext {
   /** Colonne présente dans le fichier lu par le script (et non calculée par l'application). */
   hasSource(name: string) {
     return this.sources.has(name);
+  }
+
+  /** Colonne calculée par une étape du script. */
+  isScriptColumn(name: string) {
+    return this.scripted.has(name);
+  }
+
+  addScriptColumn(name: string) {
+    this.scripted.add(name);
+  }
+
+  typeOf(name: string) {
+    return this.types.get(name);
+  }
+
+  /** Vrai si l'étiquette a déjà été posée (puis la pose) : code partagé émis une seule fois. */
+  flag(key: string) {
+    if (this.flags.has(key)) return true;
+    this.flags.add(key);
+    return false;
   }
 
   /** Oui/non stocké en 0/1 dans le CSV (et non en « true » / « oui »). */
@@ -740,6 +767,7 @@ function translateDerived(item: DerivedVariable, ctx: ScriptContext): string {
     );
   }
   if (item.kind === "cmam_status") return translateCmamStatus(item, ctx);
+  if (item.kind === "formula") return translateFormula(item, ctx);
   const v = ctx.col(item.name);
   const s = ctx.col(item.sourceVar);
   const sKey = pyString(item.sourceVar);
@@ -968,6 +996,7 @@ export function generateScript(
   const active = rules.filter((rule) => rule.active);
   const whoFirst = derived.filter((item) => item.kind === "who_zscore");
   const otherDerived = derived.filter((item) => item.kind !== "who_zscore");
+  for (const item of otherDerived) ctx.addScriptColumn(item.name);
 
   const steps = [
     ...patches.map((patch) => ({
@@ -985,7 +1014,15 @@ export function generateScript(
     ...active.map((rule) => ({ title: rule.name, code: translateRule(rule, ctx) })),
     ...otherDerived.map((item) => ({ title: item.label || item.name, code: translateDerived(item, ctx) })),
   ];
-  const head = header(ctx, columns, codebook, stamp);
+  const joinNotes = (options.joins ?? []).map((join) =>
+    ctx.comment(
+      tr(
+        `${SCRIPT_DATA_FILE} contient déjà la fusion avec ${join.source} (${join.leftKey} = ${join.rightKey}, ${join.how === "inner" ? "lignes sans correspondance retirées" : "toutes les lignes gardées"}) : équivalent Stata « merge m:1 ${join.leftKey} using … »`,
+        `${SCRIPT_DATA_FILE} already contains the merge with ${join.source} (${join.leftKey} = ${join.rightKey}, ${join.how === "inner" ? "unmatched rows removed" : "all rows kept"}): Stata equivalent “merge m:1 ${join.leftKey} using …”`,
+      ),
+    ),
+  );
+  const head = `${header(ctx, columns, codebook, stamp)}${joinNotes.length ? `\n${joinNotes.join("\n")}\n` : ""}`;
 
   if (lang === "r") {
     const chain = steps.map((step) => `${ctx.comment(step.title)}\n${step.code}`).join(" %>%\n");

@@ -57,6 +57,8 @@ export const HELP_FR = {
     whoWeight: "Le poids en kg. Nécessaire pour poids-pour-âge et poids-pour-taille.",
     whoHeight: "La taille (ou longueur couchée) en cm. Nécessaire pour taille-pour-âge et poids-pour-taille.",
     whoMuac: "Le périmètre brachial (PB). Facultatif : donne en plus le z-score du PB.",
+    formula:
+      "Écrivez le calcul comme dans Excel ou Stata, avec les noms de colonnes.\nExemples : poids * 1000 · if(pb < 115, \"MAS\", \"non MAS\") · date_sortie - date_admission · poids - lag(poids).\nLes fonctions lag, lead, first, last, rank et group_… travaillent par enfant (identifiant et visite choisis plus haut).",
   },
   rule: {
     name: "Un nom clair pour reconnaître la règle dans la liste et dans le rapport.\nExemple : « PB trop petit ou trop grand ».",
@@ -191,6 +193,7 @@ const DERIVED_KIND_HELP_FR: Record<DerivedKind, string> = {
   who_zscore: "Calcule les z-scores OMS 2006 : taille-pour-âge (HAZ), poids-pour-âge (WAZ), poids-pour-taille (WHZ), IMC (BMIZ) et PB (ACAZ).",
   cmam_status:
     "Statut nutritionnel :\n• MAS si PB < 115 mm, WHZ < −3 ou œdèmes\n• MAM si PB entre 115 et 124 mm, ou WHZ entre −3 et −2\n• sinon Normal.",
+  formula: "Un calcul que vous écrivez vous-même (comme gen / egen dans Stata).\nExemple : if(missing(poids_sortie), 0, 1).",
 };
 
 const VARIABLE_TYPE_HELP_FR: Record<VariableType, string> = {

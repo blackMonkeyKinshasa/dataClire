@@ -45,6 +45,8 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     whoWeight: "Weight in kg. Needed for weight-for-age and weight-for-height.",
     whoHeight: "Height (or recumbent length) in cm. Needed for height-for-age and weight-for-height.",
     whoMuac: "Mid-upper arm circumference (MUAC). Optional: also gives the MUAC z-score.",
+    formula:
+      "Write the calculation as in Excel or Stata, using column names.\nExamples: weight * 1000 · if(muac < 115, \"SAM\", \"not SAM\") · discharge_date - admission_date · weight - lag(weight).\nThe functions lag, lead, first, last, rank and group_… work per child (identifier and visit chosen above).",
   },
   rule: {
     name: "A clear name to recognise the rule in the list and in the report.\nExample: “MUAC too small or too large”.",
@@ -175,6 +177,7 @@ export const DERIVED_KIND_HELP_EN: Record<DerivedKind, string> = {
     "Computes the WHO 2006 z-scores: height-for-age (HAZ), weight-for-age (WAZ), weight-for-height (WHZ), BMI (BMIZ) and MUAC (ACAZ).",
   cmam_status:
     "Nutritional status:\n• SAM if MUAC < 115 mm, WHZ < −3 or oedema\n• MAM if MUAC between 115 and 124 mm, or WHZ between −3 and −2\n• otherwise Normal.",
+  formula: "A calculation you write yourself (like gen / egen in Stata).\nExample: if(missing(discharge_weight), 0, 1).",
 };
 
 export const VARIABLE_TYPE_HELP_EN: Record<VariableType, string> = {

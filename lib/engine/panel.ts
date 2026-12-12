@@ -1,4 +1,5 @@
 import { anthroKindFromName, classifyAcuteMalnutrition, type AnthroKind } from "@/lib/engine/anthropometry";
+import { evaluateFormula } from "@/lib/engine/formula";
 import { withCell } from "@/lib/engine/row";
 import { tr, withEnglish } from "@/lib/i18n";
 import { uid } from "@/lib/utils";
@@ -402,6 +403,18 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
   for (const item of derived) {
     if (item.kind === "who_zscore") continue;
 
+    if (item.kind === "formula") {
+      let values: Array<string | number | null>;
+      try {
+        values = evaluateFormula(item.expression ?? "", next, { idVar: item.idVar, orderVar: item.orderVar });
+      } catch {
+        // Formule invalide (ex. colonne renommée à la main) : colonne vide plutôt qu'un pipeline cassé.
+        values = next.map(() => null);
+      }
+      next = next.map((row, index) => withCell(row, item.name, values[index]));
+      continue;
+    }
+
     if (item.kind === "cmam_status") {
       const muacVar = item.muacVar;
       const whzVar = item.whzVar;
@@ -539,6 +552,14 @@ export function codebookForDerived(codebook: CodebookVariable[], derived: Derive
             missingValues: [],
             categories: ["MAS", "MAM", "Normal"],
           }
+        : item.kind === "formula" && item.resultType === "text"
+          ? {
+              name: item.name,
+              label: item.label || item.name,
+              type: "categorical",
+              role: "Outcome",
+              missingValues: [],
+            }
         : {
             name: item.name,
             label: item.label || item.name,
@@ -572,6 +593,7 @@ export function derivedKindLabel(kind: DerivedKind) {
   if (kind === "who_zscore") return tr("Z-scores OMS 2006 (LMS officielles)", "WHO 2006 z-scores (official LMS)");
   if (kind === "gain_kgd") return tr("Gain pondéral (g/kg/jour)", "Weight gain (g/kg/day)");
   if (kind === "cmam_status") return tr("Statut nutritionnel MAS / MAM (OMS, CMAM)", "SAM / MAM nutrition status (WHO, CMAM)");
+  if (kind === "formula") return tr("Formule libre", "Free formula");
   return tr("Trancher (catégories d'âge, etc.)", "Cut into classes (age groups, etc.)");
 }
 

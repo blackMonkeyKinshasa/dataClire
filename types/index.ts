@@ -113,7 +113,8 @@ export type DerivedKind =
   | "date_diff"
   | "who_zscore"
   | "gain_kgd"
-  | "cmam_status";
+  | "cmam_status"
+  | "formula";
 
 export type CompareOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte";
 
@@ -175,6 +176,31 @@ export interface DerivedVariable {
   whzVar?: string;
   /** Unité du PB pour le statut CMAM (seuils 115 / 125 mm). */
   muacUnit?: "mm" | "cm";
+  /** Formule libre (`kind: "formula"`), ex. `if(missing(poids), NA, poids * 1000)`. */
+  expression?: string;
+  /** Type du résultat d'une formule libre (déduit à la création). */
+  resultType?: "numeric" | "text";
+}
+
+/** Trace d'une fusion de bases (`merge m:1`) déjà appliquée aux données brutes. */
+export interface JoinRecord {
+  id: string;
+  createdAt: string;
+  /** Nom du fichier de la base liée. */
+  source: string;
+  leftKey: string;
+  rightKey: string;
+  how: "left" | "inner";
+  conflict: "fill" | "replace" | "suffix";
+  /** Colonnes ajoutées (noms finaux). */
+  added: string[];
+  /** Colonnes déjà présentes, complétées ou remplacées. */
+  updated: string[];
+  rowsBefore: number;
+  rowsAfter: number;
+  matchedRows: number;
+  unusedKeys: number;
+  duplicateKeys: number;
 }
 
 export interface AuditEntry {
@@ -264,6 +290,8 @@ export interface Project {
   codebook: CodebookVariable[];
   rules: CleaningRule[];
   derived?: DerivedVariable[];
+  /** Fusions de bases déjà intégrées à `raw` (pour l'audit, les scripts et le rapport). */
+  joins?: JoinRecord[];
   appliedEngines?: RuleEngineId[];
   patches?: CellPatch[];
   imputations?: CellImputation[];
