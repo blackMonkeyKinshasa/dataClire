@@ -103,6 +103,7 @@ export function createSampleProject(): Project {
     id: "proj_demo_nutrition",
     name: "Dépistage nutritionnel — enfants 6–59 mois",
     discipline: "Nutrition infantile",
+    researchType: "nutrition",
     description:
       "Jeu d'exemple : dépistage PB / poids / taille dans trois villages (z-scores OMS 2006, statut MAS / MAM selon les seuils CMAM).",
     createdAt: SAMPLE_STAMP,

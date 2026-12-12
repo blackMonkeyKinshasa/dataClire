@@ -6,6 +6,7 @@ import { APP_PERSIST_KEY } from "@/lib/brand";
 import { pipelineScheduler } from "@/lib/engine/client";
 import { applyColumnMapping, type ColumnRename } from "@/lib/engine/column-map";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
+import { DEFAULT_RESEARCH_TYPE, researchTypeMeta, usesChildNutritionDefaults } from "@/lib/engine/research-types";
 import { buildEngine, engineById, type EngineMapping } from "@/lib/engine/engines";
 import { codebookForDerived, derivedOutputNames } from "@/lib/engine/panel";
 import { suggestImputations } from "@/lib/engine/impute";
@@ -32,6 +33,7 @@ import {
 import { migratePersistedState, PERSIST_VERSION } from "@/lib/store/migrations";
 import { nowIso, uid } from "@/lib/utils";
 import type {
+  ResearchType,
   CellImputation,
   CleaningRule,
   CodebookVariable,
@@ -71,6 +73,8 @@ interface AppState {
   createProject: (input: {
     name: string;
     discipline: string;
+    /** Type de recherche (défaut : malnutrition infantile). */
+    researchType?: ResearchType;
     description: string;
     table: ColumnarTable;
     /** Lignes du fichier source (peut dépasser la table si la lecture a été plafonnée). */
@@ -189,6 +193,7 @@ export const useAppStore = create<AppState>()(
       createProject: ({
         name,
         discipline,
+        researchType = DEFAULT_RESEARCH_TYPE,
         description,
         table,
         totalRows,
@@ -222,7 +227,12 @@ export const useAppStore = create<AppState>()(
           working = sliceTable(table, maxRows);
           truncated = true;
         }
-        const codebook = inferred && working === table ? inferred : inferCodebookFromTable(working);
+        const childDefaults = usesChildNutritionDefaults(researchType);
+        // Le dictionnaire du worker porte les plages enfant : ré-inféré sans elles hors nutrition.
+        const codebook =
+          inferred && working === table && childDefaults
+            ? inferred
+            : inferCodebookFromTable(working, { childRanges: childDefaults });
         const rules = defaultRulesFromCodebook(codebook);
         const truncateNote = truncated
           ? ` Import tronqué à ${maxRows.toLocaleString("fr-FR")} lignes (limite plan).`
@@ -231,6 +241,7 @@ export const useAppStore = create<AppState>()(
           id: uid("proj"),
           name,
           discipline,
+          researchType,
           description,
           createdAt: nowIso(),
           updatedAt: nowIso(),
@@ -265,7 +276,7 @@ export const useAppStore = create<AppState>()(
           zThreshold: 3,
           iqrK: 1.5,
         };
-        const project = applyAutoNutritionEngines(base);
+        const project = childDefaults ? applyAutoNutritionEngines(base) : base;
         set({ projects: [project, ...projects] });
         return { ok: true, project, truncated };
       },
@@ -843,6 +854,14 @@ export function applyRuleEngine(
     `Moteur ${meta?.name ?? engineId}`,
     `${addedRules.length} règle(s) et ${addedDerived.length} variable(s) ajoutées`,
   );
+}
+
+/**
+ * Change le type de recherche : seuls les moteurs recommandés du catalogue changent.
+ * Le dictionnaire et les règles déjà en place ne sont pas touchés.
+ */
+export function setResearchType(project: Project, researchType: ResearchType): Project {
+  return log({ ...project, researchType }, "Type de recherche modifié", researchTypeMeta(researchType).label);
 }
 
 /** Moteurs appliqués d'office quand les colonnes s'y prêtent (focus malnutrition 6–59 mois). */

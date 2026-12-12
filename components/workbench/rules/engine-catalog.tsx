@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { HeadingWithHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
 import { ENGINE_SLOTS, guessEngineMapping, RULE_ENGINES, type EngineMapping, type EngineSlot } from "@/lib/engine/engines";
+import { RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
 import { sampleRows } from "@/lib/engine/table";
-import type { Project, RuleEngineId } from "@/types";
+import type { Project, ResearchType, RuleEngineId } from "@/types";
 import { FieldSelect } from "@/components/workbench/rules/shared";
 
 export function EngineCatalog({
@@ -22,6 +23,8 @@ export function EngineCatalog({
   rest,
   query,
   onApply,
+  onResearchType,
+  onCreateRule,
 }: {
   project: Project;
   idVar: string;
@@ -32,18 +35,33 @@ export function EngineCatalog({
   rest: typeof RULE_ENGINES;
   query: string;
   onApply: (id: RuleEngineId) => void;
+  onResearchType: (type: ResearchType) => void;
+  onCreateRule: () => void;
 }) {
   const vars = project.codebook.map((variable) => ({ value: variable.name, label: variable.name }));
+  const research = researchTypeMeta(project.researchType);
+  const recommended = research.recommended
+    .map((id) => rest.find((engine) => engine.id === id))
+    .filter((engine): engine is (typeof RULE_ENGINES)[number] => Boolean(engine));
+  const others = rest.filter((engine) => !research.recommended.includes(engine.id));
   return (
     <Card className="space-y-4 p-5">
       <div>
         <HeadingWithHelp help={HELP.engines.catalog}>Catalogue de moteurs</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
-          Les moteurs nutrition (z-scores OMS, statut MAS / MAM) sont appliqués à l&apos;import dès
-          que les mesures sont reconnues. Les autres domaines restent disponibles en second plan. Au
-          clic sur « Ajouter », vous choisissez les colonnes concernées (préremplies, modifiables).
+          Un moteur ajoute d&apos;un coup plusieurs contrôles prêts à l&apos;emploi. Ceux qui
+          conviennent à votre type de recherche sont en premier. En cliquant sur « Ajouter », vous
+          vérifiez quelles colonnes utiliser (elles sont déjà proposées).
         </p>
       </div>
+      <FieldSelect
+        id="research-type"
+        label="Type de recherche"
+        help={HELP.engines.researchType}
+        value={research.id}
+        onChange={(value) => onResearchType(value as ResearchType)}
+        options={RESEARCH_TYPES.map((item) => ({ value: item.id, label: item.label }))}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         <FieldSelect
           id="panel-id"
@@ -65,26 +83,31 @@ export function EngineCatalog({
       {chosen.length > 0 && (
         <EngineList title="Moteurs choisis" engines={chosen} chosen onApply={onApply} />
       )}
-      {rest.some((engine) => engine.domain === "Nutrition") && (
+      {recommended.length > 0 && (
         <EngineList
-          title="Nutrition infantile"
-          engines={rest.filter((engine) => engine.domain === "Nutrition")}
+          title={`Recommandés pour : ${research.label}`}
+          engines={recommended}
           chosen={false}
           onApply={onApply}
         />
       )}
-      {rest.some((engine) => engine.domain !== "Nutrition") && (
-        <EngineList
-          title="Autres domaines (clinique, enquête, qualité)"
-          engines={rest.filter((engine) => engine.domain !== "Nutrition")}
-          chosen={false}
-          onApply={onApply}
-          secondary
-        />
+      {others.length > 0 && (
+        <EngineList title="Ajouter d'autres moteurs" engines={others} chosen={false} onApply={onApply} secondary />
       )}
       {chosen.length === 0 && rest.length === 0 && (
         <p className="text-sm text-muted-foreground">Aucun moteur ne correspond à « {query} ».</p>
       )}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-border p-4">
+        <p className="text-xs text-muted-foreground">
+          <strong className="font-semibold text-foreground">Il vous manque un contrôle ?</strong>{" "}
+          Créez votre propre règle : une plage de valeurs, une liste de réponses permises, une
+          condition entre deux colonnes…
+        </p>
+        <Button type="button" size="sm" variant="outline" onClick={onCreateRule}>
+          <Plus className="size-4" />
+          Créer une règle personnalisée
+        </Button>
+      </div>
     </Card>
   );
 }

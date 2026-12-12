@@ -1,0 +1,71 @@
+/**
+ * Type de recherche choisi à la création du projet. Il décide :
+ * - des moteurs de règles mis en avant (« recommandés ») dans le catalogue ;
+ * - des moteurs appliqués d'office (nutrition seulement) ;
+ * - des plages plausibles enfant 6–59 mois dans le dictionnaire (nutrition seulement).
+ * Les autres moteurs restent toujours disponibles dans le catalogue.
+ */
+import type { ResearchType, RuleEngineId } from "@/types";
+
+export interface ResearchTypeMeta {
+  id: ResearchType;
+  label: string;
+  /** Une phrase simple, affichée sous le sélecteur. */
+  hint: string;
+  /** Discipline proposée par défaut (champ libre, modifiable). */
+  discipline: string;
+  recommended: RuleEngineId[];
+}
+
+export const DEFAULT_RESEARCH_TYPE: ResearchType = "nutrition";
+
+export const RESEARCH_TYPES: ResearchTypeMeta[] = [
+  {
+    id: "nutrition",
+    label: "Malnutrition infantile (6–59 mois)",
+    hint: "Dépistage PB, poids, taille, œdèmes. Z-scores OMS et statut MAS / MAM calculés automatiquement.",
+    discipline: "Nutrition infantile",
+    recommended: ["who_zscore", "program_outcomes", "nutrition", "rutf", "digit_heaping", "id_corrections"],
+  },
+  {
+    id: "clinique",
+    label: "Suivi clinique ou essai",
+    hint: "Constantes vitales, tension, dates de visite, effets indésirables.",
+    discipline: "Recherche clinique",
+    recommended: ["vitals", "blood_pressure", "clinical_dates", "adverse_events", "lab_lod", "id_corrections"],
+  },
+  {
+    id: "enquete",
+    label: "Enquête ou questionnaire",
+    hint: "Questions filtrées (sauts), échelles d'accord, âges arrondis.",
+    discipline: "Enquête de terrain",
+    recommended: ["skip_logic", "survey_likert", "digit_heaping", "id_corrections"],
+  },
+  {
+    id: "laboratoire",
+    label: "Résultats de laboratoire",
+    hint: "Valeurs sous la limite de détection (« < 0,5 »), dates de prélèvement.",
+    discipline: "Biologie / laboratoire",
+    recommended: ["lab_lod", "clinical_dates", "id_corrections"],
+  },
+  {
+    id: "autre",
+    label: "Autre type de données",
+    hint: "Contrôles généraux : doublons, identifiants, valeurs arrondies.",
+    discipline: "",
+    recommended: ["id_corrections", "digit_heaping"],
+  },
+];
+
+export function researchTypeMeta(id: ResearchType | undefined): ResearchTypeMeta {
+  return RESEARCH_TYPES.find((item) => item.id === id) ?? RESEARCH_TYPES[0];
+}
+
+export function isResearchType(value: unknown): value is ResearchType {
+  return typeof value === "string" && RESEARCH_TYPES.some((item) => item.id === value);
+}
+
+/** Plages « enfant 6–59 mois » et moteurs appliqués d'office : nutrition seulement. */
+export function usesChildNutritionDefaults(id: ResearchType | undefined) {
+  return (id ?? DEFAULT_RESEARCH_TYPE) === "nutrition";
+}

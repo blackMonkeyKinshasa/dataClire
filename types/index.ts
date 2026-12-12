@@ -238,10 +238,15 @@ export interface DatasetMeta {
   columnCount: number;
 }
 
+/** Type de recherche choisi à la création (voir lib/engine/research-types.ts). */
+export type ResearchType = "nutrition" | "clinique" | "enquete" | "laboratoire" | "autre";
+
 export interface Project {
   id: string;
   name: string;
   discipline: string;
+  /** Absent sur les projets d'avant la v2 du stockage : lu comme « nutrition ». */
+  researchType?: ResearchType;
   description: string;
   createdAt: string;
   updatedAt: string;

@@ -11,8 +11,9 @@ import { HELP } from "@/lib/help/copy";
 import { buildEngine, ENGINE_SLOTS, normalizeSearch, RULE_ENGINES, searchEngines, type EngineMapping } from "@/lib/engine/engines";
 import { guessPanelVars } from "@/lib/engine/panel";
 import { sampleRows } from "@/lib/engine/table";
-import { applyRuleEngine, patchRules, setRuleAction } from "@/lib/store/app-store";
-import type { Project, RuleAction, RuleEngineId } from "@/types";
+import { DEFAULT_RESEARCH_TYPE, researchTypeMeta } from "@/lib/engine/research-types";
+import { applyRuleEngine, patchRules, setResearchType, setRuleAction } from "@/lib/store/app-store";
+import type { Project, ResearchType, RuleAction, RuleEngineId } from "@/types";
 import { RULE_KIND_LABEL } from "@/components/workbench/rules/shared";
 import { EngineCatalog, EngineMappingModal } from "@/components/workbench/rules/engine-catalog";
 import { PatchCard } from "@/components/workbench/rules/patch-card";
@@ -62,6 +63,12 @@ export function RulesPanel({
         project.rules.map((rule) => (rule.id === id ? { ...rule, active: !rule.active } : rule)),
       ),
     );
+  }
+
+  function changeResearchType(type: ResearchType) {
+    if (type === (project.researchType ?? DEFAULT_RESEARCH_TYPE)) return;
+    onChange(setResearchType(project, type));
+    toast.success(`Moteurs recommandés pour : ${researchTypeMeta(type).label}`);
   }
 
   function requestApplyEngine(engineId: RuleEngineId) {
@@ -152,6 +159,8 @@ export function RulesPanel({
         rest={engines.rest}
         query={query}
         onApply={requestApplyEngine}
+        onResearchType={changeResearchType}
+        onCreateRule={() => setOpen(true)}
       />
 
       {pendingEngine ? (

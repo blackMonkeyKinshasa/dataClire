@@ -95,7 +95,7 @@ export function PatchCard({
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <HeadingWithHelp help={HELP.patches.section}>Corrections ID / recodages ciblés</HeadingWithHelp>
+        <HeadingWithHelp help={HELP.patches.section}>Corrections ligne par ligne</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
           Équivalent générique des milliers de <span className="font-mono">replace</span> Stata : si
           une clé (uuid, ID, visite) égale une valeur, alors corriger une autre colonne. Rien n&apos;est

@@ -63,6 +63,25 @@ describe("migrations du stockage local", () => {
     assert.deepEqual(state.invoices, []);
   });
 
+  it("v1 → v2 : type de recherche déduit de la discipline ou des moteurs appliqués", () => {
+    const v1 = {
+      projects: [
+        { id: "a", discipline: "Nutrition infantile", appliedEngines: [] },
+        { id: "b", discipline: "", appliedEngines: ["who_zscore"] },
+        { id: "c", discipline: "Santé", appliedEngines: ["vitals"] },
+        { id: "d", discipline: "Santé", researchType: "clinique" },
+      ],
+    };
+    const projects = migratePersistedState(v1, 1).projects as Array<Record<string, unknown>>;
+    assert.deepEqual(
+      projects.map((project) => project.researchType),
+      ["nutrition", "nutrition", "autre", "clinique"],
+    );
+    // Depuis v0 aussi : « Santé » sans moteur nutrition → autre.
+    const fromV0 = migratePersistedState(legacyState(), 0).projects as Array<Record<string, unknown>>;
+    assert.equal(fromV0[0].researchType, "autre");
+  });
+
   it("idempotente : un état déjà à jour n'est pas modifié", () => {
     const once = migratePersistedState(legacyState(), 0);
     const twice = migratePersistedState(once, PERSIST_VERSION);

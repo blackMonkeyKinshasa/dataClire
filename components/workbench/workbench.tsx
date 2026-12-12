@@ -15,7 +15,10 @@ import {
   Loader2,
   ShieldCheck,
   Upload,
+  Compass,
 } from "lucide-react";
+import { StartGuide, useGuideHidden } from "@/components/workbench/start-guide";
+import { Button } from "@/components/ui/button";
 import { AuditPanel, ExportPanel } from "@/components/workbench/audit-export";
 import { ReportBuilder } from "@/components/workbench/report-builder";
 import { CodebookPanel } from "@/components/workbench/codebook-panel";
@@ -56,6 +59,7 @@ export function Workbench({ projectId }: { projectId: string }) {
   const updateProject = useAppStore((state) => state.updateProject);
   const plan = useAppStore((state) => state.subscription.plan);
   const [tab, setTab] = useState<WorkbenchTab>("eda");
+  const [guideHidden, setGuideHidden] = useGuideHidden();
   const raw = project?.raw;
   const rawBytes = useMemo(() => (raw ? tableBytes(raw) : 0), [raw]);
 
@@ -100,8 +104,24 @@ export function Workbench({ projectId }: { projectId: string }) {
             </span>
           </p>
         </div>
-        <PipelineIndicator projectId={project.id} />
+        <div className="flex flex-wrap items-center gap-2">
+          {guideHidden && (
+            <Button type="button" size="sm" variant="outline" onClick={() => setGuideHidden(false)}>
+              <Compass className="size-4" />
+              Guide
+            </Button>
+          )}
+          <PipelineIndicator projectId={project.id} />
+        </div>
       </div>
+
+      <StartGuide
+        project={project}
+        tab={tab}
+        onOpenTab={setTab}
+        hidden={guideHidden}
+        onHide={() => setGuideHidden(true)}
+      />
 
       <nav className="no-print flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs">
         {tabs.map((item) => (

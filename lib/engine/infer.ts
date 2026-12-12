@@ -190,10 +190,20 @@ function labelFor(name: string) {
   return name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-export function inferCodebookFromTable(table: ColumnarTable): CodebookVariable[] {
+export interface InferOptions {
+  /**
+   * Plages plausibles enfant 6–59 mois sur les mesures reconnues (défaut : oui).
+   * Désactivé quand le projet n'est pas une étude de malnutrition infantile.
+   */
+  childRanges?: boolean;
+}
+
+export function inferCodebookFromTable(table: ColumnarTable, options: InferOptions = {}): CodebookVariable[] {
+  const childRanges = options.childRanges ?? true;
   return table.names.map((name) => {
     const stats = profile(table.columns[name]);
-    const anthro = detectAnthro(name, numericValues(stats));
+    const detected = detectAnthro(name, numericValues(stats));
+    const anthro = detected && !childRanges ? { ...detected, min: undefined, max: undefined } : detected;
     const type = inferType(name, stats, anthro);
     const sentinels: Array<string | number> = [
       ...(type === "numeric" || type === "categorical" ? inferNumericSentinels(stats.numbers, anthro) : []),

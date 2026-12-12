@@ -32,7 +32,7 @@ async function createRule(
   page: Page,
   rule: { name: string; target: string; kind: string; action: string; fields: Record<string, string> },
 ) {
-  await page.getByRole("button", { name: "Créer une règle" }).click();
+  await page.getByRole("button", { name: "Créer une règle", exact: true }).click();
   await page.locator("#rule-name").fill(rule.name);
   await page.locator("#target").selectOption(rule.target);
   await page.locator("#kind").selectOption(rule.kind);
@@ -49,6 +49,7 @@ test("import dépistage → moteurs nutrition → règles → export du tableau 
 
   // 1. Import : valeurs par défaut orientées nutrition infantile.
   await page.goto("/app/onboarding");
+  await expect(page.locator("#research-type")).toHaveValue("nutrition");
   await expect(page.locator("#discipline")).toHaveValue("Nutrition infantile");
   await page.locator("#name").fill("E2E — dépistage");
   await page.locator("#file").setInputFiles(SAMPLE);
@@ -57,11 +58,24 @@ test("import dépistage → moteurs nutrition → règles → export du tableau 
   await page.waitForURL(/\/app\/projects\/[^/]+$/);
   await expect(tab(page, "Matrice (16)")).toBeVisible();
 
+  // Guide « Par où commencer ? » : les étapes mènent aux bons onglets.
+  await expect(page.getByRole("heading", { name: "Par où commencer ?" })).toBeVisible();
+  await page.getByRole("button", { name: "Ouvrir le dictionnaire" }).click();
+  await expect(page.getByRole("button", { name: "Synchroniser" }).first()).toBeVisible();
+
   // 2. Règles préparées automatiquement (plages 6–59 mois, PB, z-scores OMS).
   await tab(page, "Moteur de règles").click();
   await expect(page.getByText("Âge hors population cible [6 ; 59] mois (age_mois)").first()).toBeVisible();
   await expect(page.getByText("PB / MUAC implausible [70 ; 230] mm (pb_mm)").first()).toBeVisible();
   await expect(page.getByText(/Flag OMS WHZ/).first()).toBeVisible();
+
+  // Catalogue : moteurs recommandés selon le type de recherche (modifiable ici).
+  await expect(page.locator("#research-type")).toHaveValue("nutrition");
+  await expect(page.getByText("Recommandés pour : Malnutrition infantile (6–59 mois)", { exact: true })).toBeVisible();
+  await page.locator("#research-type").selectOption("enquete");
+  await expect(page.getByText("Recommandés pour : Enquête ou questionnaire", { exact: true })).toBeVisible();
+  await page.locator("#research-type").selectOption("nutrition");
+  await expect(page.getByRole("button", { name: "Créer une règle personnalisée" })).toBeVisible();
 
   // Règle ajoutée à la main : exclure le poids saisi en grammes (8100).
   await createRule(page, {

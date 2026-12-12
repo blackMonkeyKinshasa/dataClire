@@ -80,7 +80,7 @@ export function FieldHelp({ text, label = "Aide", className, side = "top" }: Fie
             id={panelId}
             role="tooltip"
             className={cn(
-              "pointer-events-auto fixed z-200 w-64 rounded-xl border border-border bg-popover p-3 text-left text-[11px] leading-relaxed text-popover-foreground shadow-lg",
+              "pointer-events-auto fixed z-200 w-72 max-w-[calc(100vw-1rem)] whitespace-pre-line rounded-xl border border-border bg-popover p-3 text-left text-xs leading-relaxed text-popover-foreground shadow-lg",
             )}
             style={{
               top: coords.top,

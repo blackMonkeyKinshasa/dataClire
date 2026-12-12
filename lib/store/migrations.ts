@@ -11,7 +11,7 @@
  */
 
 /** Version courante du format persisté. 0 = états enregistrés avant le versionnage. */
-export const PERSIST_VERSION = 1;
+export const PERSIST_VERSION = 2;
 
 type Json = Record<string, unknown>;
 
@@ -85,6 +85,25 @@ function normalizeProjectV1(input: unknown): Json | null {
   return project;
 }
 
+const NUTRITION_ENGINES = new Set(["who_zscore", "nutrition", "program_outcomes", "rutf"]);
+const RESEARCH_TYPES = new Set(["nutrition", "clinique", "enquete", "laboratoire", "autre"]);
+
+/**
+ * v1 → v2 : type de recherche (`researchType`). Déduit pour les projets existants :
+ * « nutrition » si la discipline en parle ou si un moteur nutrition a été appliqué,
+ * sinon « autre » (aucun moteur ni dictionnaire n'est modifié).
+ */
+function addResearchTypeV2(input: unknown): unknown {
+  if (!isObject(input)) return input;
+  if (typeof input.researchType === "string" && RESEARCH_TYPES.has(input.researchType)) return input;
+  const discipline = typeof input.discipline === "string" ? input.discipline : "";
+  const engines = arrayOr<unknown>(input.appliedEngines);
+  const nutrition =
+    /nutri|malnut|anthropo|cmam|muac/i.test(discipline) ||
+    engines.some((engine) => typeof engine === "string" && NUTRITION_ENGINES.has(engine));
+  return { ...input, researchType: nutrition ? "nutrition" : "autre" };
+}
+
 const STEPS: Record<number, (state: Json) => Json> = {
   // 0 → 1
   0: (state) => ({
@@ -94,6 +113,8 @@ const STEPS: Record<number, (state: Json) => Json> = {
       .map(normalizeProjectV1)
       .filter((project): project is Json => project !== null),
   }),
+  // 1 → 2
+  1: (state) => ({ ...state, projects: arrayOr(state.projects).map(addResearchTypeV2) }),
 };
 
 /**

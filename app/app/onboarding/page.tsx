@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { FieldHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { parseFileInWorker } from "@/lib/engine/client";
+import { DEFAULT_RESEARCH_TYPE, RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
 import { checkImportFile } from "@/lib/engine/parse";
 import { HELP } from "@/lib/help/copy";
 import { effectiveLimits } from "@/lib/plans";
@@ -16,6 +17,7 @@ import { isSaasEnabled } from "@/lib/saas/mode";
 import { createSampleProject, SAMPLE_FILENAME } from "@/lib/sample-data";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn, formatBytes } from "@/lib/utils";
+import type { ResearchType } from "@/types";
 
 const LOADING_TOAST = "dataset-import";
 
@@ -31,7 +33,15 @@ export default function OnboardingPage() {
   const createProject = useAppStore((state) => state.createProject);
   const plan = useAppStore((state) => state.subscription.plan);
   const [name, setName] = useState("Dépistage nutritionnel");
-  const [discipline, setDiscipline] = useState("Nutrition infantile");
+  const [researchType, setResearchType] = useState<ResearchType>(DEFAULT_RESEARCH_TYPE);
+  const [discipline, setDiscipline] = useState(researchTypeMeta(DEFAULT_RESEARCH_TYPE).discipline);
+  const research = researchTypeMeta(researchType);
+
+  function pickResearchType(next: ResearchType) {
+    // La discipline suit le type tant que l'utilisateur ne l'a pas personnalisée.
+    if (!discipline || discipline === research.discipline) setDiscipline(researchTypeMeta(next).discipline);
+    setResearchType(next);
+  }
   const [description, setDescription] = useState("");
   const [step, setStep] = useState<Step | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -68,6 +78,7 @@ export default function OnboardingPage() {
         const result = createProject({
           name,
           discipline,
+          researchType,
           description: description || sample.description,
           // Dictionnaire, règles et moteurs nutrition : inférés comme pour un vrai fichier.
           table: sample.raw,
@@ -97,6 +108,7 @@ export default function OnboardingPage() {
       const input = {
         name,
         discipline,
+        researchType,
         description,
         table: parsed.table,
         totalRows: parsed.totalRows,
@@ -156,10 +168,9 @@ export default function OnboardingPage() {
         </p>
         <h1 className="mt-2 text-2xl font-black">Importer un jeu de données</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Déposez un CSV ou un classeur Excel (KoboToolbox, ODK, SMART, registre CMAM), ou démarrez
-          avec le jeu d&apos;exemple de dépistage. Mesures anthropométriques, codes de valeurs
-          manquantes et identifiants sont détectés ; z-scores OMS et classification MAS/MAM sont
-          préparés automatiquement.
+          Déposez un fichier CSV ou Excel (KoboToolbox, ODK, SMART, registre CMAM), ou démarrez avec
+          le jeu d&apos;exemple. DataClira reconnaît les colonnes et prépare les contrôles adaptés à
+          votre type de recherche.
         </p>
       </div>
 
@@ -212,6 +223,28 @@ export default function OnboardingPage() {
               Nom du projet
             </LabelWithHelp>
             <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
+          </div>
+          <div>
+            <LabelWithHelp htmlFor="research-type" help={HELP.onboarding.researchType}>
+              Type de recherche
+            </LabelWithHelp>
+            <select
+              id="research-type"
+              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+              value={researchType}
+              onChange={(e) => pickResearchType(e.target.value as ResearchType)}
+              disabled={busy}
+              aria-describedby="research-type-hint"
+            >
+              {RESEARCH_TYPES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <p id="research-type-hint" className="mt-1.5 text-xs text-muted-foreground">
+              {research.hint} Les autres moteurs restent disponibles dans l&apos;onglet Règles.
+            </p>
           </div>
           <div>
             <LabelWithHelp htmlFor="discipline" help={HELP.onboarding.discipline}>
