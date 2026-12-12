@@ -173,8 +173,8 @@ export function Workbench({ projectId }: { projectId: string }) {
             {project.dataset.source} · {project.raw.rowCount.toLocaleString("fr-FR")} lignes brutes.
           </p>
           <p className="mt-4 text-sm text-muted-foreground">
-            Pour un nouveau fichier, créez un projet depuis l&apos;onboarding. Les connecteurs
-            Kobo / ODK / REDCap utilisent les mêmes parseurs une fois le token API renseigné.
+            Pour travailler sur un autre fichier, ou récupérer directement les réponses d&apos;un
+            formulaire KoboToolbox ou ODK Central, créez un nouveau projet et choisissez la source.
           </p>
           <a
             className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-cyan-500 px-4 text-sm font-bold text-slate-950"

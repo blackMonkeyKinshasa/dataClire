@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import { RemoteSource, type RemoteSelection } from "@/components/onboarding/remote-source";
+import { CONNECTOR_ERROR_FR, ConnectorRequestError, importRemoteForm } from "@/lib/connectors/client";
 import { parseFileInWorker } from "@/lib/engine/client";
 import { DEFAULT_RESEARCH_TYPE, RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
 import { checkImportFile } from "@/lib/engine/parse";
@@ -20,6 +22,13 @@ import { cn, formatBytes } from "@/lib/utils";
 import type { ResearchType } from "@/types";
 
 const LOADING_TOAST = "dataset-import";
+
+type SourceKind = "file" | "kobo" | "odk";
+const SOURCES: Array<{ id: SourceKind; label: string }> = [
+  { id: "file", label: "Fichier (CSV, Excel)" },
+  { id: "kobo", label: "KoboToolbox" },
+  { id: "odk", label: "ODK Central" },
+];
 
 type Step = "read" | "infer" | "open";
 const STEPS: Array<{ id: Step; label: string }> = [
@@ -45,6 +54,8 @@ export default function OnboardingPage() {
   const [description, setDescription] = useState("");
   const [step, setStep] = useState<Step | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [sourceKind, setSourceKind] = useState<SourceKind>("file");
+  const [remote, setRemote] = useState<RemoteSelection | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const busy = step !== null;
 
@@ -60,6 +71,10 @@ export default function OnboardingPage() {
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sourceKind !== "file") {
+      await importRemote();
+      return;
+    }
     if (file) {
       const check = checkImportFile(file);
       if (!check.ok) {
@@ -158,6 +173,55 @@ export default function OnboardingPage() {
     }
   }
 
+  /** Import des soumissions KoboToolbox / ODK Central via le relais. */
+  async function importRemote() {
+    if (sourceKind === "file") return;
+    if (!remote) {
+      toast.error("Connectez-vous puis choisissez un formulaire.");
+      return;
+    }
+    const provider = sourceKind;
+    setStep("read");
+    toast.loading(`Téléchargement des réponses de « ${remote.form.name} »…`, { id: LOADING_TOAST });
+    try {
+      const maxRows = effectiveLimits(plan).rows;
+      const data = await importRemoteForm(provider, remote.access, remote.form.id, maxRows);
+      if (!data.table.rowCount) {
+        toast.error("Ce formulaire n'a encore aucune réponse.", { id: LOADING_TOAST });
+        return;
+      }
+      setStep("infer");
+      const result = createProject({
+        name,
+        discipline,
+        researchType,
+        description,
+        table: data.table,
+        source: provider,
+        filename: remote.form.name,
+        truncateToLimit: true,
+      });
+      if (!result.ok) {
+        toast.error(result.error, { id: LOADING_TOAST });
+        return;
+      }
+      setStep("open");
+      const count = data.table.rowCount.toLocaleString("fr-FR");
+      toast.success(
+        data.truncated
+          ? `${count} réponses importées sur ${data.totalRows.toLocaleString("fr-FR")} (limite atteinte).`
+          : `${count} réponses importées. Dictionnaire préparé.`,
+        { id: LOADING_TOAST },
+      );
+      router.push(`/app/projects/${result.project.id}`);
+    } catch (error) {
+      const code = error instanceof ConnectorRequestError ? error.message : "upstream";
+      toast.error(CONNECTOR_ERROR_FR[code] ?? CONNECTOR_ERROR_FR.upstream, { id: LOADING_TOAST });
+    } finally {
+      setStep(null);
+    }
+  }
+
   const stepIndex = step ? STEPS.findIndex((item) => item.id === step) : -1;
 
   return (
@@ -177,8 +241,18 @@ export default function OnboardingPage() {
       <p className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5 text-xs text-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
         <span>
-          <strong className="font-semibold">Traitement 100 % local.</strong> Le fichier est lu et
-          nettoyé dans votre navigateur ; aucune donnée n&apos;est envoyée à un serveur.
+          {sourceKind === "file" ? (
+            <>
+              <strong className="font-semibold">Traitement 100 % local.</strong> Le fichier est lu et
+              nettoyé dans votre navigateur ; aucune donnée n&apos;est envoyée à un serveur.
+            </>
+          ) : (
+            <>
+              <strong className="font-semibold">Nettoyage local.</strong> Les réponses passent par le
+              serveur DataClira, sans y être enregistrées, car {sourceKind === "kobo" ? "KoboToolbox" : "ODK Central"}{" "}
+              refuse les appels directs du navigateur. Le nettoyage se fait ensuite dans votre navigateur.
+            </>
+          )}
         </span>
       </p>
 
@@ -270,6 +344,39 @@ export default function OnboardingPage() {
               disabled={busy}
             />
           </div>
+          <fieldset>
+            <legend className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+              Source des données
+              <FieldHelp text={HELP.connectors.source} label="Aide source des données" />
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup">
+              {SOURCES.map((item) => (
+                <label
+                  key={item.id}
+                  className={cn(
+                    "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm",
+                    sourceKind === item.id
+                      ? "border-cyan-500 bg-cyan-500/10 font-semibold"
+                      : "border-border hover:bg-muted/50",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="source-kind"
+                    value={item.id}
+                    checked={sourceKind === item.id}
+                    disabled={busy}
+                    onChange={() => {
+                      setSourceKind(item.id);
+                      setRemote(null);
+                    }}
+                  />
+                  {item.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {sourceKind === "file" ? (
           <div
             className={cn(
               "rounded-2xl border border-dashed p-5",
@@ -312,7 +419,15 @@ export default function OnboardingPage() {
               )}
             </div>
           </div>
-          <Button type="submit" variant="accent" disabled={busy || Boolean(fileError)} className="w-full">
+          ) : (
+            <RemoteSource provider={sourceKind} disabled={busy} onChange={setRemote} />
+          )}
+          <Button
+            type="submit"
+            variant="accent"
+            disabled={busy || (sourceKind === "file" ? Boolean(fileError) : !remote)}
+            className="w-full"
+          >
             {busy ? (
               <>
                 <Loader2 className="size-4 animate-spin" />

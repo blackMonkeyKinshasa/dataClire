@@ -97,6 +97,18 @@ export const HELP = {
     description: "L’objectif de l’étude en une phrase. Il sera repris dans le rapport.\nExemple : « Dépistage PB des enfants de 6 à 59 mois, district de Kasongo, mars 2026 ».",
     file: "Votre fichier de données : CSV ou Excel, une ligne par enfant.\nColonnes utiles : âge en mois, sexe, poids (kg), taille (cm), PB (mm), œdèmes.\nSans fichier, un exemple de 16 enfants est chargé pour essayer.",
   },
+  connectors: {
+    source:
+      "D’où viennent vos données.\n• Fichier : un CSV ou un Excel téléchargé.\n• KoboToolbox ou ODK Central : DataClira récupère directement les réponses du formulaire, sans export manuel.",
+    koboServer:
+      "Le serveur où votre formulaire est publié. La plupart des comptes sont sur le serveur mondial (kf.kobotoolbox.org). Choisissez « Europe » si votre adresse commence par eu., ou « Autre » pour le serveur de votre organisation.",
+    koboToken:
+      "Une clé secrète qui permet à DataClira de lire vos réponses.\nOù la trouver : dans KoboToolbox, cliquez sur votre profil → « Paramètres du compte » → « Sécurité » → « Clé API » (API key), puis copiez-la ici.",
+    odkServer: "L’adresse de votre ODK Central, comme dans votre navigateur.\nExemple : https://central.mon-organisation.org",
+    odkAccount:
+      "Le compte avec lequel vous vous connectez à ODK Central. Il doit avoir le droit de voir les soumissions du formulaire.",
+    form: "Le formulaire dont vous voulez récupérer les réponses. Le nombre de soumissions est indiqué à côté du nom.",
+  },
   workbench: {
     eda: "Regarder les données avant de les corriger : colonnes vides, répartition des valeurs, tableaux croisés.",
     data: "Le tableau complet. Les cases à vérifier sont colorées ; passez la souris dessus pour savoir pourquoi.",

@@ -28,6 +28,14 @@ Pour réactiver l’OTP plus tard : `NEXT_PUBLIC_AUTH_ENABLED=true` + clés dans
 
 L'offre SaaS (tarifs, abonnement, limites de plan) est aussi **en pause** : aucune limite de projets, tous les langages de script, pages `/pricing` et `/app/billing` masquées. Réactivation : `NEXT_PUBLIC_SAAS_ENABLED=true`.
 
+## Import KoboToolbox / ODK Central
+
+À la création d’un projet, « Source des données » propose **KoboToolbox** (jeton d’API) ou **ODK Central** (e-mail + mot de passe). Les serveurs Kobo / ODK refusant les appels directs du navigateur (CORS), la route `app/api/connectors/[provider]` sert de **relais sans stockage** : elle transmet la requête et renvoie les soumissions, sans rien enregistrer ni journaliser. Le nettoyage reste local.
+
+- Seules les adresses publiques en HTTPS sont jointes (pas de `localhost` ni de réseau interne, redirections refusées).
+- ODK Central installé sur le réseau local d’un projet : `DATACLIRA_CONNECTOR_ALLOW_PRIVATE=1`.
+- Le jeton et le mot de passe ne sont jamais mémorisés ; seuls l’adresse du serveur (et l’e-mail ODK) le sont, dans le navigateur.
+
 ## Production (prévue)
 
 - Schéma PostgreSQL + RLS : `supabase/schema.sql` puis `supabase/connexions.sql`

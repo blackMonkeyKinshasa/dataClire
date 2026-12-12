@@ -25,6 +25,8 @@ export default defineConfig({
     command: `npm run build && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
+    // Le test du connecteur Kobo utilise un faux serveur sur localhost (http).
+    env: { DATACLIRA_CONNECTOR_ALLOW_PRIVATE: "1" },
     timeout: 300_000,
   },
 });
