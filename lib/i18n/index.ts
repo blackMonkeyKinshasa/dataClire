@@ -135,3 +135,8 @@ export function withEnglish<T extends object>(item: T, en: Partial<Record<keyof 
 export function setLocaleForTests(locale: Locale) {
   current = locale;
 }
+
+/** Langue reçue d'un autre contexte (worker) : sans mémorisation ni notification. */
+export function adoptLocale(locale: Locale | undefined) {
+  if (locale === "fr" || locale === "en") current = locale;
+}

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { buildEngine } from "@/lib/engine/engines";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
 import { codebookForDerived } from "@/lib/engine/panel";
@@ -57,15 +58,15 @@ function sampleRows(): DataRow[] {
   });
 }
 
-const DUPLICATE_RULE: CleaningRule = {
+const duplicateRule = (): CleaningRule => ({
   id: "RULE_child_id_DUP",
-  name: "Enfant enregistré deux fois (child_id)",
+  name: tr("Enfant enregistré deux fois (child_id)", "Child recorded twice (child_id)"),
   kind: "duplicate",
   targetVar: "child_id",
   action: "flag",
   params: { columns: ["child_id"] },
   active: true,
-};
+});
 
 /** Moteurs nutrition appliqués comme à l'import (z-scores OMS, statut MAS / MAM). */
 function withNutritionEngines(base: { codebook: ReturnType<typeof inferCodebookFromTable>; rules: CleaningRule[] }, rows: DataRow[]) {
@@ -95,17 +96,19 @@ export function createSampleProject(): Project {
   const raw = tableFromRows(rows);
   const inferred = inferCodebookFromTable(raw);
   const { codebook, rules, derived, applied } = withNutritionEngines(
-    { codebook: inferred, rules: [...defaultRulesFromCodebook(inferred), DUPLICATE_RULE] },
+    { codebook: inferred, rules: [...defaultRulesFromCodebook(inferred), duplicateRule()] },
     tableToRows(raw),
   );
   const clean = applyPipeline(rows, codebook, rules, derived);
   return {
     id: "proj_demo_nutrition",
-    name: "Dépistage nutritionnel — enfants 6–59 mois",
-    discipline: "Nutrition infantile",
+    name: tr("Dépistage nutritionnel — enfants 6–59 mois", "Nutrition screening — children 6–59 months"),
+    discipline: tr("Nutrition infantile", "Child nutrition"),
     researchType: "nutrition",
-    description:
+    description: tr(
       "Jeu d'exemple : dépistage PB / poids / taille dans trois villages (z-scores OMS 2006, statut MAS / MAM selon les seuils CMAM).",
+      "Sample data: MUAC / weight / height screening in three villages (WHO 2006 z-scores, SAM / MAM status by CMAM cut-offs).",
+    ),
     createdAt: SAMPLE_STAMP,
     updatedAt: SAMPLE_STAMP,
     dataset: {
@@ -128,15 +131,15 @@ export function createSampleProject(): Project {
         id: "log_demo_import",
         timestamp: SAMPLE_STAMP,
         user: "Data_Manager",
-        action: "Importation du dépistage (KoboToolbox)",
-        details: `${raw.rowCount} enfants, ${inferred.length} variables.`,
+        action: tr("Importation du dépistage (KoboToolbox)", "Screening import (KoboToolbox)"),
+        details: tr(`${raw.rowCount} enfants, ${inferred.length} variables.`, `${raw.rowCount} children, ${inferred.length} variables.`),
       },
       {
         id: "log_demo_engines",
         timestamp: SAMPLE_STAMP,
         user: "Data_Manager",
-        action: "Moteurs nutrition appliqués automatiquement",
-        details: "Z-scores OMS 2006 et statut MAS / MAM (PB, WHZ, œdèmes) préparés.",
+        action: tr("Moteurs nutrition appliqués automatiquement", "Nutrition engines applied automatically"),
+        details: tr("Z-scores OMS 2006 et statut MAS / MAM (PB, WHZ, œdèmes) préparés.", "WHO 2006 z-scores and SAM / MAM status (MUAC, WHZ, oedema) prepared."),
       },
     ],
     exportHistory: [],

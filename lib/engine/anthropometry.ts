@@ -4,6 +4,7 @@
  * protocoles CMAM / SMART. Les seuils servent au contrôle de qualité (flag),
  * jamais à supprimer une mesure.
  */
+import { bilingual } from "@/lib/i18n";
 
 export type AnthroKind = "age" | "sex" | "weight" | "height" | "muac" | "oedema" | "whz" | "haz" | "waz";
 
@@ -46,7 +47,7 @@ const PLAUSIBLE: Record<string, { min: number; max: number }> = {
   "waz:": { min: -6, max: 5 },
 };
 
-const UNIT_LABEL: Record<AnthroUnit, string> = {
+const UNIT_LABEL_FR: Record<AnthroUnit, string> = {
   months: "mois",
   days: "jours",
   years: "ans",
@@ -56,8 +57,18 @@ const UNIT_LABEL: Record<AnthroUnit, string> = {
   m: "m",
   mm: "mm",
 };
+const UNIT_LABEL = bilingual(UNIT_LABEL_FR, {
+  months: "months",
+  days: "days",
+  years: "years",
+  kg: "kg",
+  g: "g",
+  cm: "cm",
+  m: "m",
+  mm: "mm",
+});
 
-const KIND_LABEL: Record<AnthroKind, string> = {
+const KIND_LABEL_FR: Record<AnthroKind, string> = {
   age: "Âge",
   sex: "Sexe",
   weight: "Poids",
@@ -68,6 +79,17 @@ const KIND_LABEL: Record<AnthroKind, string> = {
   haz: "HAZ (taille-âge)",
   waz: "WAZ (poids-âge)",
 };
+const KIND_LABEL = bilingual(KIND_LABEL_FR, {
+  age: "Age",
+  sex: "Sex",
+  weight: "Weight",
+  height: "Height / length",
+  muac: "MUAC",
+  oedema: "Bilateral oedema",
+  whz: "WHZ (weight-for-height)",
+  haz: "HAZ (height-for-age)",
+  waz: "WAZ (weight-for-age)",
+});
 
 /** Mots qui disqualifient une colonne (taille du ménage, type de mesure, date…). */
 const EXCLUDE = new Set([

@@ -1,4 +1,4 @@
-import { withEnglish } from "@/lib/i18n";
+import { tr, withEnglish } from "@/lib/i18n";
 import {
   nutritionPresets,
   numericCell,
@@ -547,7 +547,7 @@ function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[], mapping?
     {
       id: uid("drv"),
       name: "who_zscore",
-      label: "Z-scores OMS 2006 (HAZ, WAZ, WHZ, BMIZ, ACAZ)",
+      label: tr("Z-scores OMS 2006 (HAZ, WAZ, WHZ, BMIZ, ACAZ)", "WHO 2006 z-scores (HAZ, WAZ, WHZ, BMIZ, ACAZ)"),
       kind: "who_zscore",
       sourceVar: age,
       sexVar: sex,
@@ -564,7 +564,7 @@ function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[], mapping?
     const limits = WHO_LIMITS[column.name];
     return {
       id: uid("RULE"),
-      name: `Flag OMS ${limits.label} hors [${limits.min} ; ${limits.max}]`,
+      name: tr(`Flag OMS ${limits.label} hors [${limits.min} ; ${limits.max}]`, `WHO flag ${limits.label} outside [${limits.min}; ${limits.max}]`),
       kind: "who_flag" as const,
       targetVar: column.name,
       action: "flag" as const,
@@ -596,7 +596,7 @@ function cmamStatusDerived(
   return {
     id: uid("drv"),
     name: "statut_nutri",
-    label: "Statut nutritionnel (MAS / MAM / Normal, OMS-CMAM)",
+    label: tr("Statut nutritionnel (MAS / MAM / Normal, OMS-CMAM)", "Nutrition status (SAM / MAM / Normal, WHO-CMAM)"),
     kind: "cmam_status",
     sourceVar: muac ?? whz ?? oedema ?? "",
     muacVar: muac,
@@ -645,7 +645,7 @@ function programOutcomeEngine(codebook: CodebookVariable[], mapping?: EngineMapp
   if (oedema) {
     rules.push({
       id: uid("RULE"),
-      name: "Œdème renseigné sans valeur 0/1",
+      name: tr("Œdème renseigné sans valeur 0/1", "Oedema filled in without a 0/1 value"),
       kind: "range",
       targetVar: oedema,
       action: "flag",
@@ -657,7 +657,7 @@ function programOutcomeEngine(codebook: CodebookVariable[], mapping?: EngineMapp
     for (const value of ["recovered", "guerison", "cured", "defaulted", "abandon", "transferred", "transfert"]) {
       rules.push({
         id: uid("RULE"),
-        name: `Issue « ${value} » mais date de décès renseignée`,
+        name: tr(`Issue « ${value} » mais date de décès renseignée`, `Outcome “${value}” but a date of death is filled in`),
         kind: "logic_if",
         targetVar: outcome,
         action: "flag",
@@ -669,7 +669,7 @@ function programOutcomeEngine(codebook: CodebookVariable[], mapping?: EngineMapp
   if (admit && discharge) {
     rules.push({
       id: uid("RULE"),
-      name: "Sortie antérieure à l'admission",
+      name: tr("Sortie antérieure à l'admission", "Discharge before admission"),
       kind: "date_order",
       targetVar: discharge,
       action: "flag",
@@ -678,7 +678,7 @@ function programOutcomeEngine(codebook: CodebookVariable[], mapping?: EngineMapp
     });
     rules.push({
       id: uid("RULE"),
-      name: "Durée de séjour hors [0 ; 180] jours",
+      name: tr("Durée de séjour hors [0 ; 180] jours", "Length of stay outside [0; 180] days"),
       kind: "date_window",
       targetVar: discharge,
       action: "flag",
@@ -716,12 +716,12 @@ function rutfEngine(codebook: CodebookVariable[], mapping?: EngineMapping) {
     "rutf_reste",
   ]);
   const rules: CleaningRule[] = [];
-  if (givenYn && sachets) rules.push(skipRule("Pas d'ATPE mais nombre de sachets renseigné", givenYn, sachets));
-  if (sachets) rules.push(rangeRule("Nombre de sachets ATPE hors [0 ; 150]", sachets, 0, 150));
+  if (givenYn && sachets) rules.push(skipRule(tr("Pas d'ATPE mais nombre de sachets renseigné", "No RUTF but number of sachets filled in"), givenYn, sachets));
+  if (sachets) rules.push(rangeRule(tr("Nombre de sachets ATPE hors [0 ; 150]", "Number of RUTF sachets outside [0; 150]"), sachets, 0, 150));
   if (sachets && consumed) {
     rules.push({
       id: uid("RULE"),
-      name: "Sachets consommés supérieurs aux sachets donnés",
+      name: tr("Sachets consommés supérieurs aux sachets donnés", "Sachets eaten exceed sachets given"),
       kind: "cross_compare",
       targetVar: sachets,
       action: "flag",
@@ -732,7 +732,7 @@ function rutfEngine(codebook: CodebookVariable[], mapping?: EngineMapping) {
   if (sachets && leftover) {
     rules.push({
       id: uid("RULE"),
-      name: "Sachets restants supérieurs aux sachets donnés",
+      name: tr("Sachets restants supérieurs aux sachets donnés", "Sachets left exceed sachets given"),
       kind: "cross_compare",
       targetVar: sachets,
       action: "flag",
@@ -775,15 +775,15 @@ function adverseEventEngine(codebook: CodebookVariable[], mapping?: EngineMappin
     "date_inclusion",
   ]);
   const rules: CleaningRule[] = [];
-  if (ae && desc) rules.push(skipRule("Pas d'EI mais description renseignée", ae, desc));
-  if (ae && date) rules.push(skipRule("Pas d'EI mais date renseignée", ae, date));
-  if (ae && sev) rules.push(skipRule("Pas d'EI mais gravité renseignée", ae, sev));
-  if (ae && sae) rules.push(skipRule("Pas d'EI mais EIGI renseigné", ae, sae));
-  if (sev) rules.push(rangeRule("Gravité d'EI hors [1 ; 5]", sev, 1, 5));
+  if (ae && desc) rules.push(skipRule(tr("Pas d'EI mais description renseignée", "No adverse event but a description is filled in"), ae, desc));
+  if (ae && date) rules.push(skipRule(tr("Pas d'EI mais date renseignée", "No adverse event but a date is filled in"), ae, date));
+  if (ae && sev) rules.push(skipRule(tr("Pas d'EI mais gravité renseignée", "No adverse event but a severity is filled in"), ae, sev));
+  if (ae && sae) rules.push(skipRule(tr("Pas d'EI mais EIGI renseigné", "No adverse event but SAE is filled in"), ae, sae));
+  if (sev) rules.push(rangeRule(tr("Gravité d'EI hors [1 ; 5]", "Adverse event severity outside [1; 5]"), sev, 1, 5));
   if (date && enroll) {
     rules.push({
       id: uid("RULE"),
-      name: "Date d'EI antérieure à l'inclusion",
+      name: tr("Date d'EI antérieure à l'inclusion", "Adverse event date before enrolment"),
       kind: "date_order",
       targetVar: date,
       action: "flag",
@@ -808,12 +808,12 @@ function rangeRule(name: string, target: string, min: number, max: number): Clea
 
 function vitalsRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
   const specs: Array<{ key: string; aliases: string[]; min: number; max: number; label: string }> = [
-    { key: "hr", aliases: ["hr", "heart_rate", "pulse", "pouls", "fc"], min: 30, max: 220, label: "Fréquence cardiaque" },
+    { key: "hr", aliases: ["hr", "heart_rate", "pulse", "pouls", "fc"], min: 30, max: 220, label: tr("Fréquence cardiaque", "Heart rate") },
     { key: "sbp", aliases: ["sbp", "pas", "sys", "systolic"], min: 70, max: 250, label: "PAS" },
     { key: "dbp", aliases: ["dbp", "pad", "dia", "diastolic"], min: 40, max: 150, label: "PAD" },
-    { key: "temp", aliases: ["temp", "temperature", "t_c"], min: 34, max: 42, label: "Température (°C)" },
+    { key: "temp", aliases: ["temp", "temperature", "t_c"], min: 34, max: 42, label: tr("Température (°C)", "Temperature (°C)") },
     { key: "spo2", aliases: ["spo2", "sat", "saturation"], min: 50, max: 100, label: "SpO₂" },
-    { key: "rr", aliases: ["rr", "resp", "frequence_resp", "fr"], min: 5, max: 60, label: "Fréquence respiratoire" },
+    { key: "rr", aliases: ["rr", "resp", "frequence_resp", "fr"], min: 5, max: 60, label: tr("Fréquence respiratoire", "Respiratory rate") },
     { key: "bmi", aliases: ["bmi", "imc"], min: 10, max: 80, label: "IMC" },
   ];
   const rules: CleaningRule[] = [];
@@ -832,7 +832,7 @@ function bloodPressureRules(codebook: CodebookVariable[], mapping?: EngineMappin
   const rules: CleaningRule[] = [
     {
       id: uid("RULE"),
-      name: "PAS doit être supérieure à PAD",
+      name: tr("PAS doit être supérieure à PAD", "SBP must be higher than DBP"),
       kind: "cross_compare",
       targetVar: sbp,
       action: "flag",
@@ -841,7 +841,7 @@ function bloodPressureRules(codebook: CodebookVariable[], mapping?: EngineMappin
     },
     {
       id: uid("RULE"),
-      name: "Pression pulsée hors [20 ; 80] mmHg",
+      name: tr("Pression pulsée hors [20 ; 80] mmHg", "Pulse pressure outside [20; 80] mmHg"),
       kind: "diff_range",
       targetVar: sbp,
       action: "flag",
@@ -882,17 +882,17 @@ function clinicalDates(codebook: CodebookVariable[], mapping?: EngineMapping) {
     });
   }
 
-  if (dob && visit) order("Date de visite antérieure à la naissance", visit, dob);
-  if (dob && admit) order("Admission antérieure à la naissance", admit, dob);
-  if (dob && death) order("Décès antérieur à la naissance", death, dob);
-  if (admit && discharge) order("Sortie antérieure à l'admission", discharge, admit);
-  if (start && end) order("Date de fin antérieure au début", end, start);
-  if (baseline && visit) order("Visite antérieure à l'inclusion", visit, baseline);
+  if (dob && visit) order(tr("Date de visite antérieure à la naissance", "Visit date before birth"), visit, dob);
+  if (dob && admit) order(tr("Admission antérieure à la naissance", "Admission before birth"), admit, dob);
+  if (dob && death) order(tr("Décès antérieur à la naissance", "Death before birth"), death, dob);
+  if (admit && discharge) order(tr("Sortie antérieure à l'admission", "Discharge before admission"), discharge, admit);
+  if (start && end) order(tr("Date de fin antérieure au début", "End date before start"), end, start);
+  if (baseline && visit) order(tr("Visite antérieure à l'inclusion", "Visit before enrolment"), visit, baseline);
   if (dob && (visit || admit || death)) {
     derived.push({
       id: uid("drv"),
       name: "age_from_dates",
-      label: "Âge (années) dérivé des dates",
+      label: tr("Âge (années) dérivé des dates", "Age (years) derived from dates"),
       kind: "date_diff",
       sourceVar: dob,
       sourceVar2: visit ?? admit ?? death,
@@ -924,11 +924,11 @@ function skipLogicRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
     "ga_weeks",
     "semaines_amenorrhea",
   ]);
-  if (pregnant && gest) skip("Grossesse = Non mais âge gestationnel renseigné", pregnant, gest);
+  if (pregnant && gest) skip(tr("Grossesse = Non mais âge gestationnel renseigné", "Pregnancy = No but gestational age filled in"), pregnant, gest);
 
   const smoker = resolveEngineVar(codebook, mapping, "smoker", ["smoker", "fumeur", "tabac"]);
   const cigs = resolveEngineVar(codebook, mapping, "cigs", ["cigs", "cigarettes", "nb_cig"]);
-  if (smoker && cigs) skip("Non-fumeur mais nombre de cigarettes renseigné", smoker, cigs);
+  if (smoker && cigs) skip(tr("Non-fumeur mais nombre de cigarettes renseigné", "Non-smoker but number of cigarettes filled in"), smoker, cigs);
 
   const presence = resolveEngineVar(codebook, mapping, "presence", ["presence"]);
   const absence = resolveEngineVar(codebook, mapping, "absence", ["absence"]);
@@ -938,8 +938,8 @@ function skipLogicRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
     "absence_reason",
     "motif",
   ]);
-  if (presence && reason) skip("Présent mais motif d'absence renseigné", presence, reason, 1);
-  else if (absence && reason) skip("Non absent mais motif d'absence renseigné", absence, reason, 0);
+  if (presence && reason) skip(tr("Présent mais motif d'absence renseigné", "Present but reason for absence filled in"), presence, reason, 1);
+  else if (absence && reason) skip(tr("Non absent mais motif d'absence renseigné", "Not absent but reason for absence filled in"), absence, reason, 0);
 
   for (const variable of codebook) {
     if (!/(_other|_specify|_preciz|_precisez|_autre)$/i.test(variable.name)) continue;
@@ -951,7 +951,7 @@ function skipLogicRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
     );
     if (!parent) continue;
     skip(
-      `« ${parent.name} » n'est pas « autre » mais ${variable.name} est rempli`,
+      tr(`« ${parent.name} » n'est pas « autre » mais ${variable.name} est rempli`, `“${parent.name}” is not “other” but ${variable.name} is filled in`),
       parent.name,
       variable.name,
       "other",
@@ -970,7 +970,7 @@ function likertRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
     const variable = codebook.find((item) => item.name === name);
     const seven = /7|1-7|1–7/.test(`${variable?.name ?? name} ${variable?.label ?? ""}`);
     const max = seven ? 7 : 5;
-    return rangeRule(`Échelle ${name} hors [1 ; ${max}]`, name, 1, max);
+    return rangeRule(tr(`Échelle ${name} hors [1 ; ${max}]`, `Scale ${name} outside [1; ${max}]`), name, 1, max);
   });
 }
 
@@ -980,7 +980,7 @@ function digitRules(codebook: CodebookVariable[], mapping?: EngineMapping) {
     .filter((name): name is string => Boolean(name));
   return [...new Set(resolveEngineVars(codebook, mapping, "targets", fallback))].map((target) => ({
     id: uid("RULE"),
-    name: `Dernier chiffre 0 ou 5 sur ${target} (heaping)`,
+    name: tr(`Dernier chiffre 0 ou 5 sur ${target} (heaping)`, `Last digit 0 or 5 on ${target} (heaping)`),
     kind: "digit_heaping" as const,
     targetVar: target,
     action: "flag" as const,
@@ -1007,7 +1007,7 @@ function labLodRules(codebook: CodebookVariable[], rows: DataRow[], mapping?: En
   const fallback = [...new Set([...labNames, ...fromValues])];
   return resolveEngineVars(codebook, mapping, "targets", fallback).map((target) => ({
     id: uid("RULE"),
-    name: `Valeur sous la limite de détection (${target})`,
+    name: tr(`Valeur sous la limite de détection (${target})`, `Value below the detection limit (${target})`),
     kind: "below_lod" as const,
     targetVar: target,
     action: "flag" as const,

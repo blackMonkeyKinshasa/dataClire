@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import Papa from "papaparse";
 import { readMatrixInWorker } from "@/lib/engine/client";
 import { renameColumns } from "@/lib/engine/table";
@@ -208,7 +209,7 @@ export function applyColumnMapping(project: Project, pairs: ColumnRename[]) {
   for (const item of candidates) taken.delete(item.from);
   for (const item of candidates) {
     if (taken.has(item.to)) {
-      skipped.push(`${item.from} → ${item.to} (nom déjà pris)`);
+      skipped.push(tr(`${item.from} → ${item.to} (nom déjà pris)`, `${item.from} → ${item.to} (name already taken)`));
       continue;
     }
     resolved.set(item.from, item.to);

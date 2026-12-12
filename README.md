@@ -36,6 +36,10 @@ L'offre SaaS (tarifs, abonnement, limites de plan) est aussi **en pause** : aucu
 - ODK Central installé sur le réseau local d’un projet : `DATACLIRA_CONNECTOR_ALLOW_PRIVATE=1`.
 - Le jeton et le mot de passe ne sont jamais mémorisés ; seuls l’adresse du serveur (et l’e-mail ODK) le sont, dans le navigateur.
 
+## Langue (français / anglais)
+
+Le bouton **FR / EN** de l’en-tête change toute l’interface, l’aide « ? », les messages, les noms de règles générés et les rapports exportés (Word, PowerPoint, Excel, HTML / PDF, scripts). Le choix est gardé dans le navigateur ; par défaut, la langue du navigateur. Dans le code, chaque texte est écrit en paire au plus près de son usage : `tr("Nom du projet", "Project name")` (`lib/i18n`). Les noms de règles et le journal d’audit sont rédigés dans la langue active au moment où ils sont créés.
+
 ## Production (prévue)
 
 - Schéma PostgreSQL + RLS : `supabase/schema.sql` puis `supabase/connexions.sql`

@@ -15,6 +15,7 @@ import {
 } from "@/lib/engine/office-chart";
 import type { Project, ReportBlock } from "@/types";
 import { cleanRowCount } from "@/lib/engine/result";
+import { bilingual, tr } from "@/lib/i18n";
 
 export type ReportTable = { headers: string[]; rows: string[][] };
 export type ReportImage = { png: Uint8Array; width: number; height: number };
@@ -55,16 +56,37 @@ function labelOf(project: Project, name: string) {
   return label && label !== name ? label : name;
 }
 
+const ACTION_LABEL = bilingual<Record<string, string>>(
+  {
+    flag: "Signaler",
+    recode_missing: "Recoder en NA",
+    winsorize: "Plafonner",
+    drop: "Exclure la ligne",
+    dedupe: "Supprimer le doublon",
+  },
+  {
+    flag: "Flag",
+    recode_missing: "Recode to NA",
+    winsorize: "Cap (winsorize)",
+    drop: "Exclude the row",
+    dedupe: "Remove the duplicate",
+  },
+);
+
+function actionLabel(action: string) {
+  return ACTION_LABEL[action] ?? action;
+}
+
 function blockTitle(block: ReportBlock) {
   const labels: Record<ReportBlock["kind"], string> = {
-    heading: block.body || "Titre",
-    text: block.title || "Commentaire",
-    kpis: "Indicateurs",
-    completeness: "Complétude",
-    histogram: `Histogramme${block.variable ? ` — ${block.variable}` : ""}`,
-    frequencies: `Fréquences${block.variable ? ` — ${block.variable}` : ""}`,
-    crosstab: `Tableau croisé${block.variable && block.variable2 ? ` — ${block.variable} × ${block.variable2}` : ""}`,
-    codebook: "Dictionnaire",
+    heading: block.body || tr("Titre", "Heading"),
+    text: block.title || tr("Commentaire", "Comment"),
+    kpis: tr("Indicateurs", "Indicators"),
+    completeness: tr("Complétude", "Completeness"),
+    histogram: `${tr("Histogramme", "Histogram")}${block.variable ? ` — ${block.variable}` : ""}`,
+    frequencies: `${tr("Fréquences", "Frequencies")}${block.variable ? ` — ${block.variable}` : ""}`,
+    crosstab: `${tr("Tableau croisé", "Cross table")}${block.variable && block.variable2 ? ` — ${block.variable} × ${block.variable2}` : ""}`,
+    codebook: tr("Dictionnaire", "Dictionary"),
     rules: "Pipeline",
   };
   return labels[block.kind];
@@ -86,12 +108,12 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       title,
       paragraphs: [],
       table: {
-        headers: ["Indicateur", "Valeur"],
+        headers: [tr("Indicateur", "Indicator"), tr("Valeur", "Value")],
         rows: [
           ["N", String(project.clean.table.rowCount)],
           ["P", String(project.codebook.length)],
-          ["Sans anomalie", `${rate} %`],
-          ["Règles actives", String(project.rules.filter((rule) => rule.active).length)],
+          [tr("Sans anomalie", "Without issues"), `${rate} %`],
+          [tr("Règles actives", "Active rules"), String(project.rules.filter((rule) => rule.active).length)],
         ],
       },
     };
@@ -106,9 +128,9 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       chart: bars.length
         ? {
             direction: "bar" as const,
-            title: "Complétude par variable (% de cellules renseignées)",
+            title: tr("Complétude par variable (% de cellules renseignées)", "Completeness by variable (% of filled cells)"),
             categories: bars.map((bar) => bar.label),
-            series: [{ name: "Complétude", values: bars.map((bar) => bar.value) }],
+            series: [{ name: tr("Complétude", "Completeness"), values: bars.map((bar) => bar.value) }],
             percent: true,
           }
         : undefined,
@@ -116,11 +138,14 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       title,
       paragraphs: summaries.length
         ? [
-            `${summaries.reduce((sum, group) => sum + group.count, 0)} variables regroupées en ${summaries.length} groupe${summaries.length > 1 ? "s" : ""}.`,
+            tr(
+              `${summaries.reduce((sum, group) => sum + group.count, 0)} variables regroupées en ${summaries.length} groupe${summaries.length > 1 ? "s" : ""}.`,
+              `${summaries.reduce((sum, group) => sum + group.count, 0)} variables grouped into ${summaries.length} group${summaries.length > 1 ? "s" : ""}.`,
+            ),
           ]
         : [],
       table: {
-        headers: ["Groupe / variable", "N", "Complétude"],
+        headers: [tr("Groupe / variable", "Group / variable"), "N", tr("Complétude", "Completeness")],
         rows: [
           ...summaries.map((group) => [group.name, String(group.count), `${group.avgCompleteness} %`]),
           ...leftover.map((variable) => [
@@ -138,17 +163,17 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     return {
       id: block.id,
       title,
-      paragraphs: name ? [] : ["Aucune variable numérique."],
+      paragraphs: name ? [] : [tr("Aucune variable numérique.", "No numeric variable.")],
       table: name
-        ? { headers: ["Classe", "Effectif"], rows: data.map((row) => [row.label, String(row.count)]) }
+        ? { headers: [tr("Classe", "Class"), tr("Effectif", "Count")], rows: data.map((row) => [row.label, String(row.count)]) }
         : undefined,
       chart:
         name && data.length
           ? {
               direction: "column",
-              title: `Distribution — ${labelOf(project, name)}`,
+              title: `${tr("Distribution", "Distribution")} — ${labelOf(project, name)}`,
               categories: data.map((row) => row.label),
-              series: [{ name: "Effectif", values: data.map((row) => row.count) }],
+              series: [{ name: tr("Effectif", "Count"), values: data.map((row) => row.count) }],
             }
           : undefined,
     };
@@ -161,24 +186,24 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     return {
       id: block.id,
       title,
-      paragraphs: name ? [] : ["Aucune variable catégorielle."],
+      paragraphs: name ? [] : [tr("Aucune variable catégorielle.", "No categorical variable.")],
       table: name
-        ? { headers: ["Modalité", "Effectif"], rows: data.map((row) => [row.label, String(row.count)]) }
+        ? { headers: [tr("Modalité", "Category"), tr("Effectif", "Count")], rows: data.map((row) => [row.label, String(row.count)]) }
         : undefined,
       chart:
         name && data.length
           ? {
               direction: "bar",
-              title: `Effectifs — ${labelOf(project, name)}`,
+              title: `${tr("Effectifs", "Counts")} — ${labelOf(project, name)}`,
               categories: data.map((row) => row.label),
-              series: [{ name: "Effectif", values: data.map((row) => row.count) }],
+              series: [{ name: tr("Effectif", "Count"), values: data.map((row) => row.count) }],
             }
           : undefined,
     };
   }
   if (block.kind === "crosstab") {
     if (!block.variable || !block.variable2) {
-      return { id: block.id, title, paragraphs: ["Choisissez deux variables."] };
+      return { id: block.id, title, paragraphs: [tr("Choisissez deux variables.", "Choose two variables.")] };
     }
     const table = crosstab(project.clean.table, block.variable, block.variable2);
     // Au-delà de 6 séries, la palette se répéterait : tableau seul.
@@ -194,7 +219,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       chart: chartable
         ? {
             direction: "column",
-            title: `${labelOf(project, block.variable)} selon ${labelOf(project, block.variable2)}`,
+            title: `${labelOf(project, block.variable)} ${tr("selon", "by")} ${labelOf(project, block.variable2)}`,
             categories: table.data.map((row) => String(row.row)),
             series: table.columns.map((col) => ({
               name: `${block.variable2} = ${col}`,
@@ -212,7 +237,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
         title,
         paragraphs: [],
         table: {
-          headers: ["Groupe / variable", "N var.", "Complétude moy.", "Contenu"],
+          headers: [tr("Groupe / variable", "Group / variable"), "N var.", tr("Complétude moy.", "Avg. completeness"), tr("Contenu", "Content")],
           rows: [
             ...summaries.map((group) => [
               group.name,
@@ -235,7 +260,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       title,
       paragraphs: [],
       table: {
-        headers: ["Variable", "Libellé", "Type", "Rôle"],
+        headers: ["Variable", tr("Libellé", "Label"), "Type", tr("Rôle", "Role")],
         rows: project.codebook.map((variable) => [
           variable.name,
           variable.label,
@@ -251,8 +276,8 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     title,
     paragraphs: [],
     table: {
-      headers: ["Règle", "Action"],
-      rows: active.map((rule) => [`${rule.id} — ${rule.name}`, rule.action]),
+      headers: [tr("Règle", "Rule"), "Action"],
+      rows: active.map((rule) => [`${rule.id} — ${rule.name}`, actionLabel(rule.action)]),
     },
   };
 }
@@ -752,12 +777,12 @@ export function reportPptx(model: ReportModel) {
       const rest = rows.length - offset;
       const last = continuation === MAX_CONTINUATION_SLIDES && rest > 0;
       const continued = [
-        pptShape(2, "Title", 457200, 274638, 11277600, 800000, pptTxBody([`${section.title} (suite)`], 2400, true)),
+        pptShape(2, "Title", 457200, 274638, 11277600, 800000, pptTxBody([`${section.title} ${tr("(suite)", "(continued)")}`], 2400, true)),
         pptTable(5, table.headers, last ? chunk.slice(0, -1) : chunk, 457200, TOP, 11277600),
       ];
       if (last) {
         continued.push(
-          pptShape(3, "Note", 457200, BOTTOM, 11277600, 300000, pptTxBody([`… ${rest + 1} ligne(s) de plus : voir le rapport Excel.`], 1100)),
+          pptShape(3, "Note", 457200, BOTTOM, 11277600, 300000, pptTxBody([tr(`… ${rest + 1} ligne(s) de plus : voir le rapport Excel.`, `… ${rest + 1} more row(s): see the Excel report.`)], 1100)),
         );
       }
       slides.push({ xml: pptSlideXml(continued.join("")) });
@@ -1084,7 +1109,7 @@ const rels = (items: string[]) =>
 
 export function reportXlsx(model: ReportModel) {
   const used = new Set<string>();
-  const coverName = sheetName("Couverture", used);
+  const coverName = sheetName(tr("Couverture", "Cover"), used);
   const sections = model.sections.filter(
     (section) => section.paragraphs.length || section.table || section.chart,
   );
@@ -1098,7 +1123,7 @@ export function reportXlsx(model: ReportModel) {
   let row = 2;
   for (const line of [model.subtitle, model.authors, APP_NAME].filter(Boolean)) cover.text(row++, 0, line, XS.note);
   row += 1;
-  cover.text(row++, 0, "Sommaire", XS.header);
+  cover.text(row++, 0, tr("Sommaire", "Contents"), XS.header);
   sections.forEach((section, index) => {
     cover.text(row, 0, section.title, XS.link);
     cover.links.push({ ref: `A${row}`, location: `${quoteSheet(sectionNames[index])}!A1`, display: section.title });
@@ -1139,7 +1164,7 @@ export function reportXlsx(model: ReportModel) {
       let source = table ? chartSourceInTable(spec, table, name, headerRow) : null;
       if (!source) {
         // Données propres au graphique, sous le tableau.
-        sheet.text(current, 0, "Données du graphique", XS.note);
+        sheet.text(current, 0, tr("Données du graphique", "Chart data"), XS.note);
         const top = current + 1;
         sheet.text(top, 0, "", XS.header);
         spec.series.forEach((serie, col) => sheet.text(top, col + 1, serie.name, XS.header));

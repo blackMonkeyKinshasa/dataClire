@@ -8,6 +8,7 @@
  * par le délai côté client sans geler l'interface. Seules des données (tableaux typés,
  * chaînes) ressortent.
  */
+import { adoptLocale } from "@/lib/i18n";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
 import { parseFileToTable, readMatrixFile } from "@/lib/engine/parse";
 import { tableTransferables } from "@/lib/engine/table";
@@ -17,6 +18,7 @@ const scope = self as unknown as WorkerScope;
 
 scope.onmessage = async (event: MessageEvent<ParseRequest>) => {
   const request = event.data;
+  adoptLocale(request.locale);
   const started = performance.now();
   try {
     if (request.kind === "table") {

@@ -31,6 +31,7 @@ import {
   saveTable,
 } from "@/lib/store/idb-storage";
 import { migratePersistedState, PERSIST_VERSION } from "@/lib/store/migrations";
+import { formatNumber, getLocale, subscribeLocale, tr, type Locale } from "@/lib/i18n";
 import { nowIso, uid } from "@/lib/utils";
 import type {
   ResearchType,
@@ -218,7 +219,10 @@ export const useAppStore = create<AppState>()(
           if (!truncateToLimit) {
             return {
               ok: false,
-              error: `Ce fichier (${sourceRows.toLocaleString("fr-FR")} lignes) dépasse la limite de ${maxRows.toLocaleString("fr-FR")} du plan ${plan.label}.`,
+              error: tr(
+                `Ce fichier (${formatNumber(sourceRows)} lignes) dépasse la limite de ${formatNumber(maxRows)} du plan ${plan.label}.`,
+                `This file (${formatNumber(sourceRows)} rows) exceeds the ${formatNumber(maxRows)}-row limit of the ${plan.label} plan.`,
+              ),
               canTruncate: true,
               maxRows,
               rowCount: sourceRows,
@@ -235,7 +239,7 @@ export const useAppStore = create<AppState>()(
             : inferCodebookFromTable(working, { childRanges: childDefaults });
         const rules = defaultRulesFromCodebook(codebook);
         const truncateNote = truncated
-          ? ` Import tronqué à ${maxRows.toLocaleString("fr-FR")} lignes (limite plan).`
+          ? tr(` Import tronqué à ${formatNumber(maxRows)} lignes (limite plan).`, ` Import cut at ${formatNumber(maxRows)} rows (plan limit).`)
           : "";
         const base: Project = {
           id: uid("proj"),
@@ -267,8 +271,8 @@ export const useAppStore = create<AppState>()(
               id: uid("log"),
               timestamp: nowIso(),
               user: get().user?.fullName || "Research_User",
-              action: "Importation du jeu de données",
-              details: `${working.rowCount} lignes, ${codebook.length} variables, source ${source}.${truncateNote}`,
+              action: tr("Importation du jeu de données", "Dataset import"),
+              details: tr(`${working.rowCount} lignes, ${codebook.length} variables, source ${source}.${truncateNote}`, `${working.rowCount} rows, ${codebook.length} variables, source ${source}.${truncateNote}`),
             },
           ],
           exportHistory: [],
@@ -348,7 +352,7 @@ function persistedProjects(projects: Project[]): Project[] {
   return persistedValue;
 }
 
-type PipelineKey = Pick<Project, "raw" | "codebook" | "rules" | "derived" | "patches">;
+type PipelineKey = Pick<Project, "raw" | "codebook" | "rules" | "derived" | "patches"> & { locale: Locale };
 const requested = new Map<string, PipelineKey>();
 const savedTables = new Map<string, ColumnarTable>();
 
@@ -359,7 +363,8 @@ function sameInputs(a: PipelineKey | undefined, b: PipelineKey) {
     a.codebook === b.codebook &&
     a.rules === b.rules &&
     a.derived === b.derived &&
-    a.patches === b.patches
+    a.patches === b.patches &&
+    a.locale === b.locale
   );
 }
 
@@ -377,6 +382,8 @@ function schedulePipeline(project: Project) {
     rules: project.rules,
     derived: project.derived,
     patches: project.patches,
+    // Les messages d'anomalie sont rédigés dans la langue choisie : recalcul si elle change.
+    locale: getLocale(),
   };
   if (sameInputs(requested.get(project.id), key)) return;
   requested.set(project.id, key);
@@ -470,6 +477,7 @@ export async function restoreWorkbench() {
     useAppStore.subscribe((current, previous) => {
       if (current.projects !== previous.projects) syncDerivedState(current.projects);
     });
+    subscribeLocale(() => syncDerivedState(useAppStore.getState().projects));
   }
   syncDerivedState(useAppStore.getState().projects);
   useAppStore.getState().setHydrated(true);
@@ -584,17 +592,17 @@ export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
     },
   };
   const detail = removedNames.length
-    ? `${nextCodebook.length} variables · ${removedNames.length} supprimée(s) (${removedNames.slice(0, 4).join(", ")}${removedNames.length > 4 ? "…" : ""})`
-    : `${nextCodebook.length} variables documentées`;
-  return log(nextProject, "Mise à jour du codebook", detail);
+    ? tr(`${nextCodebook.length} variables · ${removedNames.length} supprimée(s) (${removedNames.slice(0, 4).join(", ")}${removedNames.length > 4 ? "…" : ""})`, `${nextCodebook.length} variables · ${removedNames.length} removed (${removedNames.slice(0, 4).join(", ")}${removedNames.length > 4 ? "…" : ""})`)
+    : tr(`${nextCodebook.length} variables documentées`, `${nextCodebook.length} variables documented`);
+  return log(nextProject, tr("Mise à jour du codebook", "Codebook update"), detail);
 }
 
 export function patchRules(project: Project, rules: CleaningRule[]) {
-  return log({ ...project, rules }, "Mise à jour du moteur de règles", `${rules.filter((r) => r.active).length} règles actives`);
+  return log({ ...project, rules }, tr("Mise à jour du moteur de règles", "Rules engine update"), tr(`${rules.filter((r) => r.active).length} règles actives`, `${rules.filter((r) => r.active).length} active rules`));
 }
 
 export function patchPatches(project: Project, patches: CellPatch[]) {
-  return log({ ...project, patches }, "Corrections ciblées", `${patches.length} patch(es) ID / recodage`);
+  return log({ ...project, patches }, tr("Corrections ciblées", "Targeted corrections"), tr(`${patches.length} patch(es) ID / recodage`, `${patches.length} ID / recode patch(es)`));
 }
 
 /** Correction cellule → patch sur `_id` + re-pipeline + audit avant/après. */
@@ -621,13 +629,13 @@ export function correctCellValue(
   const patches = [...(project.patches ?? []), patch];
   const detail = [
     `Ligne #${input.rowId}`,
-    `variable « ${input.column} »`,
-    `« ${previous} » → « ${nextLabel} »`,
+    tr(`variable « ${input.column} »`, `variable “${input.column}”`),
+    tr(`« ${previous} » → « ${nextLabel} »`, `“${previous}” → “${nextLabel}”`),
     input.note ? `(${input.note})` : "",
   ]
     .filter(Boolean)
     .join(" · ");
-  return log({ ...project, patches }, "Correction d'anomalie", detail);
+  return log({ ...project, patches }, tr("Correction d'anomalie", "Issue correction"), detail);
 }
 
 /** Calcule des suggestions de manquants (sans écrire encore dans les données). */
@@ -637,8 +645,8 @@ export function runImputation(project: Project) {
   const imputations = [...kept, ...pending];
   return log(
     { ...project, imputations },
-    "Estimation des manquants",
-    `${pending.length} suggestion(s) en attente de validation`,
+    tr("Estimation des manquants", "Missing value estimation"),
+    tr(`${pending.length} suggestion(s) en attente de validation`, `${pending.length} suggestion(s) awaiting review`),
   );
 }
 
@@ -659,13 +667,13 @@ function applyAcceptedImputations(
       matchValue: String(item.rowId),
       setVar: item.column,
       setValue: item.value,
-      note: `Imputation acceptée (${item.source})`,
+      note: tr(`Imputation acceptée (${item.source})`, `Imputation accepted (${item.source})`),
     })),
   ];
   return log(
     { ...project, patches, imputations: nextImputations },
-    "Acceptation d'imputations",
-    `${accepted.length} valeur(s) estimée(s) acceptée(s)`,
+    tr("Acceptation d'imputations", "Imputations accepted"),
+    tr(`${accepted.length} valeur(s) estimée(s) acceptée(s)`, `${accepted.length} estimated value(s) accepted`),
   );
 }
 
@@ -714,8 +722,8 @@ export function rejectImputations(
   if (!count) return project;
   return log(
     { ...project, imputations },
-    "Refus d'imputations",
-    `${count} suggestion(s) refusée(s)`,
+    tr("Refus d'imputations", "Imputations rejected"),
+    tr(`${count} suggestion(s) refusée(s)`, `${count} suggestion(s) rejected`),
   );
 }
 
@@ -772,8 +780,8 @@ export function applyRecommendedTreatments(project: Project) {
   }));
   return log(
     { ...project, rules },
-    "Traitement des incohérences",
-    "Sentinelles → NA, hors plage → NA, outliers → NA, consentement 0 exclu, doublons supprimés",
+    tr("Traitement des incohérences", "Inconsistency treatment"),
+    tr("Sentinelles → NA, hors plage → NA, outliers → NA, consentement 0 exclu, doublons supprimés", "Sentinels → NA, out of range → NA, outliers → NA, consent 0 excluded, duplicates removed"),
   );
 }
 
@@ -794,8 +802,8 @@ export function scanOutliers(project: Project) {
   const rules = extra.length ? [...project.rules, ...extra] : project.rules;
   return log(
     { ...project, rules },
-    `Scanner outliers (${project.outlierMethod.toUpperCase()})`,
-    `${numeric.length} variables numériques analysées`,
+    tr(`Scanner outliers (${project.outlierMethod.toUpperCase()})`, `Outlier scan (${project.outlierMethod.toUpperCase()})`),
+    tr(`${numeric.length} variables numériques analysées`, `${numeric.length} numeric variables analysed`),
   );
 }
 
@@ -805,20 +813,20 @@ export function patchDerived(project: Project, derived: DerivedVariable[]) {
   const codebook = codebookForDerived(originalCodebook, derived);
   return log(
     { ...project, codebook, derived },
-    "Variables de suivi",
-    `${derived.length} variable(s) calculée(s) (lag, g/kg/jour, admission, sortie, z-scores OMS, tranches)`,
+    tr("Variables de suivi", "Follow-up variables"),
+    tr(`${derived.length} variable(s) calculée(s) (lag, g/kg/jour, admission, sortie, z-scores OMS, tranches)`, `${derived.length} computed variable(s) (lag, g/kg/day, admission, discharge, WHO z-scores, classes)`),
   );
 }
 
 export function patchColumnMap(project: Project, pairs: ColumnRename[]) {
   const { project: renamed, applied, skipped } = applyColumnMapping(project, pairs);
   if (applied === 0) return { project, applied, skipped };
-  const skipNote = skipped.length ? ` · ${skipped.length} ignorée(s)` : "";
+  const skipNote = skipped.length ? tr(` · ${skipped.length} ignorée(s)`, ` · ${skipped.length} skipped`) : "";
   return {
     project: log(
       renamed,
-      "Mapping de colonnes",
-      `${applied} colonne(s) renommée(s)${skipNote}`,
+      tr("Mapping de colonnes", "Column mapping"),
+      tr(`${applied} colonne(s) renommée(s)${skipNote}`, `${applied} column(s) renamed${skipNote}`),
     ),
     applied,
     skipped,
@@ -851,8 +859,8 @@ export function applyRuleEngine(
   const appliedEngines = [engineId, ...(project.appliedEngines ?? []).filter((id) => id !== engineId)];
   return log(
     { ...project, codebook, rules, derived, appliedEngines },
-    `Moteur ${meta?.name ?? engineId}`,
-    `${addedRules.length} règle(s) et ${addedDerived.length} variable(s) ajoutées`,
+    tr(`Moteur ${meta?.name ?? engineId}`, `Engine ${meta?.name ?? engineId}`),
+    tr(`${addedRules.length} règle(s) et ${addedDerived.length} variable(s) ajoutées`, `${addedRules.length} rule(s) and ${addedDerived.length} variable(s) added`),
   );
 }
 
@@ -861,7 +869,7 @@ export function applyRuleEngine(
  * Le dictionnaire et les règles déjà en place ne sont pas touchés.
  */
 export function setResearchType(project: Project, researchType: ResearchType): Project {
-  return log({ ...project, researchType }, "Type de recherche modifié", researchTypeMeta(researchType).label);
+  return log({ ...project, researchType }, tr("Type de recherche modifié", "Type of research changed"), researchTypeMeta(researchType).label);
 }
 
 /** Moteurs appliqués d'office quand les colonnes s'y prêtent (focus malnutrition 6–59 mois). */
@@ -884,8 +892,8 @@ export function applyAutoNutritionEngines(project: Project): Project {
   if (next === project) return project;
   return log(
     next,
-    "Moteurs nutrition appliqués automatiquement",
-    "Mesures anthropométriques reconnues : z-scores OMS 2006 et statut MAS / MAM (OMS, CMAM) préparés.",
+    tr("Moteurs nutrition appliqués automatiquement", "Nutrition engines applied automatically"),
+    tr("Mesures anthropométriques reconnues : z-scores OMS 2006 et statut MAS / MAM (OMS, CMAM) préparés.", "Anthropometric measurements recognised: WHO 2006 z-scores and SAM / MAM status (WHO, CMAM) prepared."),
   );
 }
 

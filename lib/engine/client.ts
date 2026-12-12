@@ -8,6 +8,7 @@
  *
  * Repli : sans Web Worker (tests Node, navigateur très ancien), même code en synchrone.
  */
+import { getLocale, tr } from "@/lib/i18n";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
 import { cleanFromRows, type CleanData } from "@/lib/engine/result";
 import { parseFileToTable, readMatrixFile, type MatrixRead } from "@/lib/engine/parse";
@@ -43,7 +44,7 @@ function runParseWorker(request: ParseRequest): Promise<Extract<ParseResponse, {
     };
     const timer = setTimeout(() => {
       finish();
-      reject(new Error("Lecture interrompue : délai dépassé. Le fichier est peut-être trop complexe."));
+      reject(new Error(tr("Lecture interrompue : délai dépassé. Le fichier est peut-être trop complexe.", "Reading stopped: time limit reached. The file may be too complex.")));
     }, PARSE_TIMEOUT_MS);
     worker.onmessage = (event: MessageEvent<ParseResponse>) => {
       finish();
@@ -52,9 +53,9 @@ function runParseWorker(request: ParseRequest): Promise<Extract<ParseResponse, {
     };
     worker.onerror = (event) => {
       finish();
-      reject(new Error(event.message || "Le fichier n'a pas pu être lu."));
+      reject(new Error(event.message || tr("Le fichier n'a pas pu être lu.", "The file could not be read.")));
     };
-    worker.postMessage(request);
+    worker.postMessage({ ...request, locale: getLocale() });
   });
 }
 
@@ -145,7 +146,12 @@ class PipelineScheduler {
       setTimeout(() => this.runInline(jobId), 0);
       return;
     }
-    const request: PipelineRequest = { jobId, table: next.job.table, inputs: next.job.inputs };
+    const request: PipelineRequest = {
+      jobId,
+      table: next.job.table,
+      inputs: next.job.inputs,
+      locale: getLocale(),
+    };
     this.ensureWorker().postMessage(request);
   }
 
@@ -189,7 +195,7 @@ class PipelineScheduler {
       const jobId = this.current?.jobId;
       this.disposeWorker();
       if (jobId !== undefined) {
-        this.settle(jobId, { status: "error", error: event.message || "Le moteur de calcul s'est arrêté." });
+        this.settle(jobId, { status: "error", error: event.message || tr("Le moteur de calcul s'est arrêté.", "The calculation engine stopped.") });
       }
     };
     this.worker = worker;

@@ -4,6 +4,7 @@
  * Indépendant du thème de l'application (toujours sur fond blanc).
  */
 import { APP_NAME } from "@/lib/brand";
+import { formatNumber, getLocale, tr } from "@/lib/i18n";
 import { CHART_COLORS, type ChartSpec } from "@/lib/engine/office-chart";
 import type { ReportModel, ReportSection } from "@/lib/engine/report-export";
 
@@ -25,7 +26,7 @@ function niceAxis(max: number, percent: boolean) {
 }
 
 const fmt = (value: number, percent = false) =>
-  `${value.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}${percent ? " %" : ""}`;
+  `${formatNumber(value, { maximumFractionDigits: 1 })}${percent ? " %" : ""}`;
 
 const clip = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text);
 
@@ -164,7 +165,7 @@ function sectionHtml(section: ReportSection) {
 export function reportPrintHtml(model: ReportModel) {
   const meta = [model.subtitle, model.authors].filter(Boolean).map((line) => `<p class="meta">${esc(line)}</p>`).join("");
   return `<!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><title>${esc(model.title)}</title>
+<html lang="${getLocale()}"><head><meta charset="utf-8"><title>${esc(model.title)}</title>
 <style>
   @page { size: A4; margin: 16mm 15mm; }
   * { box-sizing: border-box; }
@@ -190,7 +191,7 @@ export function reportPrintHtml(model: ReportModel) {
 <body>
 <header><h1>${esc(model.title)}</h1>${meta}</header>
 ${model.sections.map(sectionHtml).join("\n")}
-<footer>Généré avec ${esc(APP_NAME)} — traitement local, aucune donnée envoyée à un serveur.</footer>
+<footer>${esc(tr(`Généré avec ${APP_NAME} — traitement local, aucune donnée envoyée à un serveur.`, `Made with ${APP_NAME} — local processing, no data sent to a server.`))}</footer>
 </body></html>`;
 }
 

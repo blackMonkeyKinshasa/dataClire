@@ -27,6 +27,7 @@ import { copyRow, withCell } from "@/lib/engine/row";
 import { EMPTY_LIST, tableToRows, type ColumnarTable } from "@/lib/engine/table";
 import { applyWhoZscores } from "@/lib/engine/who-zscore";
 import { anthroUnitLabel, detectAnthro } from "@/lib/engine/anthropometry";
+import { tr } from "@/lib/i18n";
 
 function cloneRows(rows: DataRow[]): DataRow[] {
   return rows.map((row) => {
@@ -254,7 +255,10 @@ function runOwnedRows(
           if (!hit(row)) return row;
           const next = copyRow(row);
           addFlag(next, `required:${rule.targetVar}`);
-          addAnomaly(next, `${rule.name || "Champ obligatoire"}: ${rule.targetVar} manquant`);
+          addAnomaly(next, tr(
+              `${rule.name || "Champ obligatoire"}: ${rule.targetVar} manquant`,
+              `${rule.name || "Required field"}: ${rule.targetVar} missing`,
+            ));
           return next;
         });
       }
@@ -269,7 +273,7 @@ function runOwnedRows(
         if (!sentinelSet.has(String(row[rule.targetVar]))) return row;
         const next = rule.action === "flag" ? copyRow(row) : withCell(row, rule.targetVar, null);
         addFlag(next, `sentinel:${rule.targetVar}`);
-        if (rule.action === "flag") addAnomaly(next, `Sentinelle sur ${rule.targetVar}`);
+        if (rule.action === "flag") addAnomaly(next, tr(`Sentinelle sur ${rule.targetVar}`, `Sentinel code on ${rule.targetVar}`));
         return next;
       });
     }
@@ -349,7 +353,7 @@ function runOwnedRows(
             }
           }
           addFlag(next, `outlier:${rule.targetVar}`);
-          if (rule.action === "flag") addAnomaly(next, `Outlier ${method.toUpperCase()} sur ${rule.targetVar}`);
+          if (rule.action === "flag") addAnomaly(next, tr(`Outlier ${method.toUpperCase()} sur ${rule.targetVar}`, `${method.toUpperCase()} outlier on ${rule.targetVar}`));
           return next;
         });
       }
@@ -371,7 +375,7 @@ function runOwnedRows(
           if (!duplicateIds.has(row._id)) return row;
           const next = copyRow(row);
           addFlag(next, "duplicate");
-          if (rule.action === "flag") addAnomaly(next, "Doublon détecté");
+          if (rule.action === "flag") addAnomaly(next, tr("Doublon détecté", "Duplicate found"));
           return next;
         });
       }
@@ -477,7 +481,7 @@ function runOwnedRows(
           if (rule.action === "recode_missing") next[rule.targetVar] = null;
           addFlag(next, `who:${index}`);
           if (rule.action === "flag") {
-            addAnomaly(next, `${limits.label} hors plage OMS (${row[rule.targetVar]})`);
+            addAnomaly(next, tr(`${limits.label} hors plage OMS (${row[rule.targetVar]})`, `${limits.label} outside the WHO range (${row[rule.targetVar]})`));
           }
           return next;
         });
@@ -609,9 +613,11 @@ function unitSuffix(variable: CodebookVariable, spec: NonNullable<ReturnType<typ
 /** Nom lisible d'une règle de plage : unité et population cible (6–59 mois) pour les mesures. */
 function rangeRuleName(variable: CodebookVariable) {
   const spec = detectAnthro(variable.name);
-  if (!spec) return `Validation de plage (${variable.name})`;
+  if (!spec) return tr(`Validation de plage (${variable.name})`, `Range check (${variable.name})`);
   const bounds = `[${variable.min ?? "−∞"} ; ${variable.max ?? "+∞"}]`;
-  const what = spec.kind === "age" ? "Âge hors population cible" : `${spec.label.replace(/\s*\(.*$/, "")} implausible`;
+  const what = spec.kind === "age"
+      ? tr("Âge hors population cible", "Age outside the target population")
+      : tr(`${spec.label.replace(/\s*\(.*$/, "")} implausible`, `Implausible ${spec.label.replace(/\s*\(.*$/, "").toLowerCase()}`);
   // Unité détectée à l'import (« Poids (g) ») ; sinon l'unité par défaut de la mesure.
   const unit = unitSuffix(variable, spec);
   return `${what} ${bounds}${unit} (${variable.name})`;
@@ -623,7 +629,7 @@ export function defaultRulesFromCodebook(codebook: CodebookVariable[]): Cleaning
     if (variable.missingValues.length) {
       rules.push({
         id: `RULE_${variable.name}_NA`,
-        name: `Sentinelles → manquant (${variable.name})`,
+        name: tr(`Sentinelles → manquant (${variable.name})`, `Sentinel codes → missing (${variable.name})`),
         kind: "sentinel",
         targetVar: variable.name,
         action: "recode_missing",
@@ -636,7 +642,7 @@ export function defaultRulesFromCodebook(codebook: CodebookVariable[]): Cleaning
     if (variable.type === "id" || variable.role === "ID") {
       rules.push({
         id: `RULE_${variable.name}_REQUIRED`,
-        name: `Champ obligatoire (${variable.name})`,
+        name: tr(`Champ obligatoire (${variable.name})`, `Required field (${variable.name})`),
         kind: "required",
         targetVar: variable.name,
         action: "flag",
@@ -658,7 +664,7 @@ export function defaultRulesFromCodebook(codebook: CodebookVariable[]): Cleaning
     if (variable.role === "Ethics" && variable.type === "binary") {
       rules.push({
         id: `RULE_${variable.name}_ETHICS`,
-        name: "Conformité du consentement éclairé",
+        name: tr("Conformité du consentement éclairé", "Informed consent compliance"),
         kind: "consent",
         targetVar: variable.name,
         action: "flag",
@@ -684,7 +690,7 @@ export function ensureIdRequiredRules(
     if (exists) continue;
     next.push({
       id: `RULE_${variable.name}_REQUIRED`,
-      name: `Champ obligatoire (${variable.name})`,
+      name: tr(`Champ obligatoire (${variable.name})`, `Required field (${variable.name})`),
       kind: "required",
       targetVar: variable.name,
       action: "flag",

@@ -1,12 +1,13 @@
 import type { PipelineInputs } from "@/lib/engine/wrangle";
 import type { CleanData } from "@/lib/engine/result";
 import type { ColumnarTable } from "@/lib/engine/table";
+import type { Locale } from "@/lib/i18n";
 import type { CodebookVariable } from "@/types";
 
 /** Messages échangés avec les workers (données uniquement, aucune fonction). */
 export type ParseRequest =
-  | { kind: "table"; file: File; maxRows: number }
-  | { kind: "matrix"; file: File; maxRows: number };
+  | { kind: "table"; file: File; maxRows: number; locale?: Locale }
+  | { kind: "matrix"; file: File; maxRows: number; locale?: Locale };
 
 export type ParseResponse =
   | {
@@ -24,6 +25,8 @@ export interface PipelineRequest {
   jobId: number;
   table: ColumnarTable;
   inputs: PipelineInputs;
+  /** Langue des messages d'anomalie produits par le worker. */
+  locale?: Locale;
 }
 
 export type PipelineResponse =

@@ -3,6 +3,7 @@
  * ne bloque plus l'interface. Sans état : chaque message apporte la table et les règles,
  * le worker ne garde aucune copie des données entre deux calculs.
  */
+import { adoptLocale } from "@/lib/i18n";
 import { loadWasmKernels } from "@/lib/engine/kernels";
 import { cleanFromRows, cleanTransferables } from "@/lib/engine/result";
 import { applyPipelineToTable } from "@/lib/engine/wrangle";
@@ -18,7 +19,8 @@ const wasmReady = loadWasmKernels();
 
 scope.onmessage = async (event: MessageEvent<PipelineRequest>) => {
   await wasmReady;
-  const { jobId, table, inputs } = event.data;
+  const { jobId, table, inputs, locale } = event.data;
+  adoptLocale(locale);
   const started = performance.now();
   try {
     // Les objets ligne ne vivent que le temps du calcul, dans ce worker : le résultat

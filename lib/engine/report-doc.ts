@@ -10,8 +10,9 @@ import type {
   VariableRole,
 } from "@/types";
 import { cleanRowCount } from "@/lib/engine/result";
+import { bilingual, formatNumber, tr } from "@/lib/i18n";
 
-const ROLE_LABEL: Record<VariableRole, string> = {
+const ROLE_LABEL_FR: Record<VariableRole, string> = {
   ID: "Identifiants",
   Anthropometry: "Anthropométrie",
   Demographic: "Démographie",
@@ -22,6 +23,18 @@ const ROLE_LABEL: Record<VariableRole, string> = {
   Ethics: "Éthique",
   Other: "Autres",
 };
+
+const ROLE_LABEL = bilingual(ROLE_LABEL_FR, {
+  ID: "Identifiers",
+  Anthropometry: "Anthropometry",
+  Demographic: "Demographics",
+  Economic: "Economics",
+  Socioeconomic: "Socio-economics",
+  Outcome: "Outcome indicators",
+  Experimental: "Study design",
+  Ethics: "Ethics",
+  Other: "Other",
+});
 
 export function roleLabel(role: VariableRole) {
   return ROLE_LABEL[role] ?? role;
@@ -46,7 +59,7 @@ export function summarizeGroups(project: Project, groups: ReportCondensedGroup[]
       const weak = variables.filter((_, index) => rates[index] < 80).map((variable) => variable.name);
       return {
         id: group.id,
-        name: group.name.trim() || "Groupe sans nom",
+        name: group.name.trim() || tr("Groupe sans nom", "Unnamed group"),
         count: variables.length,
         names,
         avgCompleteness: avg,
@@ -91,8 +104,11 @@ export function nutritionPrevalence(project: Project) {
 function prevalenceSentence(project: Project) {
   const prevalence = nutritionPrevalence(project);
   if (!prevalence) return "";
-  const fr = (value: number) => value.toLocaleString("fr-FR");
-  return ` Parmi les ${prevalence.classified} enfants classés (seuils OMS / CMAM), ${prevalence.mas} présentent une malnutrition aiguë sévère (MAS, ${fr(prevalence.masPct)} %) et ${prevalence.mam} une malnutrition aiguë modérée (MAM, ${fr(prevalence.mamPct)} %), soit une malnutrition aiguë globale de ${fr(prevalence.gamPct)} % — avant exclusion des lignes encore signalées.`;
+  const fr = (value: number) => formatNumber(value);
+  return tr(
+    ` Parmi les ${prevalence.classified} enfants classés (seuils OMS / CMAM), ${prevalence.mas} présentent une malnutrition aiguë sévère (MAS, ${fr(prevalence.masPct)} %) et ${prevalence.mam} une malnutrition aiguë modérée (MAM, ${fr(prevalence.mamPct)} %), soit une malnutrition aiguë globale de ${fr(prevalence.gamPct)} % — avant exclusion des lignes encore signalées.`,
+    ` Of the ${prevalence.classified} children classified (WHO / CMAM cut-offs), ${prevalence.mas} have severe acute malnutrition (SAM, ${fr(prevalence.masPct)}%) and ${prevalence.mam} moderate acute malnutrition (MAM, ${fr(prevalence.mamPct)}%), i.e. global acute malnutrition of ${fr(prevalence.gamPct)}% — before excluding rows still flagged.`,
+  );
 }
 
 export function draftNarrative(project: Project) {
@@ -100,13 +116,24 @@ export function draftNarrative(project: Project) {
   const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
   const { summaries } = summarizeGroups(project, project.report?.groups);
   const weakest = [...summaries].sort((a, b) => a.avgCompleteness - b.avgCompleteness)[0];
-  return `L'étude « ${project.name} » (${project.discipline}) porte sur ${project.clean.table.rowCount} observations et ${project.codebook.length} variables. ${valid} lignes (${rate} %) ne présentent plus d'anomalie ouverte après le pipeline de nettoyage.${
+  const groupNames = summaries.map((group) => group.name).join(", ");
+  const plural = summaries.length > 1 ? "s" : "";
+  return `${tr(
+    `L'étude « ${project.name} » (${project.discipline}) porte sur ${project.clean.table.rowCount} observations et ${project.codebook.length} variables. ${valid} lignes (${rate} %) ne présentent plus d'anomalie ouverte après le pipeline de nettoyage.`,
+    `The study “${project.name}” (${project.discipline}) covers ${project.clean.table.rowCount} records and ${project.codebook.length} variables. ${valid} rows (${rate}%) have no open issue left after the cleaning pipeline.`,
+  )}${
     summaries.length
-      ? ` ${summaries.length} groupe${summaries.length > 1 ? "s" : ""} condensé${summaries.length > 1 ? "s" : ""} allègent la lecture : ${summaries.map((group) => group.name).join(", ")}.`
+      ? tr(
+          ` ${summaries.length} groupe${plural} condensé${plural} allègent la lecture : ${groupNames}.`,
+          ` ${summaries.length} condensed group${plural} make it easier to read: ${groupNames}.`,
+        )
       : ""
   }${
     weakest
-      ? ` Le groupe le moins complet est « ${weakest.name} » (${weakest.avgCompleteness} % en moyenne).`
+      ? tr(
+          ` Le groupe le moins complet est « ${weakest.name} » (${weakest.avgCompleteness} % en moyenne).`,
+          ` The least complete group is “${weakest.name}” (${weakest.avgCompleteness}% on average).`,
+        )
       : ""
   }${prevalenceSentence(project)}`;
 }
@@ -118,7 +145,7 @@ export function newBlock(kind: ReportBlockKind, project: Project): ReportBlock {
   );
   const base: ReportBlock = { id: uid("blk"), kind };
   if (kind === "heading") return { ...base, body: project.name };
-  if (kind === "text") return { ...base, title: "Commentaire", body: "" };
+  if (kind === "text") return { ...base, title: tr("Commentaire", "Comment"), body: "" };
   if (kind === "histogram") return { ...base, variable: featured.find((item) => item.type === "numeric")?.name };
   if (kind === "frequencies") return { ...base, variable: factors[0]?.name };
   if (kind === "crosstab") return { ...base, variable: factors[0]?.name, variable2: factors[1]?.name ?? factors[0]?.name };
@@ -142,14 +169,14 @@ export function defaultReport(project: Project): ReportDocument {
   const distribution = muac ?? project.codebook.find((variable) => variable.name === "whz")?.name;
   if (status) {
     return {
-      title: `Rapport nutritionnel — ${project.name}`,
+      title: tr(`Rapport nutritionnel — ${project.name}`, `Nutrition report — ${project.name}`),
       subtitle: project.discipline,
       authors: "",
       groups: [],
       featuredVars: featured.map((variable) => variable.name),
       blocks: [
-        { id: id("heading"), kind: "heading", body: "Résultats du dépistage" },
-        { id: id("synth"), kind: "text", title: "Synthèse", body: draftNarrative(project) },
+        { id: id("heading"), kind: "heading", body: tr("Résultats du dépistage", "Screening results") },
+        { id: id("synth"), kind: "text", title: tr("Synthèse", "Summary"), body: draftNarrative(project) },
         { id: id("kpis"), kind: "kpis" },
         { id: id("status"), kind: "frequencies", variable: status },
         ...(sex ? [{ id: id("status_sex"), kind: "crosstab" as const, variable: status, variable2: sex }] : []),
@@ -159,21 +186,21 @@ export function defaultReport(project: Project): ReportDocument {
         {
           id: id("reading"),
           kind: "text",
-          title: "Lecture des résultats",
-          body: "Seuils appliqués (enfants de 6 à 59 mois) : MAS si PB < 115 mm, WHZ < −3 ou œdèmes bilatéraux ; MAM si PB entre 115 et 124 mm ou WHZ entre −3 et −2. Z-scores : standards de croissance OMS 2006 ; valeurs hors des limites OMS (WHZ hors [−5 ; 5]) exclues de la classification. Complétez ici l'interprétation : couverture du dépistage, limites, décisions de nettoyage conservées.",
+          title: tr("Lecture des résultats", "Reading the results"),
+          body: tr("Seuils appliqués (enfants de 6 à 59 mois) : MAS si PB < 115 mm, WHZ < −3 ou œdèmes bilatéraux ; MAM si PB entre 115 et 124 mm ou WHZ entre −3 et −2. Z-scores : standards de croissance OMS 2006 ; valeurs hors des limites OMS (WHZ hors [−5 ; 5]) exclues de la classification. Complétez ici l'interprétation : couverture du dépistage, limites, décisions de nettoyage conservées.", "Cut-offs applied (children aged 6 to 59 months): SAM if MUAC < 115 mm, WHZ < −3 or bilateral oedema; MAM if MUAC between 115 and 124 mm or WHZ between −3 and −2. Z-scores: WHO 2006 growth standards; values outside the WHO limits (WHZ outside [−5; 5]) are left out of the classification. Add your interpretation here: screening coverage, limits, cleaning decisions kept."),
         },
       ],
     };
   }
   return {
-    title: `Rapport d'analyse — ${project.name}`,
+    title: tr(`Rapport d'analyse — ${project.name}`, `Analysis report — ${project.name}`),
     subtitle: project.discipline,
     authors: "",
     groups: [],
     featuredVars: featured.map((variable) => variable.name),
     blocks: [
-      { id: id("heading"), kind: "heading", body: `Rapport d'analyse — ${project.name}` },
-      { id: id("synth"), kind: "text", title: "Synthèse", body: draftNarrative(project) },
+      { id: id("heading"), kind: "heading", body: tr(`Rapport d'analyse — ${project.name}`, `Analysis report — ${project.name}`) },
+      { id: id("synth"), kind: "text", title: tr("Synthèse", "Summary"), body: draftNarrative(project) },
       { id: id("kpis"), kind: "kpis" },
       { id: id("completeness"), kind: "completeness" },
       {
@@ -196,8 +223,8 @@ export function defaultReport(project: Project): ReportDocument {
       {
         id: id("reading"),
         kind: "text",
-        title: "Lecture des résultats",
-        body: "Complétez ici l'interprétation pour le comité de relecture : ce que les graphiques montrent, les limites, et les décisions de nettoyage conservées.",
+        title: tr("Lecture des résultats", "Reading the results"),
+        body: tr("Complétez ici l'interprétation pour le comité de relecture : ce que les graphiques montrent, les limites, et les décisions de nettoyage conservées.", "Add here the interpretation for the review committee: what the charts show, the limits, and the cleaning decisions kept."),
       },
     ],
   };

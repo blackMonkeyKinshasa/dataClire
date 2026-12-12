@@ -10,6 +10,7 @@ import {
 } from "@/lib/engine/table";
 import type { CellValue, DataRow } from "@/types";
 import { HARD_ROW_CAP } from "./limits";
+import { tr } from "@/lib/i18n";
 
 /** Taille maximale d'un fichier lu dans le navigateur (au-delà : refus avant lecture). */
 export const MAX_IMPORT_BYTES = 300 * 1024 * 1024;
@@ -23,12 +24,12 @@ export type ImportCheck = { ok: true } | { ok: false; error: string };
 export function checkImportFile(file: { name: string; size: number }): ImportCheck {
   const name = file.name.toLowerCase();
   if (!ACCEPTED_EXTENSIONS.some((extension) => name.endsWith(extension))) {
-    return { ok: false, error: "Format non pris en charge (CSV, TSV ou Excel uniquement)." };
+    return { ok: false, error: tr("Format non pris en charge (CSV, TSV ou Excel uniquement).", "Unsupported format (CSV, TSV or Excel only).") };
   }
-  if (file.size === 0) return { ok: false, error: "Le fichier est vide." };
+  if (file.size === 0) return { ok: false, error: tr("Le fichier est vide.", "The file is empty.") };
   if (file.size > MAX_IMPORT_BYTES) {
     const mb = Math.round(MAX_IMPORT_BYTES / 1024 / 1024);
-    return { ok: false, error: `Fichier trop volumineux (limite ${mb} Mo pour un traitement local).` };
+    return { ok: false, error: tr(`Fichier trop volumineux (limite ${mb} Mo pour un traitement local).`, `File too large (${mb} MB limit for local processing).`) };
   }
   return { ok: true };
 }

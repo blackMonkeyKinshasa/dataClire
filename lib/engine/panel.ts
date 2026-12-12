@@ -1,6 +1,6 @@
 import { anthroKindFromName, classifyAcuteMalnutrition, type AnthroKind } from "@/lib/engine/anthropometry";
 import { withCell } from "@/lib/engine/row";
-import { tr } from "@/lib/i18n";
+import { tr, withEnglish } from "@/lib/i18n";
 import { uid } from "@/lib/utils";
 import type {
   CellValue,
@@ -28,6 +28,18 @@ export const WHO_Z_COLUMNS: Array<{ name: keyof typeof WHO_LIMITS; label: string
   { name: "bmiz", label: "BMIZ (IMC-âge OMS 2006)" },
   { name: "acaz", label: "ACAZ (PB-âge OMS 2006)" },
 ];
+
+const WHO_LABEL_EN: Record<keyof typeof WHO_LIMITS, string> = {
+  haz: "HAZ (height-for-age)",
+  waz: "WAZ (weight-for-age)",
+  whz: "WHZ (weight-for-height)",
+  bmiz: "BMIZ (BMI-for-age)",
+  acaz: "ACAZ (MUAC-for-age)",
+};
+for (const key of Object.keys(WHO_LIMITS) as Array<keyof typeof WHO_LIMITS>) {
+  withEnglish(WHO_LIMITS[key], { label: WHO_LABEL_EN[key] });
+}
+for (const column of WHO_Z_COLUMNS) withEnglish(column, { label: `${WHO_LABEL_EN[column.name]}, WHO 2006` });
 
 export function scalarParam(
   value: string | number | boolean | Array<string | number> | undefined,
@@ -218,7 +230,7 @@ export function nutritionPresets(
   if (weight1 && weight2) {
     rules.push({
       id: uid("RULE"),
-      name: "Double pesée : |poids1 − poids2| > 0,2 kg",
+      name: tr("Double pesée : |poids1 − poids2| > 0,2 kg", "Double weighing: |weight1 − weight2| > 0.2 kg"),
       kind: "repeat_diff",
       targetVar: weight1,
       action: "flag",
@@ -229,7 +241,7 @@ export function nutritionPresets(
   if (height1 && height2) {
     rules.push({
       id: uid("RULE"),
-      name: "Double toise : |taille1 − taille2| > 0,4 cm",
+      name: tr("Double toise : |taille1 − taille2| > 0,4 cm", "Double height: |height1 − height2| > 0.4 cm"),
       kind: "repeat_diff",
       targetVar: height1,
       action: "flag",
@@ -240,7 +252,7 @@ export function nutritionPresets(
   if (muac1 && muac2) {
     rules.push({
       id: uid("RULE"),
-      name: "Double PB : |MUAC1 − MUAC2| > 4 mm",
+      name: tr("Double PB : |MUAC1 − MUAC2| > 4 mm", "Double MUAC: |MUAC1 − MUAC2| > 4 mm"),
       kind: "repeat_diff",
       targetVar: muac1,
       action: "flag",
@@ -250,12 +262,12 @@ export function nutritionPresets(
   }
 
   if (weight) {
-    panelRule("Gain/perte de poids implausible (>700 g ou <−500 g / visite)", weight, -500, 700, 1000, "abs");
-    panelRule("Variation de poids > 20 % entre visites", weight, -20, 20, 1, "percent");
+    panelRule(tr("Gain/perte de poids implausible (>700 g ou <−500 g / visite)", "Implausible weight gain/loss (>700 g or <−500 g / visit)"), weight, -500, 700, 1000, "abs");
+    panelRule(tr("Variation de poids > 20 % entre visites", "Weight change > 20% between visits"), weight, -20, 20, 1, "percent");
     derived.push({
       id: uid("drv"),
       name: "wgain_g",
-      label: "Gain de poids depuis la visite précédente (g)",
+      label: tr("Gain de poids depuis la visite précédente (g)", "Weight gain since the previous visit (g)"),
       kind: "lag_delta",
       sourceVar: weight,
       idVar,
@@ -265,7 +277,7 @@ export function nutritionPresets(
     derived.push({
       id: uid("drv"),
       name: "wgain_w",
-      label: "Gain de poids (g/kg/jour)",
+      label: tr("Gain de poids (g/kg/jour)", "Weight gain (g/kg/day)"),
       kind: "gain_kgd",
       sourceVar: weight,
       idVar,
@@ -275,7 +287,7 @@ export function nutritionPresets(
     derived.push({
       id: uid("drv"),
       name: `${weight}_adm`,
-      label: "Poids à l'admission (1re visite)",
+      label: tr("Poids à l'admission (1re visite)", "Weight at admission (first visit)"),
       kind: "first_by_id",
       sourceVar: weight,
       idVar,
@@ -284,7 +296,7 @@ export function nutritionPresets(
     derived.push({
       id: uid("drv"),
       name: `${weight}_exit`,
-      label: "Poids à la sortie (dernière visite)",
+      label: tr("Poids à la sortie (dernière visite)", "Weight at discharge (last visit)"),
       kind: "last_by_id",
       sourceVar: weight,
       idVar,
@@ -292,11 +304,11 @@ export function nutritionPresets(
     });
   }
   if (muac) {
-    panelRule("Gain/perte de PB implausible (>15 mm ou <−10 mm / visite)", muac, -10, 15, 1, "abs");
+    panelRule(tr("Gain/perte de PB implausible (>15 mm ou <−10 mm / visite)", "Implausible MUAC gain/loss (>15 mm or <−10 mm / visit)"), muac, -10, 15, 1, "abs");
     derived.push({
       id: uid("drv"),
       name: "mgain_w",
-      label: "Gain de PB depuis la visite précédente (mm)",
+      label: tr("Gain de PB depuis la visite précédente (mm)", "MUAC gain since the previous visit (mm)"),
       kind: "lag_delta",
       sourceVar: muac,
       idVar,
@@ -306,7 +318,7 @@ export function nutritionPresets(
     derived.push({
       id: uid("drv"),
       name: `${muac}_adm`,
-      label: "PB à l'admission",
+      label: tr("PB à l'admission", "MUAC at admission"),
       kind: "first_by_id",
       sourceVar: muac,
       idVar,
@@ -314,11 +326,11 @@ export function nutritionPresets(
     });
   }
   if (height) {
-    panelRule("Variation de taille implausible (>1,5 cm ou <−1 cm / visite)", height, -1, 1.5, 1, "abs");
+    panelRule(tr("Variation de taille implausible (>1,5 cm ou <−1 cm / visite)", "Implausible height change (>1.5 cm or <−1 cm / visit)"), height, -1, 1.5, 1, "abs");
     derived.push({
       id: uid("drv"),
       name: "hgain_w",
-      label: "Gain de taille depuis la visite précédente (cm)",
+      label: tr("Gain de taille depuis la visite précédente (cm)", "Height gain since the previous visit (cm)"),
       kind: "lag_delta",
       sourceVar: height,
       idVar,
@@ -328,7 +340,7 @@ export function nutritionPresets(
     derived.push({
       id: uid("drv"),
       name: `${height}_adm`,
-      label: "Taille à l'admission",
+      label: tr("Taille à l'admission", "Height at admission"),
       kind: "first_by_id",
       sourceVar: height,
       idVar,
