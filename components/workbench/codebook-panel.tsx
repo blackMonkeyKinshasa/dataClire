@@ -21,6 +21,7 @@ import type { CodebookVariable, Project, VariableRole, VariableType } from "@/ty
 const TYPES: VariableType[] = ["numeric", "categorical", "text", "date", "id", "binary"];
 const ROLES: VariableRole[] = [
   "ID",
+  "Anthropometry",
   "Demographic",
   "Economic",
   "Socioeconomic",

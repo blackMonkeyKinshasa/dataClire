@@ -7,6 +7,7 @@ import {
   type ColumnarTable,
   type TableColumn,
 } from "@/lib/engine/table";
+import { detectAnthro, isPlausibleMeasure, type AnthroSpec } from "@/lib/engine/anthropometry";
 import type { CodebookVariable, DataRow, VariableRole, VariableType } from "@/types";
 
 /**
@@ -98,7 +99,9 @@ function profile(column: TableColumn): ColumnProfile {
   return result;
 }
 
-function inferType(name: string, stats: ColumnProfile): VariableType {
+const MEASURE_KINDS = new Set(["age", "weight", "height", "muac", "whz", "haz", "waz"]);
+
+function inferType(name: string, stats: ColumnProfile, anthro: AnthroSpec | null): VariableType {
   if (!stats.count) return "text";
   const uniqueSize = stats.uniqueOverflow ? Number.POSITIVE_INFINITY : stats.unique.size;
   if (looksLikeIdName(name)) return "id";
@@ -107,13 +110,17 @@ function inferType(name: string, stats: ColumnProfile): VariableType {
   if (uniqueSize <= 2 && (numericShare > 0.8 || stats.bools > 0)) return "binary";
   if (stats.dates === stats.count) return "date";
   if (numericShare > 0.85) {
+    // Une mesure (âge en mois, poids, PB…) reste numérique même avec peu de valeurs distinctes.
+    if (anthro && MEASURE_KINDS.has(anthro.kind)) return "numeric";
     return uniqueSize <= 12 && uniqueSize / stats.count < 0.3 ? "categorical" : "numeric";
   }
   if (uniqueSize <= 12) return "categorical";
   return "text";
 }
 
-function inferRole(name: string, type: VariableType): VariableRole {
+function inferRole(name: string, type: VariableType, anthro: AnthroSpec | null): VariableRole {
+  if (anthro && anthro.kind !== "age" && anthro.kind !== "sex") return "Anthropometry";
+  if (anthro) return "Demographic";
   const parts = tokens(name);
   for (const [hints, role] of ROLE_HINTS) {
     if (matchesHint(parts, hints)) return role;
@@ -135,11 +142,19 @@ function quantileSorted(sorted: Float64Array, q: number) {
  * ou hors des barrières extrêmes de Tukey (Q1 − 3·IQR, Q3 + 3·IQR).
  * Sans cela, un âge de 99 ans ou un score de 88 étaient effacés en silence.
  */
-function inferNumericSentinels(numbers: number[]): number[] {
+function inferNumericSentinels(numbers: number[], anthro: AnthroSpec | null = null): number[] {
   if (numbers.length < 8) return [];
   const present = new Set<number>();
-  for (const value of numbers) if (SENTINEL_CANDIDATES.includes(value)) present.add(value);
+  for (const value of numbers) {
+    // Un PB de 99 mm ou une taille de 88 cm sont de vraies mesures (souvent des enfants MAS).
+    if (SENTINEL_CANDIDATES.includes(value) && !isPlausibleMeasure(anthro, value)) present.add(value);
+  }
   if (!present.size) return [];
+  // Mesure de l'enfant à plage connue : un code usuel (99, 999…) hors de la plage
+  // plausible 6–59 mois n'est pas une mesure (âge de 99 mois, PB de 999 mm).
+  if (anthro && anthro.min !== undefined && anthro.max !== undefined) {
+    return [...present].sort((a, b) => a - b);
+  }
   const others = Float64Array.from(numbers.filter((value) => !present.has(value))).sort();
   if (others.length < 5) return [];
   const q1 = quantileSorted(others, 0.25);
@@ -160,6 +175,17 @@ function topCategories(stats: ColumnProfile, limit = 20) {
     .map(([label]) => label);
 }
 
+/** Valeurs numériques de la colonne (nombres, ou textes numériques d'un CSV mal typé). */
+function numericValues(stats: ColumnProfile) {
+  if (stats.numbers.length) return stats.numbers;
+  const values: number[] = [];
+  for (const key of stats.unique.keys()) {
+    const n = Number(key.replace(",", "."));
+    if (key.trim() !== "" && Number.isFinite(n)) values.push(n);
+  }
+  return values;
+}
+
 function labelFor(name: string) {
   return name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
@@ -167,18 +193,21 @@ function labelFor(name: string) {
 export function inferCodebookFromTable(table: ColumnarTable): CodebookVariable[] {
   return table.names.map((name) => {
     const stats = profile(table.columns[name]);
-    const type = inferType(name, stats);
+    const anthro = detectAnthro(name, numericValues(stats));
+    const type = inferType(name, stats, anthro);
     const sentinels: Array<string | number> = [
-      ...(type === "numeric" || type === "categorical" ? inferNumericSentinels(stats.numbers) : []),
+      ...(type === "numeric" || type === "categorical" ? inferNumericSentinels(stats.numbers, anthro) : []),
       ...stats.texts,
     ];
+    const numeric = type === "numeric";
     return {
       name,
-      label: labelFor(name),
+      label: anthro ? anthro.label : labelFor(name),
       type,
-      role: inferRole(name, type),
-      min: type === "numeric" ? null : undefined,
-      max: type === "numeric" ? null : undefined,
+      role: inferRole(name, type, anthro),
+      // Plages plausibles 6–59 mois : deviennent des règles « hors plage » par défaut.
+      min: numeric ? (anthro?.min ?? null) : undefined,
+      max: numeric ? (anthro?.max ?? null) : undefined,
       missingValues: sentinels,
       categories:
         type === "categorical" || type === "binary"

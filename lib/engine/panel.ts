@@ -1,3 +1,4 @@
+import { anthroKindFromName, classifyAcuteMalnutrition, type AnthroKind } from "@/lib/engine/anthropometry";
 import { withCell } from "@/lib/engine/row";
 import { uid } from "@/lib/utils";
 import type {
@@ -142,7 +143,15 @@ export function resolveEngineVar(
     if (!value) return undefined;
     return codebook.some((item) => item.name === value) ? value : undefined;
   }
-  return pick(codebook, aliases);
+  return pick(codebook, aliases) ?? pickByAnthroKind(codebook, key);
+}
+
+const ANTHRO_SLOT_KINDS = new Set<string>(["age", "sex", "weight", "height", "muac", "oedema", "whz", "haz", "waz"]);
+
+/** Repli : colonne reconnue comme mesure anthropométrique (« Périmètre brachial (mm) », « Poids enfant »…). */
+function pickByAnthroKind(codebook: CodebookVariable[], key: string) {
+  if (!ANTHRO_SLOT_KINDS.has(key)) return undefined;
+  return codebook.find((variable) => anthroKindFromName(variable.name) === (key as AnthroKind))?.name;
 }
 
 export function resolveEngineVars(
@@ -380,6 +389,25 @@ export function applyDerived(rows: DataRow[], derived: DerivedVariable[]): DataR
   for (const item of derived) {
     if (item.kind === "who_zscore") continue;
 
+    if (item.kind === "cmam_status") {
+      const muacVar = item.muacVar;
+      const whzVar = item.whzVar;
+      const oedemaVar = item.oedemaVar;
+      next = next.map((row) =>
+        withCell(
+          row,
+          item.name,
+          classifyAcuteMalnutrition({
+            muac: muacVar ? numericCell(row[muacVar]) : null,
+            muacUnit: item.muacUnit,
+            whz: whzVar ? numericCell(row[whzVar]) : null,
+            oedema: oedemaVar ? row[oedemaVar] : null,
+          }),
+        ),
+      );
+      continue;
+    }
+
     if (item.kind === "cut_bin") {
       const cuts = [...(item.cuts ?? [])].sort((a, b) => a - b);
       next = next.map((row) => {
@@ -488,13 +516,24 @@ export function codebookForDerived(codebook: CodebookVariable[], derived: Derive
       continue;
     }
     if (names.has(item.name)) continue;
-    extra.push({
-      name: item.name,
-      label: item.label || item.name,
-      type: "numeric",
-      role: "Outcome",
-      missingValues: [],
-    });
+    extra.push(
+      item.kind === "cmam_status"
+        ? {
+            name: item.name,
+            label: item.label || item.name,
+            type: "categorical",
+            role: "Outcome",
+            missingValues: [],
+            categories: ["MAS", "MAM", "Normal"],
+          }
+        : {
+            name: item.name,
+            label: item.label || item.name,
+            type: "numeric",
+            role: "Outcome",
+            missingValues: [],
+          },
+    );
     names.add(item.name);
   }
   return extra.length ? [...codebook, ...extra] : codebook;
@@ -519,6 +558,7 @@ export function derivedKindLabel(kind: DerivedKind) {
   if (kind === "date_diff") return "Écart entre deux dates (âge, durée)";
   if (kind === "who_zscore") return "Z-scores OMS 2006 (LMS officielles)";
   if (kind === "gain_kgd") return "Gain pondéral (g/kg/jour)";
+  if (kind === "cmam_status") return "Statut nutritionnel MAS / MAM (OMS, CMAM)";
   return "Trancher (catégories d'âge, etc.)";
 }
 

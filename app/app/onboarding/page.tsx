@@ -9,10 +9,11 @@ import { Card } from "@/components/ui/card";
 import { FieldHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { parseFileInWorker } from "@/lib/engine/client";
-import { checkImportFile, HARD_ROW_CAP } from "@/lib/engine/parse";
+import { checkImportFile } from "@/lib/engine/parse";
 import { HELP } from "@/lib/help/copy";
-import { PLAN_LIMITS } from "@/lib/plans";
-import { createSampleProject } from "@/lib/sample-data";
+import { effectiveLimits } from "@/lib/plans";
+import { isSaasEnabled } from "@/lib/saas/mode";
+import { createSampleProject, SAMPLE_FILENAME } from "@/lib/sample-data";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn, formatBytes } from "@/lib/utils";
 
@@ -29,8 +30,8 @@ export default function OnboardingPage() {
   const router = useRouter();
   const createProject = useAppStore((state) => state.createProject);
   const plan = useAppStore((state) => state.subscription.plan);
-  const [name, setName] = useState("Nouvelle enquête");
-  const [discipline, setDiscipline] = useState("Sciences sociales");
+  const [name, setName] = useState("Dépistage nutritionnel");
+  const [discipline, setDiscipline] = useState("Nutrition infantile");
   const [description, setDescription] = useState("");
   const [step, setStep] = useState<Step | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -68,10 +69,10 @@ export default function OnboardingPage() {
           name,
           discipline,
           description: description || sample.description,
+          // Dictionnaire, règles et moteurs nutrition : inférés comme pour un vrai fichier.
           table: sample.raw,
-          codebook: sample.codebook,
           source: "sample",
-          filename: "demo_kobo.csv",
+          filename: SAMPLE_FILENAME,
         });
         if (!result.ok) {
           toast.error(result.error, { id: LOADING_TOAST });
@@ -85,7 +86,7 @@ export default function OnboardingPage() {
 
       // Lecture plafonnée à la limite du plan : un fichier de 2 M de lignes n'est
       // jamais chargé en entier pour un plan à 25 000 lignes.
-      const maxRows = Math.min(PLAN_LIMITS[plan].rows, HARD_ROW_CAP);
+      const maxRows = effectiveLimits(plan).rows;
       const parsed = await parseFileInWorker(file, maxRows);
       if (!parsed.table.rowCount) {
         toast.error("Aucune ligne de données lisible dans ce fichier.", { id: LOADING_TOAST });
@@ -123,7 +124,7 @@ export default function OnboardingPage() {
       const count = result.project.dataset.rowCount.toLocaleString("fr-FR");
       toast.success(
         result.truncated
-          ? `${count} lignes importées (fichier tronqué à la limite du plan).`
+          ? `${count} lignes importées (fichier tronqué à la limite autorisée).`
           : `${count} lignes lues en ${(parsed.ms / 1000).toFixed(1)} s. Dictionnaire inféré.`,
         { id: LOADING_TOAST },
       );
@@ -155,8 +156,10 @@ export default function OnboardingPage() {
         </p>
         <h1 className="mt-2 text-2xl font-black">Importer un jeu de données</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Déposez un CSV ou un classeur Excel, ou démarrez avec le jeu d&apos;exemple multi-pays.
-          Types de variables, codes de valeurs manquantes et identifiants sont détectés pour vous.
+          Déposez un CSV ou un classeur Excel (KoboToolbox, ODK, SMART, registre CMAM), ou démarrez
+          avec le jeu d&apos;exemple de dépistage. Mesures anthropométriques, codes de valeurs
+          manquantes et identifiants sont détectés ; z-scores OMS et classification MAS/MAM sont
+          préparés automatiquement.
         </p>
       </div>
 
@@ -218,7 +221,7 @@ export default function OnboardingPage() {
               id="discipline"
               value={discipline}
               onChange={(e) => setDiscipline(e.target.value)}
-              placeholder="Économie, agronomie, éducation..."
+              placeholder="Nutrition infantile, santé publique..."
               disabled={busy}
             />
           </div>
@@ -230,7 +233,7 @@ export default function OnboardingPage() {
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Vague 1 d'une enquête ménages..."
+              placeholder="Dépistage MUAC et z-scores OMS, enfants de 6 à 59 mois..."
               disabled={busy}
             />
           </div>
@@ -269,8 +272,9 @@ export default function OnboardingPage() {
                 </p>
               ) : (
                 <p className="text-muted-foreground">
-                  Sans fichier, le projet démo KoboToolbox est utilisé. Limite du plan :{" "}
-                  {PLAN_LIMITS[plan].rows.toLocaleString("fr-FR")} lignes.
+                  Sans fichier, le projet démo (dépistage nutritionnel, enfants de 6 à 59 mois) est
+                  utilisé. {isSaasEnabled() ? "Limite du plan" : "Limite"} :{" "}
+                  {effectiveLimits(plan).rows.toLocaleString("fr-FR")} lignes.
                 </p>
               )}
             </div>

@@ -12,6 +12,7 @@ export type VariableType =
 export type VariableRole =
   | "ID"
   | "Demographic"
+  | "Anthropometry"
   | "Economic"
   | "Socioeconomic"
   | "Outcome"
@@ -111,7 +112,8 @@ export type DerivedKind =
   | "cut_bin"
   | "date_diff"
   | "who_zscore"
-  | "gain_kgd";
+  | "gain_kgd"
+  | "cmam_status";
 
 export type CompareOp = "eq" | "neq" | "lt" | "gt" | "lte" | "gte";
 
@@ -169,6 +171,10 @@ export interface DerivedVariable {
   muacVar?: string;
   measureVar?: string;
   oedemaVar?: string;
+  /** Statut CMAM : colonne WHZ (calculée par les z-scores OMS ou importée). */
+  whzVar?: string;
+  /** Unité du PB pour le statut CMAM (seuils 115 / 125 mm). */
+  muacUnit?: "mm" | "cm";
 }
 
 export interface AuditEntry {

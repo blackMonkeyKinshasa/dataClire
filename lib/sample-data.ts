@@ -1,209 +1,141 @@
-import { applyPipeline } from "@/lib/engine/wrangle";
+import { buildEngine } from "@/lib/engine/engines";
+import { inferCodebookFromTable } from "@/lib/engine/infer";
+import { codebookForDerived } from "@/lib/engine/panel";
 import { cleanFromRows } from "@/lib/engine/result";
-import { tableFromRows } from "@/lib/engine/table";
-import type { CodebookVariable, CleaningRule, DataRow, Project } from "@/types";
+import { tableFromRows, tableToRows } from "@/lib/engine/table";
+import { applyPipeline, defaultRulesFromCodebook } from "@/lib/engine/wrangle";
+import type { CellValue, CleaningRule, DataRow, DerivedVariable, Project, RuleEngineId } from "@/types";
 
-const raw: DataRow[] = [
-  {
-    _id: 1,
-    uuid: "a8f92b31-4c12-4e89-9a21-8271a001102f",
-    subject_id: "PART-1001",
-    country: "Kenya",
-    age: 34,
-    gender: "Female",
-    income_usd: 450.5,
-    education_years: 12,
-    score_satisfaction: 4.2,
-    treatment_group: "Control",
-    consent_given: 1,
-    survey_date: "2026-01-10",
-    _anomalies: [],
-    _flags: [],
-  },
-  {
-    _id: 2,
-    uuid: "c3d4e5f6-7a8b-9c0d-1e2f-3a4b5c6d7e8f",
-    subject_id: "PART-1002",
-    country: "Senegal",
-    age: -99,
-    gender: "Male",
-    income_usd: 1250,
-    education_years: 16,
-    score_satisfaction: 4.8,
-    treatment_group: "Treatment A",
-    consent_given: 1,
-    survey_date: "2026-01-12",
-    _anomalies: [],
-    _flags: [],
-  },
-  {
-    _id: 3,
-    uuid: "f1e2d3c4-b5a6-9f8e-7d6c-5b4a3f2e1d0c",
-    subject_id: "PART-1003",
-    country: "Colombia",
-    age: 142,
-    gender: "Non-binary",
-    income_usd: 99999,
-    education_years: 8,
-    score_satisfaction: 1.5,
-    treatment_group: "Treatment B",
-    consent_given: 1,
-    survey_date: "2026-01-15",
-    _anomalies: [],
-    _flags: [],
-  },
-  {
-    _id: 4,
-    uuid: "9a8b7c6d-5e4f-3a2b-1c0d-9e8f7a6b5c4d",
-    subject_id: "PART-1004",
-    country: "India",
-    age: 28,
-    gender: "Female",
-    income_usd: 620,
-    education_years: 14,
-    score_satisfaction: 3.9,
-    treatment_group: "Control",
-    consent_given: 0,
-    survey_date: "2026-01-20",
-    _anomalies: [],
-    _flags: [],
-  },
-  {
-    _id: 5,
-    uuid: "2b3c4d5e-6f7a-8b9c-0d1e-2f3a4b5c6d7e",
-    subject_id: "PART-1005",
-    country: "Kenya",
-    age: 45,
-    gender: "Male",
-    income_usd: 510,
-    education_years: 10,
-    score_satisfaction: 3.5,
-    treatment_group: "Treatment A",
-    consent_given: 1,
-    survey_date: "2026-01-22",
-    _anomalies: [],
-    _flags: [],
-  },
-  {
-    _id: 6,
-    uuid: "7e6d5c4b-3a2f-1e0d-9c8b-7a6f5e4d3c2b",
-    subject_id: "PART-1005",
-    country: "Kenya",
-    age: 45,
-    gender: "Male",
-    income_usd: 510,
-    education_years: 10,
-    score_satisfaction: 3.5,
-    treatment_group: "Treatment A",
-    consent_given: 1,
-    survey_date: "2026-01-22",
-    _anomalies: [],
-    _flags: [],
-  },
+/**
+ * Projet démo : dépistage nutritionnel d'enfants de 6 à 59 mois (même contenu que
+ * `public/samples/depistage_nutrition.csv`). Il illustre les cas typiques du terrain :
+ * MAS par PB, par WHZ et par œdèmes, MAM, code « 99 » dans l'âge, PB « 999 »,
+ * poids saisi en grammes, taille aberrante, enfant hors tranche d'âge, refus de
+ * consentement et doublon. Un PB de 88 mm reste une vraie mesure (MAS), pas un code.
+ */
+const COLUMNS = [
+  "child_id",
+  "date_enquete",
+  "village",
+  "sexe",
+  "age_mois",
+  "poids_kg",
+  "taille_cm",
+  "pb_mm",
+  "oedemes",
+  "consentement",
+] as const;
+
+const VALUES: CellValue[][] = [
+  ["ENF-001", "2026-03-02", "Kimpese", "M", 24, 11.8, 85, 148, false, 1],
+  ["ENF-002", "2026-03-02", "Kimpese", "F", 18, 7.9, 76, 108, false, 1],
+  ["ENF-003", "2026-03-02", "Kimpese", "M", 30, 10.2, 88, 121, false, 1],
+  ["ENF-004", "2026-03-03", "Luozi", "F", 12, 7.2, 72, 129, true, 1],
+  ["ENF-005", "2026-03-03", "Luozi", "M", 36, 10.4, 93, 127, false, 1],
+  ["ENF-006", "2026-03-03", "Luozi", "F", 48, 14.6, 100, 152, false, 1],
+  ["ENF-007", "2026-03-04", "Mbanza-Ngungu", "M", 99, 7.6, 70, 135, false, 1],
+  ["ENF-008", "2026-03-04", "Mbanza-Ngungu", "F", 72, 16.5, 108, 150, false, 1],
+  ["ENF-009", "2026-03-04", "Mbanza-Ngungu", "M", 15, 8100, 75, 131, false, 1],
+  ["ENF-010", "2026-03-05", "Kimpese", "F", 27, 9.9, 84, 999, false, 1],
+  ["ENF-011", "2026-03-05", "Kimpese", "M", 9, 6.1, 70, 88, false, 1],
+  ["ENF-012", "2026-03-05", "Luozi", "F", 40, 12.0, 95, 136, false, 0],
+  ["ENF-013", "2026-03-06", "Luozi", "M", 52, 16.0, 210, 158, false, 1],
+  ["ENF-014", "2026-03-06", "Mbanza-Ngungu", "F", 7, 6.4, 65, 124, false, 1],
+  ["ENF-015", "2026-03-06", "Mbanza-Ngungu", "M", 20, 9.4, 80, 133, false, 1],
+  ["ENF-015", "2026-03-06", "Mbanza-Ngungu", "M", 20, 9.4, 80, 133, false, 1],
 ];
 
-export const SAMPLE_CODEBOOK: CodebookVariable[] = [
-  { name: "subject_id", label: "Identifiant du participant", type: "id", role: "ID", missingValues: ["NA", ""] },
-  { name: "uuid", label: "Identifiant unique universel", type: "id", role: "ID", missingValues: [] },
-  { name: "country", label: "Pays d'étude", type: "categorical", role: "Demographic", missingValues: ["NA", "Unknown"] },
-  { name: "age", label: "Âge révolu (années)", type: "numeric", role: "Demographic", min: 0, max: 120, missingValues: [-99, 999] },
-  { name: "gender", label: "Genre déclaré", type: "categorical", role: "Demographic", missingValues: ["NA"] },
-  { name: "income_usd", label: "Revenu mensuel estimé ($)", type: "numeric", role: "Economic", min: 0, max: 20000, missingValues: [-999] },
-  { name: "education_years", label: "Années de scolarité", type: "numeric", role: "Socioeconomic", min: 0, max: 30, missingValues: [] },
-  { name: "score_satisfaction", label: "Échelle de Likert (1-5)", type: "numeric", role: "Outcome", min: 1, max: 5, missingValues: [] },
-  { name: "treatment_group", label: "Bras d'intervention", type: "categorical", role: "Experimental", missingValues: [] },
-  { name: "consent_given", label: "Consentement éclairé signalé", type: "binary", role: "Ethics", missingValues: [] },
-  { name: "survey_date", label: "Date d'enquête", type: "date", role: "Other", missingValues: [] },
-];
+export const SAMPLE_FILENAME = "depistage_nutrition.csv";
 
-export const SAMPLE_RULES: CleaningRule[] = [
-  {
-    id: "RULE-01",
-    name: "Standardisation des valeurs manquantes (âge)",
-    kind: "sentinel",
-    targetVar: "age",
-    action: "recode_missing",
-    params: { values: [-99, 999] },
-    active: true,
-  },
-  {
-    id: "RULE-02",
-    name: "Validation biologique de l'âge",
-    kind: "range",
-    targetVar: "age",
-    action: "flag",
-    params: { min: 0, max: 120 },
-    active: true,
-  },
-  {
-    id: "RULE-03",
-    name: "Outliers de revenu (IQR)",
-    kind: "outlier_iqr",
-    targetVar: "income_usd",
-    action: "flag",
-    params: { k: 1.5 },
-    active: true,
-  },
-  {
-    id: "RULE-04",
-    name: "Conformité éthique du consentement",
-    kind: "consent",
-    targetVar: "consent_given",
-    action: "flag",
-    params: { equals: 0 },
-    active: true,
-  },
-  {
-    id: "RULE-05",
-    name: "Détection des doublons d'identifiant",
-    kind: "duplicate",
-    targetVar: "subject_id",
-    action: "flag",
-    params: { columns: ["subject_id"] },
-    active: true,
-  },
-];
+function sampleRows(): DataRow[] {
+  return VALUES.map((line, index) => {
+    const row: DataRow = { _id: index + 1, _anomalies: [], _flags: [] };
+    COLUMNS.forEach((name, col) => {
+      row[name] = line[col];
+    });
+    return row;
+  });
+}
 
-const SAMPLE_STAMP = "2026-11-07T10:00:00.000Z";
+const DUPLICATE_RULE: CleaningRule = {
+  id: "RULE_child_id_DUP",
+  name: "Enfant enregistré deux fois (child_id)",
+  kind: "duplicate",
+  targetVar: "child_id",
+  action: "flag",
+  params: { columns: ["child_id"] },
+  active: true,
+};
+
+/** Moteurs nutrition appliqués comme à l'import (z-scores OMS, statut MAS / MAM). */
+function withNutritionEngines(base: { codebook: ReturnType<typeof inferCodebookFromTable>; rules: CleaningRule[] }, rows: DataRow[]) {
+  let { codebook, rules } = base;
+  let derived: DerivedVariable[] = [];
+  const applied: RuleEngineId[] = [];
+  for (const engineId of ["who_zscore", "program_outcomes"] as RuleEngineId[]) {
+    const preset = buildEngine(engineId, codebook, { idVar: "", orderVar: "" }, rows);
+    const signatures = new Set(rules.map((rule) => `${rule.kind}|${rule.targetVar}|${JSON.stringify(rule.params)}`));
+    const names = new Set(rules.map((rule) => rule.name));
+    const added = preset.rules.filter(
+      (rule) => !names.has(rule.name) && !signatures.has(`${rule.kind}|${rule.targetVar}|${JSON.stringify(rule.params)}`),
+    );
+    const known = new Set(derived.map((item) => item.name));
+    derived = [...derived, ...preset.derived.filter((item) => !known.has(item.name))];
+    rules = [...added, ...rules];
+    codebook = codebookForDerived(codebook, derived);
+    if (added.length || preset.derived.length) applied.unshift(engineId);
+  }
+  return { codebook, rules, derived, applied };
+}
+
+const SAMPLE_STAMP = "2026-03-07T10:00:00.000Z";
 
 export function createSampleProject(): Project {
-  const rows = applyPipeline(raw, SAMPLE_CODEBOOK, SAMPLE_RULES);
+  const rows = sampleRows();
+  const raw = tableFromRows(rows);
+  const inferred = inferCodebookFromTable(raw);
+  const { codebook, rules, derived, applied } = withNutritionEngines(
+    { codebook: inferred, rules: [...defaultRulesFromCodebook(inferred), DUPLICATE_RULE] },
+    tableToRows(raw),
+  );
+  const clean = applyPipeline(rows, codebook, rules, derived);
   return {
-    id: "proj_demo_kobo",
-    name: "Enquête multi-pays — santé & revenus",
-    discipline: "Santé publique",
-    description: "Jeu d'exemple importé depuis un serveur KoboToolbox (sentinelles, outliers, consentement, doublons).",
+    id: "proj_demo_nutrition",
+    name: "Dépistage nutritionnel — enfants 6–59 mois",
+    discipline: "Nutrition infantile",
+    description:
+      "Jeu d'exemple : dépistage PB / poids / taille dans trois villages (z-scores OMS 2006, statut MAS / MAM selon les seuils CMAM).",
     createdAt: SAMPLE_STAMP,
     updatedAt: SAMPLE_STAMP,
     dataset: {
-      id: "ds_demo_kobo",
-      name: "kobo_wave1_raw",
+      id: "ds_demo_nutrition",
+      name: "depistage_nutrition",
       source: "sample",
-      originalFilename: "kobo_wave1.csv",
-      rowCount: raw.length,
-      columnCount: SAMPLE_CODEBOOK.length,
+      originalFilename: SAMPLE_FILENAME,
+      rowCount: raw.rowCount,
+      columnCount: inferred.length,
     },
-    raw: tableFromRows(raw),
-    clean: cleanFromRows(rows),
-    codebook: SAMPLE_CODEBOOK,
-    rules: SAMPLE_RULES,
-    derived: [],
-    appliedEngines: [],
+    raw,
+    clean: cleanFromRows(clean),
+    codebook,
+    rules,
+    derived,
+    appliedEngines: applied,
     patches: [],
     auditLog: [
       {
         id: "log_demo_import",
         timestamp: SAMPLE_STAMP,
-        user: "Lead_PI",
-        action: "Importation du dataset initial (KoboToolbox)",
-        details: `${raw.length} lignes, ${SAMPLE_CODEBOOK.length} variables.`,
+        user: "Data_Manager",
+        action: "Importation du dépistage (KoboToolbox)",
+        details: `${raw.rowCount} enfants, ${inferred.length} variables.`,
       },
       {
-        id: "log_demo_iqr",
+        id: "log_demo_engines",
         timestamp: SAMPLE_STAMP,
         user: "Data_Manager",
-        action: "Contrôle IQR sur income_usd",
-        details: "1 outlier potentiel identifié.",
+        action: "Moteurs nutrition appliqués automatiquement",
+        details: "Z-scores OMS 2006 et statut MAS / MAM (PB, WHZ, œdèmes) préparés.",
       },
     ],
     exportHistory: [],

@@ -1,0 +1,17 @@
+child_id,date_enquete,village,sexe,age_mois,poids_kg,taille_cm,pb_mm,oedemes,consentement
+ENF-001,2026-03-02,Kimpese,M,24,11.8,85,148,non,1
+ENF-002,2026-03-02,Kimpese,F,18,7.9,76,108,non,1
+ENF-003,2026-03-02,Kimpese,M,30,10.2,88,121,non,1
+ENF-004,2026-03-03,Luozi,F,12,7.2,72,129,oui,1
+ENF-005,2026-03-03,Luozi,M,36,10.4,93,127,non,1
+ENF-006,2026-03-03,Luozi,F,48,14.6,100,152,non,1
+ENF-007,2026-03-04,Mbanza-Ngungu,M,99,7.6,70,135,non,1
+ENF-008,2026-03-04,Mbanza-Ngungu,F,72,16.5,108,150,non,1
+ENF-009,2026-03-04,Mbanza-Ngungu,M,15,8100,75,131,non,1
+ENF-010,2026-03-05,Kimpese,F,27,9.9,84,999,non,1
+ENF-011,2026-03-05,Kimpese,M,9,6.1,70,88,non,1
+ENF-012,2026-03-05,Luozi,F,40,12.0,95,136,non,0
+ENF-013,2026-03-06,Luozi,M,52,16.0,210,158,non,1
+ENF-014,2026-03-06,Mbanza-Ngungu,F,7,6.4,65,124,non,1
+ENF-015,2026-03-06,Mbanza-Ngungu,M,20,9.4,80,133,non,1
+ENF-015,2026-03-06,Mbanza-Ngungu,M,20,9.4,80,133,non,1

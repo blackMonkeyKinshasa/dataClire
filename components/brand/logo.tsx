@@ -16,7 +16,7 @@ export function Logo({ compact = false, className }: { compact?: boolean; classN
             </span>
           </p>
           <p className="text-[11px] text-muted-foreground">
-            Traitement no-code des données de recherche
+            Données nutritionnelles 6–59 mois
           </p>
         </div>
       )}

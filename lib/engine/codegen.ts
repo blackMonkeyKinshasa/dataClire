@@ -1,3 +1,4 @@
+import { CMAM_THRESHOLDS, OEDEMA_YES_VALUES, plausibleRange } from "@/lib/engine/anthropometry";
 import { APP_NAME } from "@/lib/brand";
 import { scalarParam, WHO_LIMITS } from "@/lib/engine/panel";
 import type {
@@ -114,13 +115,16 @@ class ScriptContext {
   private readonly ids = new Map<string, string>();
   private readonly used = new Set<string>();
   private readonly maxLength: number;
+  private readonly sources: Set<string>;
 
   constructor(
     readonly lang: CodeLang,
     columns: string[],
     private readonly types: Map<string, CodebookVariable["type"]> = new Map(),
+    private readonly categories: Map<string, string[] | undefined> = new Map(),
   ) {
     this.maxLength = lang === "stata" ? 32 : 64;
+    this.sources = new Set(columns);
     // Les colonnes source sont enregistrées d'abord : leurs noms restent les plus lisibles.
     for (const column of columns) this.col(column);
   }
@@ -214,6 +218,18 @@ class ScriptContext {
     return this.lit(value);
   }
 
+  /** Colonne présente dans le fichier lu par le script (et non calculée par l'application). */
+  hasSource(name: string) {
+    return this.sources.has(name);
+  }
+
+  /** Oui/non stocké en 0/1 dans le CSV (et non en « true » / « oui »). */
+  isNumericBinary(name: string) {
+    if (!this.isNumeric(name)) return false;
+    const labels = this.categories.get(name);
+    return !labels?.length || labels.every((label) => NUMERIC_TEXT.test(label));
+  }
+
   isNumeric(name: string) {
     const type = this.types.get(name);
     return type === "numeric" || type === "binary";
@@ -235,7 +251,11 @@ class ScriptContext {
 // ---------------------------------------------------------------------------
 
 function spssFormat(variable: CodebookVariable | undefined) {
-  if (variable && (variable.type === "numeric" || variable.type === "binary")) return "F12.4";
+  if (variable?.type === "numeric") return "F12.4";
+  // Oui/non importés en « true » / « false » : chaîne dans le CSV, pas 0/1.
+  if (variable?.type === "binary" && (variable.categories ?? []).every((label) => NUMERIC_TEXT.test(label))) {
+    return "F12.4";
+  }
   return "A255";
 }
 
@@ -582,6 +602,13 @@ ${out} = ((${delta} < ${minDelta}) | (${delta} > ${maxDelta})).astype(int)`;
   if (rule.kind === "who_flag") {
     const index = String(param("index") ?? "whz") as keyof typeof WHO_LIMITS;
     const limits = WHO_LIMITS[index] ?? WHO_LIMITS.whz;
+    if (!ctx.hasSource(rule.targetVar)) {
+      // z-score calculé dans l'application, absent du fichier lu par le script.
+      const note = ctx.comment(
+        `${rule.targetVar} calculé dans ${APP_NAME} (OMS 2006) : contrôle hors [${limits.min} ; ${limits.max}] à refaire après anthro / zscore06`,
+      );
+      return lang === "r" ? `  ${note}\n  identity()` : note;
+    }
     const out = flag("who_flag");
     if (lang === "stata") return `gen ${out} = (${v} < ${limits.min} | ${v} > ${limits.max}) if !missing(${v})`;
     if (lang === "r") return `  mutate(${ctx.lhs(out)} as.integer(!is.na(${v}) & (${v} < ${limits.min} | ${v} > ${limits.max})))`;
@@ -708,6 +735,7 @@ function translateDerived(item: DerivedVariable, ctx: ScriptContext): string {
       `z-scores OMS 2006 calculés dans ${APP_NAME} (sexe=${sex}, âge=${age}, unité=${item.ageUnit ?? "months"}) : zanthro / igrowup pour les recalculer`,
     );
   }
+  if (item.kind === "cmam_status") return translateCmamStatus(item, ctx);
   const v = ctx.col(item.name);
   const s = ctx.col(item.sourceVar);
   const sKey = pyString(item.sourceVar);
@@ -795,6 +823,122 @@ ${v} = (${s} - _prev) * 1000 / _prev / _days`;
   return ctx.comment(`${item.name} = ${first ? "première" : "dernière"} valeur de ${item.sourceVar} par ${item.idVar ?? "id"}`);
 }
 
+/**
+ * Statut MAS / MAM / Normal (OMS, CMAM) — même logique que `classifyAcuteMalnutrition`.
+ * Le WHZ n'est utilisé que s'il est une colonne du fichier : les z-scores calculés
+ * dans l'application ne sont pas recalculés par le script.
+ */
+function translateCmamStatus(item: DerivedVariable, ctx: ScriptContext): string {
+  const lang = ctx.lang;
+  const out = ctx.col(item.name);
+  const muacBounds = plausibleRange("muac", "mm")!;
+  const whzBounds = plausibleRange("whz")!;
+  const t = CMAM_THRESHOLDS;
+  const muacName = item.muacVar && ctx.hasSource(item.muacVar) ? item.muacVar : undefined;
+  const whzName = item.whzVar && ctx.hasSource(item.whzVar) ? item.whzVar : undefined;
+  const oedemaName = item.oedemaVar && ctx.hasSource(item.oedemaVar) ? item.oedemaVar : undefined;
+  const notes: string[] = [];
+  if (item.whzVar && !whzName) {
+    notes.push(
+      ctx.comment(
+        `WHZ calculé dans ${APP_NAME} (tables OMS 2006) : absent du fichier, le statut ci-dessous n'utilise que le PB et les œdèmes. Ajoutez whz (anthro / zscore06) pour l'inclure.`,
+      ),
+    );
+  }
+  const scale = item.muacUnit === "cm" ? " * 10" : "";
+  // Scripts : comparaison en minuscules, accents compris (« présent »).
+  const yes = [...OEDEMA_YES_VALUES, "présent", "présente"];
+
+  const muacRef = muacName ? (scale ? `(${ctx.col(muacName)}${scale})` : ctx.col(muacName)) : null;
+  if (lang === "r") {
+    const m = muacRef;
+    const w = whzName ? ctx.col(whzName) : null;
+    const mOk = m ? `!is.na(${m}) & ${m} >= ${muacBounds.min} & ${m} <= ${muacBounds.max}` : null;
+    const wOk = w ? `!is.na(${w}) & ${w} >= ${whzBounds.min} & ${w} <= ${whzBounds.max}` : null;
+    const cases: string[] = [];
+    if (oedemaName) {
+      cases.push(`tolower(trimws(as.character(${ctx.col(oedemaName)}))) %in% c(${yes.map(rString).join(", ")}) ~ "MAS"`);
+    }
+    if (mOk) cases.push(`${mOk} & ${m} < ${t.muacSamMm} ~ "MAS"`);
+    if (wOk) cases.push(`${wOk} & ${w} < ${t.whzSam} ~ "MAS"`);
+    if (mOk) cases.push(`${mOk} & ${m} < ${t.muacMamMm} ~ "MAM"`);
+    if (wOk) cases.push(`${wOk} & ${w} < ${t.whzMam} ~ "MAM"`);
+    const known = [mOk, wOk].filter(Boolean).map((cond) => `(${cond})`);
+    if (known.length) cases.push(`${known.join(" | ")} ~ "Normal"`);
+    cases.push("TRUE ~ NA_character_");
+    const prefix = notes.map((note) => `  ${note}\n`).join("");
+    return `${prefix}  mutate(${ctx.lhs(out)} dplyr::case_when(\n    ${cases.join(",\n    ")}\n  ))`;
+  }
+
+  if (lang === "python") {
+    const lines = [...notes, `_oed = pd.Series(False, index=df.index)`, `_mok = pd.Series(False, index=df.index)`, `_wok = pd.Series(False, index=df.index)`];
+    if (oedemaName) {
+      lines.push(
+        `_oed = ${ctx.col(oedemaName)}.astype("string").str.strip().str.lower().isin([${[...yes, "1.0"].map(pyString).join(", ")}]).fillna(False)`,
+      );
+    }
+    if (muacName) {
+      lines.push(`_m = pd.to_numeric(${ctx.col(muacName)}, errors="coerce")${scale}`);
+      lines.push(`_mok = _m.between(${muacBounds.min}, ${muacBounds.max})`);
+    } else {
+      lines.push(`_m = pd.Series(np.nan, index=df.index)`);
+    }
+    if (whzName) {
+      lines.push(`_w = pd.to_numeric(${ctx.col(whzName)}, errors="coerce")`);
+      lines.push(`_wok = _w.between(${whzBounds.min}, ${whzBounds.max})`);
+    } else {
+      lines.push(`_w = pd.Series(np.nan, index=df.index)`);
+    }
+    lines.push(`${out} = pd.Series(np.select(
+    [_oed, _mok & (_m < ${t.muacSamMm}), _wok & (_w < ${t.whzSam}), _mok & (_m < ${t.muacMamMm}), _wok & (_w < ${t.whzMam}), _mok | _wok],
+    ["MAS", "MAS", "MAS", "MAM", "MAM", "Normal"],
+    default="",
+), index=df.index).replace("", np.nan)`);
+    return lines.join("\n");
+  }
+
+  // Stata / SPSS : du moins grave au plus grave, chaque étape écrase la précédente.
+  const m = muacRef;
+  const w = whzName ? ctx.col(whzName) : null;
+  const oedema = oedemaName ? ctx.col(oedemaName) : null;
+  const oedemaNumeric = oedemaName ? ctx.isNumericBinary(oedemaName) : false;
+  if (lang === "stata") {
+    const mOk = m ? `(!missing(${m}) & ${m} >= ${muacBounds.min} & ${m} <= ${muacBounds.max})` : null;
+    const wOk = w ? `(!missing(${w}) & ${w} >= ${whzBounds.min} & ${w} <= ${whzBounds.max})` : null;
+    const oed = oedema
+      ? oedemaNumeric
+        ? `${oedema} == 1`
+        : [yes.slice(0, 9), yes.slice(9)]
+            .filter((chunk) => chunk.length)
+            .map((chunk) => `inlist(lower(strtrim(${oedema})), ${chunk.map(stataString).join(", ")})`)
+            .join(" | ")
+      : null;
+    const lines = [...notes, `gen str6 ${out} = ""`];
+    const known = [mOk, wOk].filter(Boolean);
+    if (known.length) lines.push(`replace ${out} = "Normal" if ${known.join(" | ")}`);
+    const mam = [mOk && `(${mOk} & ${m} < ${t.muacMamMm})`, wOk && `(${wOk} & ${w} < ${t.whzMam})`].filter(Boolean);
+    if (mam.length) lines.push(`replace ${out} = "MAM" if ${mam.join(" | ")}`);
+    const mas = [mOk && `(${mOk} & ${m} < ${t.muacSamMm})`, wOk && `(${wOk} & ${w} < ${t.whzSam})`, oed && `(${oed})`].filter(Boolean);
+    if (mas.length) lines.push(`replace ${out} = "MAS" if ${mas.join(" | ")}`);
+    return lines.join("\n");
+  }
+  const mOk = m ? `(NOT MISSING(${m}) AND ${m} >= ${muacBounds.min} AND ${m} <= ${muacBounds.max})` : null;
+  const wOk = w ? `(NOT MISSING(${w}) AND ${w} >= ${whzBounds.min} AND ${w} <= ${whzBounds.max})` : null;
+  const oed = oedema
+    ? oedemaNumeric
+      ? `(${oedema} = 1)`
+      : `ANY(LOWER(LTRIM(RTRIM(${oedema}))), ${yes.map(spssString).join(", ")})`
+    : null;
+  const lines = [...notes, `STRING ${out} (A6).`];
+  const known = [mOk, wOk].filter(Boolean);
+  if (known.length) lines.push(`IF (${known.join(" OR ")}) ${out} = 'Normal'.`);
+  const mam = [mOk && `(${mOk} AND ${m} < ${t.muacMamMm})`, wOk && `(${wOk} AND ${w} < ${t.whzMam})`].filter(Boolean);
+  if (mam.length) lines.push(`IF (${mam.join(" OR ")}) ${out} = 'MAM'.`);
+  const mas = [mOk && `(${mOk} AND ${m} < ${t.muacSamMm})`, wOk && `(${wOk} AND ${w} < ${t.whzSam})`, oed].filter(Boolean);
+  if (mas.length) lines.push(`IF (${mas.join(" OR ")}) ${out} = 'MAS'.`);
+  return lines.join("\n");
+}
+
 // ---------------------------------------------------------------------------
 // Assemblage
 // ---------------------------------------------------------------------------
@@ -815,6 +959,7 @@ export function generateScript(
     lang,
     columns,
     new Map(codebook.map((variable) => [variable.name, variable.type])),
+    new Map(codebook.map((variable) => [variable.name, variable.categories])),
   );
   const active = rules.filter((rule) => rule.active);
   const whoFirst = derived.filter((item) => item.kind === "who_zscore");

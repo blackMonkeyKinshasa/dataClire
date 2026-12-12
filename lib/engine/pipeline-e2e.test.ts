@@ -29,7 +29,7 @@ import {
 import { completeness, crosstab, describeNumeric, frequencyTable, histogramBins } from "@/lib/engine/stats";
 import type { ColumnarTable } from "@/lib/engine/table";
 import { applyPipelineToTable, defaultRulesFromCodebook } from "@/lib/engine/wrangle";
-import { SAMPLE_CODEBOOK, SAMPLE_RULES } from "@/lib/sample-data";
+import { SURVEY_CODEBOOK as SAMPLE_CODEBOOK, SURVEY_RULES as SAMPLE_RULES } from "@/lib/engine/fixtures/kobo-wave1";
 import type { CleaningRule, CodeLang, CodebookVariable, Project } from "@/types";
 
 const ROOT = path.resolve(__dirname, "../..");
@@ -184,12 +184,16 @@ describe("E2E · jeu d'exemple kobo_wave1.csv", async () => {
     assert.equal(byName.survey_date.type, "date");
   });
 
-  it("2b. règles par défaut (sans configuration) : constat — sentinelle -99, âge 142 et doublon non détectés", () => {
+  it("2b. règles par défaut (sans configuration) : âge lu en mois (6–59), -99 et 142 hors plage", () => {
     const inferred = inferCodebookFromTable(raw);
+    const age = inferred.find((variable) => variable.name === "age")!;
+    // Focus malnutrition : un « age » sans unité est un âge en mois d'enfant de 6 à 59 mois.
+    assert.equal(age.min, 6);
+    assert.equal(age.max, 59);
     const rules = defaultRulesFromCodebook(inferred);
     const project = makeProject("defaut", raw, inferred, rules);
-    // Seul le refus de consentement est signalé automatiquement.
-    assert.equal(project.clean.anomalyTotal, 1);
+    // Refus de consentement + deux âges hors population cible (-99 : trop peu de lignes pour un code sûr).
+    assert.equal(project.clean.anomalyTotal, 3);
     assert.equal(describeNumeric(project.clean.table, "age").min, -99);
   });
 

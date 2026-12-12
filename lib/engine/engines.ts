@@ -8,6 +8,7 @@ import {
   WHO_Z_COLUMNS,
   type EngineMapping,
 } from "@/lib/engine/panel";
+import { plausibleRange } from "@/lib/engine/anthropometry";
 import { uid } from "@/lib/utils";
 import type {
   CleaningRule,
@@ -178,7 +179,11 @@ export const ENGINE_SLOTS: Record<RuleEngineId, EngineSlot[]> = {
     { key: "height", label: "Taille / longueur", aliases: ["height", "taille", "lenhei", "length"] },
     { key: "muac", label: "Périmètre brachial (PB / MUAC)", aliases: ["muac", "pb", "perimetre_brachial"] },
     { key: "oedema", label: "Œdème", aliases: ["oedema", "oedeme", "edema"] },
-    { key: "measure", label: "Type de mesure (debout / couché)", aliases: ["measure", "typemesure", "height_type"] },
+    {
+      key: "measure",
+      label: "Type de mesure (debout / couché)",
+      aliases: ["measure", "typemesure", "height_type", "position"],
+    },
   ],
   nutrition: [
     { key: "weight", label: "Poids", aliases: ["weight", "poids"] },
@@ -360,8 +365,9 @@ function skipRule(name: string, trigger: string, dependent: string, value: strin
 }
 
 function guessAgeUnit(name: string, rows: DataRow[]): "days" | "months" | "years" {
-  if (/day|jour|agedays|age_d/i.test(name)) return "days";
+  // Mois d'abord : « age_du_participant_en_mois » contient aussi « age_d ».
   if (/month|mois|agem/i.test(name)) return "months";
+  if (/day|jour|agedays|age_d(?![a-z])/i.test(name)) return "days";
   if (/year|annee|age_y|agey/i.test(name)) return "years";
   const values = rows
     .slice(0, 400)
@@ -389,7 +395,7 @@ function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[], mapping?
   const height = resolveEngineVar(codebook, mapping, "height", ["height", "taille", "lenhei", "length"]);
   const muac = resolveEngineVar(codebook, mapping, "muac", ["muac", "pb", "perimetre_brachial"]);
   const oedema = resolveEngineVar(codebook, mapping, "oedema", ["oedema", "oedeme", "edema"]);
-  const measure = resolveEngineVar(codebook, mapping, "measure", ["measure", "typemesure", "height_type"]);
+  const measure = resolveEngineVar(codebook, mapping, "measure", ["measure", "typemesure", "height_type", "position"]);
   if (!sex || !age || (!weight && !height && !muac)) return { rules: [] as CleaningRule[], derived: [] as DerivedVariable[] };
 
   const derived: DerivedVariable[] = [
@@ -421,7 +427,38 @@ function whoZscoreEngine(codebook: CodebookVariable[], rows: DataRow[], mapping?
       active: true,
     };
   });
+  if (weight && height) derived.push(cmamStatusDerived(codebook, muac, oedema, "whz"));
+  else if (muac || oedema) derived.push(cmamStatusDerived(codebook, muac, oedema, undefined));
   return { rules, derived };
+}
+
+/** Unité du PB d'après le dictionnaire (libellé « (cm) » / « (mm) », ou bornes). */
+function muacUnitOf(codebook: CodebookVariable[], muac: string | undefined): "mm" | "cm" {
+  const meta = codebook.find((variable) => variable.name === muac);
+  if (!meta) return "mm";
+  if (/\(cm\)\s*$/i.test(meta.label)) return "cm";
+  if (/\(mm\)\s*$/i.test(meta.label)) return "mm";
+  return (meta.max ?? 200) > 40 ? "mm" : "cm";
+}
+
+/** Variable dérivée « statut_nutri » : MAS / MAM / Normal selon PB, WHZ et œdèmes. */
+function cmamStatusDerived(
+  codebook: CodebookVariable[],
+  muac: string | undefined,
+  oedema: string | undefined,
+  whz: string | undefined,
+): DerivedVariable {
+  return {
+    id: uid("drv"),
+    name: "statut_nutri",
+    label: "Statut nutritionnel (MAS / MAM / Normal, OMS-CMAM)",
+    kind: "cmam_status",
+    sourceVar: muac ?? whz ?? oedema ?? "",
+    muacVar: muac,
+    muacUnit: muacUnitOf(codebook, muac),
+    whzVar: whz,
+    oedemaVar: oedema,
+  };
 }
 
 function programOutcomeEngine(codebook: CodebookVariable[], mapping?: EngineMapping) {
@@ -448,22 +485,18 @@ function programOutcomeEngine(codebook: CodebookVariable[], mapping?: EngineMapp
     "exit",
     "date_sortie",
   ]);
-  const muacMeta = codebook.find((variable) => variable.name === muac);
-  const mm = (muacMeta?.max ?? 200) > 40;
+  const unit = muacUnitOf(codebook, muac);
+  const bounds = plausibleRange("muac", unit);
+  const whz = pick(codebook, ["whz", "whz06", "wfhz"]);
   const rules: CleaningRule[] = [];
   const derived: DerivedVariable[] = [];
 
   if (muac) {
-    rules.push(rangeRule(`MUAC hors plage plausible`, muac, mm ? 80 : 8, mm ? 250 : 25));
-    derived.push({
-      id: uid("drv"),
-      name: "muac_cat",
-      label: "Catégorie MUAC (1 SAM, 2 MAM, 3 normal)",
-      kind: "cut_bin",
-      sourceVar: muac,
-      cuts: mm ? [115, 125] : [11.5, 12.5],
-    });
+    const min = bounds?.min ?? (unit === "mm" ? 70 : 7);
+    const max = bounds?.max ?? (unit === "mm" ? 230 : 23);
+    rules.push(rangeRule(`PB / MUAC implausible [${min} ; ${max}] ${unit} (${muac})`, muac, min, max));
   }
+  if (muac || oedema || whz) derived.push(cmamStatusDerived(codebook, muac, oedema, whz));
   if (oedema) {
     rules.push({
       id: uid("RULE"),

@@ -20,7 +20,7 @@ import {
   type ColumnarTable,
 } from "@/lib/engine/table";
 import { defaultRulesFromCodebook, ensureIdRequiredRules } from "@/lib/engine/wrangle";
-import { PLAN_LIMITS, isOverProjectLimit, isOverRowLimit } from "@/lib/plans";
+import { PLAN_LIMITS, effectiveLimits, isOverProjectLimit, isOverRowLimit } from "@/lib/plans";
 import { createSampleProject } from "@/lib/sample-data";
 import {
   clearTables,
@@ -198,7 +198,7 @@ export const useAppStore = create<AppState>()(
         truncateToLimit,
       }) => {
         const { subscription, projects } = get();
-        const plan = PLAN_LIMITS[subscription.plan];
+        const plan = { ...PLAN_LIMITS[subscription.plan], ...effectiveLimits(subscription.plan) };
         if (isOverProjectLimit(subscription.plan, projects.length)) {
           return {
             ok: false,
@@ -227,7 +227,7 @@ export const useAppStore = create<AppState>()(
         const truncateNote = truncated
           ? ` Import tronqué à ${maxRows.toLocaleString("fr-FR")} lignes (limite plan).`
           : "";
-        const project: Project = {
+        const base: Project = {
           id: uid("proj"),
           name,
           discipline,
@@ -265,6 +265,7 @@ export const useAppStore = create<AppState>()(
           zThreshold: 3,
           iqrK: 1.5,
         };
+        const project = applyAutoNutritionEngines(base);
         set({ projects: [project, ...projects] });
         return { ok: true, project, truncated };
       },
@@ -813,6 +814,10 @@ export function patchColumnMap(project: Project, pairs: ColumnRename[]) {
   };
 }
 
+function ruleSignature(rule: CleaningRule) {
+  return `${rule.kind}|${rule.targetVar}|${rule.action}|${JSON.stringify(rule.params)}`;
+}
+
 export function applyRuleEngine(
   project: Project,
   engineId: RuleEngineId,
@@ -823,7 +828,11 @@ export function applyRuleEngine(
   const meta = engineById(engineId);
   const existingRuleNames = new Set(project.rules.map((rule) => rule.name));
   const existingDerived = new Set((project.derived ?? []).map((item) => item.name));
-  const addedRules = preset.rules.filter((rule) => !existingRuleNames.has(rule.name));
+  // Même contrôle déjà présent (ex. plage du PB issue du dictionnaire) : pas de doublon.
+  const existingChecks = new Set(project.rules.map(ruleSignature));
+  const addedRules = preset.rules.filter(
+    (rule) => !existingRuleNames.has(rule.name) && !existingChecks.has(ruleSignature(rule)),
+  );
   const addedDerived = preset.derived.filter((item) => !existingDerived.has(item.name));
   const rules = [...addedRules, ...project.rules];
   const derived = [...(project.derived ?? []), ...addedDerived];
@@ -833,6 +842,31 @@ export function applyRuleEngine(
     { ...project, codebook, rules, derived, appliedEngines },
     `Moteur ${meta?.name ?? engineId}`,
     `${addedRules.length} règle(s) et ${addedDerived.length} variable(s) ajoutées`,
+  );
+}
+
+/** Moteurs appliqués d'office quand les colonnes s'y prêtent (focus malnutrition 6–59 mois). */
+export const AUTO_NUTRITION_ENGINES: RuleEngineId[] = ["who_zscore", "program_outcomes"];
+
+/**
+ * À l'import : z-scores OMS 2006 (si sexe + âge + une mesure) et contrôles CMAM
+ * (plage du PB, statut MAS / MAM) dès qu'une mesure anthropométrique est reconnue.
+ * Les autres moteurs restent au catalogue, à la demande.
+ */
+export function applyAutoNutritionEngines(project: Project): Project {
+  const hasAnthro = project.codebook.some((variable) => variable.role === "Anthropometry");
+  if (!hasAnthro) return project;
+  let next = project;
+  for (const engineId of AUTO_NUTRITION_ENGINES) {
+    const preview = buildEngine(engineId, next.codebook, { idVar: "", orderVar: "" }, sampleRows(next.raw));
+    if (!preview.rules.length && !preview.derived.length) continue;
+    next = applyRuleEngine(next, engineId, { idVar: "", orderVar: "" });
+  }
+  if (next === project) return project;
+  return log(
+    next,
+    "Moteurs nutrition appliqués automatiquement",
+    "Mesures anthropométriques reconnues : z-scores OMS 2006 et statut MAS / MAM (OMS, CMAM) préparés.",
   );
 }
 

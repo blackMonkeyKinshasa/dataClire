@@ -1,6 +1,6 @@
 # DataClira
 
-SaaS no-code d'analyse et de traitement de données pour chercheurs. Stack : Next.js, TypeScript, Tailwind CSS, Zustand, PapaParse, Recharts.
+Studio no-code de nettoyage et d'analyse des données de **malnutrition infantile** (enfants de 6 à 59 mois, standards OMS 2006 / CMAM). Stack : Next.js, TypeScript, Tailwind CSS, Zustand, PapaParse, Recharts.
 
 ## Démarrer
 
@@ -9,21 +9,24 @@ npm install
 npm run dev
 ```
 
-Ouvrez [http://localhost:3000](http://localhost:3000). Le projet démo Kobo est déjà chargé : **Ouvrir le studio**.
+Ouvrez [http://localhost:3000](http://localhost:3000). Le projet démo (dépistage nutritionnel) est déjà chargé : **Ouvrir le studio**.
 
 ## Parcours
 
 1. Importer un CSV/Excel ou utiliser le jeu d'exemple
-2. Documenter le codebook (types, sentinelles, plages)
-3. Activer des règles de nettoyage (IQR, Z-score, doublons, consentement)
-4. Explorer (complétude, histogrammes, tableaux croisés)
-5. Télécharger les scripts R / Stata / Python / SPSS et le rapport d'audit
+2. Documenter le codebook : âge (mois), sexe, poids (kg), taille (cm), PB/MUAC (mm) et œdèmes sont reconnus, avec des plages plausibles pour les 6–59 mois
+3. Z-scores OMS 2006 (HAZ, WAZ, WHZ…) et statut nutritionnel calculés automatiquement : MAS si PB < 115 mm, WHZ < −3 ou œdèmes ; MAM si PB 115–124 mm ou WHZ entre −3 et −2
+4. Ajuster les règles de nettoyage (IQR, Z-score, doublons, consentement)
+5. Explorer (complétude, histogrammes, tableaux croisés)
+6. Télécharger les scripts R / Stata / Python / SPSS et le rapport d'audit
 
 ## Mode actuel (local-first)
 
 Auth cloud et Supabase sont **en pause**. Tout tourne dans le navigateur : import, règles, EDA, scripts, rapport — avec sauvegarde Zustand (`dataclera-workbench`), **sans compte**.
 
 Pour réactiver l’OTP plus tard : `NEXT_PUBLIC_AUTH_ENABLED=true` + clés dans `.env.example`.
+
+L'offre SaaS (tarifs, abonnement, limites de plan) est aussi **en pause** : aucune limite de projets, tous les langages de script, pages `/pricing` et `/app/billing` masquées. Réactivation : `NEXT_PUBLIC_SAAS_ENABLED=true`.
 
 ## Production (prévue)
 

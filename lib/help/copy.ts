@@ -85,7 +85,7 @@ export const HELP = {
     name: "Nom du projet dans le tableau de bord et les exports.",
     discipline: "Domaine de recherche (affiche un badge ; aide à classer vos études).",
     description: "Objectif ou protocole en une phrase — repris dans le rapport.",
-    file: "CSV ou Excel. Sans fichier, le jeu démo Kobo est chargé pour tester le workbench.",
+    file: "CSV ou Excel. Colonnes attendues : âge en mois, sexe, poids (kg), taille (cm), PB/MUAC (mm), œdèmes. Sans fichier, le jeu démo de dépistage est chargé.",
   },
   workbench: {
     eda: "Exploration visuelle : complétude, distributions, tableaux croisés — avant de figer les règles.",
@@ -96,7 +96,7 @@ export const HELP = {
     audit: "Historique des actions sur le projet (provenance).",
     report: "Composez et exportez un rapport Word, PowerPoint, Excel, HTML ou PDF.",
     export: "Téléchargez les fichiers propres et le codebook.",
-    import: "Revoir la source du fichier (CSV, Kobo démo, etc.).",
+    import: "Revoir la source du fichier (CSV, Excel, jeu démo de dépistage…).",
   },
   eda: {
     completeness:
@@ -153,6 +153,8 @@ export const DERIVED_KIND_HELP: Record<DerivedKind, string> = {
   cut_bin: "Découpe une numérique en classes selon vos seuils.",
   date_diff: "Durée entre deux dates (âge, séjour, délai).",
   who_zscore: "Calcule haz, waz, whz, bmiz (± acaz) avec les tables LMS OMS 2006.",
+  cmam_status:
+    "Statut nutritionnel OMS/CMAM : MAS si PB < 115 mm, WHZ < −3 ou œdèmes ; MAM si PB 115–124 mm ou WHZ entre −3 et −2 ; sinon Normal.",
 };
 
 export const VARIABLE_TYPE_HELP: Record<VariableType, string> = {
@@ -166,6 +168,7 @@ export const VARIABLE_TYPE_HELP: Record<VariableType, string> = {
 
 export const VARIABLE_ROLE_LABEL: Record<VariableRole, string> = {
   ID: "Identifiant",
+  Anthropometry: "Anthropométrie",
   Demographic: "Démographie",
   Economic: "Économie",
   Socioeconomic: "Socio-économie",
@@ -177,6 +180,7 @@ export const VARIABLE_ROLE_LABEL: Record<VariableRole, string> = {
 
 export const VARIABLE_ROLE_HELP: Record<VariableRole, string> = {
   ID: "Clé qui relie les lignes d’un même sujet (panel, corrections, dérivées).",
+  Anthropometry: "Mesures nutritionnelles de l’enfant : poids (kg), taille (cm), PB/MUAC (mm), œdèmes, z-scores.",
   Demographic: "Profil des personnes : âge, sexe, ménage, lieu…",
   Economic: "Revenus, dépenses, actifs, consommation.",
   Socioeconomic: "Éducation, statut social, indices composites.",

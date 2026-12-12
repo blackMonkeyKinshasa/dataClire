@@ -166,6 +166,7 @@ function renameDerived(item: DerivedVariable, map: Map<string, string>): Derived
     muacVar: renameKey(item.muacVar, map),
     measureVar: renameKey(item.measureVar, map),
     oedemaVar: renameKey(item.oedemaVar, map),
+    whzVar: renameKey(item.whzVar, map),
   };
 }
 

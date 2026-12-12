@@ -39,8 +39,9 @@ export function EngineCatalog({
       <div>
         <HeadingWithHelp help={HELP.engines.catalog}>Catalogue de moteurs</HeadingWithHelp>
         <p className="mt-1 text-xs text-muted-foreground">
-          Les moteurs déjà choisis restent en tête. Au clic sur « Ajouter », vous choisissez les
-          colonnes concernées (préremplies, modifiables).
+          Les moteurs nutrition (z-scores OMS, statut MAS / MAM) sont appliqués à l&apos;import dès
+          que les mesures sont reconnues. Les autres domaines restent disponibles en second plan. Au
+          clic sur « Ajouter », vous choisissez les colonnes concernées (préremplies, modifiables).
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -64,12 +65,21 @@ export function EngineCatalog({
       {chosen.length > 0 && (
         <EngineList title="Moteurs choisis" engines={chosen} chosen onApply={onApply} />
       )}
-      {rest.length > 0 && (
+      {rest.some((engine) => engine.domain === "Nutrition") && (
         <EngineList
-          title={chosen.length ? "Autres moteurs" : "Moteurs disponibles"}
-          engines={rest}
+          title="Nutrition infantile"
+          engines={rest.filter((engine) => engine.domain === "Nutrition")}
           chosen={false}
           onApply={onApply}
+        />
+      )}
+      {rest.some((engine) => engine.domain !== "Nutrition") && (
+        <EngineList
+          title="Autres domaines (clinique, enquête, qualité)"
+          engines={rest.filter((engine) => engine.domain !== "Nutrition")}
+          chosen={false}
+          onApply={onApply}
+          secondary
         />
       )}
       {chosen.length === 0 && rest.length === 0 && (
@@ -84,11 +94,14 @@ function EngineList({
   engines,
   chosen,
   onApply,
+  secondary = false,
 }: {
   title: string;
   engines: typeof RULE_ENGINES;
   chosen: boolean;
   onApply: (id: RuleEngineId) => void;
+  /** Moteurs hors nutrition : présentés en retrait. */
+  secondary?: boolean;
 }) {
   return (
     <div className="space-y-2">
@@ -107,7 +120,12 @@ function EngineList({
               </div>
               <p className="mt-1 text-xs text-muted-foreground">{engine.description}</p>
             </div>
-            <Button type="button" size="sm" variant={chosen ? "outline" : "accent"} onClick={() => onApply(engine.id)}>
+            <Button
+              type="button"
+              size="sm"
+              variant={chosen || secondary ? "outline" : "accent"}
+              onClick={() => onApply(engine.id)}
+            >
               {chosen ? "Réappliquer" : "Ajouter"}
             </Button>
           </li>

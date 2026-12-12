@@ -26,6 +26,7 @@ import { numericColumn, wasmFor } from "@/lib/engine/kernels";
 import { copyRow, withCell } from "@/lib/engine/row";
 import { EMPTY_LIST, tableToRows, type ColumnarTable } from "@/lib/engine/table";
 import { applyWhoZscores } from "@/lib/engine/who-zscore";
+import { anthroUnitLabel, detectAnthro } from "@/lib/engine/anthropometry";
 
 function cloneRows(rows: DataRow[]): DataRow[] {
   return rows.map((row) => {
@@ -599,6 +600,23 @@ function runOwnedRows(
   );
 }
 
+function unitSuffix(variable: CodebookVariable, spec: NonNullable<ReturnType<typeof detectAnthro>>) {
+  const fromLabel = variable.label.match(/\(([^()]+)\)\s*$/)?.[1];
+  const text = fromLabel ?? (spec.unit ? anthroUnitLabel(spec.unit) : "");
+  return text ? ` ${text}` : "";
+}
+
+/** Nom lisible d'une règle de plage : unité et population cible (6–59 mois) pour les mesures. */
+function rangeRuleName(variable: CodebookVariable) {
+  const spec = detectAnthro(variable.name);
+  if (!spec) return `Validation de plage (${variable.name})`;
+  const bounds = `[${variable.min ?? "−∞"} ; ${variable.max ?? "+∞"}]`;
+  const what = spec.kind === "age" ? "Âge hors population cible" : `${spec.label.replace(/\s*\(.*$/, "")} implausible`;
+  // Unité détectée à l'import (« Poids (g) ») ; sinon l'unité par défaut de la mesure.
+  const unit = unitSuffix(variable, spec);
+  return `${what} ${bounds}${unit} (${variable.name})`;
+}
+
 export function defaultRulesFromCodebook(codebook: CodebookVariable[]): CleaningRule[] {
   const rules: CleaningRule[] = [];
   for (const variable of codebook) {
@@ -629,7 +647,7 @@ export function defaultRulesFromCodebook(codebook: CodebookVariable[]): Cleaning
     if (variable.type === "numeric" && (variable.min != null || variable.max != null)) {
       rules.push({
         id: `RULE_${variable.name}_RANGE`,
-        name: `Validation de plage (${variable.name})`,
+        name: rangeRuleName(variable),
         kind: "range",
         targetVar: variable.name,
         action: "flag",

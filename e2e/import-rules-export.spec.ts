@@ -1,15 +1,16 @@
 /**
- * Parcours complet dans le navigateur : import d'un CSV → règles → export du tableau nettoyé.
+ * Parcours complet dans le navigateur : import d'un dépistage nutritionnel → règles → export.
  *
- * Jeu : `public/samples/kobo_wave1.csv` (6 lignes) avec des anomalies connues :
- * âge -99 (code manquant), âge 142 (hors plage), consentement refusé, doublon PART-1005.
+ * Jeu : `public/samples/depistage_nutrition.csv` (16 enfants de 6 à 59 mois) : âge codé 99,
+ * PB codé 999, poids saisi en grammes, taille aberrante, œdèmes, refus de consentement, doublon.
+ * Les moteurs nutrition (z-scores OMS, statut MAS / MAM) doivent s'appliquer tout seuls.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import Papa from "papaparse";
 
-const SAMPLE = path.join(__dirname, "..", "public", "samples", "kobo_wave1.csv");
+const SAMPLE = path.join(__dirname, "..", "public", "samples", "depistage_nutrition.csv");
 
 async function readDownload(page: Page, trigger: () => Promise<void>) {
   const [download] = await Promise.all([page.waitForEvent("download"), trigger()]);
@@ -42,78 +43,95 @@ async function createRule(
   await expect(page.getByText(rule.name).first()).toBeVisible();
 }
 
-test("import CSV → règles → export du tableau nettoyé", async ({ page }) => {
+test("import dépistage → moteurs nutrition → règles → export du tableau nettoyé", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  // 1. Import
+  // 1. Import : valeurs par défaut orientées nutrition infantile.
   await page.goto("/app/onboarding");
-  await page.locator("#name").fill("E2E — vague 1");
+  await expect(page.locator("#discipline")).toHaveValue("Nutrition infantile");
+  await page.locator("#name").fill("E2E — dépistage");
   await page.locator("#file").setInputFiles(SAMPLE);
-  await expect(page.getByText("kobo_wave1.csv")).toBeVisible();
+  await expect(page.getByText("depistage_nutrition.csv")).toBeVisible();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\/[^/]+$/);
-  await expect(tab(page, "Matrice (6)")).toBeVisible();
+  await expect(tab(page, "Matrice (16)")).toBeVisible();
 
-  // 2. Règles : -99 → manquant, âge hors 0–120 → ligne exclue
+  // 2. Règles préparées automatiquement (plages 6–59 mois, PB, z-scores OMS).
   await tab(page, "Moteur de règles").click();
+  await expect(page.getByText("Âge hors population cible [6 ; 59] mois (age_mois)").first()).toBeVisible();
+  await expect(page.getByText("PB / MUAC implausible [70 ; 230] mm (pb_mm)").first()).toBeVisible();
+  await expect(page.getByText(/Flag OMS WHZ/).first()).toBeVisible();
+
+  // Règle ajoutée à la main : exclure le poids saisi en grammes (8100).
   await createRule(page, {
-    name: "E2E sentinelle âge",
-    target: "age",
-    kind: "sentinel",
-    action: "recode_missing",
-    fields: { values: "-99" },
-  });
-  await createRule(page, {
-    name: "E2E plage âge",
-    target: "age",
+    name: "E2E poids aberrant exclu",
+    target: "poids_kg",
     kind: "range",
     action: "drop",
-    fields: { min: "0", max: "120" },
+    fields: { min: "3", max: "30" },
   });
-  // Le recalcul (Web Worker) retire la ligne PART-1003 (âge 142).
-  await expect(tab(page, "Matrice (5)")).toBeVisible();
+  await expect(tab(page, "Matrice (15)")).toBeVisible();
 
-  // 3. Export
+  // 3. Export : statut MAS / MAM calculé, codes manquants vidés, ligne exclue absente.
   await tab(page, "Export").click();
-  const treatedButton = page.getByRole("button", { name: /CSV traité \(5 lignes\)/ });
+  const treatedButton = page.getByRole("button", { name: /CSV traité \(15 lignes\)/ });
   await expect(treatedButton).toBeEnabled();
   const treated = await readDownload(page, () => treatedButton.click());
   expect(treated.name).toMatch(/_traite\.csv$/);
-  const treatedRows = parseCsv(treated.text);
-  expect(treatedRows.map((row) => row.subject_id)).toEqual([
-    "PART-1001",
-    "PART-1002",
-    "PART-1004",
-    "PART-1005",
-    "PART-1005",
-  ]);
-  expect(treatedRows.find((row) => row.subject_id === "PART-1002")?.age).toBe("");
-  expect(treated.text).not.toContain("142");
+  const rows = parseCsv(treated.text);
+  const byId = (id: string) => rows.find((row) => row.child_id === id);
+  expect(rows.map((row) => row.child_id)).not.toContain("ENF-009");
+  expect(byId("ENF-002")?.statut_nutri).toBe("MAS"); // PB 108 mm
+  expect(byId("ENF-004")?.statut_nutri).toBe("MAS"); // œdèmes
+  expect(byId("ENF-005")?.statut_nutri).toBe("MAS"); // WHZ < −3
+  expect(byId("ENF-011")?.statut_nutri).toBe("MAS"); // PB 88 mm, gardé
+  expect(byId("ENF-011")?.pb_mm).toBe("88");
+  expect(byId("ENF-003")?.statut_nutri).toBe("MAM");
+  expect(byId("ENF-014")?.statut_nutri).toBe("MAM");
+  expect(byId("ENF-001")?.statut_nutri).toBe("Normal");
+  expect(byId("ENF-010")?.pb_mm).toBe(""); // 999 → manquant
+  expect(byId("ENF-007")?.age_mois).toBe(""); // 99 → manquant
 
-  // Conforme : sans le refus de consentement (signalé par défaut).
+  // Conforme : sans refus de consentement ni enfant hors tranche d'âge.
   const compliantButton = page.getByRole("button", { name: /CSV conforme \(\d+ lignes\)/ });
   const compliant = await readDownload(page, () => compliantButton.click());
-  const compliantIds = parseCsv(compliant.text).map((row) => row.subject_id);
-  expect(compliantIds).not.toContain("PART-1004");
-  expect(compliantIds).not.toContain("PART-1003");
-  expect(compliantIds).toContain("PART-1001");
+  const compliantIds = parseCsv(compliant.text).map((row) => row.child_id);
+  expect(compliantIds).not.toContain("ENF-012");
+  expect(compliantIds).not.toContain("ENF-008");
+  expect(compliantIds).toContain("ENF-001");
 
-  // 4. Scripts : data_raw.csv = données importées, et le script R reprend les règles.
+  // 4. Scripts : tous les langages disponibles (SaaS en pause), statut MAS / MAM traduit.
   await tab(page, "Traducteur code").click();
   const rawData = await readDownload(page, () =>
     page.getByRole("button", { name: "Télécharger data_raw.csv" }).click(),
   );
   expect(rawData.name).toBe("data_raw.csv");
   const original = parseCsv(await readFile(SAMPLE, "utf8"));
-  expect(parseCsv(rawData.text).map((row) => row.age)).toEqual(original.map((row) => row.age));
+  expect(parseCsv(rawData.text).map((row) => row.pb_mm)).toEqual(original.map((row) => row.pb_mm));
   const script = page.locator("pre").first();
-  await expect(script).toContainText("mutate(age = ifelse(age %in% c(-99), NA, age))");
-  await expect(script).toContainText("filter(is.na(age) | (age >= 0 & age <= 120))");
+  await expect(script).toContainText("statut_nutri = dplyr::case_when(");
+  await expect(script).toContainText("pb_mm < 115");
+  await expect(page.getByText(/plan Gratuit/)).toHaveCount(0);
 
   // 5. Persistance : après rechargement, le projet et ses règles sont restaurés.
   await page.reload();
-  await expect(tab(page, "Matrice (5)")).toBeVisible();
+  await expect(tab(page, "Matrice (15)")).toBeVisible();
 
   expect(errors).toEqual([]);
+});
+
+test("offre SaaS en pause : pas de tarifs ni d'abonnement", async ({ page }) => {
+  // Page 404 de Next (le rendu statique peut répondre 200 : on vérifie le contenu affiché).
+  for (const url of ["/pricing", "/app/billing"]) {
+    await page.goto(url);
+    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByText(/€ \/ mois/)).toHaveCount(0);
+  }
+  await page.goto("/app");
+  await expect(page.getByRole("link", { name: "Abonnement" })).toHaveCount(0);
+  await expect(page.getByText("Plan actuel")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Tarifs" })).toHaveCount(0);
+  await expect(page.getByText(/malnutrition|dépistage nutritionnel/i).first()).toBeVisible();
 });

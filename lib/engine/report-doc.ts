@@ -1,4 +1,4 @@
-import { completeness } from "@/lib/engine/stats";
+import { completeness, frequencyTable } from "@/lib/engine/stats";
 import { uid } from "@/lib/utils";
 import type {
   CodebookVariable,
@@ -13,6 +13,7 @@ import { cleanRowCount } from "@/lib/engine/result";
 
 const ROLE_LABEL: Record<VariableRole, string> = {
   ID: "Identifiants",
+  Anthropometry: "Anthropométrie",
   Demographic: "Démographie",
   Economic: "Économie",
   Socioeconomic: "Socio-économie",
@@ -67,6 +68,33 @@ export function featuredVariables(project: Project, limit = 6) {
   return ranked.filter((variable) => variable.role !== "ID").slice(0, limit);
 }
 
+/** Colonne de statut MAS / MAM calculée par les moteurs nutrition (si présente). */
+function nutritionStatusVar(project: Project) {
+  const item = (project.derived ?? []).find((derived) => derived.kind === "cmam_status");
+  return item && project.codebook.some((variable) => variable.name === item.name) ? item.name : undefined;
+}
+
+/** Prévalences MAS / MAM parmi les enfants classés (PB, WHZ ou œdèmes renseignés). */
+export function nutritionPrevalence(project: Project) {
+  const name = nutritionStatusVar(project);
+  if (!name) return null;
+  const counts = new Map(frequencyTable(project.clean.table, name, 10).map((item) => [item.label, item.count]));
+  const mas = counts.get("MAS") ?? 0;
+  const mam = counts.get("MAM") ?? 0;
+  const normal = counts.get("Normal") ?? 0;
+  const classified = mas + mam + normal;
+  if (!classified) return null;
+  const pct = (value: number) => Number(((value / classified) * 100).toFixed(1));
+  return { variable: name, classified, mas, mam, normal, masPct: pct(mas), mamPct: pct(mam), gamPct: pct(mas + mam) };
+}
+
+function prevalenceSentence(project: Project) {
+  const prevalence = nutritionPrevalence(project);
+  if (!prevalence) return "";
+  const fr = (value: number) => value.toLocaleString("fr-FR");
+  return ` Parmi les ${prevalence.classified} enfants classés (seuils OMS / CMAM), ${prevalence.mas} présentent une malnutrition aiguë sévère (MAS, ${fr(prevalence.masPct)} %) et ${prevalence.mam} une malnutrition aiguë modérée (MAM, ${fr(prevalence.mamPct)} %), soit une malnutrition aiguë globale de ${fr(prevalence.gamPct)} % — avant exclusion des lignes encore signalées.`;
+}
+
 export function draftNarrative(project: Project) {
   const valid = cleanRowCount(project.clean);
   const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
@@ -80,7 +108,7 @@ export function draftNarrative(project: Project) {
     weakest
       ? ` Le groupe le moins complet est « ${weakest.name} » (${weakest.avgCompleteness} % en moyenne).`
       : ""
-  }`;
+  }${prevalenceSentence(project)}`;
 }
 
 export function newBlock(kind: ReportBlockKind, project: Project): ReportBlock {
@@ -103,6 +131,40 @@ export function defaultReport(project: Project): ReportDocument {
     (variable) => variable.type === "categorical" || variable.type === "binary",
   );
   const id = (key: string) => `blk_${project.id}_${key}`;
+  // Focus malnutrition : statut MAS / MAM, croisé par sexe, et distribution du WHZ.
+  const status = nutritionStatusVar(project);
+  const sex = project.codebook.find(
+    (variable) => variable.name !== status && (variable.type === "categorical" || variable.type === "binary") && /sex|genre|gender/i.test(variable.name),
+  )?.name;
+  // Histogramme du PB (codes 999 déjà retirés) ; le WHZ garde les valeurs aberrantes signalées
+  // (ex. poids saisi en grammes) qui écraseraient l'échelle.
+  const muac = (project.derived ?? []).find((derived) => derived.kind === "cmam_status")?.muacVar;
+  const distribution = muac ?? project.codebook.find((variable) => variable.name === "whz")?.name;
+  if (status) {
+    return {
+      title: `Rapport nutritionnel — ${project.name}`,
+      subtitle: project.discipline,
+      authors: "",
+      groups: [],
+      featuredVars: featured.map((variable) => variable.name),
+      blocks: [
+        { id: id("heading"), kind: "heading", body: "Résultats du dépistage" },
+        { id: id("synth"), kind: "text", title: "Synthèse", body: draftNarrative(project) },
+        { id: id("kpis"), kind: "kpis" },
+        { id: id("status"), kind: "frequencies", variable: status },
+        ...(sex ? [{ id: id("status_sex"), kind: "crosstab" as const, variable: status, variable2: sex }] : []),
+        ...(distribution ? [{ id: id("distribution"), kind: "histogram" as const, variable: distribution }] : []),
+        { id: id("completeness"), kind: "completeness" },
+        { id: id("codebook"), kind: "codebook" },
+        {
+          id: id("reading"),
+          kind: "text",
+          title: "Lecture des résultats",
+          body: "Seuils appliqués (enfants de 6 à 59 mois) : MAS si PB < 115 mm, WHZ < −3 ou œdèmes bilatéraux ; MAM si PB entre 115 et 124 mm ou WHZ entre −3 et −2. Z-scores : standards de croissance OMS 2006 ; valeurs hors des limites OMS (WHZ hors [−5 ; 5]) exclues de la classification. Complétez ici l'interprétation : couverture du dépistage, limites, décisions de nettoyage conservées.",
+        },
+      ],
+    };
+  }
   return {
     title: `Rapport d'analyse — ${project.name}`,
     subtitle: project.discipline,

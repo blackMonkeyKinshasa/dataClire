@@ -78,6 +78,21 @@ export function lmsZ(value: number, L: number, M: number, S: number) {
   return Number.isFinite(z) ? Number(z.toFixed(2)) : null;
 }
 
+/** Position de mesure : H (debout, taille) ou L (couché, longueur), formulaires FR/EN. */
+export function normMeasure(value: CellValue | number | string[] | undefined): "H" | "L" | null {
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (!text) return null;
+  if (/couch|allong|length|lying|recumb/.test(text)) return "L";
+  if (/debout|standing|height|stand/.test(text)) return "H";
+  if (text.startsWith("h")) return "H";
+  if (text.startsWith("l")) return "L";
+  return null;
+}
+
 export function normSex(value: CellValue | number | string[]): "M" | "F" | null {
   if (value === 1 || value === "1" || value === true) return "M";
   if (value === 2 || value === "2") return "F";
@@ -131,8 +146,7 @@ export function computeWhoZscores(input: {
   };
   if (!sex || days === null || days > MAX_AGE_DAYS) return result;
 
-  const measureRaw = String(input.measure ?? "").toUpperCase();
-  const measure = measureRaw.startsWith("H") ? "H" : measureRaw.startsWith("L") ? "L" : days < 731 ? "L" : "H";
+  const measure = normMeasure(input.measure) ?? (days < 731 ? "L" : "H");
 
   if (height !== null) {
     const row = lookupAge(lhfa[sex], days);

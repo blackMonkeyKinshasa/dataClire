@@ -16,23 +16,23 @@ import { Badge, Card } from "@/components/ui/card";
 const modules = [
   {
     icon: Upload,
-    title: "Import & sources",
-    text: "Glissez un CSV/Excel ou connectez KoboToolbox, ODK, REDCap et Qualtrics.",
+    title: "Import des dépistages",
+    text: "CSV/Excel de KoboToolbox, ODK, SMART ou registres CMAM : âge (mois), sexe, poids, taille, PB et œdèmes reconnus.",
   },
   {
     icon: Database,
-    title: "Codebook visuel",
-    text: "Types, libellés, sentinelles (-99, 999) et rôles métier sans une ligne de code.",
+    title: "Plages 6–59 mois",
+    text: "Plages plausibles par défaut (poids, taille, PB), codes 99 / 999 repérés, un PB de 88 mm gardé comme vraie mesure.",
   },
   {
     icon: SlidersHorizontal,
-    title: "Data Wrangler",
-    text: "Outliers IQR/Z-score, doublons, filtres conditionnels et règles réversibles.",
+    title: "Z-scores OMS & statut CMAM",
+    text: "HAZ, WAZ, WHZ (OMS 2006) et statut MAS / MAM calculés automatiquement : PB < 115 mm, WHZ < −3 ou œdèmes.",
   },
   {
     icon: BarChart3,
     title: "Laboratoire EDA",
-    text: "Complétude, histogrammes, boîtes à moustaches et tableaux croisés instantanés.",
+    text: "Complétude, distribution du WHZ, statut nutritionnel par sexe ou par village, doublons d'enfants.",
   },
   {
     icon: Code2,
@@ -42,7 +42,7 @@ const modules = [
   {
     icon: FileCheck2,
     title: "Rapports & exports",
-    text: "Audit de qualité Markdown/PDF et datasets propres multi-formats.",
+    text: "Rapport nutritionnel (prévalences MAS / MAM), audit de qualité et tableau nettoyé multi-formats.",
   },
 ];
 
@@ -55,14 +55,14 @@ export default function HomePage() {
           <div className="bg-grid pointer-events-none absolute inset-0 opacity-40" />
           <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
             <div className="space-y-6">
-              <Badge tone="cyan">No-code · local-first · science ouverte</Badge>
+              <Badge tone="cyan">Malnutrition infantile · 6–59 mois · OMS / CMAM</Badge>
               <h1 className="text-4xl font-black tracking-tight text-foreground sm:text-5xl">
-                Le studio statistique visuel pour les données de terrain.
+                Des données de dépistage nutritionnel propres, sans écrire de code.
               </h1>
               <p className="max-w-xl text-lg leading-8 text-muted-foreground">
-                DataClira permet d&apos;importer, auditer, nettoyer et documenter un jeu de
-                données — puis de générer le script reproductible — sans compte et sans cloud
-                obligatoire. Tout reste dans votre navigateur.
+                DataClira importe vos mesures d&apos;enfants de 6 à 59 mois, repère les erreurs de
+                saisie, calcule les z-scores OMS et le statut MAS / MAM, puis génère le rapport et le
+                script reproductible. Sans compte : tout reste dans votre navigateur.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button asChild size="lg" variant="accent">
@@ -77,7 +77,7 @@ export default function HomePage() {
                   <ShieldCheck className="size-4 text-emerald-500" /> Sauvegarde locale · pas de compte
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Globe className="size-4 text-indigo-400" /> CSV · Excel · démo Kobo
+                  <Globe className="size-4 text-indigo-400" /> CSV · Excel · démo de dépistage
                 </span>
               </div>
             </div>
@@ -88,9 +88,9 @@ export default function HomePage() {
               </div>
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  ["N", "6"],
-                  ["P", "11"],
-                  ["Anomalies", "4"],
+                  ["Enfants", "16"],
+                  ["MAS", "4"],
+                  ["MAM", "2"],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-border bg-background p-3">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -102,9 +102,9 @@ export default function HomePage() {
               </div>
               <div className="space-y-3">
                 {[
-                  ["age", 67],
-                  ["income_usd", 83],
-                  ["consent_given", 83],
+                  ["age_mois", 94],
+                  ["poids_kg", 100],
+                  ["pb_mm", 94],
                 ].map(([name, pct]) => (
                   <div key={String(name)} className="space-y-1">
                     <div className="flex justify-between font-mono text-xs">
@@ -118,8 +118,8 @@ export default function HomePage() {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">
-                Le projet démo contient déjà des sentinelles (-99), un âge hors plage, un outlier IQR
-                et une incohérence de consentement.
+                Le projet démo contient un âge codé 99, un PB codé 999, un poids saisi en grammes, une
+                taille aberrante, un enfant de 72 mois et un doublon.
               </p>
             </Card>
           </div>
@@ -127,7 +127,7 @@ export default function HomePage() {
 
         <section id="modules" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-500">Modules no-code</p>
-          <h2 className="mt-2 text-3xl font-black">Un atelier complet, guidé pas à pas.</h2>
+          <h2 className="mt-2 text-3xl font-black">Du dépistage au rapport, guidé pas à pas.</h2>
           <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {modules.map((module) => (
               <Card key={module.title} className="p-5">
@@ -142,10 +142,10 @@ export default function HomePage() {
         <section id="workflow" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
           <Card className="grid gap-6 p-8 lg:grid-cols-4">
             {[
-              ["1", "Importer", "Déposez un fichier ou partez du projet démo Kobo."],
-              ["2", "Documenter", "Le codebook infère types, sentinelles et rôles."],
-              ["3", "Nettoyer", "Activez des règles visuelles. Les scripts se mettent à jour."],
-              ["4", "Publier", "Exportez CSV, codebook, rapport d'audit et code reproductible."],
+              ["1", "Importer", "Déposez un fichier de dépistage ou partez du projet démo."],
+              ["2", "Vérifier", "Mesures, unités, codes manquants et plages 6–59 mois sont détectés."],
+              ["3", "Classer", "Z-scores OMS et statut MAS / MAM calculés ; ajustez les règles au besoin."],
+              ["4", "Publier", "Exportez le tableau nettoyé, le rapport nutritionnel et le script R, Stata, Python ou SPSS."],
             ].map(([step, title, text]) => (
               <div key={step}>
                 <p className="font-mono text-cyan-500">{step}</p>
