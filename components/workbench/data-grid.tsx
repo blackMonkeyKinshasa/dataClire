@@ -534,7 +534,7 @@ export function DataGrid({
                 <button
                   key={item.column}
                   type="button"
-                  className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-400"
+                  className="rounded-md border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-amber-500/50 hover:text-amber-700 dark:hover:text-amber-400"
                   {...tipProps(tr("Afficher uniquement les anomalies de cette variable", "Show only the issues for this variable"))} onClick={() => {
                     setQuery(item.column);
                     switchView("anomalies");
@@ -560,7 +560,7 @@ export function DataGrid({
                   if (view !== "anomalies") switchView("anomalies");
                 }}
                 className={cn(
-                  "rounded-full border px-2.5 py-1 text-[11px] font-medium",
+                  "rounded-md border px-2.5 py-1 text-[11px] font-medium",
                   anomalyType === null
                     ? "border-cyan-500 bg-cyan-500/15 text-cyan-700 dark:text-cyan-400"
                     : "border-border text-muted-foreground hover:bg-muted",
@@ -578,7 +578,7 @@ export function DataGrid({
                     if (view !== "anomalies") switchView("anomalies");
                   }}
                   className={cn(
-                    "max-w-full truncate rounded-full border px-2.5 py-1 text-[11px] font-medium",
+                    "max-w-full truncate rounded-md border px-2.5 py-1 text-[11px] font-medium",
                     anomalyType === item.message
                       ? "border-amber-500 bg-amber-500/15 text-amber-700 dark:text-amber-400"
                       : "border-border text-muted-foreground hover:bg-muted",

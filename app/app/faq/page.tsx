@@ -74,7 +74,7 @@ export default function FaqPage() {
             type="button"
             aria-pressed={category === key}
             onClick={() => setCategory(key)}
-            className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+            className={`rounded-md border px-3 py-1 text-xs font-semibold transition-colors ${
               category === key ? "border-cyan-500 bg-cyan-500 text-white" : "border-border hover:bg-muted"
             }`}
           >

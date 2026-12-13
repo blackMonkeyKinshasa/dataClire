@@ -145,7 +145,7 @@ export function CombineCard({ project, onChange }: { project: Project; onChange:
                 />
                 <span className="min-w-0 flex-1 truncate font-mono">{column}</span>
                 {position >= 0 && (
-                  <span className="shrink-0 rounded-full bg-cyan-500/15 px-2 font-semibold text-cyan-700 dark:text-cyan-400">
+                  <span className="shrink-0 rounded-md bg-cyan-500/15 px-2 font-semibold text-cyan-700 dark:text-cyan-400">
                     {tr(`n° ${position + 1}`, `#${position + 1}`)}
                   </span>
                 )}

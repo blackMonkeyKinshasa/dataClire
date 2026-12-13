@@ -207,7 +207,7 @@ export function RegroupCard({ project, onChange }: { project: Project; onChange:
                 {existing.map((patch) => (
                   <li
                     key={patch.id}
-                    className="flex items-center gap-1 rounded-full border border-border py-0.5 pr-0.5 pl-2.5 text-[11px]"
+                    className="flex items-center gap-1 rounded-md border border-border py-0.5 pr-0.5 pl-2.5 text-[11px]"
                   >
                     « {patch.matchValue} » → « {patch.setValue} »
                     <button

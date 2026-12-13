@@ -14,7 +14,7 @@ Tu conçois l’interface de **DataClira** : un atelier de données pour cherche
 - **Accents** : cyan primaire (`#0891b2` / `#06b6d4`) → indigo (`#4f46e5` / `#6366f1`)
 - **Statuts** : émeraude succès, ambre attention, rose danger — jamais une seule couleur pour un état
 - **Typo** : Geist Sans + Geist Mono (variables `--font-geist-*`). Inter, Poppins, Roboto interdits
-- **Rayon** : `--radius: 0.9rem` ; cartes `rounded-2xl` ; boutons `rounded-xl`
+- **Rayon** : 12 px maximum. `--radius: 8px` ; cartes `rounded-2xl` (12 px) ; boutons et champs `rounded-xl` (10 px) ; étiquettes `rounded-md` (6 px). `rounded-full` réservé aux barres de progression et aux pastilles rondes
 - **Icônes** : Lucide SVG uniquement, même graisse. Pas d’emoji comme icône
 - **Toasts** : Sonner. Feedback visible sur chaque action async (désactiver le bouton, texte d’état)
 
