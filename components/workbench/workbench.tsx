@@ -15,6 +15,8 @@ import { KpiStrip } from "@/components/workbench/kpi-strip";
 import { RulesPanel } from "@/components/workbench/rules-panel";
 import { ScriptPanel } from "@/components/workbench/script-panel";
 import { SyncCard, useRemoteAutoSync } from "@/components/workbench/sync-card";
+import { EditProjectButton } from "@/components/workbench/project-settings";
+import { researchTypeMeta } from "@/lib/engine/research-types";
 import { Badge } from "@/components/ui/card";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
@@ -61,7 +63,9 @@ export function Workbench({ projectId }: { projectId: string }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-black">{project.name}</h1>
-            <Badge>{project.discipline}</Badge>
+            {project.discipline && <Badge>{project.discipline}</Badge>}
+            <Badge tone="indigo">{researchTypeMeta(project.researchType).label}</Badge>
+            <EditProjectButton project={project} />
           </div>
           {project.description && (
             <p className="mt-1 text-sm text-muted-foreground">{project.description}</p>

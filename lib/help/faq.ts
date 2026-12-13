@@ -47,6 +47,29 @@ const SOURCES: FaqSource[] = [
     },
   },
   {
+    id: "edit-project",
+    category: "import",
+    keywords: "renommer modifier nom projet type recherche discipline objectif changer",
+    fr: {
+      q: "Renommer un projet ou changer son type de recherche",
+      steps: [
+        "Dans le projet, cliquez « Modifier » à côté du nom (ou l'icône crayon sur la carte du projet dans « Projets »).",
+        "Changez le nom, le type de recherche, la discipline ou l'objectif, puis « Enregistrer ».",
+        "Le nouveau type change les moteurs recommandés (onglet Règles) et la lecture des graphiques du rapport.",
+      ],
+      tip: "Vos données, le dictionnaire et les règles déjà en place ne bougent pas ; chaque changement est noté dans l'audit.",
+    },
+    en: {
+      q: "Rename a project or change its type of research",
+      steps: [
+        "In the project, click “Edit” next to the name (or the pencil icon on the project card in “Projects”).",
+        "Change the name, type of research, field or objective, then “Save”.",
+        "The new type changes the recommended engines (Rules tab) and the reading of report charts.",
+      ],
+      tip: "Your data, codebook and existing rules stay as they are; every change is recorded in the audit.",
+    },
+  },
+  {
     id: "import-kobo",
     category: "import",
     keywords: "kobo kobotoolbox odk central formulaire api jeton serveur",

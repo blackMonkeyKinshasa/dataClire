@@ -9,7 +9,7 @@ import {
   usesChildNutritionDefaults,
 } from "@/lib/engine/research-types";
 import { createSampleProject } from "@/lib/sample-data";
-import { setResearchType } from "@/lib/store/app-store";
+import { editProjectDetails, setResearchType } from "@/lib/store/app-store";
 
 describe("type de recherche", () => {
   it("malnutrition par défaut, en tête de liste", () => {
@@ -52,5 +52,28 @@ describe("type de recherche", () => {
     assert.equal(next.rules, project.rules);
     assert.equal(next.codebook, project.codebook);
     assert.equal(next.auditLog[0].action, "Type de recherche modifié");
+  });
+
+  it("modifier la fiche : renomme, change le type, trace chaque changement", () => {
+    const project = createSampleProject();
+    const same = editProjectDetails(project, {
+      name: ` ${project.name} `,
+      researchType: project.researchType ?? "nutrition",
+      discipline: project.discipline,
+      description: project.description,
+    });
+    assert.equal(same, project);
+    const next = editProjectDetails(project, {
+      name: "Enquête Kasaï 2026",
+      researchType: "enquete",
+      discipline: project.discipline,
+      description: project.description,
+    });
+    assert.equal(next.name, "Enquête Kasaï 2026");
+    assert.equal(next.researchType, "enquete");
+    assert.equal(next.rules, project.rules);
+    assert.deepEqual(next.auditLog.slice(0, 2).map((entry) => entry.action), ["Type de recherche modifié", "Projet renommé"]);
+    // Un nom vide garde l'ancien.
+    assert.equal(editProjectDetails(project, { name: "  ", researchType: "nutrition", discipline: "", description: "" }).name, project.name);
   });
 });

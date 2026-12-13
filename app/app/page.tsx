@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, FolderKanban, Loader2, Plus, Trash2 } from
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LinkButton } from "@/components/ui/link-button";
+import { EditProjectButton } from "@/components/workbench/project-settings";
 import { Badge, Card } from "@/components/ui/card";
 import { StoragePanel } from "@/components/workbench/storage-panel";
 import { effectiveLimits } from "@/lib/plans";
@@ -193,6 +194,7 @@ function ProjectCard({
             <LinkButton tip={tr("Ouvrir ce projet pour nettoyer les données et rédiger le rapport", "Open this project to clean the data and write the report")} href={`/app/projects/${project.id}`} size="sm">
               {tr("Ouvrir le workbench", "Open the workbench")}
             </LinkButton>
+            <EditProjectButton project={project} size="icon" />
             <Button size="sm" variant="ghost" tip={tr("Supprimer ce projet (une confirmation sera demandée)", "Delete this project (you will be asked to confirm)")} onClick={onAskDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
               <Trash2 className="size-4" />
             </Button>

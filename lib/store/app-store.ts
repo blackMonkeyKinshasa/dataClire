@@ -1018,6 +1018,35 @@ export function setResearchType(project: Project, researchType: ResearchType): P
   return log({ ...project, researchType }, tr("Type de recherche modifié", "Type of research changed"), researchTypeMeta(researchType).label);
 }
 
+export interface ProjectDetails {
+  name: string;
+  researchType: ResearchType;
+  discipline: string;
+  description: string;
+}
+
+/**
+ * Modifie le nom, le type de recherche, la discipline et l'objectif du projet.
+ * Chaque changement est tracé dans l'audit. Données, dictionnaire et règles ne bougent pas.
+ */
+export function editProjectDetails(project: Project, details: ProjectDetails): Project {
+  const name = details.name.trim() || project.name;
+  const discipline = details.discipline.trim();
+  const description = details.description.trim();
+  const currentType = project.researchType ?? DEFAULT_RESEARCH_TYPE;
+  let next: Project = project;
+  if (name !== project.name) {
+    next = log({ ...next, name }, tr("Projet renommé", "Project renamed"), `${project.name} → ${name}`);
+  }
+  if (details.researchType !== currentType) {
+    next = setResearchType(next, details.researchType);
+  }
+  if (discipline !== project.discipline || description !== project.description) {
+    next = log({ ...next, discipline, description }, tr("Fiche du projet modifiée", "Project details changed"), discipline);
+  }
+  return next;
+}
+
 /** Moteurs appliqués d'office quand les colonnes s'y prêtent (focus malnutrition 6–59 mois). */
 export const AUTO_NUTRITION_ENGINES: RuleEngineId[] = ["who_zscore", "program_outcomes"];
 

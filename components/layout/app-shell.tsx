@@ -26,6 +26,7 @@ import { usePersistentOpen } from "@/components/ui/collapsible";
 import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench-tabs";
 import { signOutWorkbench } from "@/lib/auth/session";
 import { tr } from "@/lib/i18n";
+import type { WorkbenchTab } from "@/types";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
@@ -100,37 +101,85 @@ function ProjectSteps({ collapsed, onPick }: { collapsed: boolean; onPick: () =>
       {open && (
         <nav id="sidebar-project-steps" aria-label={tr("Étapes du projet", "Project steps")} className="mt-1 space-y-2">
           {workbenchGroups().map((group) => (
-            <div key={group.id}>
-              <p className={cn("px-3 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80", collapsed && "sr-only")}>
-                {group.label}
-              </p>
-              <ul className="space-y-0.5">
-                {group.tabs.map((id) => {
-                  const item = tabs.get(id)!;
-                  const label = id === "data" ? `${item.label} (${project.rows})` : item.label;
-                  return (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        aria-current={tab === id ? "page" : undefined}
-                        aria-label={collapsed ? label : undefined}
-                        onClick={() => {
-                          setTab(id);
-                          onPick();
-                        }}
-                        className={itemClass(tab === id, collapsed)}
-                        {...tipProps(`${item.tip}. ${item.help.split("\n")[0]}`)}
-                      >
-                        <item.icon className="size-4 shrink-0" aria-hidden />
-                        {!collapsed && <span className="truncate">{label}</span>}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            <StepGroup
+              key={group.id}
+              group={group}
+              collapsed={collapsed}
+              renderItem={(id) => {
+                const item = tabs.get(id)!;
+                const label = id === "data" ? `${item.label} (${project.rows})` : item.label;
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      aria-current={tab === id ? "page" : undefined}
+                      aria-label={collapsed ? label : undefined}
+                      onClick={() => {
+                        setTab(id);
+                        onPick();
+                      }}
+                      className={itemClass(tab === id, collapsed)}
+                      {...tipProps(`${item.tip}. ${item.help.split("\n")[0]}`)}
+                    >
+                      <item.icon className="size-4 shrink-0" aria-hidden />
+                      {!collapsed && <span className="truncate">{label}</span>}
+                    </button>
+                  </li>
+                );
+              }}
+              activeTab={tab}
+            />
           ))}
         </nav>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Un groupe d'étapes (Comprendre, Nettoyer…) repliable ; l'état est retenu.
+ * Replié, il garde visible l'étape en cours pour ne jamais perdre où l'on est.
+ * Menu réduit aux icônes : toutes les étapes restent affichées.
+ */
+function StepGroup({
+  group,
+  collapsed,
+  activeTab,
+  renderItem,
+}: {
+  group: { id: string; label: string; tabs: WorkbenchTab[] };
+  collapsed: boolean;
+  activeTab: WorkbenchTab;
+  renderItem: (id: WorkbenchTab) => ReactNode;
+}) {
+  const [open, setOpen] = usePersistentOpen(`sidebar-group-${group.id}`, true);
+  if (collapsed) {
+    return (
+      <div>
+        <p className="sr-only">{group.label}</p>
+        <ul className="space-y-0.5">{group.tabs.map(renderItem)}</ul>
+      </div>
+    );
+  }
+  const visible = open ? group.tabs : group.tabs.filter((id) => id === activeTab);
+  const listId = `sidebar-group-${group.id}-list`;
+  return (
+    <div>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
+        {...tipProps(open ? tr(`Replier « ${group.label} »`, `Collapse “${group.label}”`) : tr(`Afficher « ${group.label} »`, `Show “${group.label}”`))}
+      >
+        <span className="min-w-0 flex-1 truncate">{group.label}</span>
+        <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden />
+      </button>
+      {visible.length > 0 && (
+        <ul id={listId} className="space-y-0.5">
+          {visible.map(renderItem)}
+        </ul>
       )}
     </div>
   );
