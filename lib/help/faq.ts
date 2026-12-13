@@ -277,6 +277,274 @@ const SOURCES: FaqSource[] = [
     },
   },
   {
+    id: "triage",
+    category: "cleaning",
+    keywords: "anomalies que faire trier corriger exclure manquant ordre methode strategie",
+    fr: {
+      q: "Que faire des anomalies : corriger, exclure ou mettre en manquant ?",
+      steps: [
+        "Critère d'exclusion de votre protocole (consentement refusé, âge hors 6–59 mois, enfant non identifiable) → « Exclure ces lignes ».",
+        "Erreur d'unité qui touche beaucoup de lignes (poids en grammes, taille en mm, âge en années) → Dictionnaire → « Transformer une colonne ».",
+        "Erreur de saisie isolée dont vous connaissez la bonne valeur → cliquez la case dans la Matrice et corrigez.",
+        "Valeur aberrante sans bonne valeur connue (z-score hors plage OMS, taille impossible) → « Mettre en manquant » : l'enfant reste, seule la valeur est vidée.",
+        "Faites-le dans cet ordre : exclusions, unités, corrections, puis manquants. Beaucoup de z-scores aberrants disparaissent dès que la taille ou le poids est corrigé.",
+      ],
+      tip: "Tout reste réversible et tracé (Audit trail, scripts).",
+    },
+    en: {
+      q: "What to do with issues: fix, exclude or set to missing?",
+      steps: [
+        "Exclusion criterion of your protocol (consent refused, age outside 6–59 months, child not identifiable) → “Exclude these rows”.",
+        "Unit error on many rows (weight in grams, height in mm, age in years) → Dictionary → “Transform a column”.",
+        "Single typing error whose right value you know → click the cell in the Data grid and fix it.",
+        "Implausible value with no known right value (z-score outside the WHO range, impossible height) → “Set to missing”: the child stays, only the value is emptied.",
+        "Do it in this order: exclusions, units, fixes, then missing values. Many implausible z-scores disappear as soon as height or weight is fixed.",
+      ],
+      tip: "Everything stays reversible and traced (Audit trail, scripts).",
+    },
+  },
+  {
+    id: "treat-type",
+    category: "cleaning",
+    keywords: "types d anomalies exclure ces lignes mettre en manquant bouton matrice traiter type",
+    fr: {
+      q: "Traiter tout un type d'anomalie d'un clic",
+      steps: [
+        "Onglet « Matrice » → liste « Types d'anomalies » : cliquez sur un type (ex. « Âge hors population cible… »).",
+        "Un cadre indique la règle qui le produit et combien de lignes elle touche.",
+        "Cliquez « Exclure ces lignes », « Mettre en manquant » ou « Supprimer les doublons » selon le cas.",
+        "Le message de confirmation propose « Annuler ». Plus tard, le choix se change dans Moteur de règles (menu « Action » de la règle).",
+      ],
+      tip: "Le choix vaut pour toute la règle : « Âge hors population cible » traite ensemble les âges 4, 60, 71…",
+    },
+    en: {
+      q: "Handle a whole issue type in one click",
+      steps: [
+        "“Data grid” tab → “Issue types” list: click a type (e.g. “Age outside the target population…”).",
+        "A box shows the rule that produces it and how many rows it affects.",
+        "Click “Exclude these rows”, “Set to missing” or “Remove duplicates” as appropriate.",
+        "The confirmation message offers “Undo”. Later, the choice can be changed in the Rules engine (the rule's “Action” menu).",
+      ],
+      tip: "The choice applies to the whole rule: “Age outside the target population” handles ages 4, 60, 71… together.",
+    },
+  },
+  {
+    id: "exclusion",
+    category: "cleaning",
+    keywords: "critere exclusion consentement age 6 59 mois hors cible exclure lignes protocole diagramme flux",
+    fr: {
+      q: "Appliquer les critères d'exclusion (consentement, âge hors 6–59 mois)",
+      steps: [
+        "Matrice → « Types d'anomalies » → cliquez le type (ex. « Conformité du consentement éclairé ») → « Exclure ces lignes ».",
+        "Ou : Moteur de règles → la règle → menu « Action » → « Exclure la ligne ».",
+        "La bande des indicateurs affiche « N exclue(s) par les règles » ; l'export « CSV traité » ne contient plus ces lignes.",
+      ],
+      tip: "Vérifiez d'abord les âges 1 à 5 : s'ils sont saisis en années (2 = 2 ans), convertissez-les au lieu d'exclure.",
+    },
+    en: {
+      q: "Apply the exclusion criteria (consent, age outside 6–59 months)",
+      steps: [
+        "Data grid → “Issue types” → click the type (e.g. informed consent) → “Exclude these rows”.",
+        "Or: Rules engine → the rule → “Action” menu → “Exclude the row”.",
+        "The indicator strip shows “N excluded by the rules”; the “Treated CSV” export no longer holds those rows.",
+      ],
+      tip: "First check ages 1 to 5: if they were entered in years (2 = 2 years), convert them instead of excluding.",
+    },
+  },
+  {
+    id: "excluded-count",
+    category: "cleaning",
+    keywords: "combien exclues diagramme flux flowchart effectifs article lignes retirees",
+    fr: {
+      q: "Combien de lignes ont été exclues, et pourquoi (diagramme de flux) ?",
+      steps: [
+        "La bande des indicateurs, en haut du projet, donne le total « exclue(s) par les règles ».",
+        "Moteur de règles : chaque règle réglée sur « Exclure la ligne » est un critère, dans l'ordre où il s'applique.",
+        "Audit trail : chaque changement d'action est daté. Les scripts R / Python / Stata / SPSS refont les mêmes exclusions.",
+      ],
+      tip: "Pour compter un critère seul, remettez temporairement les autres sur « Signaler » : le total se recalcule tout de suite.",
+    },
+    en: {
+      q: "How many rows were excluded, and why (flow chart)?",
+      steps: [
+        "The indicator strip at the top of the project gives the total “excluded by the rules”.",
+        "Rules engine: each rule set to “Exclude the row” is a criterion, in the order it applies.",
+        "Audit trail: every action change is dated. The R / Python / Stata / SPSS scripts redo the same exclusions.",
+      ],
+      tip: "To count one criterion alone, temporarily set the others back to “Flag”: the total updates at once.",
+    },
+  },
+  {
+    id: "edit-cell",
+    category: "cleaning",
+    keywords: "modifier valeur matrice crayon case cellule que se passe t il corriger saisie",
+    fr: {
+      q: "Que se passe-t-il quand je modifie une valeur dans la Matrice ?",
+      steps: [
+        "La valeur est enregistrée comme une correction (ligne n° + variable + nouvelle valeur) ; votre fichier d'origine ne change pas.",
+        "Le nettoyage repart : z-scores recalculés, contrôles revérifiés ; l'anomalie disparaît si la valeur est plausible.",
+        "La correction apparaît dans Moteur de règles → « Corrections ligne par ligne » (corbeille pour l'annuler) et dans l'Audit trail.",
+      ],
+      tip: "Corrigez la mesure (poids, taille, âge), pas le z-score : les z-scores calculés par l'application sont recalculés et écraseraient la saisie.",
+    },
+    en: {
+      q: "What happens when I edit a value in the Data grid?",
+      steps: [
+        "The value is saved as a correction (row number + variable + new value); your original file does not change.",
+        "Cleaning re-runs: z-scores recomputed, checks re-run; the issue disappears if the value is plausible.",
+        "The correction shows in Rules engine → “Row-by-row corrections” (bin to undo it) and in the Audit trail.",
+      ],
+      tip: "Fix the measure (weight, height, age), not the z-score: z-scores computed by the app are recomputed and would overwrite your entry.",
+    },
+  },
+  {
+    id: "age-years",
+    category: "nutrition",
+    keywords: "age annees mois saisi en annees 2 ans 24 mois convertir age_mois",
+    fr: {
+      q: "Des âges saisis en années au lieu de mois (2 au lieu de 24)",
+      steps: [
+        "Matrice : filtrez sur la colonne d'âge et regardez taille et poids des âges 1 à 5. Environ 85 cm et 12 kg pour « 2 » : ce sont des années.",
+        "Dictionnaire → « Transformer une colonne » → colonne de l'âge → « années → mois (× 12) » → « Seulement les valeurs en dessous de » 6.",
+        "Les vrais nourrissons de moins de 6 mois (mesures de bébé) s'excluent ensuite avec « Âge hors population cible ».",
+      ],
+    },
+    en: {
+      q: "Ages entered in years instead of months (2 instead of 24)",
+      steps: [
+        "Data grid: filter on the age column and look at height and weight of ages 1 to 5. About 85 cm and 12 kg for “2”: those are years.",
+        "Dictionary → “Transform a column” → age column → “years → months (× 12)” → “Only values below” 6.",
+        "Real infants under 6 months (baby measures) are then excluded with “Age outside the target population”.",
+      ],
+    },
+  },
+  {
+    id: "height-mm",
+    category: "nutrition",
+    keywords: "taille mm millimetres 778 implausible longueur convertir cm",
+    fr: {
+      q: "Des tailles en millimètres (778 au lieu de 77,8 cm)",
+      steps: [
+        "Dictionnaire → « Transformer une colonne » → colonne de taille → « mm → cm (÷ 10) » → « Seulement les valeurs au-dessus de » 300.",
+        "Le HAZ, le WHZ et le BMIZ de ces enfants se recalculent : les « hors plage OMS » qui en venaient disparaissent.",
+        "Les tailles impossibles dans toute unité (ex. 20) : corrigez-les depuis le questionnaire, sinon « Mettre en manquant ».",
+      ],
+    },
+    en: {
+      q: "Heights in millimetres (778 instead of 77.8 cm)",
+      steps: [
+        "Dictionary → “Transform a column” → height column → “mm → cm (÷ 10)” → “Only values above” 300.",
+        "These children's HAZ, WHZ and BMIZ are recomputed: the “outside the WHO range” issues they caused disappear.",
+        "Heights impossible in any unit (e.g. 20): fix them from the questionnaire, otherwise “Set to missing”.",
+      ],
+    },
+  },
+  {
+    id: "who-flags",
+    category: "nutrition",
+    keywords: "z-score hors plage oms flag smart aberrant haz waz whz bmiz acaz manquant",
+    fr: {
+      q: "Que faire des z-scores « hors plage OMS » ?",
+      steps: [
+        "Cherchez d'abord la cause : souvent une taille, un poids ou un âge mal saisi. Corrigez la mesure, le z-score suit.",
+        "Pour ceux qui restent : pratique OMS / SMART → mettre le z-score en manquant et garder l'enfant. Matrice → cliquez le type « … hors plage OMS » → « Mettre en manquant ».",
+        "Plages utilisées : HAZ [-6 ; 6], WAZ [-6 ; 5], WHZ, BMIZ et ACAZ [-5 ; 5].",
+      ],
+    },
+    en: {
+      q: "What to do with z-scores “outside the WHO range”?",
+      steps: [
+        "First look for the cause: often a mistyped height, weight or age. Fix the measure and the z-score follows.",
+        "For those left: WHO / SMART practice → set the z-score to missing and keep the child. Data grid → click the “… outside the WHO range” type → “Set to missing”.",
+        "Ranges used: HAZ [-6; 6], WAZ [-6; 5], WHZ, BMIZ and ACAZ [-5; 5].",
+      ],
+    },
+  },
+  {
+    id: "missing-id",
+    category: "cleaning",
+    keywords: "identifiant manquant child_id champ obligatoire vide",
+    fr: {
+      q: "Un identifiant d'enfant manquant (« Champ obligatoire »)",
+      steps: [
+        "Si vous pouvez le retrouver (questionnaire, autre colonne) : cliquez la case vide dans la Matrice et saisissez-le.",
+        "Sinon, pour un suivi (plusieurs visites par enfant), la ligne ne peut pas être reliée : Matrice → le type « Champ obligatoire » → « Exclure ces lignes ».",
+      ],
+    },
+    en: {
+      q: "A missing child identifier (“Required field”)",
+      steps: [
+        "If you can find it (questionnaire, another column): click the empty cell in the Data grid and type it.",
+        "Otherwise, for a follow-up study (several visits per child), the row cannot be linked: Data grid → the “Required field” type → “Exclude these rows”.",
+      ],
+    },
+  },
+  {
+    id: "treated-vs-compliant",
+    category: "export",
+    keywords: "csv traite conforme difference lignes sans anomalie export choisir",
+    fr: {
+      q: "« CSV traité » ou « CSV conforme » : lequel prendre ?",
+      steps: [
+        "« CSV traité » : toutes les lignes après le nettoyage (exclusions faites, valeurs corrigées) ; les lignes encore signalées y restent.",
+        "« CSV conforme » : seulement les lignes sans aucune anomalie restante.",
+        "Pour l'analyse, le plus courant : traiter les anomalies (exclure / corriger / manquant) jusqu'à ce que les deux soient égaux, puis prendre « CSV traité ».",
+      ],
+    },
+    en: {
+      q: "“Treated CSV” or “Compliant CSV”: which one?",
+      steps: [
+        "“Treated CSV”: every row after cleaning (exclusions done, values fixed); rows still flagged stay in it.",
+        "“Compliant CSV”: only rows with no remaining issue.",
+        "For analysis, the usual way: handle the issues (exclude / fix / missing) until both are equal, then take “Treated CSV”.",
+      ],
+    },
+  },
+  {
+    id: "estimate-missing",
+    category: "cleaning",
+    keywords: "estimer manquants imputation valeurs manquantes remplir",
+    fr: {
+      q: "Estimer des valeurs manquantes",
+      steps: [
+        "Onglet « Matrice » → « Estimer les manquants » : les estimations apparaissent en couleur turquoise, à valider.",
+        "Acceptez ou refusez-les ; chaque estimation acceptée devient une correction tracée.",
+      ],
+      tip: "À réserver aux variables secondaires : n'estimez pas une mesure anthropométrique qui sert au diagnostic.",
+    },
+    en: {
+      q: "Estimate missing values",
+      steps: [
+        "“Data grid” tab → “Estimate missing values”: estimates show in teal, to be reviewed.",
+        "Accept or reject them; each accepted estimate becomes a traced correction.",
+      ],
+      tip: "Keep it for secondary variables: do not estimate an anthropometric measure used for the diagnosis.",
+    },
+  },
+  {
+    id: "undo",
+    category: "interface",
+    keywords: "annuler revenir arriere erreur defaire retablir",
+    fr: {
+      q: "Annuler une action",
+      steps: [
+        "Juste après : le message de confirmation propose souvent « Annuler ».",
+        "Règle : Moteur de règles → menu « Action » (remettre « Signaler ») ou case « Active ».",
+        "Correction : Moteur de règles → « Corrections ligne par ligne » → corbeille. Transformation ou regroupement : la croix dans son bloc du Dictionnaire.",
+      ],
+      tip: "Votre fichier d'origine n'est jamais modifié : tout se rejoue à partir de lui.",
+    },
+    en: {
+      q: "Undo an action",
+      steps: [
+        "Right after: the confirmation message often offers “Undo”.",
+        "Rule: Rules engine → “Action” menu (back to “Flag”) or the “Active” box.",
+        "Correction: Rules engine → “Row-by-row corrections” → bin. Transform or regrouping: the cross in its Dictionary block.",
+      ],
+      tip: "Your original file is never changed: everything is replayed from it.",
+    },
+  },
+  {
     id: "patch",
     category: "cleaning",
     keywords: "corriger valeur une par une ligne cellule erreur saisie correction manuelle",

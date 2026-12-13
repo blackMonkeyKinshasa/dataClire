@@ -37,11 +37,14 @@ import {
   runImputation,
   scanOutliers,
   usePipelineStatus,
+  setRuleAction,
+  useAppStore,
 } from "@/lib/store/app-store";
 import { allIndices, isAlertAt, materializeRow } from "@/lib/engine/result";
+import { anomaliesByRule, anomalyActions, ruleForAnomaly } from "@/lib/engine/anomaly-actions";
 import { cellOf, getColumn } from "@/lib/engine/table";
 import { cn } from "@/lib/utils";
-import type { CellImputation, DataRow, Project } from "@/types";
+import type { CellImputation, CleaningRule, DataRow, Project, RuleAction } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
@@ -124,6 +127,31 @@ export function DataGrid({
       .map(([message, count]) => ({ message, count }))
       .sort((a, b) => b.count - a.count);
   }, [clean]);
+  /** Type d'anomalie choisi → règle qui le produit : actions « Exclure » / « Mettre en manquant ». */
+  const ruleCounts = useMemo(() => anomaliesByRule(project.rules, anomalySummary), [project.rules, anomalySummary]);
+  const selectedRule = anomalyType ? ruleForAnomaly(project.rules, anomalyType) : undefined;
+  const selectedRuleCount = selectedRule ? (ruleCounts.get(selectedRule.id) ?? { count: 0, messages: 0 }) : null;
+
+  function treatRule(rule: CleaningRule, action: RuleAction, count: number) {
+    onChange(setRuleAction(project, rule.id, action));
+    setAnomalyType(null);
+    const done =
+      action === "drop"
+        ? tr(`${formatNumber(count)} ligne(s) exclue(s) : « ${rule.name} ».`, `${formatNumber(count)} row(s) excluded: “${rule.name}”.`)
+        : action === "recode_missing"
+          ? tr(`${formatNumber(count)} valeur(s) mises en manquant : « ${rule.name} ».`, `${formatNumber(count)} value(s) set to missing: “${rule.name}”.`)
+          : tr(`Doublons supprimés : « ${rule.name} ».`, `Duplicates removed: “${rule.name}”.`);
+    toast.success(done, {
+      description: tr("Modifiable à tout moment dans Moteur de règles.", "Can be changed at any time in the Rules engine."),
+      action: {
+        label: tr("Annuler", "Undo"),
+        onClick: () => {
+          const latest = useAppStore.getState().projects.find((item) => item.id === project.id) ?? project;
+          onChange(setRuleAction(latest, rule.id, "flag"));
+        },
+      },
+    });
+  }
 
   const filtered = useMemo(() => {
     const needle = deferredQuery.trim().toLowerCase();
@@ -560,6 +588,68 @@ export function DataGrid({
                 </button>
               ))}
             </div>
+            {anomalyType && (
+              <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3" data-testid="anomaly-actions">
+                {selectedRule && selectedRuleCount ? (
+                  <>
+                    <p className="text-xs">
+                      {tr("Vient de la règle", "Comes from the rule")} <span className="font-semibold">« {selectedRule.name} »</span>
+                      {selectedRuleCount.messages > 1
+                        ? tr(
+                            ` — ${formatNumber(selectedRuleCount.count)} signalement(s) au total, sur ${selectedRuleCount.messages} types (toutes les valeurs de cette règle sont traitées ensemble).`,
+                            ` — ${formatNumber(selectedRuleCount.count)} flag(s) in all, across ${selectedRuleCount.messages} types (every value of this rule is handled together).`,
+                          )
+                        : tr(` — ${formatNumber(selectedRuleCount.count)} signalement(s).`, ` — ${formatNumber(selectedRuleCount.count)} flag(s).`)}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {anomalyActions(selectedRule).map((action, index) => (
+                        <Button
+                          key={action}
+                          type="button"
+                          size="sm"
+                          variant={index === 0 ? "accent" : "outline"}
+                          disabled={computing}
+                          tip={
+                            action === "drop"
+                              ? tr(
+                                  "Critère d'exclusion (consentement, âge hors cible…) : les lignes sortent de la base nettoyée. Elles restent comptées et l'action reste réversible.",
+                                  "Exclusion criterion (consent, age out of range…): the rows leave the cleaned dataset. They stay counted and the action can be reversed.",
+                                )
+                              : action === "recode_missing"
+                                ? tr(
+                                    "Valeur aberrante (z-score hors plage OMS…) : la valeur est vidée, l'enfant reste dans l'analyse.",
+                                    "Implausible value (z-score outside the WHO range…): the value is emptied, the child stays in the analysis.",
+                                  )
+                                : tr("Ne garder qu'une ligne par doublon.", "Keep a single row per duplicate.")
+                          }
+                          onClick={() => treatRule(selectedRule, action, selectedRuleCount.count)}
+                        >
+                          {action === "drop"
+                            ? tr(`Exclure ces lignes (${formatNumber(selectedRuleCount.count)})`, `Exclude these rows (${formatNumber(selectedRuleCount.count)})`)
+                            : action === "recode_missing"
+                              ? tr(`Mettre en manquant (${formatNumber(selectedRuleCount.count)})`, `Set to missing (${formatNumber(selectedRuleCount.count)})`)
+                              : tr("Supprimer les doublons", "Remove duplicates")}
+                        </Button>
+                      ))}
+                      <FieldHelp text={HELP.matrix.treatType} label={tr("Aide : traiter un type d'anomalie", "Help: handle an issue type")} />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {tr(
+                        "Ou corrigez les valeurs une à une : cliquez sur une case orange dans le tableau ci-dessous.",
+                        "Or fix the values one by one: click an orange cell in the table below.",
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {tr(
+                      "Corrigez ces valeurs une à une : cliquez sur une case orange dans le tableau ci-dessous.",
+                      "Fix these values one by one: click an orange cell in the table below.",
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
         </div>

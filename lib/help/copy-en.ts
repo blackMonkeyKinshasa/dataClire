@@ -171,6 +171,10 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     reportWriter:
       "Build the final report from blocks: key figures, charts, tables and text.\nAdd a block with “+”, drag it to change the order, write your interpretation in the paragraphs, then export to Word, PowerPoint, Excel, HTML or PDF.",
   },
+  matrix: {
+    treatType:
+      "Pick an issue type, then: “Exclude these rows” for an exclusion criterion (consent refused, age outside 6–59 months, identifier not found); “Set to missing” for an implausible value (z-score outside the WHO range, implausible height): the value is emptied and the child stays. The choice applies to the whole rule, can be changed in the Rules engine and is written into the scripts. To fix a typing error, click the cell instead.",
+  },
   ruleList: {
     item:
       "A rule checks one column at every cleaning.\nThe name says what it checks; “Target” is the column checked.",

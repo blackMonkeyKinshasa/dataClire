@@ -13,6 +13,8 @@ describe("FAQ « Comment faire… »", () => {
     assert.deepEqual(searchFaq(fr, "zscore06").map((entry) => entry.id), ["zscore06"]);
     assert.ok(searchFaq(fr, "INDICATEURS").some((entry) => entry.id === "kpis"));
     assert.equal(searchFaq(fr, "xyzzy").length, 0);
+    assert.ok(searchFaq(fr, "critere exclusion").some((entry) => entry.id === "exclusion"));
+    assert.ok(searchFaq(fr, "hors plage OMS").some((entry) => entry.id === "who-flags"));
     setLocale("en");
     const en = faqEntries();
     assert.equal(en.length, fr.length);

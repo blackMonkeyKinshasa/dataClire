@@ -187,6 +187,10 @@ export const HELP_FR = {
     reportWriter:
       "Composer le rapport final avec des blocs : chiffres clés, graphiques, tableaux et texte.\nAjoutez un bloc avec « + », glissez-le pour changer l’ordre, écrivez vos interprétations dans les paragraphes, puis exportez en Word, PowerPoint, Excel, HTML ou PDF.",
   },
+  matrix: {
+    treatType:
+      "Choisissez un type d’anomalie, puis : « Exclure ces lignes » pour un critère d’exclusion (consentement refusé, âge hors 6–59 mois, identifiant introuvable) ; « Mettre en manquant » pour une valeur aberrante (z-score hors plage OMS, taille implausible) : la valeur est vidée et l’enfant reste. Le choix vaut pour toute la règle, se change dans Moteur de règles et figure dans les scripts. Pour corriger une erreur de saisie, cliquez plutôt sur la case.",
+  },
   ruleList: {
     item:
       "Une règle vérifie une colonne à chaque nettoyage.\nLe nom dit ce qu’elle contrôle ; « Cible » est la colonne vérifiée.",
