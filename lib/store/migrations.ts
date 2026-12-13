@@ -10,8 +10,10 @@
  * l'ancien format `rawRows` est converti par `restoreWorkbench`.
  */
 
+import { labelFor } from "@/lib/engine/infer";
+
 /** Version courante du format persisté. 0 = états enregistrés avant le versionnage. */
-export const PERSIST_VERSION = 2;
+export const PERSIST_VERSION = 3;
 
 type Json = Record<string, unknown>;
 
@@ -104,6 +106,25 @@ function addResearchTypeV2(input: unknown): unknown {
   return { ...input, researchType: nutrition ? "nutrition" : "autre" };
 }
 
+/** Libellé produit par les versions ≤ 2 (majuscule après chaque lettre accentuée). */
+function legacyLabel(name: string) {
+  return name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+/**
+ * v2 → v3 : libellés automatiques mal capitalisés (« CatéGorie »). Seuls les libellés
+ * restés identiques à l'ancien calcul sont refaits ; un libellé saisi à la main est gardé.
+ */
+function repairLabelsV3(input: unknown): unknown {
+  if (!isObject(input)) return input;
+  const codebook = arrayOr<unknown>(input.codebook).map((variable) => {
+    if (!isObject(variable) || typeof variable.name !== "string") return variable;
+    if (variable.label !== legacyLabel(variable.name)) return variable;
+    return { ...variable, label: labelFor(variable.name) };
+  });
+  return { ...input, codebook };
+}
+
 const STEPS: Record<number, (state: Json) => Json> = {
   // 0 → 1
   0: (state) => ({
@@ -115,6 +136,8 @@ const STEPS: Record<number, (state: Json) => Json> = {
   }),
   // 1 → 2
   1: (state) => ({ ...state, projects: arrayOr(state.projects).map(addResearchTypeV2) }),
+  // 2 → 3
+  2: (state) => ({ ...state, projects: arrayOr(state.projects).map(repairLabelsV3) }),
 };
 
 /**

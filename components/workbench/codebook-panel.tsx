@@ -19,6 +19,7 @@ import { MergeCard } from "@/components/workbench/merge-card";
 import { cn, downloadText } from "@/lib/utils";
 import type { CodebookVariable, Project, VariableRole, VariableType } from "@/types";
 import { tr } from "@/lib/i18n";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 const TYPES: VariableType[] = ["numeric", "categorical", "text", "date", "id", "binary"];
 const ROLES: VariableRole[] = [
@@ -285,7 +286,9 @@ export function CodebookPanel({
           <tbody className="divide-y divide-border">
             {draft.map((variable) => (
               <tr key={variable.name} className="align-top hover:bg-muted/30">
-                <td className="px-4 py-3 font-mono font-bold text-cyan-500">{variable.name}</td>
+                <td className="max-w-56 px-4 py-3 font-mono font-bold text-cyan-500">
+                  <TruncatedText text={variable.name} />
+                </td>
                 <td className="px-4 py-3">
                   <input
                     className="h-9 w-full rounded-lg border border-input bg-background px-2"

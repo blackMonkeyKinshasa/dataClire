@@ -35,6 +35,26 @@ function legacyState() {
 }
 
 describe("migrations du stockage local", () => {
+  it("v2 → v3 : refait les libellés automatiques mal capitalisés, garde ceux saisis à la main", () => {
+    const v2 = {
+      projects: [
+        {
+          id: "p",
+          codebook: [
+            { name: "informations_générales_catégorie", label: "Informations GéNéRales CatéGorie" },
+            { name: "œdèmes", label: "œDèMes" },
+            { name: "poids_kg", label: "Poids de l'enfant" },
+          ],
+        },
+      ],
+    };
+    const [project] = migratePersistedState(v2, 2).projects as Array<{ codebook: Array<{ label: string }> }>;
+    assert.deepEqual(
+      project.codebook.map((variable) => variable.label),
+      ["Informations Générales Catégorie", "Œdèmes", "Poids de l'enfant"],
+    );
+  });
+
   it("v0 → v1 : complète les projets, retire les anciens champs, écarte les entrées invalides", () => {
     const state = migratePersistedState(legacyState(), 0);
     const projects = state.projects as Array<Record<string, unknown>>;

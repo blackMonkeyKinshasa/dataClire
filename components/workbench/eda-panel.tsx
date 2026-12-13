@@ -19,6 +19,7 @@ import { formatNumber } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
 import { tr } from "@/lib/i18n";
 import { tipProps } from "@/components/ui/action-tip";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 export function EdaPanel({
   project,
@@ -59,12 +60,17 @@ export function EdaPanel({
               const pct = completeness(project.clean.table, variable);
               return (
                 <div key={variable.name} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="font-mono font-semibold">
+                  <div className="flex items-baseline justify-between gap-3 text-xs">
+                    <TruncatedText
+                      text={`${variable.name} (${variable.label})`}
+                      className="font-mono font-semibold"
+                    >
                       {variable.name}{" "}
                       <span className="font-sans font-normal text-muted-foreground">({variable.label})</span>
-                    </span>
-                    <span className={`font-mono font-bold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}>
+                    </TruncatedText>
+                    <span
+                      className={`shrink-0 whitespace-nowrap font-mono font-bold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}
+                    >
                       {tr(`${pct} % complétude`, `${pct}% complete`)}
                     </span>
                   </div>
@@ -209,7 +215,7 @@ export function EdaPanel({
               </HeadingWithHelp>
               <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.crosstab}</p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
               <select
                 className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
                 value={rowVar}

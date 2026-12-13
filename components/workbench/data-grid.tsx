@@ -46,6 +46,7 @@ import { formatNumber, tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
 import { tipProps } from "@/components/ui/action-tip";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 const ROW_H = 34;
 const MIN_COL_PX = 96;
@@ -745,11 +746,10 @@ export function DataGrid({
                   {windowColumns.map((column) => (
                     <div
                       key={column}
-                      title={tr(`${column} — glisser le bord droit pour redimensionner`, `${column} — drag the right edge to resize`)}
                       className="relative flex h-full items-center border-r border-border/60 px-2 font-mono"
                       style={{ width: columnWidths[column], minWidth: columnWidths[column] }}
                     >
-                      <span className="truncate pr-1">{column}</span>
+                      <TruncatedText text={column} className="pr-1" />
                       <ColumnResizeHandle
                         label={tr(`Redimensionner la colonne ${column}`, `Resize column ${column}`)}
                         active={resizingCol === column}

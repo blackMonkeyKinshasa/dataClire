@@ -113,6 +113,17 @@ pre {
   font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+/*
+ * Un sélecteur prend la largeur de sa plus longue option (noms de colonnes Kobo).
+ * Il ne dépasse jamais de son bloc : le texte choisi est coupé par « … »,
+ * la liste déroulante montre toujours les noms complets.
+ */
+select {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
 ::selection {
   background: color-mix(in srgb, var(--primary) 35%, transparent);
 }

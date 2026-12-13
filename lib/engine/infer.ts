@@ -186,8 +186,15 @@ function numericValues(stats: ColumnProfile) {
   return values;
 }
 
-function labelFor(name: string) {
-  return name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
+/**
+ * Libellé lisible tiré du nom de colonne : « poids_kg » → « Poids Kg ».
+ * Seule la première lettre de chaque mot passe en majuscule, lettres accentuées
+ * comprises (`\b\w` voyait « é » comme une coupure : « GéNéRales »).
+ */
+export function labelFor(name: string) {
+  return name
+    .replace(/_/g, " ")
+    .replace(/(^|\s)(\p{L})/gu, (_match, space: string, letter: string) => space + letter.toUpperCase());
 }
 
 export interface InferOptions {

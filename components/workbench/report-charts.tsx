@@ -16,6 +16,7 @@ import type { Project, ReportBlock } from "@/types";
 import { cleanRowCount } from "@/lib/engine/result";
 import { tr } from "@/lib/i18n";
 import { RULE_ACTION_LABEL } from "@/components/workbench/rules/shared";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 function CompletenessBar({
   label,
@@ -191,7 +192,9 @@ export function CodebookBlock({ project }: { project: Project }) {
         ))}
         {leftover.map((variable) => (
           <tr key={variable.name} className="border-t border-border">
-            <td className="p-2 font-mono text-cyan-500">{variable.name}</td>
+            <td className="max-w-56 p-2 font-mono text-cyan-500">
+              <TruncatedText text={variable.name} />
+            </td>
             <td className="p-2">{summaries.length ? "1" : variable.label}</td>
             <td className="p-2">{summaries.length ? `${completeness(project.clean.table, variable)}%` : variable.type}</td>
             <td className="p-2">{summaries.length ? variable.label : roleLabel(variable.role)}</td>

@@ -14,8 +14,11 @@ import { createPortal } from "react-dom";
 const SHOW_DELAY_MS = 350;
 const GAP = 8;
 const MARGIN = 8;
+/** Marge intérieure de la bulle « par-dessus » : le texte tombe pile sur le texte coupé. */
+const OVER_PAD_X = 6;
+const OVER_PAD_Y = 3;
 
-type Tip = { text: string; target: HTMLElement };
+type Tip = { text: string; target: HTMLElement; over: boolean };
 type Place = { tip: Tip; top: number; left: number; below: boolean };
 
 function tipTarget(node: EventTarget | null): HTMLElement | null {
@@ -45,7 +48,8 @@ export function ActionTipLayer() {
       clearTimer();
       current.current = target;
       timer.current = window.setTimeout(() => {
-        if (current.current === target && target.isConnected) setTip({ text, target });
+        if (current.current === target && target.isConnected)
+          setTip({ text, target, over: target.dataset.tipPlace === "over" });
       }, delay);
     }
     function onOver(event: PointerEvent) {
@@ -108,6 +112,13 @@ export function ActionTipLayer() {
     // Au-dessus du bouton ; en dessous s'il manque la place. Toujours dans l'écran.
     const rect = tip.target.getBoundingClientRect();
     const { width, height } = bubble.getBoundingClientRect();
+    if (tip.over) {
+      // Texte coupé : le nom complet se pose sur le nom tronqué, comme sous Windows.
+      const top = Math.min(Math.max(MARGIN, rect.top - OVER_PAD_Y), window.innerHeight - height - MARGIN);
+      const left = Math.min(Math.max(MARGIN, rect.left - OVER_PAD_X), window.innerWidth - width - MARGIN);
+      setPlace({ tip, top, left, below: false });
+      return;
+    }
     const below = rect.top - GAP - height < MARGIN;
     const top = below ? rect.bottom + GAP : rect.top - GAP - height;
     const centered = rect.left + rect.width / 2 - width / 2;
@@ -118,6 +129,34 @@ export function ActionTipLayer() {
   if (!tip || typeof document === "undefined") return null;
   // Position mesurée pour une autre bulle : on attend la nouvelle mesure.
   const placed = place?.tip === tip ? place : null;
+  if (tip.over) {
+    const style = window.getComputedStyle(tip.target);
+    return createPortal(
+      <div
+        ref={bubbleRef}
+        role="tooltip"
+        className="pointer-events-none fixed z-200 rounded-md border border-border bg-popover text-popover-foreground shadow-lg"
+        style={{
+          top: placed?.top ?? 0,
+          left: placed?.left ?? 0,
+          padding: `${OVER_PAD_Y - 1}px ${OVER_PAD_X - 1}px`,
+          // Part du début du nom et va à la ligne avant le bord de l'écran.
+          maxWidth: Math.max(
+            Math.min(320, window.innerWidth - MARGIN * 2),
+            window.innerWidth - tip.target.getBoundingClientRect().left + OVER_PAD_X - MARGIN,
+          ),
+          overflowWrap: "anywhere",
+          font: style.font,
+          letterSpacing: style.letterSpacing,
+          color: style.color,
+          visibility: placed ? "visible" : "hidden",
+        }}
+      >
+        {tip.text}
+      </div>,
+      document.body,
+    );
+  }
   return createPortal(
     <div
       ref={bubbleRef}

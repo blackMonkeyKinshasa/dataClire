@@ -40,6 +40,7 @@ import { downloadBlob, downloadText, nowIso, uid } from "@/lib/utils";
 import type { Project, ReportBlock, ReportBlockKind, ReportCondensedGroup, ReportDocument } from "@/types";
 import { tr } from "@/lib/i18n";
 import { tipProps } from "@/components/ui/action-tip";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 function palette(): Array<{ kind: ReportBlockKind; label: string; hint: string }> {
   return [
@@ -452,9 +453,9 @@ export function ReportBuilder({
                               disabled={Boolean(owner)}
                               onChange={(e) => toggleGroupVariable(group.id, variable.name, e.target.checked)}
                             />
-                            <span>
-                              <span className="font-mono font-semibold">{variable.name}</span>
-                              <span className="block text-muted-foreground">{variable.label}</span>
+                            <span className="min-w-0 flex-1">
+                              <TruncatedText text={variable.name} className="font-mono font-semibold" />
+                              <TruncatedText text={variable.label} className="text-muted-foreground" />
                               {owner ? (
                                 <span className="block text-amber-600 dark:text-amber-400">
                                   {tr(

@@ -32,6 +32,7 @@ function zscoreMethodOptions(): Array<{ value: ZscoreMethod; label: string }> {
 }
 import { FieldSelect } from "@/components/workbench/rules/shared";
 import { formatNumber, tr } from "@/lib/i18n";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 /** Lignes réduites aux colonnes utiles (aperçu d'une formule sur tout le tableau, sans tout matérialiser). */
 function rowsFor(table: ColumnarTable, names: string[]): DataRow[] {
@@ -476,8 +477,8 @@ export function DerivedCard({
               key={item.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-xs"
             >
-              <span>
-                <span className="font-mono font-bold">{item.name}</span>
+              <span className="flex min-w-0 max-w-full items-baseline gap-1">
+                <TruncatedText text={item.name} className="max-w-60 shrink-0 font-mono font-bold" />
                 <span className="text-muted-foreground">
                   {" "}
                   · {derivedKindLabel(item.kind)}
