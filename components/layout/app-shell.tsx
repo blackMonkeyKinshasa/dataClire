@@ -24,6 +24,7 @@ import { PLAN_LIMITS } from "@/lib/plans";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn } from "@/lib/utils";
+import { tipProps } from "@/components/ui/action-tip";
 
 const SIDEBAR_KEY = "dataclera-sidebar-collapsed";
 const SIDEBAR_EVENT = "dataclera-sidebar-change";
@@ -122,7 +123,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 key={link.href}
                 href={link.href}
-                title={link.label}
+                {...(collapsed ? tipProps(link.label) : {})}
                 className={cn(
                   "flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium",
                   collapsed && "lg:justify-center lg:px-0",

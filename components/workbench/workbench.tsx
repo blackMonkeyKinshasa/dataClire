@@ -100,7 +100,7 @@ export function Workbench({ projectId }: { projectId: string }) {
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="font-mono">{project.dataset.originalFilename || project.dataset.name}</span>
             <span>{tr(`${formatNumber(project.raw.rowCount)} lignes brutes`, `${formatNumber(project.raw.rowCount)} raw rows`)}</span>
-            <span title={tr("Mémoire occupée par les données brutes (stockage colonnaire)", "Memory used by the raw data (column storage)")}>
+            <span {...tipProps(tr("Mémoire occupée par les données brutes (stockage colonnaire)", "Memory used by the raw data (column storage)"))}>
               {formatBytes(rawBytes)} {tr("en mémoire", "in memory")}
             </span>
             <span className="inline-flex items-center gap-1">
@@ -213,7 +213,7 @@ function PipelineIndicator({ projectId }: { projectId: string }) {
         state === "idle" && "border-border bg-card text-muted-foreground",
         state === "error" && "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
       )}
-      title={status?.error}
+      {...(status?.error ? tipProps(status.error) : {})}
     >
       {state === "running" && (
         <>

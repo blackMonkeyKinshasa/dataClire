@@ -20,6 +20,8 @@ import { cn, downloadText } from "@/lib/utils";
 import type { CodebookVariable, Project, VariableRole, VariableType } from "@/types";
 import { tr } from "@/lib/i18n";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { CollapsibleCard } from "@/components/ui/collapsible";
+import { tipProps } from "@/components/ui/action-tip";
 
 const TYPES: VariableType[] = ["numeric", "categorical", "text", "date", "id", "binary"];
 const ROLES: VariableRole[] = [
@@ -180,37 +182,6 @@ export function CodebookPanel({
           <Button
             variant="outline"
             size="sm"
-            tip={tr("Télécharger un fichier CSV listant les colonnes, à compléter avec les nouveaux noms", "Download a CSV listing the columns, to fill in with the new names")} onClick={() => {
-              downloadText(
-                `${project.dataset.name}_mapping.csv`,
-                mappingTemplateCsv(draft),
-                "text/csv",
-              );
-              toast.success(tr("Modèle CSV téléchargé : remplissez la colonne « nouveau ».", "CSV template downloaded: fill in the “nouveau” (new) column."));
-            }}
-          >
-            <Download className="size-4" />
-            {tr("Modèle de mapping", "Mapping template")}
-            <FieldHelp text={HELP.codebook.mapping} label={tr("Aide modèle mapping", "Mapping template help")} />
-          </Button>
-          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs font-semibold hover:bg-muted">
-            <Upload className="size-4" />
-            {tr("Importer un mapping", "Import a mapping")}
-            <FieldHelp text={HELP.codebook.mapping} label={tr("Aide import mapping", "Mapping import help")} />
-            <input
-              type="file"
-              accept=".csv,.tsv,.xlsx,.xls,text/csv"
-              className="sr-only"
-              aria-label={tr("Importer un mapping de colonnes CSV ou Excel", "Import a CSV or Excel column mapping")}
-              onChange={(event) => {
-                void importMapping(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
-          </label>
-          <Button
-            variant="outline"
-            size="sm"
             tip={tr("Télécharger le dictionnaire des variables en Markdown (document texte)", "Download the variable dictionary as Markdown (text document)")} onClick={() => {
               downloadText(
                 `${project.dataset.name}_codebook.md`,
@@ -225,24 +196,58 @@ export function CodebookPanel({
           </Button>
         </div>
       </Card>
-      <Card className="space-y-2 p-4">
-        <HeadingWithHelp as="h4" help={HELP.codebook.mapping}>
-          {tr("Renommer les colonnes en lot", "Rename columns in bulk")}
-        </HeadingWithHelp>
-        <p className="text-xs text-muted-foreground">
-          {tr("CSV ou Excel à deux colonnes :", "Two-column CSV or Excel:")} <span className="font-mono">actuel,nouveau</span>{" "}
-          {tr(
-            "(aliases acceptés : from/to, old/new, kobo/cible). Les noms cibles gardent la casse (",
-            "(accepted aliases: from/to, old/new, kobo/cible). Target names keep their case (",
-          )}
-          <span className="font-mono">RUTF_nb</span>
-          {tr(
-            "). Le mapping applique tout de suite le renommage (pipeline inclus).",
-            "). The mapping renames right away (pipeline included).",
-          )}
-        </p>
-      </Card>
-      <MergeCard project={project} onChange={onChange} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <CollapsibleCard
+          storageKey="codebook-rename"
+          name={tr("le renommage en lot", "bulk renaming")}
+          className="p-4"
+          bodyClassName="space-y-3"
+          title={
+            <HeadingWithHelp as="h4" help={HELP.codebook.mapping}>
+              {tr("Renommer les colonnes en lot", "Rename columns in bulk")}
+            </HeadingWithHelp>
+          }
+        >
+          <p className="text-xs text-muted-foreground">
+            {tr(
+              "Pour remplacer d'un coup les noms longs de Kobo par des noms courts. Téléchargez le modèle, écrivez le nouveau nom dans la colonne « nouveau », puis importez-le : les colonnes sont renommées tout de suite.",
+              "To replace long Kobo names with short ones in one go. Download the template, write the new name in the “nouveau” column, then import it: the columns are renamed right away.",
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              tip={tr("Télécharger un fichier CSV listant les colonnes, à compléter avec les nouveaux noms", "Download a CSV listing the columns, to fill in with the new names")} onClick={() => {
+                downloadText(
+                  `${project.dataset.name}_mapping.csv`,
+                  mappingTemplateCsv(draft),
+                  "text/csv",
+                );
+                toast.success(tr("Modèle CSV téléchargé : remplissez la colonne « nouveau ».", "CSV template downloaded: fill in the “nouveau” (new) column."));
+              }}
+            >
+              <Download className="size-4" />
+              {tr("1. Télécharger le modèle", "1. Download the template")}
+            </Button>
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs font-semibold hover:bg-muted pointer-coarse:h-11">
+              <Upload className="size-4" />
+              {tr("2. Importer le fichier rempli", "2. Import the filled-in file")}
+              <input
+                type="file"
+                accept=".csv,.tsv,.xlsx,.xls,text/csv"
+                className="sr-only"
+                aria-label={tr("Importer un mapping de colonnes CSV ou Excel", "Import a CSV or Excel column mapping")}
+                onChange={(event) => {
+                  void importMapping(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+        </CollapsibleCard>
+        <MergeCard project={project} onChange={onChange} />
+      </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-background text-muted-foreground">
@@ -313,7 +318,7 @@ export function CodebookPanel({
                   <select
                     className="h-9 rounded-lg border border-input bg-background px-2"
                     value={variable.role}
-                    title={VARIABLE_ROLE_HELP[variable.role]}
+                    {...tipProps(VARIABLE_ROLE_HELP[variable.role])}
                     onChange={(e) => update(variable.name, { role: e.target.value as VariableRole })}
                   >
                     {ROLES.map((role) => (

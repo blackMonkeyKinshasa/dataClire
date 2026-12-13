@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { GitMerge, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { CollapsibleCard } from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 import { HeadingWithHelp } from "@/components/ui/field-help";
 import { FieldSelect } from "@/components/workbench/rules/shared";
 import { parseFileInWorker } from "@/lib/engine/client";
@@ -126,10 +127,19 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
   const joins = project.joins ?? [];
 
   return (
-    <Card className="space-y-3 p-4" data-testid="merge-card">
-      <HeadingWithHelp as="h4" help={MERGE_HELP()}>
-        {tr("Fusionner une autre base", "Merge another dataset")}
-      </HeadingWithHelp>
+    <CollapsibleCard
+      storageKey="codebook-merge"
+      name={tr("la fusion", "merging")}
+      // Pendant une fusion, la carte prend toute la largeur pour l'aperçu.
+      className={cn("p-4", loaded && "lg:col-span-2")}
+      bodyClassName="space-y-3"
+      data-testid="merge-card"
+      title={
+        <HeadingWithHelp as="h4" help={MERGE_HELP()}>
+          {tr("Fusionner une autre base", "Merge another dataset")}
+        </HeadingWithHelp>
+      }
+    >
       <p className="text-xs text-muted-foreground">
         {tr(
           "Ajoute des colonnes d'un autre fichier (CSV ou Excel) en retrouvant chaque ligne par une clé : identifiant de l'enfant, code du site… Équivalent de",
@@ -339,6 +349,6 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
           ))}
         </ul>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }

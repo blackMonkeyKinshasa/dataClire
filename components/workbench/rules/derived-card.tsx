@@ -4,7 +4,6 @@ import { FormEvent, useDeferredValue, useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Textarea } from "@/components/ui/input";
 import {
@@ -33,6 +32,8 @@ function zscoreMethodOptions(): Array<{ value: ZscoreMethod; label: string }> {
 import { FieldSelect } from "@/components/workbench/rules/shared";
 import { formatNumber, tr } from "@/lib/i18n";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { CollapsibleCard } from "@/components/ui/collapsible";
+import { tipProps } from "@/components/ui/action-tip";
 
 /** Lignes réduites aux colonnes utiles (aperçu d'une formule sur tout le tableau, sans tout matérialiser). */
 function rowsFor(table: ColumnarTable, names: string[]): DataRow[] {
@@ -196,19 +197,22 @@ export function DerivedCard({
   }
 
   return (
-    <Card className="space-y-4 p-5">
-      <div>
+    <CollapsibleCard
+      storageKey="rules-derived"
+      name={tr("les variables de suivi", "the follow-up variables")}
+      title={
         <HeadingWithHelp help={HELP.derived.section}>
-          {tr("Variables de suivi (admission, sortie, lag, tranches)", "Follow-up variables (admission, discharge, lag, classes)")}
-        </HeadingWithHelp>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {tr("Équivalent générique de", "Generic equivalent of")} <span className="font-mono">bysort id:</span>{" "}
-          {tr(
-            "dans Stata : écart vs visite précédente, valeur à la 1re / dernière visite, découpage en classes.",
-            "in Stata: change vs previous visit, value at first / last visit, cutting into classes.",
-          )}
-        </p>
-      </div>
+              {tr("Variables de suivi (admission, sortie, lag, tranches)", "Follow-up variables (admission, discharge, lag, classes)")}
+            </HeadingWithHelp>
+      }
+    >
+      <p className="mt-1 text-xs text-muted-foreground">
+        {tr("Équivalent générique de", "Generic equivalent of")} <span className="font-mono">bysort id:</span>{" "}
+        {tr(
+          "dans Stata : écart vs visite précédente, valeur à la 1re / dernière visite, découpage en classes.",
+          "in Stata: change vs previous visit, value at first / last visit, cutting into classes.",
+        )}
+      </p>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={addDerived}>
         <div>
           <LabelWithHelp htmlFor="drv-name" help={HELP.derived.name}>
@@ -500,7 +504,7 @@ export function DerivedCard({
                   <select
                     className="h-8 rounded-lg border border-input bg-background px-2 text-xs text-foreground"
                     aria-label={tr(`Méthode de calcul de ${item.name}`, `Calculation method of ${item.name}`)}
-                    title={HELP.derived.whoMethod}
+                    {...tipProps(HELP.derived.whoMethod)}
                     value={item.zscoreMethod ?? "who"}
                     onChange={(event) => {
                       const method = event.target.value as ZscoreMethod;
@@ -541,6 +545,6 @@ export function DerivedCard({
           ))}
         </ul>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }

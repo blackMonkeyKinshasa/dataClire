@@ -1,0 +1,154 @@
+"use client";
+
+import { useCallback, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { tr } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+/**
+ * Blocs repliables de toute l'application : même bouton « Replier / Afficher »,
+ * même mémoire. Le choix est gardé dans ce navigateur (tous projets confondus) :
+ * un bloc fermé reste fermé tant qu'on ne le rouvre pas.
+ */
+const PREFIX = "dataclira:open:";
+const EVENT = "dataclira:collapsible";
+
+function subscribe(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(EVENT, callback);
+  };
+}
+
+function read(key: string): string | null {
+  try {
+    return window.localStorage.getItem(PREFIX + key);
+  } catch {
+    return null;
+  }
+}
+
+/** Ouvert / fermé, mémorisé sous `key`. Côté serveur : `defaultOpen`. */
+export function usePersistentOpen(key: string, defaultOpen = true) {
+  const stored = useSyncExternalStore(
+    subscribe,
+    () => read(key),
+    () => null,
+  );
+  const open = stored === null ? defaultOpen : stored === "1";
+  const setOpen = useCallback(
+    (value: boolean) => {
+      try {
+        window.localStorage.setItem(PREFIX + key, value ? "1" : "0");
+      } catch {
+        // stockage indisponible (navigation privée stricte) : le bloc suit le clic sans mémoire
+      }
+      window.dispatchEvent(new Event(EVENT));
+    },
+    [key],
+  );
+  return [open, setOpen] as const;
+}
+
+/** Bouton « Replier / Afficher ». `iconOnly` : version discrète pour un bandeau dense. */
+export function CollapseToggle({
+  open,
+  onToggle,
+  controls,
+  name,
+  iconOnly = false,
+  className,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  controls: string;
+  /** Ce qui est replié, pour la bulle et les lecteurs d'écran (« la matrice »). */
+  name: string;
+  iconOnly?: boolean;
+  className?: string;
+}) {
+  const label = open ? tr(`Replier ${name}`, `Collapse ${name}`) : tr(`Afficher ${name}`, `Show ${name}`);
+  return (
+    <Button
+      type="button"
+      variant={iconOnly ? "ghost" : "outline"}
+      size="sm"
+      className={cn(iconOnly && "size-8 px-0 pointer-coarse:size-11", className)}
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={iconOnly ? label : undefined}
+      tip={
+        open
+          ? tr(`${label} pour gagner de la place. Votre choix est gardé.`, `${label} to save space. Your choice is kept.`)
+          : label
+      }
+      onClick={onToggle}
+    >
+      <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
+      {!iconOnly && (open ? tr("Replier", "Collapse") : tr("Afficher", "Show"))}
+    </Button>
+  );
+}
+
+/**
+ * Carte repliable : une ligne de titre toujours visible (titre, résumé, bouton),
+ * le contenu dessous quand elle est ouverte.
+ */
+export function CollapsibleCard({
+  storageKey,
+  title,
+  name,
+  summary,
+  defaultOpen = true,
+  forceOpen = false,
+  className,
+  bodyClassName,
+  children,
+  ...rest
+}: {
+  storageKey: string;
+  title: ReactNode;
+  /** Nom court de la carte, pour le bouton (« les outils de renommage »). */
+  name: string;
+  /** Résumé à droite du titre (toujours visible, utile surtout replié). */
+  summary?: ReactNode;
+  defaultOpen?: boolean;
+  /** Ouvre la carte sans toucher au choix mémorisé (ex. une recherche en cours). */
+  forceOpen?: boolean;
+  className?: string;
+  bodyClassName?: string;
+  children: ReactNode;
+} & Omit<React.ComponentProps<"div">, "title" | "children">) {
+  const [remembered, setOpen] = usePersistentOpen(storageKey, defaultOpen);
+  const open = remembered || forceOpen;
+  const bodyId = `collapsible-${storageKey}`;
+  return (
+    <Card
+      className={cn("p-5", className, !open && "py-3")}
+      data-collapsible={storageKey}
+      data-open={open}
+      {...rest}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-0">{title}</div>
+        {summary ? <div className="min-w-0 text-xs text-muted-foreground">{summary}</div> : null}
+        <CollapseToggle
+          open={open}
+          onToggle={() => setOpen(!open)}
+          controls={bodyId}
+          name={name}
+          className="ml-auto"
+        />
+      </div>
+      {open && (
+        <div id={bodyId} className={cn("mt-3 space-y-4", bodyClassName)}>
+          {children}
+        </div>
+      )}
+    </Card>
+  );
+}

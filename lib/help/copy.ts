@@ -87,7 +87,7 @@ export const HELP_FR = {
     remove:
       "Retire la colonne du projet. Après « Synchroniser », elle disparaît aussi des données, des règles et des calculs qui l’utilisent.",
     mapping:
-      "Renommer plusieurs colonnes d’un coup avec un fichier (ancien nom → nouveau nom).\nPratique après un export KoboToolbox aux noms très longs.",
+      "Renommer plusieurs colonnes d’un coup avec un fichier (ancien nom → nouveau nom).\nPratique après un export KoboToolbox aux noms très longs.\nLe fichier (CSV ou Excel) a deux colonnes : « actuel » et « nouveau » (from/to ou old/new marchent aussi). Les majuscules du nouveau nom sont gardées.",
     label: "Le nom lisible de la colonne, affiché dans les tableaux et le rapport.\nExemple : « PB / MUAC (mm) » au lieu de pb_mm.",
     type: "Ce que contient la colonne :\n• nombre (pour les calculs)\n• catégorie (pour compter les réponses)\n• oui/non\n• date\n• identifiant.",
     role:

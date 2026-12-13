@@ -14,6 +14,7 @@ import type { Project, ResearchType, RuleEngineId } from "@/types";
 import { FieldSelect } from "@/components/workbench/rules/shared";
 import { tr } from "@/lib/i18n";
 import { tipProps } from "@/components/ui/action-tip";
+import { CollapsibleCard } from "@/components/ui/collapsible";
 
 export function EngineCatalog({
   project,
@@ -47,16 +48,20 @@ export function EngineCatalog({
     .filter((engine): engine is (typeof RULE_ENGINES)[number] => Boolean(engine));
   const others = rest.filter((engine) => !research.recommended.includes(engine.id));
   return (
-    <Card className="space-y-4 p-5">
-      <div>
+    <CollapsibleCard
+      storageKey="rules-engines"
+      forceOpen={query.trim() !== ""}
+      name={tr("le catalogue de moteurs", "the engine catalogue")}
+      title={
         <HeadingWithHelp help={HELP.engines.catalog}>{tr("Catalogue de moteurs", "Engine catalogue")}</HeadingWithHelp>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {tr(
-            "Un moteur ajoute d'un coup plusieurs contrôles prêts à l'emploi. Ceux qui conviennent à votre type de recherche sont en premier. En cliquant sur « Ajouter », vous vérifiez quelles colonnes utiliser (elles sont déjà proposées).",
-            "An engine adds several ready-made checks at once. Those that suit your type of research come first. When you click “Add”, you confirm which columns to use (they are already suggested).",
-          )}
-        </p>
-      </div>
+      }
+    >
+      <p className="mt-1 text-xs text-muted-foreground">
+        {tr(
+          "Un moteur ajoute d'un coup plusieurs contrôles prêts à l'emploi. Ceux qui conviennent à votre type de recherche sont en premier. En cliquant sur « Ajouter », vous vérifiez quelles colonnes utiliser (elles sont déjà proposées).",
+          "An engine adds several ready-made checks at once. Those that suit your type of research come first. When you click “Add”, you confirm which columns to use (they are already suggested).",
+        )}
+      </p>
       <FieldSelect
         id="research-type"
         label={tr("Type de recherche", "Type of research")}
@@ -113,7 +118,7 @@ export function EngineCatalog({
           {tr("Créer une règle personnalisée", "Create a custom rule")}
         </Button>
       </div>
-    </Card>
+    </CollapsibleCard>
   );
 }
 

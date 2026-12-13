@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, FileCheck2, History } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Download, FileCheck2, History } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -15,35 +16,52 @@ import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
 import { tipProps } from "@/components/ui/action-tip";
 
+/** Entrées montrées au départ ; le reste à la demande. */
+const AUDIT_PREVIEW = 10;
+
 export function AuditPanel({ project }: { project: Project }) {
+  const [all, setAll] = useState(false);
+  const entries = all ? project.auditLog : project.auditLog.slice(0, AUDIT_PREVIEW);
+  const hidden = project.auditLog.length - entries.length;
   return (
     <div className="space-y-4 animate-fade-in">
-      <Card className="p-5">
-        <h3 className="flex items-center gap-2 text-base font-bold">
-          <History className="size-5 text-cyan-500" />
-          {tr("Journal de traçabilité (provenance Open Science)", "Audit log (Open Science provenance)")}
-          <FieldHelp text={HELP.panels.audit} label={tr("Aide : journal de traçabilité", "Help: audit log")} />
-        </h3>
-        <p className="text-xs text-muted-foreground">
-          {tr("Historique immuable des imports, règles, traitements et exports de ce projet.", "Unchangeable history of this project's imports, rules, treatments and exports.")}
-        </p>
-      </Card>
-      <Card className="space-y-3 p-4">
-        {project.auditLog.map((entry) => (
+      <Card className="space-y-3 p-5">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold">
+            <History className="size-5 text-cyan-500" />
+            {tr("Journal de traçabilité (provenance Open Science)", "Audit log (Open Science provenance)")}
+            <FieldHelp text={HELP.panels.audit} label={tr("Aide : journal de traçabilité", "Help: audit log")} />
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            {tr(
+              `Historique immuable des imports, règles, traitements et exports de ce projet · ${project.auditLog.length} entrée(s).`,
+              `Unchangeable history of this project's imports, rules, treatments and exports · ${project.auditLog.length} entr(ies).`,
+            )}
+          </p>
+        </div>
+        {entries.map((entry) => (
           <div
             key={entry.id}
             className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background p-3 text-xs"
           >
-            <div>
+            <div className="min-w-0">
               <p className="font-bold">{entry.action}</p>
               <p className="text-[11px] text-muted-foreground">{entry.details}</p>
             </div>
-            <div className="text-right font-mono text-[10px] text-muted-foreground">
+            <div className="shrink-0 text-right font-mono text-[10px] text-muted-foreground">
               <div>{entry.timestamp.replace("T", " ").slice(0, 16)}</div>
               <div className="font-semibold text-cyan-500">{entry.user}</div>
             </div>
           </div>
         ))}
+        {project.auditLog.length > AUDIT_PREVIEW && (
+          <Button variant="ghost" size="sm" onClick={() => setAll((value) => !value)}>
+            <ChevronDown className={`size-4 transition-transform ${all ? "rotate-180" : ""}`} aria-hidden />
+            {all
+              ? tr("Afficher moins", "Show less")
+              : tr(`Afficher les ${hidden} entrées plus anciennes`, `Show the ${hidden} older entries`)}
+          </Button>
+        )}
       </Card>
     </div>
   );

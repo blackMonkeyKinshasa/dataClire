@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { SessionSync } from "@/components/auth/session-sync";
+import { LogoMark } from "@/components/brand/logo";
+import { tr } from "@/lib/i18n";
 import { isLocalOnlyMode } from "@/lib/auth/mode";
 import { loadWasmKernels } from "@/lib/engine/kernels";
 import { restoreWorkbench, useAppStore } from "@/lib/store/app-store";
@@ -43,9 +45,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return (
       <div
         role="status"
-        className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground"
+        className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background text-sm text-muted-foreground"
       >
-        Chargement de DataClira…
+        <LogoMark className="size-16 animate-pulse rounded-2xl shadow-lg shadow-cyan-500/20" />
+        <p className="text-xl font-extrabold tracking-tight text-foreground">
+          Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
+        </p>
+        <p>{tr("Chargement de vos projets…", "Loading your projects…")}</p>
       </div>
     );
   }

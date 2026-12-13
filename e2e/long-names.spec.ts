@@ -86,19 +86,40 @@ test("matrice de complétude : 8 variables au départ, repliable, choix gardé ;
   await page.getByRole("button", { name: "Afficher moins" }).click();
   await expect(list.getByText(/% complétude/)).toHaveCount(8);
 
-  const toggle = page.getByRole("button", { name: "Replier", exact: true });
+  const matrix = page.locator('[data-collapsible="eda-completeness"]');
+  const toggle = matrix.getByRole("button", { name: "Replier", exact: true });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();
   await expect(list).toHaveCount(0);
-  await expect(page.getByText("12 variables")).toBeVisible();
+  await expect(matrix.getByText("12 variables")).toBeVisible();
+
+  // Chiffres clés : repliés sur une seule ligne.
+  const kpis = page.getByRole("region", { name: "Indicateurs de qualité du jeu de données" });
+  const kpiHeight = (await kpis.boundingBox())!.height;
+  await kpis.getByRole("button", { name: "Replier les chiffres clés" }).click();
+  await expect(kpis.getByRole("button", { name: "Afficher les chiffres clés" })).toBeVisible();
+  expect((await kpis.boundingBox())!.height).toBeLessThan(Math.min(60, kpiHeight / 2));
+  await expect(kpis).toContainText("Observations1");
   await page.screenshot({ path: "test-results/matrice-repliee.png" });
 
-  // Le choix est gardé : toujours replié après rechargement.
+  // Les choix sont gardés : toujours replié après rechargement.
   await page.reload();
   await page.getByRole("button", { name: "Exploration (EDA)", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Afficher", exact: true })).toHaveAttribute("aria-expanded", "false");
-  await page.getByRole("button", { name: "Afficher", exact: true }).click();
+  await expect(matrix.getByRole("button", { name: "Afficher", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(kpis.getByRole("button", { name: "Afficher les chiffres clés" })).toBeVisible();
+  await matrix.getByRole("button", { name: "Afficher", exact: true }).click();
   await expect(list.getByText(/% complétude/)).toHaveCount(8);
+  await kpis.getByRole("button", { name: "Afficher les chiffres clés" }).click();
+  await expect(kpis).toContainText("Toutes les lignes conservées");
+
+  // Dictionnaire : renommer en lot a ses propres boutons ; la fusion est à côté.
+  await page.getByRole("button", { name: "Dictionnaire", exact: true }).click();
+  const rename = page.locator('[data-collapsible="codebook-rename"]');
+  await expect(rename.getByRole("button", { name: "1. Télécharger le modèle" })).toBeVisible();
+  await expect(rename.getByText("2. Importer le fichier rempli")).toBeVisible();
+  const [r, m] = [await rename.boundingBox(), await page.getByTestId("merge-card").boundingBox()];
+  expect(Math.abs(r!.y - m!.y)).toBeLessThan(4);
+  await page.screenshot({ path: "test-results/dictionnaire.png" });
 
   // Icône d'onglet : le logo D.
   const icon = await page.locator('link[rel="icon"]').first().getAttribute("href");

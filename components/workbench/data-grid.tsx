@@ -47,6 +47,7 @@ import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
 import { tipProps } from "@/components/ui/action-tip";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { CollapseToggle, usePersistentOpen } from "@/components/ui/collapsible";
 
 const ROW_H = 34;
 const MIN_COL_PX = 96;
@@ -424,6 +425,8 @@ export function DataGrid({
     toast.message(tr(`${Math.max(0, before - after)} estimation(s) refusée(s).`, `${Math.max(0, before - after)} estimate(s) rejected.`));
   }
 
+  const [detailsOpen, setDetailsOpen] = usePersistentOpen("grid-issue-details");
+
   return (
     <div className="min-w-0 space-y-4 animate-fade-in">
       <Card className="space-y-3 p-4">
@@ -469,8 +472,32 @@ export function DataGrid({
           </Button>
         </div>
 
+        {(byVariable.length > 0 || anomalySummary.length > 0) && (
+          <div className="flex items-center gap-2 border-t border-border pt-3">
+            <p className="text-xs font-semibold text-muted-foreground">
+              {tr("Détail des anomalies", "Issue details")}
+              <span className="font-normal">
+                {" · "}
+                {tr(
+                  `${byVariable.length} variable(s), ${anomalySummary.length} type(s)`,
+                  `${byVariable.length} variable(s), ${anomalySummary.length} type(s)`,
+                )}
+              </span>
+            </p>
+            <CollapseToggle
+              open={detailsOpen}
+              onToggle={() => setDetailsOpen(!detailsOpen)}
+              controls="grid-issue-details"
+              name={tr("le détail des anomalies", "the issue details")}
+              className="ml-auto"
+            />
+          </div>
+        )}
+
+        {detailsOpen && (
+        <div id="grid-issue-details" className="space-y-3">
         {byVariable.length > 0 && (
-          <div className="space-y-2 border-t border-border pt-3">
+          <div className="space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
               {tr("Anomalies par variable", "Issues by variable")}
             </p>
@@ -493,7 +520,7 @@ export function DataGrid({
         )}
 
         {anomalySummary.length > 0 && (
-          <div className="space-y-2 border-t border-border pt-3">
+          <div className="space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
               {tr("Types d'anomalies", "Issue types")} ({anomalySummary.length})
             </p>
@@ -534,6 +561,8 @@ export function DataGrid({
               ))}
             </div>
           </div>
+        )}
+        </div>
         )}
       </Card>
 
@@ -824,7 +853,7 @@ export function DataGrid({
                           </span>
                         </div>
                         {row._anomalies.length > 0 && (
-                          <span className="truncate text-[9px] text-amber-700 dark:text-amber-400" title={row._anomalies.join(" · ")}>
+                          <span className="truncate text-[9px] text-amber-700 dark:text-amber-400" {...tipProps(row._anomalies.join(" · "))}>
                             +{row._anomalies.length} {tr("anomalie(s)", "issue(s)")}
                           </span>
                         )}
@@ -938,7 +967,7 @@ function ColumnResizeHandle({
       role="separator"
       aria-orientation="vertical"
       aria-label={label}
-      title={tr("Glisser pour redimensionner · double-clic pour réinitialiser", "Drag to resize · double-click to reset")}
+      {...tipProps(tr("Glisser pour redimensionner · double-clic pour réinitialiser", "Drag to resize · double-click to reset"))}
       tabIndex={0}
       className={cn(
         "absolute right-0 top-0 z-20 h-full w-2 -translate-x-1/2 cursor-col-resize touch-none",

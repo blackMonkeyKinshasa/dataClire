@@ -4,7 +4,6 @@ import { FormEvent, useState } from "react";
 import { Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input } from "@/components/ui/input";
 import { HELP } from "@/lib/help/copy";
@@ -14,6 +13,7 @@ import { uid } from "@/lib/utils";
 import type { CellPatch, DataRow, Project } from "@/types";
 import { FieldSelect } from "@/components/workbench/rules/shared";
 import { tr } from "@/lib/i18n";
+import { CollapsibleCard } from "@/components/ui/collapsible";
 
 function cellText(row: DataRow, aliases: string[]) {
   for (const alias of aliases) {
@@ -99,18 +99,21 @@ export function PatchCard({
   }
 
   return (
-    <Card className="space-y-4 p-5">
-      <div>
+    <CollapsibleCard
+      storageKey="rules-patches"
+      name={tr("les corrections", "the corrections")}
+      title={
         <HeadingWithHelp help={HELP.patches.section}>{tr("Corrections ligne par ligne", "Row-by-row corrections")}</HeadingWithHelp>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {tr("Équivalent générique des milliers de", "Generic equivalent of the thousands of")}{" "}
-          <span className="font-mono">replace</span>{" "}
-          {tr(
-            "Stata : si une clé (uuid, ID, visite) égale une valeur, alors corriger une autre colonne. Rien n'est appliqué sans votre CSV ou votre saisie.",
-            "Stata lines: if a key (uuid, ID, visit) equals a value, then correct another column. Nothing is applied without your CSV or your input.",
-          )}
-        </p>
-      </div>
+      }
+    >
+      <p className="mt-1 text-xs text-muted-foreground">
+        {tr("Équivalent générique des milliers de", "Generic equivalent of the thousands of")}{" "}
+        <span className="font-mono">replace</span>{" "}
+        {tr(
+          "Stata : si une clé (uuid, ID, visite) égale une valeur, alors corriger une autre colonne. Rien n'est appliqué sans votre CSV ou votre saisie.",
+          "Stata lines: if a key (uuid, ID, visit) equals a value, then correct another column. Nothing is applied without your CSV or your input.",
+        )}
+      </p>
       <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" onSubmit={addPatch}>
         <FieldSelect
           id="patch-match-var"
@@ -210,6 +213,6 @@ export function PatchCard({
           ))}
         </ul>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }

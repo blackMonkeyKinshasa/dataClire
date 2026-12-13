@@ -21,6 +21,7 @@ import { useAppStore } from "@/lib/store/app-store";
 import { formatNumber, tr } from "@/lib/i18n";
 import { cn, formatBytes } from "@/lib/utils";
 import type { ResearchType } from "@/types";
+import { LogoMark } from "@/components/brand/logo";
 
 const LOADING_TOAST = "dataset-import";
 
@@ -289,6 +290,7 @@ export default function OnboardingPage() {
             role="status"
             aria-live="polite"
           >
+            <LogoMark className="size-12 animate-pulse rounded-xl" />
             <ol className="w-full max-w-xs space-y-2.5">
               {STEPS.map((item, index) => {
                 const done = index < stepIndex;

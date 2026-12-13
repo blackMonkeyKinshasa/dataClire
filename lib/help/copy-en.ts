@@ -73,7 +73,7 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     remove:
       "Removes the column from the project. After “Sync”, it also disappears from the data, the rules and the calculations that use it.",
     mapping:
-      "Rename several columns at once with a file (old name → new name).\nHandy after a KoboToolbox export with very long names.",
+      "Rename several columns at once with a file (old name → new name).\nHandy after a KoboToolbox export with very long names.\nThe file (CSV or Excel) has two columns: “actuel” and “nouveau” (from/to or old/new also work). The new name keeps its capital letters.",
     label: "The readable name of the column, shown in tables and in the report.\nExample: “MUAC (mm)” instead of pb_mm.",
     type: "What the column contains:\n• number (for calculations)\n• category (to count answers)\n• yes/no\n• date\n• identifier.",
     role:

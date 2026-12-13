@@ -7,6 +7,8 @@ import type { Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
+import { CollapseToggle, usePersistentOpen } from "@/components/ui/collapsible";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 type Tone = "neutral" | "good" | "warn" | "bad";
 
@@ -38,6 +40,7 @@ const fr = (value: number) => formatNumber(value);
  */
 export function KpiStrip({ project }: { project: Project }) {
   const { clean: result, codebook } = project;
+  const [open, setOpen] = usePersistentOpen("kpi-strip");
   const stats = useMemo(() => {
     // Compteurs précalculés par le worker ; complétude lue directement dans les colonnes.
     const totalRows = result.table.rowCount;
@@ -122,11 +125,46 @@ export function KpiStrip({ project }: { project: Project }) {
     },
   ];
 
+  if (!open) {
+    // Replié : les cinq chiffres sur une seule ligne, l'état toujours dit en couleur ET en texte.
+    return (
+      <section
+        aria-label={tr("Indicateurs de qualité du jeu de données", "Dataset quality indicators")}
+        className="flex items-center gap-2 rounded-2xl border border-border bg-card py-1.5 pr-1.5 pl-4"
+      >
+        <ul id="kpi-strip-body" className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-1 text-xs">
+          {items.map((item) => (
+            <li key={item.label} className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="text-muted-foreground">{item.label}</span>
+              <span className={cn("font-mono font-bold tabular-nums", TONE_TEXT[item.tone])}>{item.value}</span>
+            </li>
+          ))}
+        </ul>
+        <CollapseToggle
+          open={false}
+          onToggle={() => setOpen(true)}
+          controls="kpi-strip-body"
+          name={tr("les chiffres clés", "the key figures")}
+          iconOnly
+        />
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label={tr("Indicateurs de qualité du jeu de données", "Dataset quality indicators")}
-      className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-3 lg:grid-cols-5"
+      className="relative grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-3 lg:grid-cols-5"
+      id="kpi-strip-body"
     >
+      <CollapseToggle
+        open
+        onToggle={() => setOpen(false)}
+        controls="kpi-strip-body"
+        name={tr("les chiffres clés", "the key figures")}
+        iconOnly
+        className="absolute right-2 bottom-2"
+      />
       {items.map((item, index) => (
         <div
           key={item.label}
@@ -138,7 +176,12 @@ export function KpiStrip({ project }: { project: Project }) {
             index === items.length - 1 && "col-span-2 border-b-0 sm:col-span-1",
           )}
         >
-          <p className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+          <p
+            className={cn(
+              "flex items-center gap-1 text-xs font-semibold text-muted-foreground",
+
+            )}
+          >
             {item.label}
             <FieldHelp text={item.help} label={tr(`Aide : ${item.label}`, `Help: ${item.label}`)} side="bottom" />
           </p>
@@ -153,9 +196,14 @@ export function KpiStrip({ project }: { project: Project }) {
               />
             </div>
           )}
-          <p className="mt-1.5 truncate text-xs text-muted-foreground" title={item.hint}>
-            {item.hint}
-          </p>
+          <TruncatedText
+            text={item.hint}
+            className={cn(
+              "mt-1.5 text-xs text-muted-foreground",
+              // Place du bouton « replier » en bas à droite de la dernière case.
+              index === items.length - 1 && "pr-8",
+            )}
+          />
         </div>
       ))}
     </section>
