@@ -177,7 +177,7 @@ export const HELP_FR = {
     script:
       "Le nettoyage fait dans DataClira, écrit en code R, Stata, Python ou SPSS.\nÀ quoi ça sert : refaire exactement le même travail dans un autre logiciel, ou le montrer à un relecteur.\nComment : choisissez le langage, téléchargez le script et le fichier data_raw.csv, puis lancez le script dans le même dossier.",
     audit:
-      "Le journal de tout ce qui a été fait sur le projet : import, règles ajoutées ou coupées, corrections, fusions, exports, avec la date.\nOn ne peut pas l’effacer : c’est la preuve de votre démarche (utile pour un mémoire, un comité d’éthique ou un bailleur).",
+      "Le journal de tout ce qui a été fait sur le projet : import, règles ajoutées ou coupées, corrections, fusions, exports, avec la date.\nOn ne peut pas l’effacer : c’est la preuve de votre démarche (utile pour un mémoire, un comité d’éthique ou un bailleur).\nCliquez une entrée pour voir ce qu’elle a changé ; « Annuler cette modification » remet les éléments comme avant (l’annulation est elle-même notée).",
     exportQuality:
       "Un dernier contrôle avant de télécharger : combien de lignes, combien de problèmes restent ouverts.\nS’il reste des problèmes, ce n’est pas bloquant, mais vérifiez-les d’abord dans la Matrice.",
     exportFile:

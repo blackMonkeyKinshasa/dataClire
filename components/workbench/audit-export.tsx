@@ -1,15 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Download, FileCheck2, History } from "lucide-react";
+import { ChevronDown, Download, FileCheck2, History, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { downloadDataset, rowsForExport } from "@/lib/engine/dataset-export";
 import { qualityReportMarkdown } from "@/lib/engine/report";
-import { applyRecommendedTreatments, usePipelineStatus } from "@/lib/store/app-store";
+import { applyRecommendedTreatments, undoAuditEntry, usePipelineStatus } from "@/lib/store/app-store";
+import { changeSetFor, checkUndo } from "@/lib/store/audit-history";
+import { describeChangeSet } from "@/lib/store/audit-describe";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { downloadText, uid } from "@/lib/utils";
-import type { Project } from "@/types";
+import type { AuditEntry, Project } from "@/types";
 import { countRowsWithMessage } from "@/lib/engine/result";
 import { tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
@@ -20,10 +23,52 @@ import { FieldReportCard } from "@/components/workbench/field-report-card";
 /** Entrées montrées au départ ; le reste à la demande. */
 const AUDIT_PREVIEW = 10;
 
-export function AuditPanel({ project }: { project: Project }) {
+export function AuditPanel({ project, onChange }: { project: Project; onChange: (project: Project) => void }) {
   const [all, setAll] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [confirmDialog, confirm] = useConfirm();
   const entries = all ? project.auditLog : project.auditLog.slice(0, AUDIT_PREVIEW);
   const hidden = project.auditLog.length - entries.length;
+
+  async function undo(entry: AuditEntry) {
+    const changeSet = changeSetFor(project, entry.id);
+    const check = checkUndo(project, changeSet);
+    if (!check.ok || !changeSet) return;
+    const later = project.auditLog.findIndex((item) => item.id === entry.id);
+    const ok = await confirm({
+      title: tr("Annuler cette modification ?", "Undo this change?"),
+      body: (
+        <>
+          <p>
+            {tr(
+              `« ${entry.action} » : les éléments listés reprennent leur valeur d'avant. Les ${later} modification(s) faites depuis sont gardées.`,
+              `“${entry.action}”: the listed items go back to their previous value. The ${later} change(s) made since are kept.`,
+            )}
+          </p>
+          {check.conflicts.length > 0 && (
+            <p className="text-amber-700 dark:text-amber-400">
+              {tr(
+                "Certains de ces éléments ont été modifiés depuis : ils reprendront quand même leur valeur d'avant cette entrée.",
+                "Some of these items were changed since: they will still go back to their value from before this entry.",
+              )}
+            </p>
+          )}
+          <p>{tr("L'annulation est notée dans le journal et peut elle-même être annulée.", "The undo is recorded in the log and can itself be undone.")}</p>
+        </>
+      ),
+      confirmLabel: tr("Annuler la modification", "Undo the change"),
+    });
+    if (!ok) return;
+    const next = undoAuditEntry(project, entry.id);
+    if (!next) {
+      toast.error(tr("Annulation impossible : le projet a changé entre-temps.", "Cannot undo: the project changed in the meantime."));
+      return;
+    }
+    onChange(next);
+    setOpenId(next.auditLog[0].id);
+    toast.success(tr("Modification annulée.", "Change undone."));
+  }
+
   return (
     <div className="space-y-4 animate-fade-in">
       <Card className="space-y-3 p-5">
@@ -35,26 +80,23 @@ export function AuditPanel({ project }: { project: Project }) {
           </h3>
           <p className="text-xs text-muted-foreground">
             {tr(
-              `Historique immuable des imports, règles, traitements et exports de ce projet · ${project.auditLog.length} entrée(s).`,
-              `Unchangeable history of this project's imports, rules, treatments and exports · ${project.auditLog.length} entr(ies).`,
+              `Historique des imports, règles, traitements et exports de ce projet · ${project.auditLog.length} entrée(s). Cliquez une entrée pour voir ce qu'elle a modifié et, si besoin, l'annuler.`,
+              `History of this project's imports, rules, treatments and exports · ${project.auditLog.length} entr(ies). Click an entry to see what it changed and undo it if needed.`,
             )}
           </p>
         </div>
-        {entries.map((entry) => (
-          <div
-            key={entry.id}
-            className="flex items-start justify-between gap-3 rounded-xl border border-border bg-background p-3 text-xs"
-          >
-            <div className="min-w-0">
-              <p className="font-bold">{entry.action}</p>
-              <p className="text-[11px] text-muted-foreground">{entry.details}</p>
-            </div>
-            <div className="shrink-0 text-right font-mono text-[10px] text-muted-foreground">
-              <div>{entry.timestamp.replace("T", " ").slice(0, 16)}</div>
-              <div className="font-semibold text-cyan-500">{entry.user}</div>
-            </div>
-          </div>
-        ))}
+        <ul className="space-y-2">
+          {entries.map((entry) => (
+            <AuditRow
+              key={entry.id}
+              project={project}
+              entry={entry}
+              open={openId === entry.id}
+              onToggle={() => setOpenId((current) => (current === entry.id ? null : entry.id))}
+              onUndo={() => void undo(entry)}
+            />
+          ))}
+        </ul>
         {project.auditLog.length > AUDIT_PREVIEW && (
           <Button variant="ghost" size="sm" onClick={() => setAll((value) => !value)}>
             <ChevronDown className={`size-4 transition-transform ${all ? "rotate-180" : ""}`} aria-hidden />
@@ -64,6 +106,146 @@ export function AuditPanel({ project }: { project: Project }) {
           </Button>
         )}
       </Card>
+      {confirmDialog}
+    </div>
+  );
+}
+
+const KIND_STYLE = {
+  added: { sign: "+", className: "text-emerald-700 dark:text-emerald-400" },
+  removed: { sign: "−", className: "text-rose-700 dark:text-rose-400" },
+  modified: { sign: "~", className: "text-amber-700 dark:text-amber-400" },
+} as const;
+
+/** Lignes de détail montrées avant « et N autres ». */
+const DETAIL_PREVIEW = 25;
+
+function AuditRow({
+  project,
+  entry,
+  open,
+  onToggle,
+  onUndo,
+}: {
+  project: Project;
+  entry: AuditEntry;
+  open: boolean;
+  onToggle: () => void;
+  onUndo: () => void;
+}) {
+  const changeSet = changeSetFor(project, entry.id);
+  const undone = changeSet?.undoneBy ? project.auditLog.find((item) => item.id === changeSet.undoneBy) : undefined;
+  const detailsId = `audit-${entry.id}`;
+  return (
+    <li className="rounded-lg border border-border bg-background text-xs">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={detailsId}
+        onClick={onToggle}
+        className="flex w-full items-start justify-between gap-3 rounded-lg p-3 text-left hover:bg-muted/60"
+      >
+        <span className="flex min-w-0 items-start gap-2">
+          <ChevronDown className={`mt-0.5 size-3.5 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2 font-bold">
+              {entry.action}
+              {undone && <Badge tone="slate">{tr("annulée", "undone")}</Badge>}
+            </span>
+            <span className="block text-[11px] text-muted-foreground">{entry.details}</span>
+          </span>
+        </span>
+        <span className="shrink-0 text-right font-mono text-[10px] text-muted-foreground">
+          <span className="block">{entry.timestamp.replace("T", " ").slice(0, 16)}</span>
+          <span className="block font-semibold text-cyan-500">{entry.user}</span>
+        </span>
+      </button>
+      {open && <AuditDetails id={detailsId} project={project} entry={entry} undoneAt={undone?.timestamp} onUndo={onUndo} />}
+    </li>
+  );
+}
+
+function AuditDetails({
+  id,
+  project,
+  entry,
+  undoneAt,
+  onUndo,
+}: {
+  id: string;
+  project: Project;
+  entry: AuditEntry;
+  undoneAt?: string;
+  onUndo: () => void;
+}) {
+  const [all, setAll] = useState(false);
+  const changeSet = changeSetFor(project, entry.id);
+  const lines = changeSet ? describeChangeSet(changeSet) : [];
+  const check = checkUndo(project, changeSet);
+  const shown = all ? lines : lines.slice(0, DETAIL_PREVIEW);
+  const reason =
+    !check.ok &&
+    {
+      nothing: changeSet
+        ? ""
+        : tr(
+            "Aucun détail enregistré pour cette entrée : elle ne modifie pas le projet (export, création…) ou elle date d'avant le suivi détaillé.",
+            "No details recorded for this entry: it does not change the project (export, creation…) or it predates detailed tracking.",
+          ),
+      undone: tr(`Déjà annulée le ${undoneAt?.replace("T", " ").slice(0, 16) ?? ""}.`, `Already undone on ${undoneAt?.replace("T", " ").slice(0, 16) ?? ""}.`),
+      raw_lost: tr(
+        "Cette modification touche les lignes ou colonnes des données : elle ne s'annule que pendant la session où elle a été faite (avant rechargement de la page).",
+        "This change affects data rows or columns: it can only be undone during the session it was made in (before reloading the page).",
+      ),
+      raw_changed: tr(
+        "Les lignes ou colonnes des données ont changé depuis : annulez d'abord les modifications plus récentes des données.",
+        "Data rows or columns changed since: undo the more recent data changes first.",
+      ),
+    }[check.reason];
+  return (
+    <div id={id} className="space-y-2 border-t border-border px-3 pb-3 pt-2" data-testid="audit-details">
+      {lines.length > 0 ? (
+        <ul className="space-y-1">
+          {shown.map((line, index) => (
+            <li key={index} className="flex gap-2">
+              <span className={`w-3 shrink-0 text-center font-mono font-bold ${KIND_STYLE[line.kind].className}`} aria-hidden>
+                {KIND_STYLE[line.kind].sign}
+              </span>
+              <span className="min-w-0">
+                <span className="text-muted-foreground">
+                  {line.kind === "added" ? tr("Ajout · ", "Added · ") : line.kind === "removed" ? tr("Retrait · ", "Removed · ") : ""}
+                  {line.group}
+                  {" : "}
+                </span>
+                <span className="font-semibold break-words">{line.label}</span>
+                {line.details && line.details.length > 0 && (
+                  <span className="block font-mono text-[11px] text-muted-foreground">{line.details.join(" · ")}</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {lines.length > DETAIL_PREVIEW && (
+        <Button variant="ghost" size="sm" onClick={() => setAll((value) => !value)}>
+          {all ? tr("Afficher moins", "Show less") : tr(`et ${lines.length - DETAIL_PREVIEW} autre(s)…`, `and ${lines.length - DETAIL_PREVIEW} more…`)}
+        </Button>
+      )}
+      {reason && <p className="text-muted-foreground">{reason}</p>}
+      {check.ok && (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onUndo}
+            tip={tr("Remettre les éléments ci-dessus comme avant cette modification", "Put the items above back as they were before this change")}
+          >
+            <Undo2 className="size-4" />
+            {tr("Annuler cette modification", "Undo this change")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

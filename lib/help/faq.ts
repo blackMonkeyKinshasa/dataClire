@@ -897,14 +897,24 @@ const SOURCES: FaqSource[] = [
   {
     id: "audit",
     category: "export",
-    keywords: "audit trail historique journal tracabilite modifications",
+    keywords: "audit trail historique journal tracabilite modifications annuler revenir defaire undo",
     fr: {
-      q: "Retrouver l'historique des modifications",
-      steps: ["Onglet « Audit trail » : chaque action est datée ; « Afficher les … » montre les plus anciennes."],
+      q: "Voir l'historique des modifications et en annuler une",
+      steps: [
+        "Onglet « Audit trail » : chaque action est datée ; « Afficher les … » montre les plus anciennes.",
+        "Cliquez une entrée : la liste de ce qu'elle a changé s'affiche (+ ajouté, − retiré, ~ modifié, avec avant → après).",
+        "« Annuler cette modification » remet ces éléments comme avant ; les modifications faites depuis sont gardées.",
+      ],
+      tip: "L'annulation est notée dans le journal et peut elle-même être annulée. Une modification des lignes ou colonnes (fusion, suppression de variable, synchronisation) ne s'annule que tant que la page n'a pas été rechargée.",
     },
     en: {
-      q: "Find the history of changes",
-      steps: ["“Audit trail” tab: every action is dated; “Show the …” reveals older ones."],
+      q: "See the history of changes and undo one",
+      steps: [
+        "“Audit trail” tab: every action is dated; “Show the …” reveals older ones.",
+        "Click an entry: the list of what it changed appears (+ added, − removed, ~ changed, with before → after).",
+        "“Undo this change” puts those items back as they were; changes made since are kept.",
+      ],
+      tip: "The undo is recorded in the log and can itself be undone. A change to rows or columns (merge, deleted variable, sync) can only be undone until the page is reloaded.",
     },
   },
 

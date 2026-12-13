@@ -161,7 +161,7 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     script:
       "The cleaning done in DataClira, written as R, Stata, Python or SPSS code.\nWhat for: redo exactly the same work in another program, or show it to a reviewer.\nHow: pick the language, download the script and the data_raw.csv file, then run the script in the same folder.",
     audit:
-      "The log of everything done on the project: import, rules added or turned off, corrections, merges, exports, with the date.\nIt cannot be erased: it is the proof of your method (useful for a thesis, an ethics committee or a funder).",
+      "The log of everything done on the project: import, rules added or turned off, corrections, merges, exports, with the date.\nIt cannot be erased: it is the proof of your method (useful for a thesis, an ethics committee or a funder).\nClick an entry to see what it changed; “Undo this change” puts the items back as they were (the undo itself is recorded).",
     exportQuality:
       "A last check before downloading: how many rows, how many problems are still open.\nOpen problems do not block the download, but check them first in the Data grid.",
     exportFile:

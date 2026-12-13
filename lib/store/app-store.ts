@@ -8,6 +8,7 @@ import { applyColumnMapping, type ColumnRename } from "@/lib/engine/column-map";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
 import { joinTables, type JoinOptions } from "@/lib/engine/join";
 import { formulaColumns, parseFormula } from "@/lib/engine/formula";
+import { changeSetFor, checkUndo, recordAuditChanges, revertChangeSet } from "@/lib/store/audit-history";
 import { DEFAULT_RESEARCH_TYPE, researchTypeMeta, usesChildNutritionDefaults } from "@/lib/engine/research-types";
 import { buildEngine, engineById, type EngineMapping } from "@/lib/engine/engines";
 import { codebookForDerived, derivedOutputNames } from "@/lib/engine/panel";
@@ -296,7 +297,7 @@ export const useAppStore = create<AppState>()(
       },
       updateProject: (id, updater) =>
         set({
-          projects: get().projects.map((project) => (project.id === id ? updater(project) : project)),
+          projects: get().projects.map((project) => (project.id === id ? recordAuditChanges(project, updater(project)) : project)),
         }),
       deleteProject: (id) => set({ projects: get().projects.filter((project) => project.id !== id) }),
       recompute: (id) => {
@@ -1045,6 +1046,27 @@ export function editProjectDetails(project: Project, details: ProjectDetails): P
     next = log({ ...next, discipline, description }, tr("Fiche du projet modifiée", "Project details changed"), discipline);
   }
   return next;
+}
+
+/**
+ * Annule une entrée du journal : ses modifications reprennent leur valeur d'avant, les
+ * modifications faites depuis sont gardées. L'annulation est elle-même tracée (et peut
+ * donc être annulée à son tour).
+ */
+export function undoAuditEntry(project: Project, entryId: string): Project | null {
+  const changeSet = changeSetFor(project, entryId);
+  const entry = project.auditLog.find((item) => item.id === entryId);
+  if (!changeSet || !entry || !checkUndo(project, changeSet).ok) return null;
+  const reverted = log(
+    revertChangeSet(project, changeSet),
+    tr("Modification annulée", "Change undone"),
+    `${entry.action}${entry.details ? ` — ${entry.details}` : ""}`,
+  );
+  const undoId = reverted.auditLog[0].id;
+  return {
+    ...reverted,
+    auditChanges: (project.auditChanges ?? []).map((set) => (set === changeSet ? { ...set, undoneBy: undoId } : set)),
+  };
 }
 
 /** Moteurs appliqués d'office quand les colonnes s'y prêtent (focus malnutrition 6–59 mois). */

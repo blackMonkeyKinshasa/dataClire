@@ -138,7 +138,7 @@ export function Workbench({ projectId }: { projectId: string }) {
       {tab === "codebook" && <CodebookPanel project={project} onChange={save} />}
       {tab === "rules" && <RulesPanel project={project} onChange={save} />}
       {tab === "script" && <ScriptPanel project={project} plan={plan} />}
-      {tab === "audit" && <AuditPanel project={project} />}
+      {tab === "audit" && <AuditPanel project={project} onChange={save} />}
       {tab === "report" && <ReportBuilder project={project} onChange={save} />}
       {tab === "export" && (
         <ExportPanel project={project} onChange={save} onOpenReport={() => setTab("report")} />

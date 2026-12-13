@@ -230,6 +230,31 @@ export interface AuditEntry {
   details: string;
 }
 
+/** Valeur d'un champ simple avant / après une modification. */
+export interface FieldChange {
+  before: unknown;
+  after: unknown;
+}
+
+/** Éléments d'une liste (règles, dictionnaire…) ajoutés, retirés ou modifiés. */
+export interface ListChange {
+  added: unknown[];
+  removed: Array<{ item: unknown; index: number }>;
+  modified: Array<{ before: unknown; after: unknown }>;
+}
+
+/** Ce qu'une entrée du journal a changé (voir lib/store/audit-history.ts). */
+export interface AuditChangeSet {
+  /** Entrées du journal ajoutées par la même action (la première est la plus récente). */
+  entryIds: string[];
+  fields: Record<string, FieldChange>;
+  lists: Record<string, ListChange>;
+  /** Taille des données brutes avant / après, si elles ont changé. */
+  raw?: { before: { rows: number; columns: number }; after: { rows: number; columns: number }; afterKey: string };
+  /** Entrée du journal qui a annulé cette modification. */
+  undoneBy?: string;
+}
+
 export interface ExportRecord {
   id: string;
   format: string;
@@ -392,6 +417,8 @@ export interface Project {
   remote?: RemoteLink;
   imputations?: CellImputation[];
   auditLog: AuditEntry[];
+  /** Détail des modifications des entrées récentes du journal (annulation). */
+  auditChanges?: AuditChangeSet[];
   exportHistory: ExportRecord[];
   outlierMethod: OutlierMethod;
   zThreshold: number;
