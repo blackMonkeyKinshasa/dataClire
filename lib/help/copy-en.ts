@@ -68,6 +68,8 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     lod: "The laboratory detection limit. Values below it (or written “< 0.5”) are flagged.",
   },
   codebook: {
+    transform:
+      "Changes every value of a column: grams → kg, metres → cm, years → months, or a calculation (÷, ×, +, round). Limit it to values above or below a threshold (e.g. only weights > 100 are in grams). Applied before corrections, z-scores and checks; can be undone and is included in the scripts.",
     regroup:
       "Merge several ways of writing the same answer into one.\nExample: “Feminin”, “F” and “femme” become “Féminin”.\nTick the answers, write the final answer, then click “Regroup”. Each answer can be undone, and the regrouping is carried into the Stata, R, Python and SPSS scripts.",
     combine:

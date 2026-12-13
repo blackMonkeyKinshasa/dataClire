@@ -82,6 +82,8 @@ export const HELP_FR = {
     lod: "La limite de détection du laboratoire. Les valeurs en dessous (ou notées « < 0,5 ») sont signalées.",
   },
   codebook: {
+    transform:
+      "Change toutes les valeurs d’une colonne : grammes → kg, mètres → cm, années → mois, ou un calcul (÷, ×, +, arrondi). Limitez-la aux valeurs au-dessus ou en dessous d’un seuil (ex. seuls les poids > 100 sont en grammes). Appliquée avant les corrections, les z-scores et les contrôles ; annulable et reprise dans les scripts.",
     regroup:
       "Réunir plusieurs façons d’écrire la même réponse en une seule.\nExemple : « Feminin », « F » et « femme » deviennent « Féminin ».\nCochez les réponses, écrivez la réponse finale, puis cliquez « Regrouper ». Chaque réponse reste annulable, et le regroupement est repris dans les scripts Stata, R, Python et SPSS.",
     combine:

@@ -28,9 +28,9 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
         allowed ? lang : "r",
         project.derived ?? [],
         project.patches ?? [],
-        { sourceColumns: project.raw.names, joins: project.joins },
+        { sourceColumns: project.raw.names, joins: project.joins, transforms: project.transforms },
       ),
-    [project.rules, project.codebook, project.derived, project.patches, project.raw.names, project.joins, lang, allowed],
+    [project.rules, project.codebook, project.derived, project.patches, project.transforms, project.raw.names, project.joins, lang, allowed],
   );
 
   /** Données brutes telles que l'application les voit : ce que lisent les scripts. */

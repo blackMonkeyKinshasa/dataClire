@@ -37,6 +37,7 @@ import { formatNumber, getLocale, subscribeLocale, tr, type Locale } from "@/lib
 import { nowIso, uid } from "@/lib/utils";
 import type {
   ResearchType,
+  ColumnTransform,
   CellImputation,
   CleaningRule,
   CodebookVariable,
@@ -356,7 +357,7 @@ function persistedProjects(projects: Project[]): Project[] {
   return persistedValue;
 }
 
-type PipelineKey = Pick<Project, "raw" | "codebook" | "rules" | "derived" | "patches"> & { locale: Locale };
+type PipelineKey = Pick<Project, "raw" | "codebook" | "rules" | "derived" | "patches" | "transforms"> & { locale: Locale };
 const requested = new Map<string, PipelineKey>();
 const savedTables = new Map<string, ColumnarTable>();
 
@@ -368,6 +369,7 @@ function sameInputs(a: PipelineKey | undefined, b: PipelineKey) {
     a.rules === b.rules &&
     a.derived === b.derived &&
     a.patches === b.patches &&
+    a.transforms === b.transforms &&
     a.locale === b.locale
   );
 }
@@ -386,6 +388,7 @@ function schedulePipeline(project: Project) {
     rules: project.rules,
     derived: project.derived,
     patches: project.patches,
+    transforms: project.transforms,
     // Les messages d'anomalie sont rédigés dans la langue choisie : recalcul si elle change.
     locale: getLocale(),
   };
@@ -400,6 +403,7 @@ function schedulePipeline(project: Project) {
         rules: project.rules,
         derived: project.derived ?? [],
         patches: project.patches ?? [],
+        transforms: project.transforms ?? [],
       },
     })
     .then((outcome) => {
@@ -578,6 +582,7 @@ export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
   let rules = project.rules;
   let derived = project.derived ?? [];
   let patches = project.patches ?? [];
+  let transforms = project.transforms ?? [];
   let report = project.report;
 
   if (removed.size) {
@@ -588,6 +593,7 @@ export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
     patches = patches.filter(
       (patch) => !removed.has(patch.matchVar) && !removed.has(patch.setVar),
     );
+    transforms = transforms.filter((transform) => !removed.has(transform.variable));
     if (report) {
       report = {
         ...report,
@@ -614,6 +620,7 @@ export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
     rules,
     derived,
     patches,
+    transforms,
     report,
     dataset: {
       ...project.dataset,
@@ -625,6 +632,11 @@ export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
     ? tr(`${nextCodebook.length} variables · ${removedNames.length} supprimée(s) (${removedNames.slice(0, 4).join(", ")}${removedNames.length > 4 ? "…" : ""})`, `${nextCodebook.length} variables · ${removedNames.length} removed (${removedNames.slice(0, 4).join(", ")}${removedNames.length > 4 ? "…" : ""})`)
     : tr(`${nextCodebook.length} variables documentées`, `${nextCodebook.length} variables documented`);
   return log(nextProject, tr("Mise à jour du codebook", "Codebook update"), detail);
+}
+
+/** Ajoute ou retire des transformations de colonnes (conversion d'unités…), tracé dans l'audit. */
+export function setTransforms(project: Project, transforms: ColumnTransform[], detail: string) {
+  return log({ ...project, transforms }, tr("Transformation de colonne", "Column transform"), detail);
 }
 
 export function patchRules(project: Project, rules: CleaningRule[]) {

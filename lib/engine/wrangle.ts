@@ -1,4 +1,5 @@
 import type {
+  ColumnTransform,
   CellPatch,
   CellValue,
   CleaningRule,
@@ -26,6 +27,7 @@ import { numericColumn, wasmFor } from "@/lib/engine/kernels";
 import { copyRow, withCell } from "@/lib/engine/row";
 import { EMPTY_LIST, tableToRows, type ColumnarTable } from "@/lib/engine/table";
 import { applyWhoZscores } from "@/lib/engine/who-zscore";
+import { applyTransforms } from "@/lib/engine/transform";
 import { anthroUnitLabel, detectAnthro } from "@/lib/engine/anthropometry";
 import { tr } from "@/lib/i18n";
 
@@ -234,6 +236,7 @@ export interface PipelineInputs {
   rules: CleaningRule[];
   derived?: DerivedVariable[];
   patches?: CellPatch[];
+  transforms?: ColumnTransform[];
 }
 
 export function applyPipeline(
@@ -242,8 +245,9 @@ export function applyPipeline(
   rules: CleaningRule[],
   derived: DerivedVariable[] = [],
   patches: CellPatch[] = [],
+  transforms: ColumnTransform[] = [],
 ): DataRow[] {
-  return runOwnedRows(cloneRows(rawRows), codebook, rules, derived, patches);
+  return runOwnedRows(cloneRows(rawRows), codebook, rules, derived, patches, transforms);
 }
 
 /** Pipeline depuis le stockage colonnaire : les lignes matérialisées sont neuves, pas de copie de plus. */
@@ -254,6 +258,7 @@ export function applyPipelineToTable(table: ColumnarTable, inputs: PipelineInput
     inputs.rules,
     inputs.derived ?? [],
     inputs.patches ?? [],
+    inputs.transforms ?? [],
   );
 }
 
@@ -263,10 +268,13 @@ function runOwnedRows(
   rules: CleaningRule[],
   derived: DerivedVariable[],
   patches: CellPatch[],
+  transforms: ColumnTransform[] = [],
 ): DataRow[] {
   // Lignes possédées (copies) : la passe sentinelles peut muter en place
   // (une seule passe sur les lignes au lieu d'une copie complète par variable).
-  let rows = applyCellPatches(owned, patches);
+  // Transformations de colonnes d'abord (unités), puis les corrections ciblées : une
+  // correction saisie à la main garde le dernier mot.
+  let rows = applyCellPatches(applyTransforms(owned, transforms), patches);
   const byName = new Map(codebook.map((variable) => [variable.name, variable]));
 
   const sentinelSets = codebook

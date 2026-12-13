@@ -282,6 +282,24 @@ export interface ReportKpi {
   label?: string;
 }
 
+/**
+ * Transformation d'une colonne entière (conversion d'unités…), appliquée aux données
+ * brutes avant les corrections, les z-scores et les règles. `when` : seulement les
+ * valeurs au-dessus / en dessous d'un seuil (ex. poids saisis en grammes : > 100).
+ */
+export type TransformOp = "divide" | "multiply" | "add" | "round";
+
+export interface ColumnTransform {
+  id: string;
+  variable: string;
+  op: TransformOp;
+  /** Diviseur, multiplicateur, valeur ajoutée, ou nombre de décimales (round). */
+  value: number;
+  when?: { op: "gt" | "lt"; value: number };
+  /** Ex. « grammes → kg ». */
+  note?: string;
+}
+
 export interface ReportBlock {
   id: string;
   kind: ReportBlockKind;
@@ -348,6 +366,8 @@ export interface Project {
   joins?: JoinRecord[];
   appliedEngines?: RuleEngineId[];
   patches?: CellPatch[];
+  /** Transformations de colonnes entières, dans l'ordre. */
+  transforms?: ColumnTransform[];
   imputations?: CellImputation[];
   auditLog: AuditEntry[];
   exportHistory: ExportRecord[];

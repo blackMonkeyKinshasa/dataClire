@@ -250,6 +250,33 @@ const SOURCES: FaqSource[] = [
 
   // ——— Nettoyer et corriger
   {
+    id: "units",
+    category: "cleaning",
+    keywords: "unite convertir grammes kg g metre cm mm transformer colonne diviser multiplier arrondir toutes valeurs",
+    fr: {
+      q: "Convertir toute une colonne (ex. des poids en grammes → kg)",
+      steps: [
+        "Onglet « Dictionnaire » → bloc « Transformer une colonne (unités, calcul) ».",
+        "Si l'application repère des unités suspectes (poids > 100, taille < 3, PB < 30), un bouton « Corriger » le fait en un clic.",
+        "Sinon : choisissez la colonne, l'opération (grammes → kg, mètres → cm, années → mois… ou « Autre calcul… »).",
+        "« Sur quelles valeurs ? » : toutes, ou seulement au-dessus / en dessous d'un seuil (ex. au-dessus de 100 pour les poids en grammes).",
+        "L'aperçu dit combien de valeurs changent ; cliquez « Transformer ». Les z-scores et les contrôles sont recalculés.",
+      ],
+      tip: "Rien à préparer en CSV. Le fichier d'origine ne change pas ; la croix annule la transformation, et elle est écrite dans les scripts R, Python, Stata et SPSS.",
+    },
+    en: {
+      q: "Convert a whole column (e.g. weights in grams → kg)",
+      steps: [
+        "“Dictionary” tab → “Transform a column (units, calculation)” block.",
+        "If the app spots suspicious units (weight > 100, height < 3, MUAC < 30), a “Fix” button does it in one click.",
+        "Otherwise: pick the column and the operation (grams → kg, metres → cm, years → months… or “Other calculation…”).",
+        "“On which values?”: all, or only above / below a threshold (e.g. above 100 for weights in grams).",
+        "The preview says how many values change; click “Transform”. Z-scores and checks are recomputed.",
+      ],
+      tip: "No CSV to prepare. The original file does not change; the cross undoes the transform, and it is written into the R, Python, Stata and SPSS scripts.",
+    },
+  },
+  {
     id: "patch",
     category: "cleaning",
     keywords: "corriger valeur une par une ligne cellule erreur saisie correction manuelle",

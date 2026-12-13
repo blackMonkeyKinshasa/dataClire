@@ -19,6 +19,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { MergeCard } from "@/components/workbench/merge-card";
 import { CombineCard } from "@/components/workbench/combine-card";
 import { RegroupCard } from "@/components/workbench/regroup-card";
+import { TransformCard } from "@/components/workbench/transform-card";
 import { cn, downloadText } from "@/lib/utils";
 import type { CodebookVariable, Project, VariableRole, VariableType } from "@/types";
 import { tr } from "@/lib/i18n";
@@ -333,6 +334,7 @@ export function CodebookPanel({
         <MergeCard project={project} onChange={onChange} />
         <CombineCard project={project} onChange={onChange} />
         <RegroupCard project={project} onChange={onChange} />
+        <TransformCard project={project} onChange={onChange} />
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-xs">

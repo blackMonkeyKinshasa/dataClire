@@ -3,7 +3,9 @@ import { APP_NAME } from "@/lib/brand";
 import { tr } from "@/lib/i18n";
 import { translateFormula } from "@/lib/engine/codegen-formula";
 import { scalarParam, WHO_LIMITS } from "@/lib/engine/panel";
+import { describeTransform } from "@/lib/engine/transform";
 import type {
+  ColumnTransform,
   CellPatch,
   CleaningRule,
   CodeLang,
@@ -40,6 +42,8 @@ export interface ScriptOptions {
   stamp?: string;
   /** Fusions de bases déjà présentes dans `data_raw.csv` (rappelées en commentaire). */
   joins?: JoinRecord[];
+  /** Transformations de colonnes (unités…), appliquées avant les corrections. */
+  transforms?: ColumnTransform[];
 }
 
 // ---------------------------------------------------------------------------
@@ -820,6 +824,36 @@ df.loc[_rep, ${name}] = _copy[_rep]`;
   return `IF (${cond}) ${setVar} = ${next}.`;
 }
 
+function translateTransform(transform: ColumnTransform, ctx: ScriptContext): string {
+  const lang = ctx.lang;
+  const v = ctx.col(transform.variable);
+  const k = ctx.num(transform.value);
+  let expr: string;
+  if (transform.op === "round") {
+    const digits = Math.max(0, Math.round(transform.value));
+    if (lang === "r") expr = `round(${v}, ${digits})`;
+    else if (lang === "python") expr = `${v}.round(${digits})`;
+    else if (lang === "stata") expr = `round(${v}, ${ctx.num(10 ** -digits)})`;
+    else expr = `RND(${v}, ${ctx.num(10 ** -digits)})`;
+  } else {
+    const sign = transform.op === "divide" ? "/" : transform.op === "multiply" ? "*" : "+";
+    expr = `${v} ${sign} ${k}`;
+  }
+  const when = transform.when;
+  if (!when) {
+    if (lang === "r") return `  mutate(${ctx.lhs(v)} ${expr})`;
+    if (lang === "python") return `df[${pyString(transform.variable)}] = ${expr}`;
+    if (lang === "stata") return `replace ${v} = ${expr}`;
+    return `COMPUTE ${v} = ${expr}.`;
+  }
+  const op = when.op === "gt" ? ">" : "<";
+  const t = ctx.num(when.value);
+  if (lang === "r") return `  mutate(${ctx.lhs(v)} ifelse(!is.na(${v}) & ${v} ${op} ${t}, ${expr}, ${v}))`;
+  if (lang === "python") return `df.loc[${v} ${op} ${t}, ${pyString(transform.variable)}] = ${expr}`;
+  if (lang === "stata") return `replace ${v} = ${expr} if ${v} ${op} ${t} & !missing(${v})`;
+  return `IF (${v} ${op} ${t}) ${v} = ${expr}.`;
+}
+
 function translateDerived(item: DerivedVariable, ctx: ScriptContext): string {
   const lang = ctx.lang;
   if (item.kind === "who_zscore") {
@@ -1081,6 +1115,11 @@ export function generateScript(
   for (const item of otherDerived) ctx.addScriptColumn(item.name);
 
   const steps = [
+    // Même ordre que le moteur : transformations de colonnes (unités) avant tout le reste.
+    ...(options.transforms ?? []).map((transform) => ({
+      title: tr(`Transformation : ${describeTransform(transform)}`, `Transform: ${describeTransform(transform)}`),
+      code: translateTransform(transform, ctx),
+    })),
     // Même ordre que le moteur : duplications (expand) avant les corrections.
     ...[...patches.filter((patch) => patch.expand != null), ...patches.filter((patch) => patch.expand == null)].map((patch) => ({
       title: `${patch.expand != null ? `Expand ×${patch.expand}` : "Correction"} ${patch.matchVar}=${patch.matchValue}${patch.matchVar2 ? ` & ${patch.matchVar2}=${patch.matchValue2 ?? ""}` : ""} → ${patch.setVar}${patch.note ? ` (${patch.note})` : ""}`,
