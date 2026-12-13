@@ -128,7 +128,12 @@ export function Workbench({ projectId }: { projectId: string }) {
         onHide={() => setGuideHidden(true)}
       />
 
-      <nav className="no-print flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs">
+      {/* Toujours visible en faisant défiler : collée sous l'en-tête (h-16), sur une bande opaque. */}
+      <div className="no-print sticky top-16 z-10 -mx-4 bg-background px-4 py-2 sm:-mx-6 sm:px-6">
+      <nav
+        aria-label={tr("Onglets du projet", "Project tabs")}
+        className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs"
+      >
         {tabs.map((item) => (
           <span key={item.id} className="flex shrink-0 items-center gap-0.5">
             <button
@@ -154,6 +159,7 @@ export function Workbench({ projectId }: { projectId: string }) {
           </span>
         ))}
       </nav>
+      </div>
 
       {tab !== "report" && (
         <div className="no-print">

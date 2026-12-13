@@ -3,15 +3,18 @@
 import { useEffect, useState, type DragEvent } from "react";
 import {
   BarChart3,
+  Eye,
   FileSpreadsheet,
   FileText,
   GripVertical,
+  Loader2,
   Plus,
   Presentation,
   Printer,
   Sparkles,
   Trash2,
   Type,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ReportBlockView } from "@/components/workbench/report-charts";
@@ -67,6 +70,8 @@ export function ReportBuilder({
   /** Exports bloqués tant que le nettoyage tourne : pas de rapport sur un état périmé. */
   const computing = usePipelineStatus(project.id)?.state === "running";
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [editingGroups, setEditingGroups] = useState(false);
   const [variableFilter, setVariableFilter] = useState("");
 
@@ -200,6 +205,19 @@ export function ReportBuilder({
     return reportPrintHtml(buildReportModel(project, images));
   }
 
+  async function openPreview() {
+    // Les notifications passeraient par-dessus les boutons de l'aperçu.
+    toast.dismiss();
+    setPreviewing(true);
+    try {
+      setPreviewHtml(await printableHtml());
+    } catch {
+      toast.error(tr("L'aperçu a échoué. Réessayez.", "The preview failed. Try again."));
+    } finally {
+      setPreviewing(false);
+    }
+  }
+
   async function exportHtml() {
     try {
       const html = await printableHtml();
@@ -257,7 +275,8 @@ export function ReportBuilder({
 
   return (
     <div className="grid gap-4 lg:grid-cols-[240px_1fr] animate-fade-in">
-      <aside className="no-print space-y-3 lg:sticky lg:top-20 lg:self-start">
+      {/* Fixe sous l'en-tête et la barre d'onglets (≈ 146 px) : les blocs restent à portée en bas d'un long rapport. */}
+      <aside className="no-print space-y-3 lg:sticky lg:top-[146px] lg:max-h-[calc(100vh-162px)] lg:self-start lg:overflow-y-auto">
         <Card className="p-4">
           <HeadingWithHelp help={HELP.report.blocks}>{tr("Blocs à glisser", "Blocks to drag")}</HeadingWithHelp>
           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -354,6 +373,17 @@ export function ReportBuilder({
             <Button type="button" variant="outline" tip={tr("Réécrire le texte de synthèse à partir des données actuelles", "Rewrite the summary text from the current data")} onClick={regenerateIntro}>
               <Type className="size-4" />
               {tr("Générer la synthèse", "Generate the summary")}
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              disabled={computing || previewing}
+              aria-busy={previewing}
+              tip={tr("Voir le rapport exactement comme il sera exporté (Word, PDF), avant de le télécharger", "See the report exactly as it will be exported (Word, PDF), before downloading it")}
+              onClick={() => void openPreview()}
+            >
+              {previewing ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
+              {tr("Aperçu", "Preview")}
             </Button>
             <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en document Word (.docx), avec tableaux et graphiques", "Download the report as a Word document (.docx), with tables and charts")} onClick={() => void exportOffice("docx")}>
               <FileText className="size-4" />
@@ -643,10 +673,87 @@ export function ReportBuilder({
             onDragOver={(event) => onCanvasDragOver(report.blocks.length, event)}
             onDrop={(event) => onCanvasDrop(report.blocks.length, event)}
           >
-            {tr("Déposez un graphique ou un paragraphe ici", "Drop a chart or a paragraph here")}
+            <p>{tr("Déposez un graphique ou un paragraphe ici, ou ajoutez-le directement :", "Drop a chart or a paragraph here, or add it directly:")}</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {palette().map((item) => (
+                <Button
+                  key={item.kind}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  tip={tr(`Ajouter « ${item.label} » à la fin du rapport`, `Add “${item.label}” at the end of the report`)}
+                  onClick={() => insert(item.kind)}
+                >
+                  <Plus className="size-4" />
+                  {item.label}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
+      {previewHtml !== null && (
+        <ReportPreview html={previewHtml} onClose={() => setPreviewHtml(null)} onPrint={() => void exportPdf()} />
+      )}
+    </div>
+  );
+}
+
+/** Aperçu plein écran : la page imprimable exacte (mêmes tableaux et graphiques que l'export). */
+function ReportPreview({ html, onClose, onPrint }: { html: string; onClose: () => void; onPrint: () => void }) {
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={tr("Aperçu du rapport", "Report preview")}
+      className="no-print fixed inset-0 z-100 flex flex-col bg-slate-950/80 p-2 sm:p-6"
+    >
+      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-border bg-card px-4 py-2">
+        <p className="text-sm font-bold">
+          {tr("Aperçu du rapport", "Report preview")}
+          <span className="ml-2 font-normal text-muted-foreground">{tr("tel qu'il sera exporté", "as it will be exported")}</span>
+        </p>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            tip={tr("Ouvrir la version imprimable ; choisissez « Enregistrer en PDF » pour obtenir un PDF", "Open the print version; choose “Save as PDF” to get a PDF")}
+            onClick={onPrint}
+          >
+            <Printer className="size-4" />
+            {tr("Imprimer / PDF", "Print / PDF")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            autoFocus
+            tip={tr("Fermer l'aperçu et revenir au rédacteur (touche Échap)", "Close the preview and go back to the writer (Esc key)")}
+            onClick={onClose}
+          >
+            <X className="size-4" />
+            {tr("Fermer", "Close")}
+          </Button>
+        </div>
+      </div>
+      <iframe
+        title={tr("Aperçu du rapport", "Report preview")}
+        srcDoc={html}
+        sandbox=""
+        className="mx-auto w-full max-w-5xl flex-1 rounded-b-2xl border border-t-0 border-border bg-white"
+      />
     </div>
   );
 }

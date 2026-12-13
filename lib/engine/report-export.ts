@@ -313,7 +313,9 @@ export async function capturePreviewImages(blockIds: string[]): Promise<Record<s
   const images: Record<string, ReportImage> = {};
   for (let index = 0; index < articles.length; index += 1) {
     const id = blockIds[index];
-    const svg = articles[index]?.querySelector("svg");
+    // Seulement le graphique Recharts : la première icône venue (poignée de glisser-déposer)
+    // finissait sinon en image dans Word, PDF et HTML.
+    const svg = articles[index]?.querySelector<SVGElement>("svg.recharts-surface");
     if (!id || !svg) continue;
     const image = await svgToPng(svg);
     if (image) images[id] = image;

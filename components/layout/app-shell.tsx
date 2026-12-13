@@ -216,7 +216,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <div className="min-w-0 overflow-x-hidden p-4 sm:p-6">{children}</div>
+        {/* overflow-x-clip et non hidden : hidden empêcherait la barre d'onglets et la palette du rapport de rester fixes. */}
+        <div className="min-w-0 overflow-x-clip p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );
