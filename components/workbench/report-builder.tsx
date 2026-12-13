@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Textarea } from "@/components/ui/input";
-import { HELP } from "@/lib/help/copy";
+import { HELP, REPORT_BLOCK_HELP } from "@/lib/help/copy";
 import {
   defaultReport,
   draftNarrative,
@@ -295,6 +295,7 @@ export function ReportBuilder({
               <h2 className="flex items-center gap-2 text-base font-black">
                 <FileText className="size-5 text-cyan-500" />
                 {tr("Rédacteur de rapport", "Report writer")}
+                <FieldHelp text={HELP.panels.reportWriter} label={tr("Aide : rédacteur de rapport", "Help: report writer")} />
               </h2>
               <p className="text-xs text-muted-foreground">
                 {tr("Rédigez, insérez des graphiques, condensez les dizaines de variables, puis exportez Word, PowerPoint, Excel, HTML ou PDF.", "Write, insert charts, condense dozens of variables, then export to Word, PowerPoint, Excel, HTML or PDF.")}
@@ -623,6 +624,10 @@ export function ReportBuilder({
                     <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
                       <BarChart3 className="size-4 text-cyan-500" />
                       {palette().find((item) => item.kind === block.kind)?.label}
+                      <FieldHelp
+                        text={REPORT_BLOCK_HELP[block.kind]}
+                        label={tr(`Aide : bloc ${palette().find((item) => item.kind === block.kind)?.label ?? ""}`, `Help: ${palette().find((item) => item.kind === block.kind)?.label ?? ""} block`)}
+                      />
                     </h3>
                     <ReportBlockView project={project} block={block} />
                   </div>

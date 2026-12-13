@@ -43,6 +43,8 @@ import { cellOf, getColumn } from "@/lib/engine/table";
 import { cn } from "@/lib/utils";
 import type { CellImputation, DataRow, Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
+import { FieldHelp } from "@/components/ui/field-help";
+import { HELP } from "@/lib/help/copy";
 import { tipProps } from "@/components/ui/action-tip";
 
 const ROW_H = 34;
@@ -426,7 +428,10 @@ export function DataGrid({
       <Card className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="text-sm font-bold">{tr("Incohérences du fichier importé", "Inconsistencies in the imported file")}</h3>
+            <h3 className="flex items-center gap-1 text-sm font-bold">
+              {tr("Incohérences du fichier importé", "Inconsistencies in the imported file")}
+              <FieldHelp text={HELP.panels.importIssues} label={tr("Aide : incohérences du fichier", "Help: file inconsistencies")} />
+            </h3>
             <p className="text-xs text-muted-foreground">
               {remainingCount
                 ? tr(
@@ -590,7 +595,10 @@ export function DataGrid({
         <Card className="space-y-3 border-estimate/40 bg-estimate/5 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-estimate">{tr("Estimations en attente", "Pending estimates")}</h3>
+              <h3 className="flex items-center gap-1 text-sm font-bold text-estimate">
+                {tr("Estimations en attente", "Pending estimates")}
+                <FieldHelp text={HELP.panels.pendingEstimates} label={tr("Aide : estimations en attente", "Help: pending estimates")} />
+              </h3>
               <p className="text-xs text-muted-foreground">
                 {tr(
                   `${formatNumber(pending.length)} valeur(s) proposée(s) sur ${formatNumber(pendingRowIds.size)} ligne(s). Les cellules teal sont des suggestions — acceptez-les pour les écrire dans les données.`,

@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
+import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Textarea } from "@/components/ui/input";
 import {
   checkFormula,
@@ -22,6 +22,14 @@ import { derivedKindLabel } from "@/lib/engine/panel";
 import { patchDerived } from "@/lib/store/app-store";
 import { uid } from "@/lib/utils";
 import type { DataRow, DerivedKind, DerivedVariable, Project } from "@/types";
+import type { ZscoreMethod } from "@/lib/engine/who-zscore";
+
+function zscoreMethodOptions(): Array<{ value: ZscoreMethod; label: string }> {
+  return [
+    { value: "who", label: tr("OMS anthro (conseillé)", "WHO anthro (recommended)") },
+    { value: "zscore06", label: tr("zscore06 (Stata, jusqu'à 61 mois)", "zscore06 (Stata, up to 61 months)") },
+  ];
+}
 import { FieldSelect } from "@/components/workbench/rules/shared";
 import { formatNumber, tr } from "@/lib/i18n";
 
@@ -77,6 +85,7 @@ export function DerivedCard({
   const [weightVar, setWeightVar] = useState(project.codebook.find((v) => /weight|poids/i.test(v.name))?.name ?? "");
   const [heightVar, setHeightVar] = useState(project.codebook.find((v) => /height|taille/i.test(v.name))?.name ?? "");
   const [muacVar, setMuacVar] = useState(project.codebook.find((v) => /muac|pb/i.test(v.name))?.name ?? "");
+  const [zscoreMethod, setZscoreMethod] = useState<ZscoreMethod>("who");
   const [expression, setExpression] = useState("");
   const deferredExpression = useDeferredValue(expression);
   const columnNames = useMemo(() => project.codebook.map((variable) => variable.name), [project.codebook]);
@@ -172,6 +181,7 @@ export function DerivedCard({
       weightVar: kind === "who_zscore" ? weightVar || undefined : undefined,
       heightVar: kind === "who_zscore" ? heightVar || undefined : undefined,
       muacVar: kind === "who_zscore" ? muacVar || undefined : undefined,
+      zscoreMethod: kind === "who_zscore" && zscoreMethod === "zscore06" ? "zscore06" : undefined,
     };
     onChange(patchDerived(project, [...derived, item]));
     setName("");
@@ -377,6 +387,14 @@ export function DerivedCard({
               onChange={setMuacVar}
               options={varOptions}
             />
+            <FieldSelect
+              id="drv-who-method"
+              label={tr("Méthode de calcul", "Calculation method")}
+              help={HELP.derived.whoMethod}
+              value={zscoreMethod}
+              onChange={(value) => setZscoreMethod(value as ZscoreMethod)}
+              options={zscoreMethodOptions()}
+            />
           </>
         )}
         {kind === "lag_delta" && (
@@ -475,6 +493,40 @@ export function DerivedCard({
                   )}
                 </span>
               </span>
+              {item.kind === "who_zscore" && (
+                <label className="ml-auto inline-flex items-center gap-2 text-muted-foreground">
+                  {tr("Méthode", "Method")}
+                  <select
+                    className="h-8 rounded-lg border border-input bg-background px-2 text-xs text-foreground"
+                    aria-label={tr(`Méthode de calcul de ${item.name}`, `Calculation method of ${item.name}`)}
+                    title={HELP.derived.whoMethod}
+                    value={item.zscoreMethod ?? "who"}
+                    onChange={(event) => {
+                      const method = event.target.value as ZscoreMethod;
+                      onChange(
+                        patchDerived(
+                          project,
+                          derived.map((row) =>
+                            row.id === item.id ? { ...row, zscoreMethod: method === "zscore06" ? "zscore06" : undefined } : row,
+                          ),
+                        ),
+                      );
+                      toast.success(
+                        method === "zscore06"
+                          ? tr("Z-scores recalculés comme zscore06 (Stata).", "Z-scores recomputed like zscore06 (Stata).")
+                          : tr("Z-scores recalculés avec la méthode OMS anthro.", "Z-scores recomputed with the WHO anthro method."),
+                      );
+                    }}
+                  >
+                    {zscoreMethodOptions().map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <FieldHelp text={HELP.derived.whoMethod} label={tr(`Aide : méthode de ${item.name}`, `Help: method of ${item.name}`)} />
+                </label>
+              )}
               <Button
                 type="button"
                 size="sm"

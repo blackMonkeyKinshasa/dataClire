@@ -247,7 +247,10 @@ export default function OnboardingPage() {
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
           {tr("Nouveau projet", "New project")}
         </p>
-        <h1 className="mt-2 text-2xl font-black">{tr("Importer un jeu de données", "Import a dataset")}</h1>
+        <h1 className="mt-2 flex items-center gap-2 text-2xl font-black">
+          {tr("Importer un jeu de données", "Import a dataset")}
+          <FieldHelp text={HELP.panels.importTitle} label={tr("Aide : créer un projet", "Help: create a project")} />
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {tr(
             "Déposez un fichier CSV ou Excel (KoboToolbox, ODK, SMART, registre CMAM), connectez KoboToolbox ou ODK Central, ou démarrez avec le jeu d'exemple. DataClira reconnaît les colonnes et prépare les contrôles adaptés à votre type de recherche.",
@@ -443,6 +446,34 @@ export default function OnboardingPage() {
                 </p>
               )}
             </div>
+            <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground" data-testid="practice-files">
+              <span className="font-semibold text-foreground">{tr("Pour s’entraîner :", "To practise:")}</span>{" "}
+              {tr(
+                "un cas d’exemple de 2 000 enfants (données inventées) avec des erreurs à trouver. Téléchargez",
+                "a sample case of 2,000 children (made-up data) with errors to find. Download",
+              )}{" "}
+              <a className="font-semibold text-cyan-700 underline underline-offset-2 dark:text-cyan-400" href="/samples/cas-test-2000/depistage_2000_brut.csv" download>
+                {tr("le fichier brut", "the raw file")}
+              </a>
+              {", "}
+              <a className="font-semibold text-cyan-700 underline underline-offset-2 dark:text-cyan-400" href="/samples/cas-test-2000/zones_sante.csv" download>
+                {tr("les zones de santé", "the health zones")}
+              </a>
+              {tr(" et ", " and ")}
+              <a className="font-semibold text-cyan-700 underline underline-offset-2 dark:text-cyan-400" href="/samples/cas-test-2000/corrections.csv" download>
+                {tr("les corrections", "the corrections")}
+              </a>
+              {tr(", puis suivez ", ", then follow ")}
+              <a
+                className="font-semibold text-cyan-700 underline underline-offset-2 dark:text-cyan-400"
+                href="/samples/cas-test-2000/guide.html"
+                target="_blank"
+                rel="noopener"
+              >
+                {tr("le guide pas à pas", "the step-by-step guide (in French)")}
+              </a>
+              .
+            </p>
           </div>
           ) : (
             <RemoteSource provider={sourceKind} disabled={busy} onChange={setRemote} />

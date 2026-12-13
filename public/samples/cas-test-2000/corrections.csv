@@ -1,0 +1,22 @@
+﻿match_var,match_value,set_var,set_value,note
+child_id,ENF-O301,child_id,ENF-0301,lettre O tapée au lieu du chiffre 0
+child_id,ENF-O549,child_id,ENF-0549,lettre O tapée au lieu du chiffre 0
+child_id,ENF-1O00,child_id,ENF-1000,lettre O tapée au lieu du chiffre 0
+child_id,ENF-1O15,child_id,ENF-1015,lettre O tapée au lieu du chiffre 0
+child_id,ENF-112O,child_id,ENF-1120,lettre O tapée au lieu du chiffre 0
+child_id,ENF-0361,poids_kg,10.8,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-0418,poids_kg,12.3,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-0425,poids_kg,13.6,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-0427,poids_kg,15.2,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-0606,poids_kg,11.9,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-0682,poids_kg,8.8,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-0800,poids_kg,6.2,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-1184,poids_kg,9.7,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-1527,poids_kg,8.9,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-1538,poids_kg,18.5,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-1724,poids_kg,9.4,"poids saisi en grammes, vérifié sur la fiche"
+child_id,ENF-1895,poids_kg,11.8,"poids saisi en grammes, vérifié sur la fiche"
+sexe,Masculin,sexe,M,même codage M / F pour tous
+sexe,Garçon,sexe,M,même codage M / F pour tous
+sexe,Féminin,sexe,F,même codage M / F pour tous
+sexe,Fille,sexe,F,même codage M / F pour tous

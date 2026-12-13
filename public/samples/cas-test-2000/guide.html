@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cas d’exemple : 2 000 enfants de 6 à 59 mois — guide pas à pas</title>
+<style>
+  body { font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; color: #1e293b; background: #fff; max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 16px; }
+  h2 { font-size: 21px; margin: 40px 0 12px; padding-top: 8px; border-top: 1px solid #e2e8f0; }
+  h3 { font-size: 17px; margin: 24px 0 8px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0 20px; font-size: 14px; }
+  th, td { border: 1px solid #e2e8f0; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f1f5f9; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  code { background: #f1f5f9; border-radius: 4px; padding: 1px 5px; font-size: 0.92em; }
+  pre { background: #0f172a; color: #e2e8f0; border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  pre code { background: none; padding: 0; color: inherit; }
+  blockquote { margin: 16px 0; padding: 10px 16px; background: #ecfeff; border-left: 4px solid #0891b2; border-radius: 6px; }
+  hr { border: 0; margin: 0; }
+  li { margin: 4px 0; }
+  @media print { body { padding: 0; } h2 { break-after: avoid; } table, pre { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<!-- Généré par scripts/build-guide-html.ts depuis docs/GUIDE_CAS_TEST_2000.md : ne pas modifier à la main. -->
+<h1>Cas d’exemple : 2 000 enfants de 6 à 59 mois — guide pas à pas</h1>
+<p>Ce guide vous fait utiliser DataClira <strong>de A à Z</strong>, du fichier brut jusqu’au rapport et à la base propre. À chaque étape, il dit <strong>où cliquer</strong>, <strong>ce que vous devez voir</strong> (avec les chiffres exacts) et <strong>pourquoi</strong>. Si vous voyez les mêmes chiffres, l’application a bien fait son travail.</p>
+<blockquote><strong>Données inventées.</strong> Les 2 000 enfants n’existent pas. Le fichier a été fabriqué par un programme (<code>scripts/generate-cas-test-2000.ts</code>) avec des erreurs de terrain placées exprès, en nombre connu. Vous pouvez donc vérifier que DataClira les trouve toutes.</blockquote>
+<p>Durée : environ 30 minutes.</p>
+<hr>
+<h2>1. Les fichiers</h2>
+<p>Téléchargez-les depuis la page <strong>Nouveau projet</strong> (lien « Pour s’entraîner ») ou depuis le dossier <code>public/samples/cas-test-2000/</code> du projet.</p>
+<table><thead><tr><th>Fichier</th><th>Ce qu’il contient</th><th>À quoi il sert</th></tr></thead><tbody>
+<tr><td><code>depistage_2000_brut.csv</code></td><td>2 000 lignes, une par enfant mesuré (comme un export KoboToolbox)</td><td>Le fichier à nettoyer</td></tr>
+<tr><td><code>zones_sante.csv</code></td><td>12 villages, avec leur aire de santé, leur zone de santé et leur population</td><td>À <strong>fusionner</strong> avec le fichier brut (étape 4)</td></tr>
+<tr><td><code>corrections.csv</code></td><td>21 corrections vérifiées sur les fiches papier</td><td>À <strong>importer</strong> dans les corrections (étape 5)</td></tr>
+<tr><td><code>cle_des_erreurs.json</code></td><td>La liste exacte des erreurs cachées (le corrigé)</td><td>Pour vérifier vous-même</td></tr>
+</tbody></table>
+<h3>Les colonnes du fichier brut</h3>
+<table><thead><tr><th>Colonne</th><th>Contenu</th><th>Exemple</th></tr></thead><tbody>
+<tr><td><code>child_id</code></td><td>Identifiant de l’enfant</td><td>ENF-0862</td></tr>
+<tr><td><code>date_enquete</code></td><td>Date de la mesure</td><td>2026-03-02</td></tr>
+<tr><td><code>village</code></td><td>Village</td><td>Kwilu-Ngongo</td></tr>
+<tr><td><code>enqueteur</code></td><td>Code de l’enquêteur (E01 à E08)</td><td>E01</td></tr>
+<tr><td><code>sexe</code></td><td>M ou F (parfois écrit en toutes lettres : erreur)</td><td>F</td></tr>
+<tr><td><code>age_mois</code></td><td>Âge en mois (99 = « ne sait pas »)</td><td>21</td></tr>
+<tr><td><code>poids_kg</code></td><td>Poids en kg</td><td>10.2</td></tr>
+<tr><td><code>taille_cm</code></td><td>Taille ou longueur en cm</td><td>82.8</td></tr>
+<tr><td><code>position_mesure</code></td><td>couché (avant 2 ans) ou debout</td><td>couché</td></tr>
+<tr><td><code>pb_mm</code></td><td>Périmètre brachial en mm (999 = « non mesuré »)</td><td>135</td></tr>
+<tr><td><code>oedemes</code></td><td>Œdèmes bilatéraux : oui / non</td><td>non</td></tr>
+<tr><td><code>consentement</code></td><td>1 = accepté, 0 = refusé</td><td>1</td></tr>
+</tbody></table>
+<h3>Les erreurs cachées dans le fichier brut</h3>
+<table><thead><tr><th>Erreur</th><th class="num">Nombre</th><th>Ce que DataClira doit faire</th></tr></thead><tbody>
+<tr><td>Âge saisi 99 (code « ne sait pas »)</td><td class="num">24</td><td>Le vider tout seul (pas une erreur à corriger)</td></tr>
+<tr><td>Âge hors 6–59 mois</td><td class="num">16</td><td>Le signaler</td></tr>
+<tr><td>Poids saisi en grammes (ex. 8100)</td><td class="num">12</td><td>Le signaler, puis le corriger avec <code>corrections.csv</code></td></tr>
+<tr><td>Taille impossible (ex. 875 cm ou 19 cm)</td><td class="num">8</td><td>La signaler</td></tr>
+<tr><td>Poids non mesuré (case vide)</td><td class="num">8</td><td>Rien (une case vide n’est pas une erreur)</td></tr>
+<tr><td>PB saisi 999 (code « non mesuré »)</td><td class="num">20</td><td>Le vider tout seul</td></tr>
+<tr><td>PB saisi en cm (ex. 12.4)</td><td class="num">10</td><td>Le signaler</td></tr>
+<tr><td>PB non mesuré (case vide)</td><td class="num">15</td><td>Rien</td></tr>
+<tr><td>Consentement refusé (0)</td><td class="num">14</td><td>Signaler, puis exclure la ligne</td></tr>
+<tr><td>Sexe écrit en toutes lettres (Masculin, Garçon, Féminin, Fille)</td><td class="num">60</td><td>Recoder en M / F avec <code>corrections.csv</code></td></tr>
+<tr><td>Identifiant avec la lettre O au lieu du chiffre 0</td><td class="num">5</td><td>Corriger avec <code>corrections.csv</code></td></tr>
+<tr><td>Identifiant oublié (vide)</td><td class="num">6</td><td>Le signaler (et ne jamais le prendre pour un doublon)</td></tr>
+<tr><td>Même enfant saisi deux fois (doublon)</td><td class="num">30</td><td>Garder une seule ligne</td></tr>
+<tr><td>L’enquêteur <strong>E07</strong> arrondit tous ses PB à 0 ou 5</td><td class="num">256 mesures</td><td>Le découvrir (étape 8)</td></tr>
+</tbody></table>
+<hr>
+<h2>2. Créer le projet</h2>
+<p><strong>Où :</strong> menu de gauche → <strong>Nouveau projet</strong>.</p>
+<ol><li>
+<strong>Nom du projet :</strong> <code>Cas test 2000</code>.
+</li><li>
+<strong>Type de recherche :</strong> laissez « Malnutrition infantile (6–59 mois) ».
+</li><li>
+<strong>Fichier de données :</strong> choisissez <code>depistage_2000_brut.csv</code>.
+</li><li>
+Cliquez <strong>Créer et ouvrir le workbench</strong>.
+</li></ol>
+<p><strong>Ce que vous devez voir</strong> (bande de chiffres en haut) :</p>
+<table><thead><tr><th>Indicateur</th><th>Valeur attendue</th></tr></thead><tbody>
+<tr><td>Observations</td><td><strong>2 000</strong> — Toutes les lignes conservées</td></tr>
+<tr><td>Variables</td><td><strong>18</strong> (12 colonnes du fichier + 6 calculées : haz, waz, whz, bmiz, acaz, statut_nutri)</td></tr>
+<tr><td>Complétude moyenne</td><td><strong>99 %</strong> — Remplissage correct</td></tr>
+<tr><td>Lignes sans anomalie</td><td><strong>96,7 %</strong> — 1 933 / 2 000</td></tr>
+<tr><td>Anomalies ouvertes</td><td><strong>126</strong></td></tr>
+</tbody></table>
+<p>L’onglet <strong>Matrice</strong> affiche <strong>(2000)</strong>.</p>
+<p><strong>Pourquoi 67 lignes à vérifier (2 000 − 1 933) ?</strong> 16 âges hors 6–59 mois + 12 poids en grammes + 8 tailles impossibles + 10 PB en cm + 14 refus de consentement + 6 identifiants vides = <strong>66 lignes avec une erreur placée exprès</strong>, plus <strong>1 enfant vraiment très maigre</strong> (ENF-1395, PB 97 mm, z-score PB-pour-âge −5,93 : l’OMS demande de vérifier toute valeur sous −5).</p>
+<p><strong>Pourquoi 126 anomalies pour 67 lignes ?</strong> Une même ligne peut déclencher plusieurs contrôles. Exemple : un poids saisi 8100 est hors de la plage 3–30 kg <strong>et</strong> donne des z-scores de poids impossibles.</p>
+<blockquote>Les 24 âges « 99 » et les 20 PB « 999 » <strong>ne sont pas comptés</strong> : DataClira les a reconnus comme des codes de non-réponse et les a vidés tout seuls. Les 30 doublons non plus : il faut ajouter la règle (étape 7).</blockquote>
+<hr>
+<h2>3. Vérifier le dictionnaire</h2>
+<p><strong>Où :</strong> onglet <strong>Dictionnaire</strong>.</p>
+<p>DataClira a deviné le rôle et les limites de chaque colonne. Vérifiez ces lignes :</p>
+<table><thead><tr><th>Colonne</th><th>Type</th><th>Min / Max</th><th>Sentinelles (codes de non-réponse)</th></tr></thead><tbody>
+<tr><td><code>age_mois</code></td><td>numeric</td><td>6 / 59</td><td><strong>99</strong></td></tr>
+<tr><td><code>poids_kg</code></td><td>numeric</td><td>3 / 30</td><td>—</td></tr>
+<tr><td><code>taille_cm</code></td><td>numeric</td><td>45 / 125</td><td>—</td></tr>
+<tr><td><code>pb_mm</code></td><td>numeric</td><td>70 / 230</td><td><strong>999</strong></td></tr>
+<tr><td><code>oedemes</code></td><td>binary</td><td>—</td><td>—</td></tr>
+<tr><td><code>consentement</code></td><td>binary</td><td>—</td><td>—</td></tr>
+</tbody></table>
+<p>Rien à changer ici. Si une unité était fausse (âge en années, PB en cm), c’est ici qu’on la corrige, puis on clique <strong>Synchroniser</strong>.</p>
+<blockquote>Un PB de 99 mm, lui, reste une vraie mesure (enfant en MAS) : seul 999 est un code.</blockquote>
+<hr>
+<h2>4. Fusionner les zones de santé</h2>
+<p><strong>Où :</strong> onglet <strong>Dictionnaire</strong> → carte <strong>Fusionner une autre base</strong>.</p>
+<ol><li>
+Cliquez <strong>Choisir la base à ajouter</strong> et prenez <code>zones_sante.csv</code>.
+</li><li>
+DataClira propose tout seul la clé <strong>village = village</strong>, « Lignes sans correspondance : Les garder » et
+ « Colonne présente des deux côtés : Compléter les vides ». Laissez ces choix.
+</li><li>
+Lisez l’aperçu : <strong>« 2 000 ligne(s) sur 2 000 retrouvée(s) · 0 sans correspondance »</strong>,
+ colonnes ajoutées : <code>aire_sante</code>, <code>zone_sante</code>, <code>population_6_59_mois</code>, <code>_merge</code>.
+</li><li>
+Cliquez <strong>Fusionner</strong>.
+</li></ol>
+<p><strong>Ce que vous devez voir :</strong> « 2 000/2 000 retrouvées, +4 colonne(s) » ; <strong>Variables : 22</strong>.</p>
+<p><strong>Pourquoi :</strong> le fichier de terrain ne dit pas à quelle zone de santé appartient chaque village. La fusion l’ajoute à chaque enfant, comme <code>merge m:1 village using zones_sante</code> dans Stata. La colonne <code>_merge</code> dit, pour chaque ligne, si le village a été retrouvé (3) ou non (1).</p>
+<hr>
+<h2>5. Importer les corrections vérifiées</h2>
+<p><strong>Où :</strong> onglet <strong>Moteur de règles</strong> → carte <strong>Corrections ligne par ligne</strong> → bouton <strong>CSV</strong>.</p>
+<p>Choisissez <code>corrections.csv</code>. Le message <strong>« 21 correction(s) importée(s). »</strong> s’affiche.</p>
+<p>Ce fichier contient :</p>
+<ul><li>
+5 identifiants corrigés (ex. <code>ENF-O301</code> → <code>ENF-0301</code>) ;
+</li><li>
+12 poids en grammes remplacés par la valeur en kg relevée sur la fiche (ex. ENF-0361 → 10.8) ;
+</li><li>
+4 recodages du sexe : Masculin → M, Garçon → M, Féminin → F, Fille → F.
+</li></ul>
+<p><strong>Ce que vous devez voir :</strong> Lignes sans anomalie <strong>97,3 % — 1 945 / 2 000</strong>, Anomalies ouvertes <strong>78</strong>. Les 12 lignes de poids ne sont plus signalées.</p>
+<p><strong>Pourquoi un fichier plutôt que corriger à la main ?</strong> Chaque correction est gardée, appliquée à chaque nettoyage, notée dans l’Audit trail et traduite dans les scripts R / Stata / Python / SPSS (<code>replace … if …</code> dans Stata). Rien n’est inventé : vous dites quelle ligne et quelle valeur.</p>
+<hr>
+<h2>6. Exclure les refus de consentement</h2>
+<p><strong>Où :</strong> onglet <strong>Moteur de règles</strong>, dans la liste des règles, la règle <strong>« Conformité du consentement éclairé »</strong>.</p>
+<p>Dans son menu d’action, choisissez <strong>Exclure la ligne</strong>.</p>
+<p><strong>Ce que vous devez voir :</strong> Observations <strong>1 986 — 14 exclue(s) par les règles</strong> ; Anomalies ouvertes <strong>64</strong>. Dans l’onglet <strong>Export</strong>, « Incohérences éthiques ouvertes » passe à <strong>0 cas</strong>.</p>
+<p><strong>Pourquoi :</strong> un enfant dont le parent a refusé ne doit pas être analysé. « Signaler seulement » garderait la ligne.</p>
+<hr>
+<h2>7. Supprimer les doublons</h2>
+<p><strong>Où :</strong> onglet <strong>Moteur de règles</strong> → bouton <strong>Créer une règle</strong>.</p>
+<table><thead><tr><th>Champ</th><th>Valeur</th></tr></thead><tbody>
+<tr><td>Nom</td><td><code>Doublon : même enfant saisi deux fois</code></td></tr>
+<tr><td>Variable</td><td><code>child_id</code></td></tr>
+<tr><td>Type de règle</td><td>Doublons</td></tr>
+<tr><td>Action</td><td>Dédupliquer</td></tr>
+</tbody></table>
+<p>Cliquez <strong>Enregistrer</strong>.</p>
+<p><strong>Ce que vous devez voir :</strong> Observations <strong>1 956 — 44 exclue(s) par les règles</strong> (14 refus + 30 doublons), Lignes sans anomalie <strong>97,9 % — 1 915 / 1 956</strong>, onglet <strong>Matrice (1956)</strong>.</p>
+<p><strong>Important :</strong> les 6 enfants <strong>sans identifiant</strong> ne sont <strong>pas</strong> pris pour des doublons (une case vide n’est pas le même enfant). Ils restent signalés par « Champ obligatoire (child_id) ».</p>
+<hr>
+<h2>8. Découvrir l’enquêteur qui arrondit (formule libre + tableau croisé)</h2>
+<p><strong>Où :</strong> onglet <strong>Moteur de règles</strong> → carte <strong>Variables de suivi</strong>.</p>
+<ol><li>
+<strong>Nom :</strong> <code>pb_arrondi</code>.
+</li><li>
+<strong>Calcul :</strong> Formule libre.
+</li><li>
+<strong>Formule :</strong>
+<pre><code>if(missing(pb_mm), NA, if(pb_mm - floor(pb_mm / 10) * 10 == 0 or pb_mm - floor(pb_mm / 10) * 10 == 5, "0 ou 5", "autre chiffre"))</code></pre>
+ L’aperçu sous la formule indique <strong>texte</strong>. En clair : « si le PB manque, laisser vide ; sinon, si son dernier
+ chiffre est 0 ou 5, écrire “0 ou 5”, sinon “autre chiffre” ».
+</li><li>
+Cliquez <strong>Ajouter la variable</strong>.
+</li></ol>
+<p>Puis onglet <strong>Exploration (EDA)</strong> → <strong>Tableau croisé dynamique</strong> : Lignes = <code>enqueteur</code>, Colonnes = <code>pb_arrondi</code>.</p>
+<p><strong>Ce que vous devez voir :</strong></p>
+<table><thead><tr><th>Enquêteur</th><th class="num">0 ou 5</th><th class="num">autre chiffre</th><th class="num">Manquant (PB non mesuré)</th></tr></thead><tbody>
+<tr><td>E01</td><td class="num">44</td><td class="num">203</td><td class="num">8</td></tr>
+<tr><td>E02</td><td class="num">44</td><td class="num">186</td><td class="num">5</td></tr>
+<tr><td>E03</td><td class="num">38</td><td class="num">192</td><td class="num">2</td></tr>
+<tr><td>E04</td><td class="num">44</td><td class="num">182</td><td class="num">6</td></tr>
+<tr><td>E05</td><td class="num">40</td><td class="num">217</td><td class="num">6</td></tr>
+<tr><td>E06</td><td class="num">48</td><td class="num">211</td><td class="num">6</td></tr>
+<tr><td><strong>E07</strong></td><td class="num"><strong>256</strong></td><td class="num"><strong>0</strong></td><td class="num"><strong>0</strong></td></tr>
+<tr><td>E08</td><td class="num">40</td><td class="num">176</td><td class="num">2</td></tr>
+</tbody></table>
+<p>(L’ordre des colonnes peut changer ; les nombres, non.)</p>
+<p><strong>Comment lire :</strong> quand on lit vraiment le ruban, environ 1 PB sur 5 finit par 0 ou 5 (16 à 20 % ici). E07 : 100 %. Il arrondit. Ses mesures restent utilisables, mais il faut le former à nouveau. C’est un résultat de <strong>qualité du terrain</strong>, à mettre dans le rapport.</p>
+<hr>
+<h2>9. Regarder ce qui reste à vérifier</h2>
+<p><strong>Où :</strong> onglet <strong>Matrice</strong>. En haut : <strong>« 41 ligne(s) à traiter sur 1 956. »</strong> Les cases ambre sont à vérifier ; passez la souris dessus pour lire la raison.</p>
+<table><thead><tr><th>Reste</th><th class="num">Nombre</th><th>Que faire</th></tr></thead><tbody>
+<tr><td>Âge hors 6–59 mois</td><td class="num">16</td><td>Hors population cible : passer la règle « Âge hors population cible » à <strong>Exclure la ligne</strong>, ou vérifier l’âge sur la fiche</td></tr>
+<tr><td>Taille impossible</td><td class="num">8</td><td>Retrouver la vraie valeur sur la fiche (clic sur la case ambre, ou une ligne de plus dans <code>corrections.csv</code>)</td></tr>
+<tr><td>PB en cm (ex. 12.4)</td><td class="num">10</td><td>Multiplier par 10 après vérification (même méthode)</td></tr>
+<tr><td>Identifiant vide</td><td class="num">6</td><td>Retrouver l’identifiant sur la fiche</td></tr>
+<tr><td>ENF-1395 (z-score PB-âge −5,93)</td><td class="num">1</td><td><strong>Garder</strong> : l’enfant est vraiment très maigre (PB 97 mm, poids 10,3 kg à 49 mois). Signaler ≠ effacer</td></tr>
+</tbody></table>
+<p>Ces 41 lignes sont <strong>gardées</strong> dans le « CSV traité » et <strong>retirées</strong> du « CSV conforme ».</p>
+<hr>
+<h2>10. Composer et exporter le rapport</h2>
+<p><strong>Où :</strong> onglet <strong>Rédacteur</strong>.</p>
+<p>Le rapport est déjà prérempli : titre, synthèse, chiffres clés, <strong>fréquences du statut MAS / MAM / Normal</strong>, statut par sexe, histogramme du PB, complétude, dictionnaire, lecture des seuils.</p>
+<ol><li>
+Ajoutez un bloc <strong>Tableau croisé</strong> (bouton « + » de la palette) : en ligne <code>statut_nutri</code>, en colonne <code>zone_sante</code>.
+</li><li>
+Écrivez votre interprétation dans le paragraphe « Lecture des résultats » (voir l’étape 12).
+</li><li>
+Cliquez <strong>Word</strong> (ou PowerPoint, Excel, HTML, Imprimer / PDF). Le fichier <code>.docx</code> se télécharge.
+</li></ol>
+<hr>
+<h2>11. Télécharger la base propre</h2>
+<p><strong>Où :</strong> onglet <strong>Export</strong>.</p>
+<table><thead><tr><th>Indicateur</th><th>Valeur attendue</th></tr></thead><tbody>
+<tr><td>Lignes après pipeline</td><td><strong>1 956</strong></td></tr>
+<tr><td>Lignes sans anomalie restante</td><td><strong>1 915</strong></td></tr>
+<tr><td>Incohérences encore ouvertes</td><td><strong>41 cas</strong></td></tr>
+<tr><td>Incohérences éthiques ouvertes</td><td><strong>0 cas</strong></td></tr>
+</tbody></table>
+<ul><li>
+<strong>CSV traité (1956 lignes)</strong> : toutes les lignes gardées, valeurs corrigées, y compris celles encore signalées.
+</li><li>
+<strong>CSV conforme (1915 lignes)</strong> : seulement les lignes sans aucun problème restant.
+</li></ul>
+<p>Contrôles faciles dans Excel sur le CSV traité :</p>
+<ul><li>
+<code>sexe</code> ne contient que <strong>M</strong> et <strong>F</strong> ;
+</li><li>
+aucun identifiant ne contient la lettre O ;
+</li><li>
+<code>age_mois</code> est vide pour les 24 codes 99, <code>pb_mm</code> vide pour les 20 codes 999 ;
+</li><li>
+<code>oedemes</code> vaut <code>true</code> / <code>false</code> (oui / non) ;
+</li><li>
+nouvelles colonnes : <code>aire_sante</code>, <code>zone_sante</code>, <code>population_6_59_mois</code>, <code>_merge</code>, <code>haz</code>, <code>waz</code>, <code>whz</code>,
+ <code>bmiz</code>, <code>acaz</code>, <code>statut_nutri</code>, <code>pb_arrondi</code>.
+</li></ul>
+<hr>
+<h2>12. Les résultats à trouver</h2>
+<h3>Statut nutritionnel (PB, WHZ et œdèmes, seuils OMS / CMAM)</h3>
+<table><thead><tr><th></th><th class="num">CSV traité (1 956)</th><th class="num">CSV conforme (1 915)</th></tr></thead><tbody>
+<tr><td>MAS (malnutrition aiguë sévère)</td><td class="num"><strong>62</strong> (3,2 %)</td><td class="num"><strong>61</strong> (3,2 %)</td></tr>
+<tr><td>MAM (malnutrition aiguë modérée)</td><td class="num"><strong>232</strong> (11,9 %)</td><td class="num"><strong>226</strong> (11,8 %)</td></tr>
+<tr><td>Normal</td><td class="num"><strong>1 662</strong> (85,0 %)</td><td class="num"><strong>1 628</strong> (85,0 %)</td></tr>
+<tr><td><strong>MAG = MAS + MAM</strong></td><td class="num"><strong>294 (15,0 %)</strong></td><td class="num"><strong>287 (15,0 %)</strong></td></tr>
+</tbody></table>
+<h3>Par zone de santé (CSV traité)</h3>
+<table><thead><tr><th>Zone de santé</th><th class="num">MAS</th><th class="num">MAM</th><th class="num">Normal</th><th class="num">Total</th></tr></thead><tbody>
+<tr><td>Kimpese</td><td class="num">19</td><td class="num">73</td><td class="num">527</td><td class="num">619</td></tr>
+<tr><td>Luozi</td><td class="num">16</td><td class="num">80</td><td class="num">575</td><td class="num">671</td></tr>
+<tr><td>Mbanza-Ngungu</td><td class="num">27</td><td class="num">79</td><td class="num">560</td><td class="num">666</td></tr>
+</tbody></table>
+<h3>Autres repères (CSV traité)</h3>
+<table><thead><tr><th>Indicateur</th><th class="num">Valeur</th></tr></thead><tbody>
+<tr><td>WHZ moyen</td><td class="num">−0,54</td></tr>
+<tr><td>WHZ &lt; −2 (émaciation)</td><td class="num">7,4 %</td></tr>
+<tr><td>WHZ &lt; −3 (émaciation sévère)</td><td class="num">0,6 %</td></tr>
+<tr><td>HAZ &lt; −2 (retard de croissance)</td><td class="num">23,8 %</td></tr>
+<tr><td>WAZ &lt; −2 (insuffisance pondérale)</td><td class="num">15,9 %</td></tr>
+<tr><td>Œdèmes bilatéraux</td><td class="num">22 enfants (tous classés MAS)</td></tr>
+</tbody></table>
+<p><strong>Lecture :</strong></p>
+<ul><li>
+<strong>15,0 %</strong> des enfants relèvent d’une prise en charge (MAS ou MAM selon le PB, le WHZ ou les œdèmes) :
+ c’est le nombre à utiliser pour prévoir les places en programme CMAM.
+</li><li>
+L’émaciation au sens strict de l’OMS (WHZ &lt; −2) est de <strong>7,4 %</strong> : niveau « moyen » selon l’échelle
+ OMS / UNICEF 2018 (5 à moins de 10 %). La différence avec 15,0 % vient du PB, qui repère d’autres enfants
+ que le WHZ : c’est habituel.
+</li><li>
+<strong>Mbanza-Ngungu</strong> compte le plus de MAS (27).
+</li><li>
+Le retard de croissance (HAZ &lt; −2) touche près d’un enfant sur quatre (23,8 %).
+</li></ul>
+<hr>
+<h2>13. Pour aller plus loin</h2>
+<ul><li>
+<strong>Traducteur code :</strong> le même nettoyage en R, Stata, Python ou SPSS. Téléchargez <code>data_raw.csv</code> et le script,
+ lancez-le dans le même dossier : vous retrouvez la base propre.
+</li><li>
+<strong>z-scores comme Stata :</strong> dans la liste des variables calculées, passez <code>who_zscore</code> de « OMS anthro »
+ à « zscore06 (Stata) » pour obtenir les mêmes chiffres que la commande <code>zscore06</code>.
+</li><li>
+<strong>Audit trail :</strong> chaque étape ci-dessus y est notée avec sa date. C’est la preuve de votre méthode.
+</li></ul>
+<hr>
+<h2>Récapitulatif des chiffres</h2>
+<table><thead><tr><th>Étape</th><th class="num">Observations</th><th class="num">Lignes sans anomalie</th><th class="num">Anomalies ouvertes</th></tr></thead><tbody>
+<tr><td>2. Import</td><td class="num">2 000</td><td class="num">1 933 (96,7 %)</td><td class="num">126</td></tr>
+<tr><td>4. Fusion</td><td class="num">2 000</td><td class="num">1 933 (96,7 %)</td><td class="num">126</td></tr>
+<tr><td>5. Corrections</td><td class="num">2 000</td><td class="num">1 945 (97,3 %)</td><td class="num">78</td></tr>
+<tr><td>6. Refus exclus</td><td class="num">1 986</td><td class="num">1 945</td><td class="num">64</td></tr>
+<tr><td>7. Doublons supprimés</td><td class="num">1 956</td><td class="num">1 915 (97,9 %)</td><td class="num">64</td></tr>
+</tbody></table>
+<p>Ces chiffres sont vérifiés automatiquement à chaque modification de DataClira (test <code>e2e/cas-test-2000.spec.ts</code>).</p>
+</body>
+</html>

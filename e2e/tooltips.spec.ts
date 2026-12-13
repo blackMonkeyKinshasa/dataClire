@@ -33,3 +33,31 @@ test("les boutons d'action affichent une bulle explicative au survol", async ({ 
   await page.keyboard.press("Tab");
   await expect(tooltip).toHaveText(/document Word/);
 });
+
+test("aides (?) : chiffres clés, moteurs, règles et méthode zscore06", async ({ page }) => {
+  await page.goto("/app/onboarding");
+  await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
+  await expect(page).toHaveURL(/\/app\/projects\//, { timeout: 30_000 });
+  const tooltip = page.getByRole("tooltip");
+
+  await page.getByRole("button", { name: "Aide : Complétude moyenne" }).hover();
+  await expect(tooltip).toContainText("la part des cases remplies");
+
+  await page.getByRole("button", { name: "Moteur de règles", exact: true }).click();
+  await page.getByRole("button", { name: "Aide : moteur Rations ATPE / RUTF" }).click();
+  await expect(tooltip).toContainText("sachets consommés jamais supérieurs");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: /^Aide : action de Flag OMS WHZ/ }).hover();
+  await expect(tooltip).toContainText("Signaler seulement");
+  await page.mouse.move(2, 2);
+
+  // Les z-scores du projet démo passent en méthode zscore06 depuis la liste.
+  const method = page.getByLabel("Méthode de calcul de who_zscore");
+  await expect(method).toHaveValue("who");
+  await method.selectOption("zscore06");
+  await expect(page.getByText("Z-scores recalculés comme zscore06 (Stata).")).toBeVisible();
+  await page.getByRole("button", { name: "Traducteur code", exact: true }).click();
+  await page.getByRole("button", { name: "stata", exact: true }).click();
+  await expect(page.locator("pre").first()).toContainText("zscore06, a(age_mois) s(sexe)");
+});

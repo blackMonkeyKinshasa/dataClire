@@ -5,6 +5,8 @@ import { completeness } from "@/lib/engine/stats";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
+import { FieldHelp } from "@/components/ui/field-help";
+import { HELP } from "@/lib/help/copy";
 
 type Tone = "neutral" | "good" | "warn" | "bad";
 
@@ -70,6 +72,7 @@ export function KpiStrip({ project }: { project: Project }) {
     label: string;
     value: string;
     hint: string;
+    help: string;
     tone: Tone;
     bar?: number;
   }> = [
@@ -79,18 +82,21 @@ export function KpiStrip({ project }: { project: Project }) {
       hint: dropped
         ? tr(`${fr(dropped)} exclue(s) par les règles`, `${fr(dropped)} excluded by the rules`)
         : tr("Toutes les lignes conservées", "All rows kept"),
+      help: HELP.kpi.rows,
       tone: "neutral",
     },
     {
       label: "Variables",
       value: fr(stats.totalVars),
       hint: tr("Colonnes du dictionnaire", "Dictionary columns"),
+      help: HELP.kpi.variables,
       tone: "neutral",
     },
     {
       label: tr("Complétude moyenne", "Average completeness"),
       value: tr(`${stats.meanCompleteness} %`, `${stats.meanCompleteness}%`),
       hint: tr(`Remplissage ${verdict[completenessTone]}`, `Completeness ${verdict[completenessTone]}`),
+      help: HELP.kpi.completeness,
       tone: completenessTone,
       bar: stats.meanCompleteness,
     },
@@ -101,6 +107,7 @@ export function KpiStrip({ project }: { project: Project }) {
         `${formatNumber(stats.cleanShare, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
       ),
       hint: `${fr(stats.clean)} / ${fr(stats.totalRows)} · ${verdict[cleanTone]}`,
+      help: HELP.kpi.clean,
       tone: cleanTone,
       bar: stats.cleanShare,
     },
@@ -110,6 +117,7 @@ export function KpiStrip({ project }: { project: Project }) {
       hint: stats.anomalies
         ? tr("Signalées par les règles actives", "Flagged by the active rules")
         : tr("Aucune règle ne signale de problème", "No rule flags a problem"),
+      help: HELP.kpi.anomalies,
       tone: stats.anomalies ? "warn" : "good",
     },
   ];
@@ -130,7 +138,10 @@ export function KpiStrip({ project }: { project: Project }) {
             index === items.length - 1 && "col-span-2 border-b-0 sm:col-span-1",
           )}
         >
-          <p className="text-xs font-semibold text-muted-foreground">{item.label}</p>
+          <p className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
+            {item.label}
+            <FieldHelp text={item.help} label={tr(`Aide : ${item.label}`, `Help: ${item.label}`)} side="bottom" />
+          </p>
           <p className={cn("mt-1 font-mono text-2xl font-bold tabular-nums", TONE_TEXT[item.tone])}>
             {item.value}
           </p>

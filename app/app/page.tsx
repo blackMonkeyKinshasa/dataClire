@@ -13,6 +13,7 @@ import { useAppStore } from "@/lib/store/app-store";
 import { formatDateTime } from "@/lib/utils";
 import type { Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
+import { FieldHelp } from "@/components/ui/field-help";
 
 export default function ProjectsPage() {
   const projects = useAppStore((state) => state.projects);
@@ -31,7 +32,16 @@ export default function ProjectsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black">{tr("Projets de recherche", "Research projects")}</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-black">
+            {tr("Projets de recherche", "Research projects")}
+            <FieldHelp
+              text={tr(
+                "Vos projets, enregistrés dans ce navigateur, sur cet ordinateur.\nUn projet = un fichier de données avec son dictionnaire, ses contrôles et son rapport.\nCliquez sur un projet pour le rouvrir, ou « Nouveau projet » pour importer un autre fichier.",
+                "Your projects, saved in this browser, on this computer.\nOne project = one data file with its dictionary, checks and report.\nClick a project to reopen it, or “New project” to import another file.",
+              )}
+              label={tr("Aide : projets", "Help: projects")}
+            />
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {isSaasEnabled()
               ? tr(

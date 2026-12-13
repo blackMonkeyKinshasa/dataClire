@@ -5,8 +5,8 @@ import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
-import { HeadingWithHelp } from "@/components/ui/field-help";
-import { HELP } from "@/lib/help/copy";
+import { FieldHelp, HeadingWithHelp } from "@/components/ui/field-help";
+import { ENGINE_HELP, HELP } from "@/lib/help/copy";
 import { ENGINE_SLOTS, guessEngineMapping, RULE_ENGINES, type EngineMapping, type EngineSlot } from "@/lib/engine/engines";
 import { RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
 import { sampleRows } from "@/lib/engine/table";
@@ -142,7 +142,10 @@ function EngineList({
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-sm font-bold">{engine.name}</h4>
+                <h4 className="flex items-center gap-1 text-sm font-bold">
+                  {engine.name}
+                  <FieldHelp text={ENGINE_HELP[engine.id]} label={tr(`Aide : moteur ${engine.name}`, `Help: ${engine.name} engine`)} />
+                </h4>
                 <Badge tone={chosen ? "emerald" : "slate"}>{engine.domain}</Badge>
                 {chosen && <Badge tone="cyan">{tr("Choisi", "Chosen")}</Badge>}
               </div>

@@ -223,6 +223,7 @@ function applyWhoDerived(rows: DataRow[], derived: DerivedVariable[]) {
       muacVar: item.muacVar,
       measureVar: item.measureVar,
       oedemaVar: item.oedemaVar,
+      method: item.zscoreMethod,
     });
   }
   return next;
@@ -405,6 +406,9 @@ function runOwnedRows(
       const seen = new Set<string>();
       const duplicateIds = new Set<number>();
       for (const row of rows) {
+        // Clé entièrement vide (identifiant oublié) : ce n'est pas le même enfant, juste une
+        // case manquante — signalée par « Champ obligatoire », jamais supprimée comme doublon.
+        if (keys.every((key) => row[key] === null || row[key] === undefined || String(row[key]).trim() === "")) continue;
         const signature = keys.map((key) => String(row[key] ?? "")).join("|");
         if (seen.has(signature)) duplicateIds.add(row._id);
         else seen.add(signature);

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FieldHelp, HeadingWithHelp } from "@/components/ui/field-help";
 import { Input } from "@/components/ui/input";
-import { HELP } from "@/lib/help/copy";
+import { HELP, RULE_KIND_HELP } from "@/lib/help/copy";
 import { buildEngine, ENGINE_SLOTS, normalizeSearch, RULE_ENGINES, searchEngines, type EngineMapping } from "@/lib/engine/engines";
 import { guessPanelVars } from "@/lib/engine/panel";
 import { sampleRows } from "@/lib/engine/table";
@@ -205,7 +205,13 @@ export function RulesPanel({
                   {rule.id}
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold">{rule.name}</h4>
+                  <h4 className="flex items-center gap-1 text-sm font-bold">
+                    {rule.name}
+                    <FieldHelp
+                      text={`${HELP.ruleList.item}\n\n${RULE_KIND_HELP[rule.kind] ?? ""}`}
+                      label={tr(`Aide : règle ${rule.name}`, `Help: rule ${rule.name}`)}
+                    />
+                  </h4>
                   <p className="text-xs text-muted-foreground">
                     {tr("Cible :", "Target:")} <span className="font-mono text-foreground">{rule.targetVar}</span> ·{" "}
                     {RULE_KIND_LABEL[rule.kind] ?? rule.kind} · {RULE_ACTION_LABEL[rule.action] ?? rule.action}
@@ -225,10 +231,12 @@ export function RulesPanel({
                     </option>
                   ))}
                 </select>
+                <FieldHelp text={HELP.ruleList.action} label={tr(`Aide : action de ${rule.name}`, `Help: action for ${rule.name}`)} />
                 <label className="flex min-h-11 items-center gap-2 text-xs">
                   <input type="checkbox" checked={rule.active} onChange={() => toggle(rule.id)} />
                   {tr("Active", "Active")}
                 </label>
+                <FieldHelp text={HELP.ruleList.active} label={tr(`Aide : activer ${rule.name}`, `Help: turn on ${rule.name}`)} />
               </div>
             </div>
           </Card>

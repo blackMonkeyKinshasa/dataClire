@@ -181,6 +181,11 @@ export interface DerivedVariable {
   muacVar?: string;
   measureVar?: string;
   oedemaVar?: string;
+  /**
+   * Méthode des z-scores : « who » (anthro OMS, défaut : HAZ/WAZ/IMC/PB-âge < 60 mois)
+   * ou « zscore06 » (Stata, Leroy) : HAZ/WAZ/IMC jusqu'à 61 mois, tables prolongées.
+   */
+  zscoreMethod?: "who" | "zscore06";
   /** Statut CMAM : colonne WHZ (calculée par les z-scores OMS ou importée). */
   whzVar?: string;
   /** Unité du PB pour le statut CMAM (seuils 115 / 125 mm). */

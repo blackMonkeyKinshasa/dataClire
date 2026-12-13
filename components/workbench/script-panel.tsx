@@ -11,6 +11,8 @@ import { isSaasEnabled } from "@/lib/saas/mode";
 import { downloadText } from "@/lib/utils";
 import type { CodeLang, PlanId, Project } from "@/types";
 import { tr } from "@/lib/i18n";
+import { FieldHelp } from "@/components/ui/field-help";
+import { HELP } from "@/lib/help/copy";
 import { tipProps } from "@/components/ui/action-tip";
 
 const LANGS: CodeLang[] = ["r", "stata", "python", "spss"];
@@ -42,7 +44,10 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
     <div className="space-y-4 animate-fade-in">
       <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <h3 className="text-base font-bold">{tr("Générateur Open Science", "Open Science generator")}</h3>
+          <h3 className="flex items-center gap-1 text-base font-bold">
+            {tr("Générateur Open Science", "Open Science generator")}
+            <FieldHelp text={HELP.panels.script} label={tr("Aide : générateur de code", "Help: code generator")} />
+          </h3>
           <p className="text-xs text-muted-foreground">
             {tr(
               "Traduction automatique des règles actives en R, Stata, Python ou SPSS.",

@@ -50,3 +50,35 @@ describe("codegen ↔ moteur (parité logique)", () => {
     assert.match(script, /data_cleaned/);
   });
 });
+
+describe("codegen · z-scores méthode zscore06", () => {
+  it("Stata : rappelle la commande zscore06 et le recodage des 99", () => {
+    const anthro: CodebookVariable[] = [
+      { name: "sexe", label: "Sexe", type: "categorical", role: "Demographic", missingValues: [] },
+      { name: "age_jours", label: "Âge (jours)", type: "numeric", role: "Demographic", missingValues: [] },
+      { name: "poids", label: "Poids", type: "numeric", role: "Anthropometry", missingValues: [] },
+      { name: "taille", label: "Taille", type: "numeric", role: "Anthropometry", missingValues: [] },
+    ];
+    const derived = [
+      {
+        id: "z",
+        name: "who_zscore",
+        label: "Z",
+        kind: "who_zscore" as const,
+        sourceVar: "age_jours",
+        sexVar: "sexe",
+        ageVar: "age_jours",
+        ageUnit: "days" as const,
+        weightVar: "poids",
+        heightVar: "taille",
+        zscoreMethod: "zscore06" as const,
+      },
+    ];
+    const stata = generateScript([], anthro, "stata", derived, []);
+    assert.match(stata, /\* zscore06, a\(age_mois_z06\) s\(sexe\) h\(taille\) w\(poids\) male\(1\) female\(2\)/);
+    assert.match(stata, /gen age_mois_z06 = age_jours \/ 30\.4375/);
+    assert.match(stata, /replace whz06 = \. if whz06 == 99/);
+    const r = generateScript([], anthro, "r", derived, []);
+    assert.match(r, /# +ssc install zscore06/);
+  });
+});

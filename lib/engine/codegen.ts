@@ -544,31 +544,40 @@ DELETE VARIABLES ${mean} ${sd}.`;
   }
 
   if (rule.kind === "duplicate") {
+    // Une clé entièrement vide (identifiant oublié) n'est jamais un doublon (comme le moteur).
     const names = (rule.params.columns as string[] | undefined) ?? [rule.targetVar];
     const keys = names.map((name) => ctx.key(name));
     const remove = rule.action === "drop" || rule.action === "dedupe";
     const out = flag("dup_flag");
     if (lang === "r") {
-      const selection = `across(all_of(c(${names.map((name) => rString(name)).join(", ")})))`;
-      return remove
-        ? `  distinct(${selection}, .keep_all = TRUE)`
-        : `  mutate(${ctx.lhs(out)} as.integer(duplicated(${selection})))`;
+      const cols = `all_of(c(${names.map((name) => rString(name)).join(", ")}))`;
+      const isDup = `duplicated(across(${cols})) & !if_all(${cols}, ~ is.na(.x) | trimws(as.character(.x)) == "")`;
+      return remove ? `  filter(!(${isDup}))` : `  mutate(${ctx.lhs(out)} as.integer(${isDup}))`;
     }
     if (lang === "stata") {
       const order = flag("order");
-      return remove
-        ? `duplicates drop ${keys.join(" ")}, force`
-        : `gen long ${order} = _n\nbysort ${keys.join(" ")} (${order}): gen ${out} = _n > 1\nsort ${order}\ndrop ${order}`;
+      const empty = flag("nokey");
+      const isDup = remove ? flag("dup") : out;
+      const lines = [
+        `gen long ${order} = _n`,
+        `gen byte ${empty} = ${keys.map((key) => `missing(${key})`).join(" & ")}`,
+        `bysort ${keys.join(" ")} (${order}): gen byte ${isDup} = _n > 1 & !${empty}`,
+        ...(remove ? [`drop if ${isDup}`, `drop ${isDup}`] : []),
+        `sort ${order}`,
+        `drop ${order} ${empty}`,
+      ];
+      return lines.join("\n");
     }
     if (lang === "python") {
-      return remove
-        ? `df = df.drop_duplicates(subset=[${keys.join(", ")}])`
-        : `${out} = df.duplicated(subset=[${keys.join(", ")}]).astype(int)`;
+      const subset = `[${keys.join(", ")}]`;
+      const isDup = `(df.duplicated(subset=${subset}) & ~df[${subset}].apply(lambda s: s.isna() | (s.astype(str).str.strip() == "")).all(axis=1))`;
+      return remove ? `df = df[~${isDup}]` : `${out} = ${isDup}.astype(int)`;
     }
     const first = flag("first");
+    const empty = names.map((name) => (ctx.isNumeric(name) ? `MISSING(${ctx.key(name)})` : `${ctx.key(name)} = ""`)).join(" AND ");
     return `SORT CASES BY ${keys.join(" ")}.
 MATCH FILES FILE=* /BY ${keys.join(" ")} /FIRST=${first}.
-${remove ? `SELECT IF ${first}.` : `COMPUTE ${out} = 1 - ${first}.`}
+${remove ? `SELECT IF ${first} OR (${empty}).` : `COMPUTE ${out} = 1 - ${first}.\nIF (${empty}) ${out} = 0.`}
 DELETE VARIABLES ${first}.`;
   }
 
@@ -804,9 +813,24 @@ function translateDerived(item: DerivedVariable, ctx: ScriptContext): string {
   if (item.kind === "who_zscore") {
     const sex = item.sexVar ?? "sex";
     const age = item.ageVar ?? item.sourceVar;
-    if (lang === "r") {
+    if (lang === "r" && item.zscoreMethod !== "zscore06") {
       return `  ${tr("# HAZ/WAZ/WHZ/BMIZ/ACAZ : tables LMS OMS 2006 (igrowup). Équivalent R : anthro::zscores()", "# HAZ/WAZ/WHZ/BMIZ/ACAZ: WHO 2006 LMS tables (igrowup). R equivalent: anthro::zscores()")}
   identity()`;
+    }
+    if (item.zscoreMethod === "zscore06") {
+      const unit = item.ageUnit ?? "months";
+      const ageMonths = unit === "months" ? age : unit === "days" ? `${age} / 30.4375` : `${age} * 12`;
+      const lines = [
+        tr(`z-scores calculés dans ${APP_NAME} avec la méthode zscore06 (sexe=${sex}, âge=${age}, unité=${unit}).`, `z-scores computed in ${APP_NAME} with the zscore06 method (sex=${sex}, age=${age}, unit=${unit}).`),
+        tr("Pour les recalculer dans Stata (sexe codé 1 = garçon, 2 = fille ; âge en mois) :", "To recompute them in Stata (sex coded 1 = boy, 2 = girl; age in months):"),
+        "  ssc install zscore06",
+        ...(unit === "months" ? [] : [`  gen age_mois_z06 = ${ageMonths}`]),
+        `  zscore06, a(${unit === "months" ? age : "age_mois_z06"}) s(${sex}) h(${item.heightVar ?? "height"}) w(${item.weightVar ?? "weight"}) male(1) female(2)`,
+        tr("  zscore06 écrit 99 quand le calcul est impossible ; DataClira laisse vide :", "  zscore06 writes 99 when it cannot compute; DataClira leaves the cell empty:"),
+        ...["haz06", "waz06", "whz06", "bmiz06"].map((z) => `  replace ${z} = . if ${z} == 99`),
+      ];
+      if (lang === "r") return lines.map((line) => `  # ${line}`).join("\n") + "\n  identity()";
+      return lines.map((line) => ctx.comment(line)).join("\n");
     }
     return ctx.comment(
       tr(`z-scores OMS 2006 calculés dans ${APP_NAME} (sexe=${sex}, âge=${age}, unité=${item.ageUnit ?? "months"}) : zanthro / igrowup pour les recalculer`, `WHO 2006 z-scores computed in ${APP_NAME} (sex=${sex}, age=${age}, unit=${item.ageUnit ?? "months"}): use zanthro / igrowup to recompute them`),

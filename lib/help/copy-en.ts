@@ -3,7 +3,7 @@
  * Writing rule: plain words, no unexplained jargon — what it is for, when to use it, an example.
  */
 import type { Copy } from "@/lib/i18n";
-import type { DerivedKind, RuleAction, RuleKind, VariableRole, VariableType } from "@/types";
+import type { DerivedKind, ReportBlockKind, RuleAction, RuleEngineId, RuleKind, VariableRole, VariableType } from "@/types";
 import type { HELP_FR } from "@/lib/help/copy";
 
 export const HELP_EN: Copy<typeof HELP_FR> = {
@@ -45,6 +45,8 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     whoWeight: "Weight in kg. Needed for weight-for-age and weight-for-height.",
     whoHeight: "Height (or recumbent length) in cm. Needed for height-for-age and weight-for-height.",
     whoMuac: "Mid-upper arm circumference (MUAC). Optional: also gives the MUAC z-score.",
+    whoMethod:
+      "How to compute the z-scores.\n• WHO anthro (recommended): the method of the WHO software. Height-for-age and weight-for-age stop at 60 months.\n• zscore06 (Stata): gives the same numbers as the Stata command zscore06, useful to compare with an older analysis. It goes up to 61 months.\nWhere zscore06 writes 99 (cannot be computed), DataClira leaves the cell empty so that means are not distorted.",
     formula:
       "Write the calculation as in Excel or Stata, using column names.\nExamples: weight * 1000 · if(muac < 115, \"SAM\", \"not SAM\") · discharge_date - admission_date · weight - lag(weight).\nThe functions lag, lead, first, last, rank and group_… work per child (identifier and visit chosen above).",
   },
@@ -124,10 +126,49 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
       "The percentage of rows where the column is filled in.\nAn empty cell is only an error if you made the column required (“Required field” rule).",
     sources: "The file used by this project. To work on another file, create a new project.",
     numeric:
-      "The spread of values in a numeric column: mean, median, smallest and largest value.\nUseful to spot odd values before creating rules.",
+      "The distribution of the values of a numeric column, as bars.\n• Mean: the average value\n• Median: half of the children are below, half above\n• Standard deviation: the larger it is, the more spread out the values\n• Box (Q1 · Q3): half of the children have a value between these two numbers.\nAn isolated bar, far from the others, often signals a data-entry error.",
     frequencies:
       "How many times each answer appears.\nA very rare answer may be a typo (e.g. “Femal” instead of “Female”).",
     crosstab: "Cross two columns to count the combinations.\nExample: SAM / MAM / Normal status by sex.",
+  },
+  kpi: {
+    rows:
+      "The number of rows (children or visits) in the clean table.\nIf “Exclude” rules removed rows, their number is shown below.",
+    variables: "The number of columns described in the dictionary, including computed columns (z-scores, status…).",
+    completeness:
+      "On average, the share of filled cells in each column.\n• 95% or more: good\n• 80 to 95%: to watch\n• below 80%: many empty cells.\nA column that is empty by design (e.g. “specify” when the answer is “no”) lowers this number without being an error.",
+    clean:
+      "The share of rows where no active rule flags a problem.\nThis is not a final quality grade: a flagged row can be right. Open the Data grid to see why.",
+    anomalies:
+      "The number of values flagged by the active rules (ranges, codes, duplicates, impossible z-scores…).\nCheck each one: correct the value, or keep it if it is true.",
+  },
+  panels: {
+    importTitle:
+      "Create a project from your data.\n1. Choose where the data come from (file, KoboToolbox or ODK).\n2. Give a name and the type of study.\n3. Click “Create and open the workbench”: DataClira guesses the dictionary and adds the basic checks.\nYour file is never changed: all the work is done on a copy.",
+    importIssues:
+      "Problems found in the file as imported: out-of-range values, non-response codes, duplicates…\nColoured cells in the table are the ones to check. Hover over them to read why.",
+    pendingEstimates:
+      "Values suggested by DataClira to replace empty or wrong cells (imputation).\nNothing is written until you accept. Decline if you are not sure.",
+    script:
+      "The cleaning done in DataClira, written as R, Stata, Python or SPSS code.\nWhat for: redo exactly the same work in another program, or show it to a reviewer.\nHow: pick the language, download the script and the data_raw.csv file, then run the script in the same folder.",
+    audit:
+      "The log of everything done on the project: import, rules added or turned off, corrections, merges, exports, with the date.\nIt cannot be erased: it is the proof of your method (useful for a thesis, an ethics committee or a funder).",
+    exportQuality:
+      "A last check before downloading: how many rows, how many problems are still open.\nOpen problems do not block the download, but check them first in the Data grid.",
+    exportFile:
+      "Download the clean table.\n• Treated CSV: the cleaned table, to open in Excel, Stata, R…\n• Dictionary: the description of each column.\nThe original raw file stays unchanged.",
+    sources:
+      "The file this project comes from, and its size.\nTo work on another file, create a new project. To add columns from another file, use “Merge another dataset” in the Dictionary.",
+    reportWriter:
+      "Build the final report from blocks: key figures, charts, tables and text.\nAdd a block with “+”, drag it to change the order, write your interpretation in the paragraphs, then export to Word, PowerPoint, Excel, HTML or PDF.",
+  },
+  ruleList: {
+    item:
+      "A rule checks one column at every cleaning.\nThe name says what it checks; “Target” is the column checked.",
+    action:
+      "What the rule does when a value is a problem:\n• Flag only: the value stays, it is marked (the safest)\n• Recode to NA: the value is emptied\n• Cap (winsorize): replaced by the allowed minimum or maximum\n• Exclude the row: the whole row is removed from the clean table\n• Remove the duplicate: only one row is kept among duplicates.",
+    active:
+      "Ticked: the rule is applied.\nUnticked: the rule is set aside without being deleted. Useful to see what a rule changes.",
   },
   guide: {
     intro:
@@ -211,4 +252,47 @@ export const VARIABLE_ROLE_HELP_EN: Record<VariableRole, string> = {
   Experimental: "The group or treatment received (study arm, dose).",
   Ethics: "Consent, confidentiality.",
   Other: "Not classified yet.",
+};
+
+export const ENGINE_HELP_EN: Record<RuleEngineId, string> = {
+  who_zscore:
+    "What for: know whether a child is wasted, short for age or underweight, by comparing with the WHO reference children.\nWhat it needs: sex, age, weight (kg), height (cm); MUAC and oedema if you have them.\nWhat it adds: the columns haz (height-for-age), waz (weight-for-age), whz (weight-for-height), bmiz, acaz, the SAM / MAM status, and checks that flag impossible z-scores (e.g. WHZ < −5).\nHow to read: a z-score below −2 = moderate, below −3 = severe.",
+  nutrition:
+    "What for: follow a child seen several times (CMAM programme, cohort).\nWhat it needs: the child's identifier and the visit (or date), chosen at the top of the catalogue.\nWhat it adds: checks of double measurements (weight, height, MUAC measured twice), change between two visits, weight gain in g/kg/day, values at admission and discharge.",
+  program_outcomes:
+    "What for: classify each child and check the end of their treatment.\nWhat it adds: the status SAM (MUAC < 115 mm, WHZ < −3 or oedema), MAM (MUAC 115–124 mm or WHZ between −3 and −2) or Normal, and discharge checks: discharge before admission, stay longer than 180 days, outcome “cured” with a date of death…",
+  rutf:
+    "What for: check the therapeutic food sachets (RUTF / Plumpy'Nut).\nWhat it adds: plausible number of sachets (0 to 150), sachets eaten never above sachets given, no sachets recorded when the child received no RUTF.",
+  adverse_events:
+    "What for: clinical trials. If an adverse event (illness, reaction…) is recorded, everything must be filled in: description, date, severity. The date must come after inclusion.",
+  id_corrections:
+    "What for: correct one value on one row, for example a mistyped identifier.\nNothing is guessed: you say which row (by its value in a column) and which new value. You can also import a list of corrections as CSV.",
+  vitals:
+    "What for: spot impossible vital signs (pulse, blood pressure, temperature, SpO₂ saturation, breathing, BMI).\nA value outside the limits is flagged, not deleted.",
+  blood_pressure:
+    "What for: check blood pressure. The upper (systolic) value must be higher than the lower (diastolic) one, with a normal gap of 20 to 80 mmHg.",
+  clinical_dates:
+    "What for: check the order of dates (birth before visit, admission before discharge) and compute age from the dates when possible.",
+  skip_logic:
+    "What for: in a questionnaire, when a filter question is answered “No”, the following questions must stay empty.\nExample: “Received a treatment? = No” → “Which treatment?” must be empty. An answer there is flagged.",
+  survey_likert:
+    "What for: check agreement or satisfaction scores. They must stay between 1 and 5 (or 1 and 7 if the column name says so).",
+  digit_heaping:
+    "What for: spot rounded measurements. If too many MUAC or height values end in 0 or 5, the enumerator probably rounded instead of reading the exact value.\nUse it to judge the quality of field work.",
+  lab_lod:
+    "What for: laboratory results. Spots results written “< threshold” or below the detection limit, which are not real numbers.",
+};
+
+export const REPORT_BLOCK_HELP_EN: Record<ReportBlockKind, string> = {
+  heading: "A title to separate the parts of the report (e.g. “Results”).",
+  text: "A paragraph you write: context, method, interpretation of the figures.",
+  kpis: "The key figures: number of children (N), of columns, share of rows without problems. Put it at the start of the report.",
+  completeness: "For each column, the share of filled cells. Shows the reader the quality of data collection.",
+  histogram:
+    "The distribution of a measurement (age, MUAC, WHZ…) as bars. Useful to see whether values look normal or whether many children are below a cut-off.",
+  frequencies: "How many children per answer, as a count and %. Example: SAM / MAM / Normal status, village, sex.",
+  crosstab:
+    "Crosses two columns. Example: nutrition status by sex or by village. Shows where malnutrition is highest.",
+  codebook: "The list of columns with their readable name and type. Serves as an appendix to the report.",
+  rules: "The list of checks applied to the data. Proves to the reader that the data were cleaned, and how.",
 };

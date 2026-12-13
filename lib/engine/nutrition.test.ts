@@ -328,4 +328,21 @@ describe("z-score poids-taille (WHZ) : position de mesure, comme l'OMS et zscore
     assert.equal(at(1857).whz, null);
     assert.notEqual(at(1826).haz, null);
   });
+
+  it("méthode zscore06 : HAZ / WAZ / IMC jusqu'à 61 mois (tables prolongées), identique avant 60 mois", () => {
+    const base = { sex: 1, ageUnit: "days" as const, weight: 14.2, height: 98.5, muac: 150, measure: "H" };
+    const who = (age: number) => computeWhoZscores({ ...base, age });
+    const z06 = (age: number) => computeWhoZscores({ ...base, age, method: "zscore06" });
+    for (const age of [200, 900, 1826]) assert.deepEqual(z06(age), who(age));
+    const late = z06(1845);
+    assert.equal(who(1845).haz, null);
+    assert.notEqual(late.haz, null);
+    assert.notEqual(late.waz, null);
+    assert.notEqual(late.bmiz, null);
+    assert.equal(late.acaz, null);
+    // La courbe continue : à taille égale, un enfant plus âgé a un HAZ plus bas.
+    assert.ok(late.haz! < z06(1826).haz!);
+    assert.equal(z06(1857).haz, null);
+    assert.equal(z06(1857).whz, null);
+  });
 });

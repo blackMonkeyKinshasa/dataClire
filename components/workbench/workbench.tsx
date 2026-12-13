@@ -173,7 +173,10 @@ export function Workbench({ projectId }: { projectId: string }) {
       )}
       {tab === "import" && (
         <div className="animate-fade-in rounded-2xl border border-border bg-card p-6">
-          <h3 className="text-base font-bold">{tr("Sources du projet", "Project sources")}</h3>
+          <h3 className="flex items-center gap-1 text-base font-bold">
+            {tr("Sources du projet", "Project sources")}
+            <FieldHelp text={HELP.panels.sources} label={tr("Aide : sources du projet", "Help: project sources")} />
+          </h3>
           <p className="mt-2 text-sm text-muted-foreground">
             {tr("Fichier", "File")} : {project.dataset.originalFilename || project.dataset.name} · source{" "}
             {project.dataset.source} · {tr(`${formatNumber(project.raw.rowCount)} lignes brutes.`, `${formatNumber(project.raw.rowCount)} raw rows.`)}

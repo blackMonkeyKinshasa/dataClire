@@ -11,6 +11,8 @@ import { downloadText, uid } from "@/lib/utils";
 import type { Project } from "@/types";
 import { countRowsWithMessage } from "@/lib/engine/result";
 import { tr } from "@/lib/i18n";
+import { FieldHelp } from "@/components/ui/field-help";
+import { HELP } from "@/lib/help/copy";
 import { tipProps } from "@/components/ui/action-tip";
 
 export function AuditPanel({ project }: { project: Project }) {
@@ -20,6 +22,7 @@ export function AuditPanel({ project }: { project: Project }) {
         <h3 className="flex items-center gap-2 text-base font-bold">
           <History className="size-5 text-cyan-500" />
           {tr("Journal de traçabilité (provenance Open Science)", "Audit log (Open Science provenance)")}
+          <FieldHelp text={HELP.panels.audit} label={tr("Aide : journal de traçabilité", "Help: audit log")} />
         </h3>
         <p className="text-xs text-muted-foreground">
           {tr("Historique immuable des imports, règles, traitements et exports de ce projet.", "Unchangeable history of this project's imports, rules, treatments and exports.")}
@@ -99,6 +102,7 @@ export function ExportPanel({
         <h3 className="flex items-center gap-2 text-base font-bold">
           <FileCheck2 className="size-5 text-emerald-500" />
           {tr("Qualité avant extraction", "Quality before extraction")}
+          <FieldHelp text={HELP.panels.exportQuality} label={tr("Aide : qualité avant extraction", "Help: quality before extraction")} />
         </h3>
         <div className="space-y-2 rounded-xl border border-border bg-background p-4 text-xs">
           <Row label={tr("Lignes après pipeline", "Rows after the pipeline")} value={String(treatedCount)} tone="text-cyan-500" />
@@ -145,6 +149,7 @@ export function ExportPanel({
           <h3 className="flex items-center gap-2 text-base font-bold">
             <Download className="size-5 text-cyan-500" />
             {tr("Extraire le fichier nettoyé", "Extract the cleaned file")}
+            <FieldHelp text={HELP.panels.exportFile} label={tr("Aide : extraire le fichier nettoyé", "Help: extract the cleaned file")} />
           </h3>
           <Badge tone={remaining ? "amber" : "emerald"}>
             {remaining ? tr("Traitement conseillé", "Treatment advised") : tr("Prêt", "Ready")}

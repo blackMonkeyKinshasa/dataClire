@@ -1,6 +1,8 @@
 import { bilingual } from "@/lib/i18n";
 import {
   DERIVED_KIND_HELP_EN,
+  ENGINE_HELP_EN,
+  REPORT_BLOCK_HELP_EN,
   HELP_EN,
   RULE_ACTION_HELP_EN,
   RULE_KIND_HELP_EN,
@@ -8,7 +10,7 @@ import {
   VARIABLE_ROLE_LABEL_EN,
   VARIABLE_TYPE_HELP_EN,
 } from "@/lib/help/copy-en";
-import type { DerivedKind, RuleAction, RuleKind, VariableRole, VariableType } from "@/types";
+import type { DerivedKind, ReportBlockKind, RuleAction, RuleEngineId, RuleKind, VariableRole, VariableType } from "@/types";
 
 /**
  * Textes des bulles d'aide « ? ».
@@ -57,6 +59,8 @@ export const HELP_FR = {
     whoWeight: "Le poids en kg. Nécessaire pour poids-pour-âge et poids-pour-taille.",
     whoHeight: "La taille (ou longueur couchée) en cm. Nécessaire pour taille-pour-âge et poids-pour-taille.",
     whoMuac: "Le périmètre brachial (PB). Facultatif : donne en plus le z-score du PB.",
+    whoMethod:
+      "Comment calculer les z-scores.\n• OMS anthro (conseillé) : la méthode du logiciel de l’OMS. Taille-pour-âge et poids-pour-âge s’arrêtent à 60 mois.\n• zscore06 (Stata) : donne les mêmes chiffres que la commande Stata zscore06, utile pour comparer avec une ancienne analyse. Elle va jusqu’à 61 mois.\nLà où zscore06 écrit 99 (calcul impossible), DataClira laisse la case vide pour ne pas fausser les moyennes.",
     formula:
       "Écrivez le calcul comme dans Excel ou Stata, avec les noms de colonnes.\nExemples : poids * 1000 · if(pb < 115, \"MAS\", \"non MAS\") · date_sortie - date_admission · poids - lag(poids).\nLes fonctions lag, lead, first, last, rank et group_… travaillent par enfant (identifiant et visite choisis plus haut).",
   },
@@ -138,11 +142,50 @@ export const HELP_FR = {
     sources:
       "Le fichier utilisé par ce projet. Pour travailler sur un autre fichier, créez un nouveau projet.",
     numeric:
-      "La répartition des valeurs d’une colonne de nombres : moyenne, médiane, plus petite et plus grande valeur.\nUtile pour voir les valeurs bizarres avant de créer des règles.",
+      "La répartition des valeurs d’une colonne de nombres, en barres.\n• Moyenne : la valeur moyenne\n• Médiane : la moitié des enfants est en dessous, l’autre moitié au-dessus\n• Écart-type : plus il est grand, plus les valeurs sont dispersées\n• Boîte (Q1 · Q3) : la moitié des enfants a une valeur entre ces deux nombres.\nUne barre isolée, loin des autres, signale souvent une erreur de saisie.",
     frequencies:
       "Combien de fois chaque réponse apparaît.\nUne réponse très rare peut être une faute de frappe (ex. « Feminin » au lieu de « Féminin »).",
     crosstab:
       "Croiser deux colonnes pour compter les combinaisons.\nExemple : statut MAS / MAM / Normal selon le sexe.",
+  },
+  kpi: {
+    rows:
+      "Le nombre de lignes (enfants ou visites) dans le tableau propre.\nSi des règles « Exclure » ont retiré des lignes, leur nombre est indiqué en dessous.",
+    variables: "Le nombre de colonnes décrites dans le dictionnaire, y compris les colonnes calculées (z-scores, statut…).",
+    completeness:
+      "En moyenne, la part des cases remplies dans chaque colonne.\n• 95 % ou plus : correct\n• 80 à 95 % : à surveiller\n• moins de 80 % : beaucoup de cases vides.\nUne colonne vide par nature (ex. « préciser » quand la réponse est « non ») fait baisser ce chiffre sans être une erreur.",
+    clean:
+      "La part des lignes où aucune règle active ne signale de problème.\nCe n’est pas une note de qualité finale : une ligne signalée peut être juste. Ouvrez la Matrice pour voir pourquoi.",
+    anomalies:
+      "Le nombre de valeurs signalées par les règles actives (plages, codes, doublons, z-scores impossibles…).\nChaque signalement est à vérifier : corrigez la valeur, ou gardez-la si elle est vraie.",
+  },
+  panels: {
+    importTitle:
+      "Créer un projet à partir de vos données.\n1. Choisissez d’où viennent les données (fichier, KoboToolbox ou ODK).\n2. Donnez un nom et le type d’étude.\n3. Cliquez « Créer et ouvrir le workbench » : DataClira devine le dictionnaire et ajoute les contrôles de base.\nVotre fichier n’est jamais modifié : tout le travail se fait sur une copie.",
+    importIssues:
+      "Les problèmes trouvés dans le fichier tel qu’il a été importé : valeurs hors limites, codes de non-réponse, doublons…\nLes cases colorées dans le tableau sont celles à vérifier. Passez la souris dessus pour lire la raison.",
+    pendingEstimates:
+      "Des valeurs proposées par DataClira pour remplacer des cases vides ou fausses (imputation).\nRien n’est écrit tant que vous n’avez pas accepté. Refusez si vous n’êtes pas sûr.",
+    script:
+      "Le nettoyage fait dans DataClira, écrit en code R, Stata, Python ou SPSS.\nÀ quoi ça sert : refaire exactement le même travail dans un autre logiciel, ou le montrer à un relecteur.\nComment : choisissez le langage, téléchargez le script et le fichier data_raw.csv, puis lancez le script dans le même dossier.",
+    audit:
+      "Le journal de tout ce qui a été fait sur le projet : import, règles ajoutées ou coupées, corrections, fusions, exports, avec la date.\nOn ne peut pas l’effacer : c’est la preuve de votre démarche (utile pour un mémoire, un comité d’éthique ou un bailleur).",
+    exportQuality:
+      "Un dernier contrôle avant de télécharger : combien de lignes, combien de problèmes restent ouverts.\nS’il reste des problèmes, ce n’est pas bloquant, mais vérifiez-les d’abord dans la Matrice.",
+    exportFile:
+      "Télécharger le tableau propre.\n• CSV traité : le tableau nettoyé, à ouvrir dans Excel, Stata, R…\n• Dictionnaire : la description de chaque colonne.\nLe fichier brut d’origine reste inchangé.",
+    sources:
+      "Le fichier d’où vient ce projet, et sa taille.\nPour travailler sur un autre fichier, créez un nouveau projet. Pour ajouter des colonnes venant d’un autre fichier, utilisez « Fusionner une autre base » dans le Dictionnaire.",
+    reportWriter:
+      "Composer le rapport final avec des blocs : chiffres clés, graphiques, tableaux et texte.\nAjoutez un bloc avec « + », glissez-le pour changer l’ordre, écrivez vos interprétations dans les paragraphes, puis exportez en Word, PowerPoint, Excel, HTML ou PDF.",
+  },
+  ruleList: {
+    item:
+      "Une règle vérifie une colonne à chaque nettoyage.\nLe nom dit ce qu’elle contrôle ; « Cible » est la colonne vérifiée.",
+    action:
+      "Ce que fait la règle quand une valeur pose problème :\n• Signaler seulement : la valeur reste, elle est marquée (le plus sûr)\n• Recoder en NA : la valeur est vidée\n• Plafonner : remplacée par le minimum ou le maximum permis\n• Exclure la ligne : la ligne entière est retirée du tableau propre\n• Supprimer le doublon : une seule ligne est gardée parmi les doublons.",
+    active:
+      "Cochée : la règle est appliquée.\nDécochée : la règle est mise de côté sans être supprimée. Utile pour voir l’effet d’une règle.",
   },
   guide: {
     intro:
@@ -229,6 +272,53 @@ const VARIABLE_ROLE_HELP_FR: Record<VariableRole, string> = {
   Other: "Pas encore classée.",
 };
 
+/** Aide détaillée de chaque moteur : à quoi il sert, quand l'ajouter, ce qu'il produit. */
+const ENGINE_HELP_FR: Record<RuleEngineId, string> = {
+  who_zscore:
+    "À quoi ça sert : savoir si un enfant est maigre, petit pour son âge ou trop léger, en le comparant aux enfants de référence de l’OMS.\nCe qu’il faut : sexe, âge, poids (kg), taille (cm) ; PB et œdèmes si vous les avez.\nCe qu’il ajoute : les colonnes haz (taille-âge), waz (poids-âge), whz (poids-taille), bmiz, acaz, le statut MAS / MAM, et des contrôles qui signalent les z-scores impossibles (ex. WHZ < −5).\nComment lire : un z-score sous −2 = forme modérée, sous −3 = forme sévère.",
+  nutrition:
+    "À quoi ça sert : suivre un enfant vu plusieurs fois (programme CMAM, cohorte).\nCe qu’il faut : l’identifiant de l’enfant et la visite (ou la date), choisis en haut du catalogue.\nCe qu’il ajoute : contrôle des doubles mesures (poids, taille, PB mesurés deux fois), variation entre deux visites, gain de poids en g/kg/jour, valeurs à l’admission et à la sortie.",
+  program_outcomes:
+    "À quoi ça sert : classer chaque enfant et vérifier la fin de sa prise en charge.\nCe qu’il ajoute : le statut MAS (PB < 115 mm, WHZ < −3 ou œdèmes), MAM (PB 115–124 mm ou WHZ entre −3 et −2) ou Normal, et des contrôles de sortie : sortie avant l’admission, durée de séjour au-delà de 180 jours, issue « guéri » avec une date de décès…",
+  rutf:
+    "À quoi ça sert : contrôler les sachets d’aliment thérapeutique (ATPE / RUTF / Plumpy’Nut).\nCe qu’il ajoute : nombre de sachets plausible (0 à 150), sachets consommés jamais supérieurs aux sachets donnés, pas de sachets notés si l’enfant n’a pas reçu d’ATPE.",
+  adverse_events:
+    "À quoi ça sert : pour les essais cliniques. Si un événement indésirable (maladie, réaction…) est noté, tout doit être rempli : description, date, gravité. La date doit venir après l’inclusion.",
+  id_corrections:
+    "À quoi ça sert : corriger une valeur précise sur une ligne précise, par exemple un identifiant mal tapé.\nRien n’est deviné : vous dites quelle ligne (par sa valeur dans une colonne) et quelle nouvelle valeur. Vous pouvez aussi importer une liste de corrections en CSV.",
+  vitals:
+    "À quoi ça sert : repérer les constantes impossibles (pouls, tension, température, saturation SpO₂, respiration, IMC).\nUne valeur hors des limites est signalée, pas effacée.",
+  blood_pressure:
+    "À quoi ça sert : vérifier la tension artérielle. La tension haute (systolique) doit être plus grande que la basse (diastolique), avec un écart normal de 20 à 80 mmHg.",
+  clinical_dates:
+    "À quoi ça sert : vérifier l’ordre des dates (naissance avant la visite, admission avant la sortie) et calculer l’âge à partir des dates quand c’est possible.",
+  skip_logic:
+    "À quoi ça sert : dans un questionnaire, quand la réponse à une question filtre est « Non », les questions qui suivent doivent rester vides.\nExemple : « A reçu un traitement ? = Non » → « Quel traitement ? » doit être vide. Une réponse à cet endroit est signalée.",
+  survey_likert:
+    "À quoi ça sert : contrôler les notes d’accord ou de satisfaction. Elles doivent rester entre 1 et 5 (ou 1 et 7 si le nom de la colonne le dit).",
+  digit_heaping:
+    "À quoi ça sert : repérer les mesures arrondies. Si trop de PB ou de tailles finissent par 0 ou 5, l’enquêteur a sans doute arrondi au lieu de lire la mesure exacte.\nÀ utiliser pour juger la qualité du travail de terrain.",
+  lab_lod:
+    "À quoi ça sert : pour les résultats de laboratoire. Repère les résultats notés « < seuil » ou plus petits que la limite de détection, qui ne sont pas de vrais nombres.",
+};
+
+/** Aide de chaque bloc du rapport. */
+const REPORT_BLOCK_HELP_FR: Record<ReportBlockKind, string> = {
+  heading: "Un titre pour séparer les parties du rapport (ex. « Résultats »).",
+  text: "Un paragraphe que vous écrivez : contexte, méthode, interprétation des chiffres.",
+  kpis: "Les chiffres clés : nombre d’enfants (N), de colonnes, part des lignes sans problème. À mettre en début de rapport.",
+  completeness:
+    "Pour chaque colonne, la part des cases remplies. Montre au lecteur la qualité de la collecte.",
+  histogram:
+    "La répartition d’une mesure (âge, PB, WHZ…) en barres. Utile pour voir si les valeurs sont normales ou si beaucoup d’enfants sont sous un seuil.",
+  frequencies:
+    "Combien d’enfants par réponse, en nombre et en %. Exemple : statut MAS / MAM / Normal, village, sexe.",
+  crosstab:
+    "Croise deux colonnes. Exemple : statut nutritionnel selon le sexe ou le village. Montre où la malnutrition est la plus forte.",
+  codebook: "La liste des colonnes avec leur nom lisible et leur type. Sert d’annexe au rapport.",
+  rules: "La liste des contrôles appliqués aux données. Prouve au lecteur que les données ont été nettoyées et comment.",
+};
+
 /** Textes bilingues : chaque lecture renvoie la langue choisie (voir lib/i18n). */
 export const HELP = bilingual(HELP_FR, HELP_EN);
 export const RULE_KIND_HELP = bilingual(RULE_KIND_HELP_FR, RULE_KIND_HELP_EN);
@@ -237,3 +327,5 @@ export const DERIVED_KIND_HELP = bilingual(DERIVED_KIND_HELP_FR, DERIVED_KIND_HE
 export const VARIABLE_TYPE_HELP = bilingual(VARIABLE_TYPE_HELP_FR, VARIABLE_TYPE_HELP_EN);
 export const VARIABLE_ROLE_LABEL = bilingual(VARIABLE_ROLE_LABEL_FR, VARIABLE_ROLE_LABEL_EN);
 export const VARIABLE_ROLE_HELP = bilingual(VARIABLE_ROLE_HELP_FR, VARIABLE_ROLE_HELP_EN);
+export const ENGINE_HELP = bilingual(ENGINE_HELP_FR, ENGINE_HELP_EN);
+export const REPORT_BLOCK_HELP = bilingual(REPORT_BLOCK_HELP_FR, REPORT_BLOCK_HELP_EN);

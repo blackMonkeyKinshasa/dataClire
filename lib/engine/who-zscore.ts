@@ -25,6 +25,18 @@ const MAX_AGE_DAYS = 1826;
 /** Poids-taille : l'OMS (anthro) le calcule jusqu'à 1856 jours (61 mois). */
 const MAX_WHZ_AGE_DAYS = 1856;
 
+/**
+ * Méthode de calcul :
+ * - « who » : anthro de l'OMS (défaut). Taille-âge, poids-âge, IMC et PB-âge jusqu'à 1826 jours.
+ * - « zscore06 » : la commande Stata zscore06 (Leroy). Taille-âge, poids-âge et IMC jusqu'à
+ *   1856 jours (61 mois) : au-delà du jour 1826, les coefficients LMS sont prolongés en ligne
+ *   droite (pente des 30 derniers jours). Vérifié sur 30 cas réels de 60 à 61 mois : écart ≤ 0,01.
+ *   zscore06 écrit 99 quand il ne peut pas calculer ; ici la valeur reste vide (pas de faux 99
+ *   dans les moyennes ni les prévalences).
+ */
+export type ZscoreMethod = "who" | "zscore06";
+const EXTRAPOLATION_SPAN = 30;
+
 const wfa = wfaJson as SexTables;
 const lhfa = lhfaJson as SexTables;
 const bmi = bmiJson as SexTables;
@@ -54,8 +66,17 @@ function asTable(table: LmsTable) {
   return cached;
 }
 
-function lookupAge(table: LmsTable, days: number) {
-  return asTable(table).get(Math.round(days)) ?? null;
+function lookupAge(table: LmsTable, days: number, method: ZscoreMethod = "who") {
+  const day = Math.round(days);
+  const last = table.i.length - 1;
+  const lastDay = Number(table.i[last]);
+  if (method === "zscore06" && day > lastDay && day <= MAX_WHZ_AGE_DAYS) {
+    const from = last - EXTRAPOLATION_SPAN;
+    const step = day - lastDay;
+    const extend = (values: number[]) => values[last] + ((values[last] - values[from]) / EXTRAPOLATION_SPAN) * step;
+    return { L: extend(table.l), M: extend(table.m), S: extend(table.s), loh: table.loh?.[last] ?? null };
+  }
+  return asTable(table).get(day) ?? null;
 }
 
 function lookupCm(table: LmsTable, cm: number) {
@@ -132,7 +153,9 @@ export function computeWhoZscores(input: {
   muac?: CellValue | number | string[];
   measure?: CellValue | number | string[];
   oedema?: CellValue | number | string[];
+  method?: ZscoreMethod;
 }) {
+  const method = input.method ?? "who";
   const sex = normSex(input.sex);
   const days = ageInDays(input.age, input.ageUnit);
   const weight = numericCell(input.weight ?? null);
@@ -148,12 +171,13 @@ export function computeWhoZscores(input: {
     acaz: null,
   };
   if (!sex || days === null || days > MAX_WHZ_AGE_DAYS) return result;
-  const ageIndices = days <= MAX_AGE_DAYS;
+  // zscore06 : taille-âge, poids-âge et IMC jusqu'à 61 mois ; PB-âge reste < 60 mois.
+  const ageIndices = days <= (method === "zscore06" ? MAX_WHZ_AGE_DAYS : MAX_AGE_DAYS);
 
   const measure = normMeasure(input.measure) ?? (days < 731 ? "L" : "H");
 
   if (height !== null && ageIndices) {
-    const row = lookupAge(lhfa[sex], days);
+    const row = lookupAge(lhfa[sex], days, method);
     if (row) {
       const expected = row.loh === "H" || row.loh === "L" ? row.loh : days < 731 ? "L" : "H";
       let adjusted = height;
@@ -161,7 +185,7 @@ export function computeWhoZscores(input: {
       if (expected === "H" && measure === "L") adjusted = height - MEASURE_CORRECTION;
       result.haz = lmsZ(adjusted, row.L, row.M, row.S);
       if (weight !== null && weight > 0) {
-        const bmiRow = lookupAge(bmi[sex], days);
+        const bmiRow = lookupAge(bmi[sex], days, method);
         const bmiVal = weight / Math.pow(adjusted / 100, 2);
         if (bmiRow) result.bmiz = lmsZ(bmiVal, bmiRow.L, bmiRow.M, bmiRow.S);
       }
@@ -169,7 +193,7 @@ export function computeWhoZscores(input: {
   }
 
   if (weight !== null && weight > 0 && !oedemaOn) {
-    const wfaRow = ageIndices ? lookupAge(wfa[sex], days) : null;
+    const wfaRow = ageIndices ? lookupAge(wfa[sex], days, method) : null;
     if (wfaRow) result.waz = lmsZ(weight, wfaRow.L, wfaRow.M, wfaRow.S);
     if (height !== null) {
       // OMS 2006 (igrowup, zscore06) : avant 24 mois on lit la table poids-longueur, après la
@@ -185,7 +209,7 @@ export function computeWhoZscores(input: {
     }
   }
 
-  if (muac !== null && muac > 0 && days >= 91 && ageIndices) {
+  if (muac !== null && muac > 0 && days >= 91 && days <= MAX_AGE_DAYS) {
     const row = lookupAge(acfa[sex], days);
     if (row) result.acaz = lmsZ(muac, row.L, row.M, row.S);
   }
@@ -204,6 +228,7 @@ export function applyWhoZscores(
     muacVar?: string;
     measureVar?: string;
     oedemaVar?: string;
+    method?: ZscoreMethod;
   },
 ) {
   return rows.map((row) => {
@@ -216,6 +241,7 @@ export function applyWhoZscores(
       muac: spec.muacVar ? row[spec.muacVar] : null,
       measure: spec.measureVar ? row[spec.measureVar] : null,
       oedema: spec.oedemaVar ? row[spec.oedemaVar] : null,
+      method: spec.method,
     });
     const next = copyRow(row);
     next.haz = z.haz;
