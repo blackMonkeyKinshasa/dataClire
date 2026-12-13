@@ -10,6 +10,7 @@ import { FieldHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { RemoteSource, type RemoteSelection } from "@/components/onboarding/remote-source";
 import { CONNECTOR_ERROR_FR, ConnectorRequestError, importRemoteForm } from "@/lib/connectors/client";
+import { canStoreCredentials, saveCredentials } from "@/lib/connectors/credentials";
 import { parseFileInWorker } from "@/lib/engine/client";
 import { DEFAULT_RESEARCH_TYPE, RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
 import { checkImportFile } from "@/lib/engine/parse";
@@ -62,6 +63,7 @@ export default function OnboardingPage() {
   const [file, setFile] = useState<File | null>(null);
   const [sourceKind, setSourceKind] = useState<SourceKind>("file");
   const [remote, setRemote] = useState<RemoteSelection | null>(null);
+  const [rememberAccess, setRememberAccess] = useState(true);
   const [fileError, setFileError] = useState<string | null>(null);
   const busy = step !== null;
 
@@ -214,10 +216,22 @@ export default function OnboardingPage() {
         source: provider,
         filename: remote.form.name,
         truncateToLimit: true,
+        remote: {
+          provider,
+          server: remote.access.server,
+          formId: remote.form.id,
+          formName: remote.form.name,
+          auto: false,
+          intervalMin: 15,
+        },
       });
       if (!result.ok) {
         toast.error(result.error, { id: LOADING_TOAST });
         return;
+      }
+      if (rememberAccess && canStoreCredentials()) {
+        // Jeton chiffré sur cet ordinateur pour les synchronisations ; jamais dans le projet.
+        await saveCredentials(result.project.id, remote.access).catch(() => undefined);
       }
       setStep("open");
       const count = formatNumber(data.table.rowCount);
@@ -478,7 +492,30 @@ export default function OnboardingPage() {
             </p>
           </div>
           ) : (
-            <RemoteSource provider={sourceKind} disabled={busy} onChange={setRemote} />
+            <div className="space-y-3">
+              <RemoteSource provider={sourceKind} disabled={busy} onChange={setRemote} />
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-cyan-600"
+                  checked={rememberAccess}
+                  disabled={busy}
+                  onChange={(event) => setRememberAccess(event.target.checked)}
+                />
+                <span>
+                  {tr(
+                    "Garder l'accès sur cet ordinateur, chiffré, pour synchroniser les nouvelles réponses",
+                    "Keep the access on this computer, encrypted, to sync new responses",
+                  )}
+                  <span className="block text-xs text-muted-foreground">
+                    {tr(
+                      "Le jeton n'est jamais enregistré dans le projet ni envoyé ailleurs qu'au serveur Kobo / ODK.",
+                      "The token is never saved in the project nor sent anywhere but the Kobo / ODK server.",
+                    )}
+                  </span>
+                </span>
+              </label>
+            </div>
           )}
           <Button
             tip={tr("Créer le projet, lancer le nettoyage automatique et ouvrir l'atelier", "Create the project, run the automatic cleaning and open the workbench")} type="submit"

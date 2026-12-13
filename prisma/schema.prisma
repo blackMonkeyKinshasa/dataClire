@@ -1,4 +1,4 @@
-// DataClira — schéma Prisma (miroir de supabase/schema.sql + connexions.sql)
+// DataClira — schéma Prisma (miroir de supabase/schema.sql + connexions.sql + organisations.sql)
 // RLS, triggers et auth.users restent gérés dans Supabase SQL.
 // DATABASE_URL = pooler (6543) · DIRECT_URL = connexion directe (5432)
 
@@ -86,6 +86,23 @@ enum StatutSync {
 }
 
 /// Profil chercheur (id = auth.users.id côté Supabase Auth)
+enum OrgRole {
+  investigateur
+  controleur
+  superviseur
+  enqueteur
+
+  @@map("org_role")
+}
+
+enum StatutAnomalie {
+  a_verifier
+  corrigee
+  confirmee
+
+  @@map("statut_anomalie")
+}
+
 model User {
   id           String    @id @db.Uuid
   email        String    @unique
@@ -104,6 +121,9 @@ model User {
   exportHistory    ExportHistory[]
   connexions       Connexion[]
   connexionEssais  ConnexionEssai[]
+  organisationsCreees Organisation[] @relation("OrganisationCreateur")
+  adhesions        Membre[]
+  fiches           Fiche[]
 
   @@map("users")
 }
@@ -337,4 +357,108 @@ model ConnexionEssai {
 
   @@index([userId, creeLe(sort: Desc)], map: "connexion_essais_user_idx")
   @@map("connexion_essais")
+}
+
+// ——— Organisations, rôles et collecte propre (supabase/organisations.sql, phase cloud)
+
+model Organisation {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nom      String
+  creePar  String   @default(dbgenerated("auth.uid()")) @map("cree_par") @db.Uuid
+  creeLe   DateTime @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  createur    User              @relation("OrganisationCreateur", fields: [creePar], references: [id])
+  membres     Membre[]
+  formulaires Formulaire[]
+  fiches      Fiche[]
+  anomalies   AnomalieFiche[]
+
+  @@map("organisations")
+}
+
+model Membre {
+  organisationId String   @map("organisation_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  role           OrgRole
+  actif          Boolean  @default(true)
+  ajouteLe       DateTime @default(now()) @map("ajoute_le") @db.Timestamptz(6)
+
+  organisation Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  supervise    Supervision[] @relation("Superviseur")
+  supervisePar Supervision[] @relation("Enqueteur")
+
+  @@id([organisationId, userId])
+  @@index([userId], map: "membres_user_idx")
+  @@map("membres")
+}
+
+model Supervision {
+  organisationId String @map("organisation_id") @db.Uuid
+  superviseurId  String @map("superviseur_id") @db.Uuid
+  enqueteurId    String @map("enqueteur_id") @db.Uuid
+
+  superviseur Membre @relation("Superviseur", fields: [organisationId, superviseurId], references: [organisationId, userId], onDelete: Cascade)
+  enqueteur   Membre @relation("Enqueteur", fields: [organisationId, enqueteurId], references: [organisationId, userId], onDelete: Cascade)
+
+  @@id([organisationId, superviseurId, enqueteurId])
+  @@index([organisationId, enqueteurId], map: "supervisions_enqueteur_idx")
+  @@map("supervisions")
+}
+
+model Formulaire {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisationId String   @map("organisation_id") @db.Uuid
+  nom            String
+  version        Int      @default(1)
+  definition     Json     @default("{}")
+  publie         Boolean  @default(false)
+  creeLe         DateTime @default(now()) @map("cree_le") @db.Timestamptz(6)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  fiches       Fiche[]
+
+  @@unique([organisationId, nom, version])
+  @@map("formulaires")
+}
+
+model Fiche {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisationId String    @map("organisation_id") @db.Uuid
+  formulaireId   String    @map("formulaire_id") @db.Uuid
+  enqueteurId    String    @default(dbgenerated("auth.uid()")) @map("enqueteur_id") @db.Uuid
+  identifiant    String?
+  donnees        Json
+  saisieLe       DateTime? @map("saisie_le") @db.Timestamptz(6)
+  recuLe         DateTime  @default(now()) @map("recu_le") @db.Timestamptz(6)
+
+  organisation Organisation    @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  formulaire   Formulaire      @relation(fields: [formulaireId], references: [id], onDelete: Restrict)
+  enqueteur    User            @relation(fields: [enqueteurId], references: [id])
+  anomalies    AnomalieFiche[]
+
+  @@index([organisationId, recuLe(sort: Desc)], map: "fiches_org_idx")
+  @@index([organisationId, enqueteurId], map: "fiches_enqueteur_idx")
+  @@map("fiches")
+}
+
+model AnomalieFiche {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organisationId String         @map("organisation_id") @db.Uuid
+  ficheId        String         @map("fiche_id") @db.Uuid
+  enqueteurId    String         @map("enqueteur_id") @db.Uuid
+  identifiant    String?
+  variable       String
+  valeur         String?
+  probleme       String
+  aVerifier      String?        @map("a_verifier")
+  statut         StatutAnomalie @default(a_verifier)
+  creeLe         DateTime       @default(now()) @map("cree_le") @db.Timestamptz(6)
+  traiteeLe      DateTime?      @map("traitee_le") @db.Timestamptz(6)
+
+  organisation Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  fiche        Fiche        @relation(fields: [ficheId], references: [id], onDelete: Cascade)
+
+  @@index([organisationId, enqueteurId], map: "anomalies_org_enqueteur_idx")
+  @@map("anomalies_fiches")
 }

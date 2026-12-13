@@ -15,6 +15,7 @@ import { tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
 import { tipProps } from "@/components/ui/action-tip";
+import { FieldReportCard } from "@/components/workbench/field-report-card";
 
 /** Entrées montrées au départ ; le reste à la demande. */
 const AUDIT_PREVIEW = 10;
@@ -218,6 +219,7 @@ export function ExportPanel({
           <Download className="size-4 text-cyan-500" />
         </button>
       </Card>
+      <FieldReportCard project={project} onExported={(format, filename, rows) => track(tr(`terrain ${format}`, `field ${format}`), filename, rows)} />
     </div>
   );
 }

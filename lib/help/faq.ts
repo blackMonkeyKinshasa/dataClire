@@ -101,16 +101,66 @@ const SOURCES: FaqSource[] = [
     fr: {
       q: "Recharger une nouvelle version du fichier",
       steps: [
-        "Onglet « Sources » → « Importer un autre jeu ».",
-        "Vos règles, corrections et rapport sont gardés et rejoués sur les nouvelles données.",
+        "Projet créé depuis KoboToolbox ou ODK : onglet « Sources » → « Synchroniser maintenant ». Tout votre travail est gardé.",
+        "Projet créé depuis un fichier : « Importer un autre jeu » crée un nouveau projet ; les règles et corrections de l'ancien n'y sont pas reprises.",
       ],
+      tip: "Pour garder une trace du nettoyage d'un fichier à l'autre, téléchargez le script R / Python / Stata (onglet « Traducteur code ») et relancez-le sur le nouveau fichier.",
     },
     en: {
       q: "Reload a new version of the file",
       steps: [
-        "“Sources” tab → “Import another dataset”.",
-        "Your rules, corrections and report are kept and replayed on the new data.",
+        "Project created from KoboToolbox or ODK: “Sources” tab → “Sync now”. All your work is kept.",
+        "Project created from a file: “Import another dataset” creates a new project; the old one's rules and corrections are not carried over.",
       ],
+      tip: "To repeat the cleaning on a new file, download the R / Python / Stata script (“Code translator” tab) and run it on the new file.",
+    },
+  },
+  {
+    id: "sync-kobo",
+    category: "import",
+    keywords: "synchroniser synchronisation automatique kobo kobotoolbox odk central nouvelles réponses mise à jour sync",
+    fr: {
+      q: "Synchroniser automatiquement avec KoboToolbox ou ODK",
+      steps: [
+        "Créez le projet depuis « Nouveau projet » → KoboToolbox ou ODK Central, et laissez cochée « Garder l'accès sur cet ordinateur, chiffré ».",
+        "Onglet « Sources » → bloc « Synchronisation » → « Synchroniser maintenant » récupère les nouvelles réponses.",
+        "Cochez « Synchroniser automatiquement toutes les » et choisissez 5, 15, 30 ou 60 minutes.",
+        "Gardés à chaque synchronisation : dictionnaire, règles, corrections de la Matrice (rattachées à l'identifiant de la soumission), transformations et rapport. Les nouvelles colonnes du formulaire sont ajoutées au dictionnaire.",
+      ],
+      tip: "La synchronisation automatique tourne tant que le projet est ouvert dans le navigateur. Un projet fusionné avec un autre fichier ne peut pas être synchronisé.",
+    },
+    en: {
+      q: "Sync automatically with KoboToolbox or ODK",
+      steps: [
+        "Create the project from “New project” → KoboToolbox or ODK Central, and leave “Keep the access on this computer, encrypted” ticked.",
+        "“Sources” tab → “Sync” block → “Sync now” fetches the new responses.",
+        "Tick “Sync automatically every” and pick 5, 15, 30 or 60 minutes.",
+        "Kept at every sync: dictionary, rules, Data grid corrections (tied to the submission ID), transforms and report. New form columns are added to the dictionary.",
+      ],
+      tip: "Automatic sync runs while the project is open in the browser. A project merged with another file cannot be synced.",
+    },
+  },
+  {
+    id: "token-security",
+    category: "import",
+    keywords: "jeton token api clé mot de passe sécurité chiffré chiffrement oublier effacer",
+    fr: {
+      q: "Où est gardé mon jeton Kobo / mot de passe ODK ?",
+      steps: [
+        "Sur cet ordinateur seulement, chiffré (AES-256) avec une clé créée par le navigateur et impossible à extraire.",
+        "Il n'est jamais mis dans le projet, ni dans les exports, ni dans les sauvegardes.",
+        "Pour l'effacer : onglet « Sources » → « Oublier le jeton ». Pour le remplacer : « Changer ».",
+      ],
+      tip: "Toute personne qui utilise cette session de l'ordinateur peut lancer une synchronisation. Sur un ordinateur partagé, décochez « Se souvenir » ou utilisez « Oublier le jeton ».",
+    },
+    en: {
+      q: "Where is my Kobo token / ODK password kept?",
+      steps: [
+        "On this computer only, encrypted (AES-256) with a key created by the browser that cannot be extracted.",
+        "It is never put in the project, the exports or the backups.",
+        "To erase it: “Sources” tab → “Forget the token”. To replace it: “Change”.",
+      ],
+      tip: "Anyone using this computer session can start a sync. On a shared computer, untick “Remember” or use “Forget the token”.",
     },
   },
 
@@ -731,6 +781,31 @@ const SOURCES: FaqSource[] = [
   },
 
   // ——— Export
+  {
+    id: "field-report",
+    category: "export",
+    keywords: "rapport terrain enquêteur enqueteur agent superviseur données aberrantes erreurs fiches corriger base identifiant mise à jour",
+    fr: {
+      q: "Renvoyer aux enquêteurs les fiches à corriger",
+      steps: [
+        "Onglet « Export » → bloc « Données à vérifier sur le terrain » → « Afficher ».",
+        "Vérifiez la colonne enquêteur (ex. « enqueteur », « submitted_by » de Kobo), la colonne identifiant et la date.",
+        "Décochez les problèmes qui ne sont pas des erreurs de saisie (ex. un âge hors 6–59 mois qui est un critère d'exclusion).",
+        "« Excel par enquêteur » : une feuille de synthèse puis une feuille par enquêteur, avec l'identifiant, la valeur saisie et quoi vérifier. « CSV » : tout dans un seul tableau.",
+      ],
+      tip: "Après correction dans Kobo, « Synchroniser maintenant » (onglet « Sources ») recharge les fiches corrigées.",
+    },
+    en: {
+      q: "Send enumerators the forms to fix",
+      steps: [
+        "“Export” tab → “Data to check in the field” block → “Show”.",
+        "Check the enumerator column (e.g. “enqueteur”, Kobo's “submitted_by”), the ID column and the date.",
+        "Untick the issues that are not entry errors (e.g. an age outside 6–59 months that is an exclusion criterion).",
+        "“Excel by enumerator”: a summary sheet then one sheet per enumerator, with the ID, the value entered and what to check. “CSV”: everything in one table.",
+      ],
+      tip: "Once fixed in Kobo, “Sync now” (“Sources” tab) reloads the corrected forms.",
+    },
+  },
   {
     id: "export-data",
     category: "export",

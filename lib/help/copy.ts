@@ -184,6 +184,10 @@ export const HELP_FR = {
       "Télécharger le tableau propre.\n• CSV traité : le tableau nettoyé, à ouvrir dans Excel, Stata, R…\n• Dictionnaire : la description de chaque colonne.\nLe fichier brut d’origine reste inchangé.",
     sources:
       "Le fichier d’où vient ce projet, et sa taille.\nPour travailler sur un autre fichier, créez un nouveau projet. Pour ajouter des colonnes venant d’un autre fichier, utilisez « Fusionner une autre base » dans le Dictionnaire.",
+    fieldReport:
+      "Liste des fiches à corriger, pour les enquêteurs et superviseurs.\n• Une ligne par problème : identifiant, enquêteur, date, valeur saisie, quoi vérifier.\n• Excel : une feuille de synthèse et une feuille par enquêteur ; colonne « Corrigé » à remplir.\n• Choisissez les problèmes à envoyer : un critère d'exclusion (ex. âge hors 6–59 mois) n'est pas toujours une erreur à corriger.\nLe fichier ne contient pas les noms des enfants, seulement l'identifiant choisi.",
+    sync:
+      "Pour un projet créé depuis KoboToolbox ou ODK Central : récupère les nouvelles réponses du formulaire sans rien perdre.\n• Gardés : dictionnaire, règles, corrections de la Matrice (rattachées à l’identifiant de la soumission), transformations, rapport.\n• Le jeton peut rester sur cet ordinateur, chiffré (AES-256). Il n’est jamais mis dans le projet ni dans les exports.\n• Automatique : toutes les 5 à 60 minutes, tant que le projet est ouvert dans ce navigateur.",
     reportWriter:
       "Composer le rapport final avec des blocs : chiffres clés, graphiques, tableaux et texte.\nAjoutez un bloc avec « + », glissez-le pour changer l’ordre, écrivez vos interprétations dans les paragraphes, puis exportez en Word, PowerPoint, Excel, HTML ou PDF.",
   },

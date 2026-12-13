@@ -48,6 +48,7 @@ import type {
   Invoice,
   JoinRecord,
   PlanId,
+  RemoteLink,
   Project,
   RuleEngineId,
   Subscription,
@@ -89,6 +90,8 @@ interface AppState {
     source: DataSource;
     filename?: string;
     truncateToLimit?: boolean;
+    /** Formulaire Kobo / ODK d'origine, pour la synchronisation. */
+    remote?: RemoteLink;
   }) =>
     | { ok: true; project: Project; truncated?: boolean }
     | { ok: false; error: string; canTruncate?: boolean; maxRows?: number; rowCount?: number };
@@ -207,6 +210,7 @@ export const useAppStore = create<AppState>()(
         source,
         filename,
         truncateToLimit,
+        remote,
       }) => {
         const { subscription, projects } = get();
         const plan = { ...PLAN_LIMITS[subscription.plan], ...effectiveLimits(subscription.plan) };
@@ -284,6 +288,7 @@ export const useAppStore = create<AppState>()(
           outlierMethod: "iqr",
           zThreshold: 3,
           iqrK: 1.5,
+          ...(remote ? { remote: { ...remote, lastSyncAt: nowIso(), lastAdded: working.rowCount } } : {}),
         };
         const project = childDefaults ? applyAutoNutritionEngines(base) : base;
         set({ projects: [project, ...projects] });

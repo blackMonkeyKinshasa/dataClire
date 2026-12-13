@@ -168,6 +168,10 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
       "Download the clean table.\n• Treated CSV: the cleaned table, to open in Excel, Stata, R…\n• Dictionary: the description of each column.\nThe original raw file stays unchanged.",
     sources:
       "The file this project comes from, and its size.\nTo work on another file, create a new project. To add columns from another file, use “Merge another dataset” in the Dictionary.",
+    fieldReport:
+      "List of the forms to fix, for enumerators and supervisors.\n• One row per issue: ID, enumerator, date, value entered, what to check.\n• Excel: a summary sheet and one sheet per enumerator, with a “Fixed” column to fill in.\n• Pick the issues to send: an exclusion criterion (e.g. age outside 6–59 months) is not always an error to fix.\nThe file holds no children's names, only the chosen ID.",
+    sync:
+      "For a project created from KoboToolbox or ODK Central: fetches the form's new responses without losing anything.\n• Kept: dictionary, rules, Data grid corrections (tied to the submission ID), transforms, report.\n• The token can stay on this computer, encrypted (AES-256). It is never put in the project or in exports.\n• Automatic: every 5 to 60 minutes, while the project is open in this browser.",
     reportWriter:
       "Build the final report from blocks: key figures, charts, tables and text.\nAdd a block with “+”, drag it to change the order, write your interpretation in the paragraphs, then export to Word, PowerPoint, Excel, HTML or PDF.",
   },

@@ -29,6 +29,7 @@ import { EdaPanel } from "@/components/workbench/eda-panel";
 import { KpiStrip } from "@/components/workbench/kpi-strip";
 import { RulesPanel } from "@/components/workbench/rules-panel";
 import { ScriptPanel } from "@/components/workbench/script-panel";
+import { SyncCard, useRemoteAutoSync } from "@/components/workbench/sync-card";
 import { Badge } from "@/components/ui/card";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
@@ -69,6 +70,7 @@ export function Workbench({ projectId }: { projectId: string }) {
   const [guideHidden, setGuideHidden] = useGuideHidden();
   const raw = project?.raw;
   const rawBytes = useMemo(() => (raw ? tableBytes(raw) : 0), [raw]);
+  useRemoteAutoSync(project);
 
   const tabs = useMemo(
     () =>
@@ -197,6 +199,7 @@ export function Workbench({ projectId }: { projectId: string }) {
             {tr("Fichier", "File")} : {project.dataset.originalFilename || project.dataset.name} · source{" "}
             {project.dataset.source} · {tr(`${formatNumber(project.raw.rowCount)} lignes brutes.`, `${formatNumber(project.raw.rowCount)} raw rows.`)}
           </p>
+          <SyncCard project={project} />
           <p className="mt-4 text-sm text-muted-foreground">
             {tr(
               "Pour travailler sur un autre fichier, ou récupérer directement les réponses d'un formulaire KoboToolbox ou ODK Central, créez un nouveau projet et choisissez la source.",

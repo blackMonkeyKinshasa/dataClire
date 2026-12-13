@@ -327,6 +327,24 @@ export interface ReportDocument {
   blocks: ReportBlock[];
 }
 
+/**
+ * Formulaire KoboToolbox / ODK Central d'où vient le projet : permet de récupérer
+ * les nouvelles réponses (« Synchroniser »), à la main ou automatiquement.
+ * Les identifiants de connexion n'y sont jamais stockés (voir lib/connectors/credentials.ts).
+ */
+export interface RemoteLink {
+  provider: "kobo" | "odk";
+  server: string;
+  formId: string;
+  formName: string;
+  /** Synchronisation automatique tant que le projet est ouvert. */
+  auto: boolean;
+  intervalMin: number;
+  lastSyncAt?: string;
+  /** Réponses ajoutées à la dernière synchronisation. */
+  lastAdded?: number;
+}
+
 export interface DatasetMeta {
   id: string;
   name: string;
@@ -368,6 +386,8 @@ export interface Project {
   patches?: CellPatch[];
   /** Transformations de colonnes entières, dans l'ordre. */
   transforms?: ColumnTransform[];
+  /** Formulaire Kobo / ODK lié (synchronisation des nouvelles réponses). */
+  remote?: RemoteLink;
   imputations?: CellImputation[];
   auditLog: AuditEntry[];
   exportHistory: ExportRecord[];
