@@ -1,24 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
-import {
-  BarChart3,
-  Code2,
-  Database,
-  FileCheck2,
-  FileText,
-  History,
-  SlidersHorizontal,
-  Table,
-  AlertTriangle,
-  CheckCircle2,
-  Loader2,
-  ShieldCheck,
-  Upload,
-  Compass,
-  LifeBuoy,
-} from "lucide-react";
+import { useEffect, useMemo } from "react";
+import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench-tabs";
+import { useWorkbenchNav } from "@/lib/store/workbench-nav";
+import { AlertTriangle, CheckCircle2, Compass, Loader2, ShieldCheck } from "lucide-react";
 import { StartGuide, useGuideHidden } from "@/components/workbench/start-guide";
 import { Button } from "@/components/ui/button";
 import { AuditPanel, ExportPanel } from "@/components/workbench/audit-export";
@@ -41,46 +26,26 @@ import { cn, formatBytes } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
 
-/** Ordre du parcours : explorer → préparer → analyser → livrer (cf. docs/ARCHITECTURE.md). */
-function workbenchTabs(): Array<{
-  id: WorkbenchTab;
-  label: string;
-  icon: typeof Table;
-  help: string;
-  tip: string;
-}> {
-  return [
-    { id: "eda", label: tr("Exploration (EDA)", "Exploration (EDA)"), icon: BarChart3, help: HELP.workbench.eda, tip: tr("Voir un aperçu de chaque variable : valeurs manquantes, répartitions, graphiques", "See an overview of each variable: missing values, distributions, charts") },
-    { id: "codebook", label: tr("Dictionnaire", "Dictionary"), icon: Database, help: HELP.workbench.codebook, tip: tr("Décrire et renommer les variables (type, unité, libellé)", "Describe and rename the variables (type, unit, label)") },
-    { id: "rules", label: tr("Moteur de règles", "Rules engine"), icon: SlidersHorizontal, help: HELP.workbench.rules, tip: tr("Choisir les contrôles de qualité et de cohérence appliqués aux données", "Choose the quality and consistency checks applied to the data") },
-    { id: "data", label: tr("Matrice", "Data grid"), icon: Table, help: HELP.workbench.data, tip: tr("Parcourir le tableau et corriger les anomalies une à une", "Browse the table and fix issues one by one") },
-    { id: "report", label: tr("Rédacteur", "Report writer"), icon: FileText, help: HELP.workbench.report, tip: tr("Composer le rapport final et l'exporter (Word, PowerPoint, Excel, PDF)", "Build the final report and export it (Word, PowerPoint, Excel, PDF)") },
-    { id: "script", label: tr("Traducteur code", "Code translator"), icon: Code2, help: HELP.workbench.script, tip: tr("Obtenir le même nettoyage en code R, Python, Stata ou SPSS", "Get the same cleaning as R, Python, Stata or SPSS code") },
-    { id: "audit", label: tr("Audit trail", "Audit trail"), icon: History, help: HELP.workbench.audit, tip: tr("Voir l'historique de chaque modification faite aux données", "See the history of every change made to the data") },
-    { id: "export", label: tr("Export", "Export"), icon: FileCheck2, help: HELP.workbench.export, tip: tr("Télécharger le fichier nettoyé et le rapport d'audit", "Download the cleaned file and the audit report") },
-    { id: "import", label: tr("Sources", "Sources"), icon: Upload, help: HELP.workbench.import, tip: tr("Changer ou recharger la source de données", "Change or reload the data source") },
-  ];
-}
-
 export function Workbench({ projectId }: { projectId: string }) {
   const project = useAppStore((state) => state.projects.find((item) => item.id === projectId));
   const updateProject = useAppStore((state) => state.updateProject);
   const plan = useAppStore((state) => state.subscription.plan);
-  const [tab, setTab] = useState<WorkbenchTab>("eda");
+  const tab = useWorkbenchNav((state) => state.tab);
+  const setTab = useWorkbenchNav((state) => state.setTab);
+  const openNav = useWorkbenchNav((state) => state.open);
+  const closeNav = useWorkbenchNav((state) => state.close);
+  const projectName = project?.name;
+  const rowCount = project?.clean.table.rowCount ?? 0;
   const [guideHidden, setGuideHidden] = useGuideHidden();
   const raw = project?.raw;
   const rawBytes = useMemo(() => (raw ? tableBytes(raw) : 0), [raw]);
   useRemoteAutoSync(project);
 
-  const tabs = useMemo(
-    () =>
-      workbenchTabs().map((item) =>
-        item.id === "data" && project
-          ? { ...item, label: `${item.label} (${project.clean.table.rowCount})`, help: item.help }
-          : item,
-      ),
-    [project],
-  );
+  // Le menu latéral affiche les étapes de ce projet tant que la page est ouverte.
+  useEffect(() => {
+    if (projectName !== undefined) openNav({ id: projectId, name: projectName, rows: rowCount });
+  }, [openNav, projectId, projectName, rowCount]);
+  useEffect(() => () => closeNav(projectId), [closeNav, projectId]);
 
   if (!project) {
     return <p className="text-sm text-muted-foreground">{tr("Projet introuvable. Retournez au tableau de bord.", "Project not found. Go back to the dashboard.")}</p>;
@@ -120,14 +85,6 @@ export function Workbench({ projectId }: { projectId: string }) {
               Guide
             </Button>
           )}
-          <Link
-            href="/app/faq"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted"
-            {...tipProps(tr("Toutes les options expliquées : « Comment faire… »", "Every option explained: “How do I…”"))}
-          >
-            <LifeBuoy className="size-4" />
-            FAQ
-          </Link>
           <PipelineIndicator projectId={project.id} />
         </div>
       </div>
@@ -140,37 +97,30 @@ export function Workbench({ projectId }: { projectId: string }) {
         onHide={() => setGuideHidden(true)}
       />
 
-      {/* Toujours visible en faisant défiler : collée sous l'en-tête (h-16), sur une bande opaque. */}
-      <div className="no-print sticky top-16 z-10 -mx-4 bg-background px-4 py-2 sm:-mx-6 sm:px-6">
-      <nav
-        aria-label={tr("Onglets du projet", "Project tabs")}
-        className="flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-background p-1.5 text-xs"
-      >
-        {tabs.map((item) => (
-          <span key={item.id} className="flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              {...tipProps(item.tip)}
-              onClick={() => setTab(item.id)}
-              className={cn(
-                "flex min-h-11 items-center gap-2 rounded-lg px-3 font-medium",
-                tab === item.id
-                  ? "bg-cyan-500 font-bold text-slate-950 shadow-md"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <item.icon className="size-4" />
-              {item.label}
-            </button>
-            <FieldHelp
-              text={item.help}
-              label={tr(`Aide onglet ${item.label}`, `${item.label} tab help`)}
-              side="bottom"
-              className={tab === item.id ? "text-slate-950" : undefined}
-            />
-          </span>
-        ))}
-      </nav>
+      {/* Téléphone : les étapes en liste déroulante (sur ordinateur, elles sont dans le menu latéral). */}
+      <div className="no-print lg:hidden">
+        <label htmlFor="workbench-step" className="mb-1 block text-xs font-semibold text-muted-foreground">
+          {tr("Étape du projet", "Project step")}
+        </label>
+        <select
+          id="workbench-step"
+          className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-semibold"
+          value={tab}
+          onChange={(event) => setTab(event.target.value as WorkbenchTab)}
+        >
+          {workbenchGroups().map((group) => (
+            <optgroup key={group.id} label={group.label}>
+              {group.tabs.map((id) => {
+                const item = workbenchTabs().find((entry) => entry.id === id)!;
+                return (
+                  <option key={id} value={id}>
+                    {id === "data" ? `${item.label} (${rowCount})` : item.label}
+                  </option>
+                );
+              })}
+            </optgroup>
+          ))}
+        </select>
       </div>
 
       {tab !== "report" && (

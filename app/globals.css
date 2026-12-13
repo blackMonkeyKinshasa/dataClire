@@ -3,31 +3,34 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --card-foreground: #0f172a;
-  --popover: #ffffff;
-  --popover-foreground: #0f172a;
+  /* Mode clair adouci : fond gris-bleu, cartes cassées (pas de blanc pur qui éblouit). */
+  --background: #e9edf2;
+  --foreground: #1b2433;
+  --card: #f5f7fa;
+  --card-foreground: #1b2433;
+  --popover: #f8fafc;
+  --popover-foreground: #1b2433;
   --primary: #0891b2;
   /* Texte sombre sur cyan : 4.85:1 (le blanc ne donnait que 3.5:1). */
   --primary-foreground: #0f172a;
-  --secondary: #e0e7ff;
+  --secondary: #dfe5f7;
   --secondary-foreground: #312e81;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
+  --muted: #e1e6ed;
+  /* 6.9:1 sur les cartes, 6.2:1 sur le fond. */
+  --muted-foreground: #465163;
   --accent: #4f46e5;
   --accent-foreground: #eef2ff;
   --destructive: #e11d48;
   --success: #059669;
   --warning: #d97706;
   --estimate: #0f766e;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
+  --border: #d4dbe4;
+  --input: #c9d2dd;
   --ring: #06b6d4;
   --radius: 0.9rem;
-  --header: rgba(255, 255, 255, 0.86);
-  --grid: #e2e8f0;
+  --header: rgba(240, 243, 247, 0.9);
+  --sidebar: #f0f3f7;
+  --grid: #d4dbe4;
   --code: #0f172a;
 }
 
@@ -54,6 +57,7 @@
   --input: #1e293b;
   --ring: #22d3ee;
   --header: rgba(15, 23, 42, 0.82);
+  --sidebar: #0a1120;
   --grid: #1e293b;
   --code: #022c22;
 }
@@ -81,6 +85,7 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-header: var(--header);
+  --color-sidebar: var(--sidebar);
   --color-grid: var(--grid);
   --color-code: var(--code);
   --font-sans: var(--font-geist-sans);

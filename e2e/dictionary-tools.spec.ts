@@ -101,8 +101,8 @@ test("dictionnaire : regrouper, réunir, supprimer, exporter ; indicateurs au ch
   await expect(frame.locator("body")).toContainText("66,7 %");
   await page.keyboard.press("Escape");
 
-  // --- FAQ : depuis l'en-tête du projet
-  await page.getByRole("link", { name: "FAQ", exact: true }).click();
+  // --- FAQ : depuis le menu latéral
+  await page.getByRole("link", { name: "FAQ · Comment faire", exact: true }).click();
   await page.waitForURL(/\/app\/faq$/);
   const search = page.getByRole("searchbox", { name: "Chercher dans la FAQ" });
   await search.fill("reunir colonnes");

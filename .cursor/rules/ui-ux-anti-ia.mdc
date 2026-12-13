@@ -10,7 +10,7 @@ Tu conçois l’interface de **DataClira** : un atelier de données pour cherche
 
 ## Identité verrouillée (ne pas remplacer)
 
-- **Fonds** : clair `#f8fafc` / sombre `#020617`. Cartes `bg-card`, bordures `border-border`
+- **Fonds** : clair adouci `#e9edf2` (cartes `#f5f7fa`, jamais de blanc pur qui éblouit) / sombre `#020617`. Menu latéral `bg-sidebar`. Cartes `bg-card`, bordures `border-border`
 - **Accents** : cyan primaire (`#0891b2` / `#06b6d4`) → indigo (`#4f46e5` / `#6366f1`)
 - **Statuts** : émeraude succès, ambre attention, rose danger — jamais une seule couleur pour un état
 - **Typo** : Geist Sans + Geist Mono (variables `--font-geist-*`). Inter, Poppins, Roboto interdits
@@ -30,9 +30,9 @@ Tu conçois l’interface de **DataClira** : un atelier de données pour cherche
 
 ## Layout & densité
 
-- Rythme 4/8 px. Workbench = onglets horizontaux scrollables, pas une mega-nav
+- Rythme 4/8 px. Navigation = menu latéral unique (liens, étapes du projet en section déroulante groupée Comprendre / Nettoyer / Livrer / Suivre, puis langue, thème, session en bas). Pas d'en-tête de page ; sur téléphone : barre fine + menu en tiroir, étapes en liste déroulante
 - Cibles tactiles **min-h-11** (44px), 8px d’écart. Labels visibles (`Label`), jamais placeholder-only
-- Sticky header (`h-16`) ne doit pas masquer le focus ni intercepter les clics utiles
+- Barre mobile (`h-14`) : les éléments collants se placent dessous (`top-16 lg:top-3`)
 - Mobile-first : pas de scroll horizontal, pas de largeur fixe en px sur les shells
 - `prefers-reduced-motion` : couper `animate-fade-in` et les transitions non essentielles
 - Impression : classes `no-print` ; le rapport reste lisible en noir sur blanc

@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   FileText,
   GripVertical,
+  Lightbulb,
   Loader2,
   Plus,
   Presentation,
@@ -109,6 +110,17 @@ export function ReportBuilder({
       ...report,
       blocks: report.blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)),
     });
+  }
+
+  /** Lecture automatique → paragraphe modifiable juste après le graphique. */
+  function editInsights(id: string, lines: string[]) {
+    const at = report.blocks.findIndex((block) => block.id === id);
+    if (at < 0) return;
+    const text = { ...newBlock("text", project), title: tr("Interprétation", "Interpretation"), body: lines.join(" ") };
+    const blocks = report.blocks.map((block) => (block.id === id ? { ...block, insights: false } : block));
+    blocks.splice(at + 1, 0, text);
+    save({ ...report, blocks });
+    toast.success(tr("Texte copié dans un paragraphe modifiable.", "Text copied into an editable paragraph."));
   }
 
   function removeBlock(id: string) {
@@ -326,7 +338,7 @@ export function ReportBuilder({
   return (
     <div className="grid gap-4 lg:grid-cols-[240px_1fr] animate-fade-in">
       {/* Fixe sous l'en-tête et la barre d'onglets (≈ 146 px) : les blocs restent à portée en bas d'un long rapport. */}
-      <aside className="no-print space-y-3 lg:sticky lg:top-[146px] lg:max-h-[calc(100vh-162px)] lg:self-start lg:overflow-y-auto">
+      <aside className="no-print space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
         <Card className="p-4">
           <HeadingWithHelp help={HELP.report.blocks}>{tr("Blocs à glisser", "Blocks to drag")}</HeadingWithHelp>
           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -364,7 +376,7 @@ export function ReportBuilder({
         <Card
           className={cn(
             "no-print space-y-3 p-4",
-            !writerOpen && "sticky top-[146px] z-20 bg-card/95 py-3 shadow-lg backdrop-blur",
+            !writerOpen && "sticky top-16 lg:top-3 z-20 bg-card/95 py-3 shadow-lg backdrop-blur",
           )}
           data-testid="report-writer-card"
         >
@@ -614,6 +626,19 @@ export function ReportBuilder({
                         {editingKpis === block.id ? tr("Fermer le choix", "Close") : tr("Choisir les indicateurs", "Choose indicators")}
                       </Button>
                     )}
+                    {(block.kind === "histogram" || block.kind === "frequencies" || block.kind === "crosstab") && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={block.insights === false ? "outline" : "default"}
+                        aria-pressed={block.insights !== false}
+                        onClick={() => updateBlock(block.id, { insights: block.insights === false })}
+                        tip={tr("Afficher ou masquer les phrases de lecture des données sous le graphique", "Show or hide the data-reading sentences under the chart")}
+                      >
+                        <Lightbulb className="size-3.5" />
+                        {tr("Lecture auto", "Auto reading")}
+                      </Button>
+                    )}
                     {block.kind === "histogram" && (
                       <select
                         className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
@@ -722,7 +747,11 @@ export function ReportBuilder({
                         onChange={(kpis) => updateBlock(block.id, { kpis })}
                       />
                     )}
-                    <ReportBlockView project={project} block={shownBlocks.get(block.id) ?? block} />
+                    <ReportBlockView
+                      project={project}
+                      block={shownBlocks.get(block.id) ?? block}
+                      onEditInsights={(lines) => editInsights(block.id, lines)}
+                    />
                   </div>
                 )}
               </article>

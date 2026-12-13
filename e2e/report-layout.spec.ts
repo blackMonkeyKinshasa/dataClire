@@ -27,20 +27,17 @@ test("rapport : onglets et blocs fixes, ajout depuis le bas, aperçu", async ({ 
   await page.mouse.wheel(0, 20000);
   await page.waitForTimeout(300);
 
-  const tabs = page.getByRole("navigation", { name: "Onglets du projet" });
-  await expect(tabs).toBeInViewport();
-  const nav = (await tabs.boundingBox())!;
-  expect(nav.y).toBeGreaterThanOrEqual(64);
-  expect(nav.y).toBeLessThan(90);
+  // Étapes du projet dans le menu latéral : toujours visibles, même en bas de page.
+  const steps = page.getByRole("navigation", { name: "Étapes du projet" });
+  await expect(steps).toBeInViewport();
+  await expect(steps.getByRole("button", { name: "Rédacteur", exact: true })).toHaveAttribute("aria-current", "page");
 
   const palette = page.getByRole("heading", { name: "Blocs à glisser" });
   await expect(palette).toBeInViewport();
-  // La palette passe sous la barre d'onglets, sans la chevaucher.
-  expect((await palette.boundingBox())!.y).toBeGreaterThan(nav.y + nav.height);
-  // Rédacteur fixé sous les onglets : Aperçu et exports sans remonter.
+  // Rédacteur fixé en haut : Aperçu et exports sans remonter.
   await expect(writer.getByRole("button", { name: "Aperçu", exact: true })).toBeInViewport();
   await expect(writer.getByRole("button", { name: "Word", exact: true })).toBeInViewport();
-  expect((await writer.boundingBox())!.y).toBeGreaterThan(nav.y + nav.height - 1);
+  expect((await writer.boundingBox())!.y).toBeLessThan(40);
   await page.screenshot({ path: "test-results/rapport-bas.png" });
 
   // Ajout depuis le bas : le bloc arrive à la fin, sans remonter.

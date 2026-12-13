@@ -310,6 +310,8 @@ export interface ReportBlock {
   variable?: string;
   variable2?: string;
   condensed?: boolean;
+  /** Phrases de lecture automatique sous le graphique (absent = oui). */
+  insights?: boolean;
 }
 
 export interface ReportCondensedGroup {

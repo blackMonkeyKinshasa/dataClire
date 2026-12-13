@@ -1,29 +1,35 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ChevronDown,
   CreditCard,
   FolderKanban,
+  FolderOpen,
+  LifeBuoy,
   LogOut,
+  Menu,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Sparkles,
   UserRound,
-  LifeBuoy,
+  X,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
+import { usePersistentOpen } from "@/components/ui/collapsible";
+import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench-tabs";
 import { signOutWorkbench } from "@/lib/auth/session";
 import { tr } from "@/lib/i18n";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
+import { useWorkbenchNav } from "@/lib/store/workbench-nav";
 import { cn } from "@/lib/utils";
 import { tipProps } from "@/components/ui/action-tip";
 
@@ -57,17 +63,194 @@ function navLinks() {
   ].filter((link) => !link.saas || isSaasEnabled());
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+const itemClass = (active: boolean, collapsed: boolean) =>
+  cn(
+    "relative flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium transition-colors",
+    collapsed && "justify-center px-0",
+    active
+      ? "bg-cyan-500/12 text-cyan-800 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-cyan-600 dark:bg-cyan-400/10 dark:text-cyan-200 dark:before:bg-cyan-400"
+      : "text-muted-foreground hover:bg-muted hover:text-foreground",
+  );
+
+/** Étapes du projet ouvert : section déroulante du menu, regroupée par étape du parcours. */
+function ProjectSteps({ collapsed, onPick }: { collapsed: boolean; onPick: () => void }) {
+  const project = useWorkbenchNav((state) => state.project);
+  const tab = useWorkbenchNav((state) => state.tab);
+  const setTab = useWorkbenchNav((state) => state.setTab);
+  const [open, setOpen] = usePersistentOpen("sidebar-project", true);
+  if (!project) return null;
+  const tabs = new Map(workbenchTabs().map((item) => [item.id, item]));
+  return (
+    <div className="border-t border-border pt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="sidebar-project-steps"
+        onClick={() => setOpen(!open)}
+        className={cn(
+          "flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted",
+          collapsed && "justify-center px-0",
+        )}
+        {...tipProps(open ? tr("Replier les étapes du projet", "Collapse the project steps") : tr("Afficher les étapes du projet", "Show the project steps"))}
+      >
+        <FolderOpen className="size-4 shrink-0 text-cyan-600 dark:text-cyan-400" aria-hidden />
+        <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>{project.name}</span>
+        {!collapsed && <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />}
+      </button>
+      {open && (
+        <nav id="sidebar-project-steps" aria-label={tr("Étapes du projet", "Project steps")} className="mt-1 space-y-2">
+          {workbenchGroups().map((group) => (
+            <div key={group.id}>
+              <p className={cn("px-3 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80", collapsed && "sr-only")}>
+                {group.label}
+              </p>
+              <ul className="space-y-0.5">
+                {group.tabs.map((id) => {
+                  const item = tabs.get(id)!;
+                  const label = id === "data" ? `${item.label} (${project.rows})` : item.label;
+                  return (
+                    <li key={id}>
+                      <button
+                        type="button"
+                        aria-current={tab === id ? "page" : undefined}
+                        aria-label={collapsed ? label : undefined}
+                        onClick={() => {
+                          setTab(id);
+                          onPick();
+                        }}
+                        className={itemClass(tab === id, collapsed)}
+                        {...tipProps(`${item.tip}. ${item.help.split("\n")[0]}`)}
+                      >
+                        <item.icon className="size-4 shrink-0" aria-hidden />
+                        {!collapsed && <span className="truncate">{label}</span>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+function SidebarContent({
+  collapsed,
+  onToggleCollapse,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onToggleCollapse?: () => void;
+  onNavigate: () => void;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const user = useAppStore((state) => state.user);
   const subscription = useAppStore((state) => state.subscription);
   const plan = PLAN_LIMITS[subscription.plan];
+  const toggleLabel = collapsed ? tr("Déplier le menu", "Expand menu") : tr("Replier le menu", "Collapse menu");
+  const userName = user ? (user.fullName === "Chercheur local" ? tr("Chercheur local", "Local researcher") : user.fullName) : tr("Mode démo", "Demo mode");
+
+  return (
+    <div className="flex h-full flex-col gap-3 px-2 py-3">
+      <div className={cn("flex items-center gap-2 px-1", collapsed ? "flex-col" : "justify-between")}>
+        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className={cn("min-w-0 overflow-hidden", !collapsed && "flex-1")} onClick={onNavigate}>
+          <Logo compact={collapsed} badge={false} />
+        </Link>
+        {onToggleCollapse && (
+          <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" onClick={onToggleCollapse} aria-expanded={!collapsed} aria-label={toggleLabel} tip={toggleLabel}>
+            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+          </Button>
+        )}
+      </div>
+
+      <nav aria-label={tr("Menu principal", "Main menu")} className="space-y-0.5">
+        {navLinks().map((link) => {
+          const active = pathname === link.href;
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={onNavigate}
+              aria-label={collapsed ? link.label : undefined}
+              aria-current={active ? "page" : undefined}
+              {...(collapsed ? tipProps(link.label) : {})}
+              className={itemClass(active, collapsed)}
+            >
+              <link.icon className="size-4 shrink-0" aria-hidden />
+              {!collapsed && <span className="truncate">{link.label}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <ProjectSteps collapsed={collapsed} onPick={onNavigate} />
+      </div>
+
+      {isSaasEnabled() && !collapsed && (
+        <Link href="/pricing" onClick={onNavigate} className="block rounded-xl border border-border bg-card p-3 text-sm hover:border-cyan-500/50">
+          <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{tr("Plan actuel", "Current plan")}</span>
+          <span className="font-bold">{plan.label}</span>
+        </Link>
+      )}
+
+      <div className={cn("space-y-2 border-t border-border pt-3", collapsed && "flex flex-col items-center")}>
+        {!collapsed && (
+          <div className="flex items-center gap-2 px-2">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold" aria-hidden>
+              {userName.slice(0, 1).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">{userName}</p>
+              <Badge tone="cyan" {...tipProps(tr("Vos données restent sur cet ordinateur", "Your data stays on this computer"))}>
+                {tr("Mode local", "Local mode")}
+              </Badge>
+            </div>
+          </div>
+        )}
+        <div className={cn("flex items-center gap-2 px-1", collapsed ? "flex-col" : "justify-between")}>
+          <LanguageSwitch className={cn(collapsed && "flex-col")} />
+          <div className={cn("flex items-center gap-1", collapsed && "flex-col")}>
+            <ThemeToggle />
+            {user ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={tr("Quitter la session locale", "Leave local session")}
+                tip={tr("Fermer la session ; vos projets restent enregistrés sur cet ordinateur", "Close the session; your projects stay saved on this computer")}
+                onClick={() => {
+                  void signOutWorkbench().then(() => router.push("/"));
+                }}
+              >
+                <LogOut className="size-4" />
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   // Préférence lue depuis localStorage sans setState dans un effet (pas de double rendu),
   // `false` côté serveur pour une hydratation stable ; synchronisée entre onglets.
   const collapsed = useSyncExternalStore(subscribeSidebar, readSidebarCollapsed, () => false);
-  const links = navLinks();
-  const toggleLabel = collapsed ? tr("Déplier le menu", "Expand menu") : tr("Replier le menu", "Collapse menu");
+  const [drawer, setDrawer] = useState(false);
+  const project = useWorkbenchNav((state) => state.project);
+  const tab = useWorkbenchNav((state) => state.tab);
+  const step = project ? workbenchTabs().find((item) => item.id === tab)?.label : undefined;
+
+  useEffect(() => {
+    if (!drawer) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setDrawer(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer]);
 
   function toggleSidebar() {
     try {
@@ -82,145 +265,37 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div
       className={cn(
         "min-h-screen bg-background transition-[grid-template-columns] duration-300 lg:grid",
-        collapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[240px_1fr]",
+        collapsed ? "lg:grid-cols-[72px_1fr]" : "lg:grid-cols-[248px_1fr]",
       )}
     >
-      <aside className="no-print border-b border-border lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r">
-        <div
-          className={cn(
-            "flex items-center gap-2 px-3 py-4",
-            collapsed ? "flex-col justify-center" : "justify-between",
-          )}
-        >
-          <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className="shrink-0">
-            <Logo compact className={cn(collapsed ? "flex" : "lg:hidden")} />
-            <Logo className={cn("hidden", collapsed ? "hidden" : "lg:flex")} />
-          </Link>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-9 shrink-0"
-            onClick={toggleSidebar}
-            aria-expanded={!collapsed}
-            aria-label={toggleLabel}
-            tip={toggleLabel}
-          >
-            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-          </Button>
-          <div className={cn("lg:hidden", collapsed && "hidden")}>
-            <ThemeToggle />
-          </div>
-        </div>
-
-        <nav
-          className={cn(
-            "flex gap-1 overflow-x-auto px-2 pb-3 lg:flex-1 lg:flex-col lg:overflow-visible",
-            collapsed && "max-lg:hidden",
-          )}
-        >
-          {links.map((link) => {
-            const active = pathname === link.href;
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                {...(collapsed ? tipProps(link.label) : {})}
-                className={cn(
-                  "flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium",
-                  collapsed && "lg:justify-center lg:px-0",
-                  active
-                    ? "bg-cyan-500 text-slate-950"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
-                )}
-              >
-                <link.icon className="size-4 shrink-0" />
-                <span className={cn(collapsed && "lg:hidden")}>{link.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        {isSaasEnabled() && (
-          <div className={cn("mt-auto hidden px-3 pb-4 lg:block", collapsed && "px-2")}>
-            <Link
-              href="/pricing"
-              title={tr("Voir la tarification", "See pricing")}
-              className={cn(
-                "block rounded-2xl border border-border bg-card p-3 transition-colors hover:border-cyan-500/50 hover:bg-cyan-500/5",
-                collapsed && "p-2 text-center",
-              )}
-            >
-              <p
-                className={cn(
-                  "text-[10px] font-bold uppercase tracking-wider text-muted-foreground",
-                  collapsed && "sr-only",
-                )}
-              >
-                {tr("Plan actuel", "Current plan")}
-              </p>
-              <p className={cn("mt-1 font-bold", collapsed && "mt-0 text-xs")}>
-                {collapsed ? plan.label.slice(0, 1) : plan.label}
-              </p>
-              {!collapsed && (
-                <>
-                  <Badge
-                    className="mt-2"
-                    tone={subscription.status === "active" ? "emerald" : "amber"}
-                  >
-                    {subscription.status}
-                  </Badge>
-                  <p className="mt-2 text-[11px] text-cyan-500">{tr("Voir les tarifs →", "See pricing →")}</p>
-                </>
-              )}
-            </Link>
-          </div>
-        )}
+      {/* Ordinateur : menu fixe à gauche. */}
+      <aside className="no-print hidden border-r border-border bg-sidebar lg:sticky lg:top-0 lg:block lg:h-screen">
+        <SidebarContent collapsed={collapsed} onToggleCollapse={toggleSidebar} onNavigate={() => undefined} />
       </aside>
 
-      <div className="min-w-0">
-        <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border bg-header px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-9"
-              onClick={toggleSidebar}
-              aria-expanded={!collapsed}
-              aria-label={toggleLabel}
-              tip={toggleLabel}
-            >
-              {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+      {/* Téléphone / tablette : barre fine + menu en tiroir. */}
+      <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-sidebar/95 px-3 backdrop-blur lg:hidden">
+        <Button type="button" variant="ghost" size="icon" aria-label={tr("Ouvrir le menu", "Open the menu")} aria-expanded={drawer} onClick={() => setDrawer(true)}>
+          <Menu className="size-5" />
+        </Button>
+        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
+          <Logo compact />
+        </Link>
+        {step && <span className="ml-1 min-w-0 truncate text-sm font-semibold">{step}</span>}
+      </header>
+      {drawer && (
+        <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={tr("Menu", "Menu")}>
+          <button type="button" className="absolute inset-0 bg-slate-950/50" aria-label={tr("Fermer le menu", "Close the menu")} onClick={() => setDrawer(false)} />
+          <div className="relative h-full w-72 max-w-[85vw] overflow-y-auto border-r border-border bg-sidebar shadow-xl">
+            <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-3 z-10" aria-label={tr("Fermer le menu", "Close the menu")} onClick={() => setDrawer(false)}>
+              <X className="size-5" />
             </Button>
-            <Sparkles className="size-4 text-cyan-500" />
-            <span className="hidden sm:inline">{user ? (user.fullName === "Chercheur local" ? tr("Chercheur local", "Local researcher") : user.fullName) : tr("Mode démo chercheur", "Researcher demo mode")}</span>
-            <Badge tone="cyan">{tr("Mode local", "Local mode")}</Badge>
+            <SidebarContent key={pathname} collapsed={false} onNavigate={() => setDrawer(false)} />
           </div>
-          <div className="flex items-center gap-2">
-            <LanguageSwitch />
-            <ThemeToggle />
-            {user ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                tip={tr("Fermer la session ; vos projets restent enregistrés sur cet ordinateur", "Close the session; your projects stay saved on this computer")} onClick={() => {
-                  void signOutWorkbench().then(() => router.push("/"));
-                }}
-              >
-                <LogOut className="size-4" />
-                <span className="hidden sm:inline">{tr("Quitter la session locale", "Leave local session")}</span>
-              </Button>
-            ) : (
-              <Button asChild tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} size="sm" variant="outline">
-                <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
-              </Button>
-            )}
-          </div>
-        </header>
-        {/* overflow-x-clip et non hidden : hidden empêcherait la barre d'onglets et la palette du rapport de rester fixes. */}
-        <div className="min-w-0 overflow-x-clip p-4 sm:p-6">{children}</div>
-      </div>
+        </div>
+      )}
+
+      <main className="min-w-0 overflow-x-clip p-4 sm:p-6 lg:p-8">{children}</main>
     </div>
   );
 }

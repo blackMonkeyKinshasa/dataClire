@@ -1,5 +1,6 @@
 import { APP_NAME } from "@/lib/brand";
 import { completeness, crosstab, frequencyTable, histogramBins } from "@/lib/engine/stats";
+import { blockInsights } from "@/lib/engine/report-insights";
 import { ensureReport, roleLabel, summarizeGroups } from "@/lib/engine/report-doc";
 import { zipBlob, type ZipEntry } from "@/lib/engine/office-zip";
 import {
@@ -153,7 +154,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     return {
       id: block.id,
       title,
-      paragraphs: name ? [] : [tr("Aucune variable numérique.", "No numeric variable.")],
+      paragraphs: name ? blockInsights(project, block) : [tr("Aucune variable numérique.", "No numeric variable.")],
       table: name
         ? { headers: [tr("Classe", "Class"), tr("Effectif", "Count")], rows: data.map((row) => [row.label, String(row.count)]) }
         : undefined,
@@ -176,7 +177,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     return {
       id: block.id,
       title,
-      paragraphs: name ? [] : [tr("Aucune variable catégorielle.", "No categorical variable.")],
+      paragraphs: name ? blockInsights(project, block) : [tr("Aucune variable catégorielle.", "No categorical variable.")],
       table: name
         ? { headers: [tr("Modalité", "Category"), tr("Effectif", "Count")], rows: data.map((row) => [row.label, String(row.count)]) }
         : undefined,
@@ -201,7 +202,7 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     return {
       id: block.id,
       title,
-      paragraphs: [],
+      paragraphs: blockInsights(project, block),
       table: {
         headers: [block.variable, ...table.columns],
         rows: table.data.map((row) => [cell(row.row), ...table.columns.map((col) => cell(row[col]))]),

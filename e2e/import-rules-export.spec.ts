@@ -23,7 +23,7 @@ function parseCsv(text: string) {
   return Papa.parse<Record<string, string>>(text, { header: true, skipEmptyLines: true }).data;
 }
 
-/** Onglet du workbench (nom exact : chaque onglet a aussi un bouton « Aide onglet … »). */
+/** Étape du projet dans le menu latéral (nom exact). */
 function tab(page: Page, label: string) {
   return page.getByRole("button", { name: label, exact: true });
 }

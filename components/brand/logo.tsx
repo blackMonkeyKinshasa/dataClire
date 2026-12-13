@@ -30,23 +30,23 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ compact = false, className }: { compact?: boolean; className?: string }) {
+export function Logo({ compact = false, badge = true, className }: { compact?: boolean; badge?: boolean; className?: string }) {
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <LogoMark className="shadow-lg shadow-cyan-500/20 rounded-[10px]" />
+    <div className={cn("flex min-w-0 items-center gap-3", className)}>
+      <LogoMark className="shrink-0 shadow-lg shadow-cyan-500/20 rounded-[10px]" />
       {compact ? (
         <span className="sr-only">DataClira</span>
       ) : (
-        <div>
+        <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-extrabold tracking-tight">
             <span>
               Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
             </span>
-            <span className="rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-cyan-600 dark:text-cyan-400">
+            {badge && <span className="whitespace-nowrap rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-cyan-600 dark:text-cyan-400">
               Open Science
-            </span>
+            </span>}
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="truncate text-[11px] text-muted-foreground">
             {tr("Données nutritionnelles 6–59 mois", "Nutrition data, 6–59 months")}
           </p>
         </div>

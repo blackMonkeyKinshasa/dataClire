@@ -18,6 +18,8 @@ import { tipProps } from "@/components/ui/action-tip";
 import { tr } from "@/lib/i18n";
 import { RULE_ACTION_LABEL } from "@/components/workbench/rules/shared";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { Lightbulb } from "lucide-react";
+import { blockInsights, insightsHeading } from "@/lib/engine/report-insights";
 
 function CompletenessBar({
   label,
@@ -242,13 +244,49 @@ export function RulesBlock({ project }: { project: Project }) {
   );
 }
 
-export function ReportBlockView({ project, block }: { project: Project; block: ReportBlock }) {
+/** Phrases de lecture sous un graphique (« 48 % des enfants sont de sexe féminin »). */
+export function InsightsBox({ project, block, onEdit }: { project: Project; block: ReportBlock; onEdit?: (lines: string[]) => void }) {
+  const lines = blockInsights(project, block);
+  if (!lines.length) return null;
+  return (
+    <aside className="mt-3 rounded-xl border-l-4 border-cyan-500 bg-cyan-500/5 px-4 py-3 text-sm" data-testid="report-insights">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+          <Lightbulb className="size-3.5" aria-hidden />
+          {insightsHeading()}
+        </p>
+        {onEdit && (
+          <button
+            type="button"
+            className="no-print ml-auto text-xs font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            onClick={() => onEdit(lines)}
+            {...tipProps(tr("Copier ces phrases dans un paragraphe modifiable, juste en dessous", "Copy these sentences into an editable paragraph, just below"))}
+          >
+            {tr("Modifier le texte", "Edit the text")}
+          </button>
+        )}
+      </div>
+      <ul className="space-y-1 leading-6">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+export function ReportBlockView({ project, block, onEditInsights }: { project: Project; block: ReportBlock; onEditInsights?: (lines: string[]) => void }) {
   if (block.kind === "kpis") return <KpiBlock project={project} block={block} />;
   if (block.kind === "completeness") return <CompletenessBlock project={project} />;
-  if (block.kind === "histogram") return <HistogramBlock project={project} variable={block.variable} />;
-  if (block.kind === "frequencies") return <FrequenciesBlock project={project} variable={block.variable} />;
-  if (block.kind === "crosstab") {
-    return <CrosstabBlock project={project} variable={block.variable} variable2={block.variable2} />;
+  if (block.kind === "histogram" || block.kind === "frequencies" || block.kind === "crosstab") {
+    return (
+      <>
+        {block.kind === "histogram" && <HistogramBlock project={project} variable={block.variable} />}
+        {block.kind === "frequencies" && <FrequenciesBlock project={project} variable={block.variable} />}
+        {block.kind === "crosstab" && <CrosstabBlock project={project} variable={block.variable} variable2={block.variable2} />}
+        <InsightsBox project={project} block={block} onEdit={onEditInsights} />
+      </>
+    );
   }
   if (block.kind === "codebook") return <CodebookBlock project={project} />;
   if (block.kind === "rules") return <RulesBlock project={project} />;

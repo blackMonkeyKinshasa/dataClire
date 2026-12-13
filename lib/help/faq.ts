@@ -715,6 +715,31 @@ const SOURCES: FaqSource[] = [
 
   // ——— Rapport
   {
+    id: "chart-reading",
+    category: "report",
+    keywords: "interpréter lecture graphique histogramme fréquences pourcentage phrase automatique commentaire interprétation",
+    fr: {
+      q: "Faire écrire la lecture d'un graphique (ex. « 48 % des enfants sont de sexe féminin »)",
+      steps: [
+        "Onglet « Rédacteur » : sous chaque histogramme, diagramme de fréquences ou tableau croisé, l'encadré « Lecture des données » rédige les chiffres clés.",
+        "Les phrases suivent le type de projet : enfants (malnutrition, avec MAS / MAM, PB < 115 mm, z-scores < −2), patients (clinique), personnes enquêtées, échantillons…",
+        "« Modifier le texte » copie les phrases dans un paragraphe que vous pouvez réécrire ; « Lecture auto » les masque ou les réaffiche.",
+        "Les phrases partent aussi dans Word, PowerPoint, Excel, HTML et PDF.",
+      ],
+      tip: "Si des valeurs extrêmes faussent la moyenne (ex. poids en grammes), la lecture le signale : corrigez les anomalies avant d'interpréter.",
+    },
+    en: {
+      q: "Have a chart's reading written (e.g. “48% of children are female”)",
+      steps: [
+        "“Report writer” step: under each histogram, frequency chart or cross table, the “Reading the data” box writes up the key figures.",
+        "The sentences follow the project type: children (malnutrition, with SAM / MAM, MUAC < 115 mm, z-scores < −2), patients (clinical), respondents, samples…",
+        "“Edit the text” copies the sentences into a paragraph you can rewrite; “Auto reading” hides or shows them again.",
+        "The sentences also go into Word, PowerPoint, Excel, HTML and PDF.",
+      ],
+      tip: "If extreme values distort the mean (e.g. weights in grams), the reading says so: fix the issues before interpreting.",
+    },
+  },
+  {
     id: "kpis",
     category: "report",
     keywords: "indicateurs chiffres cles kpi choisir moyenne mediane pourcentage rapport",
@@ -899,11 +924,11 @@ const SOURCES: FaqSource[] = [
     keywords: "langue anglais francais english theme sombre",
     fr: {
       q: "Passer en anglais ou en mode sombre",
-      steps: ["En haut de l'écran : le sélecteur FR / EN et le bouton de thème."],
+      steps: ["En bas du menu de gauche : le sélecteur FR / EN et le bouton de thème (sur téléphone, ouvrez le menu ☰)."],
     },
     en: {
       q: "Switch to French or dark mode",
-      steps: ["At the top of the screen: the FR / EN switch and the theme button."],
+      steps: ["At the bottom of the left menu: the FR / EN switch and the theme button (on a phone, open the ☰ menu)."],
     },
   },
   {
