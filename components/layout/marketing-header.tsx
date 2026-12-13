@@ -14,7 +14,7 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-header backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
+        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className="min-w-0 shrink">
           <Logo />
         </Link>
         <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
@@ -30,7 +30,7 @@ export function MarketingHeader() {
             </Link>
           )}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <LanguageSwitch />
           <ThemeToggle />
           <Button asChild tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} variant="ghost" size="sm" className="hidden sm:inline-flex">
@@ -38,7 +38,10 @@ export function MarketingHeader() {
           </Button>
           <Button asChild tip={tr("Ouvrir la liste de vos projets", "Open your project list")} size="sm">
             <Link href="/app">
-              {user ? tr("Ouvrir le studio", "Open the studio") : tr("Essayer sans compte", "Try without an account")}
+              <span className="sm:hidden">{user ? tr("Studio", "Studio") : tr("Essayer", "Try it")}</span>
+              <span className="hidden sm:inline">
+                {user ? tr("Ouvrir le studio", "Open the studio") : tr("Essayer sans compte", "Try without an account")}
+              </span>
             </Link>
           </Button>
         </div>

@@ -245,3 +245,12 @@ select {
     scrollbar-color: var(--scrollbar) transparent;
   }
 }
+
+/*
+ * Un cadre qui défile (tableaux) sert de repère aux éléments positionnés qu'il contient
+ * (ex. libellés `sr-only`), sinon ils s'en échappent et élargissent la page sur téléphone.
+ * :where() → spécificité nulle : `sticky`, `absolute`… explicites gardent la priorité.
+ */
+:where(.overflow-x-auto, .overflow-auto) {
+  position: relative;
+}

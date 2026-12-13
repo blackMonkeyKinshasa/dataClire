@@ -42,7 +42,7 @@ export function Logo({ compact = false, badge = true, className }: { compact?: b
             <span>
               Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
             </span>
-            {badge && <span className="whitespace-nowrap rounded-md border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-cyan-600 dark:text-cyan-400">
+            {badge && <span className="hidden whitespace-nowrap rounded-md sm:inline border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-cyan-600 dark:text-cyan-400">
               Open Science
             </span>}
           </p>
