@@ -139,8 +139,6 @@ export const HELP_FR = {
   eda: {
     completeness:
       "Le pourcentage de lignes où la colonne est remplie.\nUne case vide n’est une erreur que si vous avez rendu la colonne obligatoire (règle « Champ obligatoire »).",
-    sources:
-      "Le fichier utilisé par ce projet. Pour travailler sur un autre fichier, créez un nouveau projet.",
     numeric:
       "La répartition des valeurs d’une colonne de nombres, en barres.\n• Moyenne : la valeur moyenne\n• Médiane : la moitié des enfants est en dessous, l’autre moitié au-dessus\n• Écart-type : plus il est grand, plus les valeurs sont dispersées\n• Boîte (Q1 · Q3) : la moitié des enfants a une valeur entre ces deux nombres.\nUne barre isolée, loin des autres, signale souvent une erreur de saisie.",
     frequencies:

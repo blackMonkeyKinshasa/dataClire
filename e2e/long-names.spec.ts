@@ -8,7 +8,8 @@ const LONG = "informations_générales_mode_et_catégorie_d_amission_référé_p
 
 test("noms longs : « … » puis nom complet au survol, majuscules correctes", async ({ page }) => {
   const MOTIF = "quel_est_le_motif_de_la_visite_d_aujourd_hui_selon_la_mere_ou_la_gardienne_de_l_enfant";
-  const csv = `${LONG},état_général_de_l_enfant,age,${MOTIF}\n1,0,12,Admission\n0,1,30,Suivi\n`;
+  const REPAS = "nombre_de_repas_pris_par_l_enfant_hier_selon_la_mere_ou_la_gardienne_de_l_enfant";
+  const csv = `${LONG},état_général_de_l_enfant,age,${MOTIF},${REPAS}\n1,0,12,Admission,2\n0,1,30,Suivi,3\n2,1,40,Suivi,4\n`;
   await page.goto("/app/onboarding");
   await page.locator("#name").fill("Noms longs");
   await page.locator("#file").setInputFiles({ name: "kobo.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
@@ -55,6 +56,7 @@ test("noms longs : « … » puis nom complet au survol, majuscules correctes", 
     expect(inside, id).toBe(true);
   }
   await page.getByLabel("Variable catégorielle", { exact: true }).selectOption(MOTIF);
+  await page.getByLabel("Variable numérique", { exact: true }).selectOption(REPAS);
   const cards = page.getByLabel("Variable numérique", { exact: true }).locator("xpath=ancestor::div[contains(@class,'lg:grid-cols-2')]");
   await cards.screenshot({ path: (process.env.SHOT ?? "test-results/long-names.png").replace(".png", "-select.png") });
 
@@ -62,4 +64,56 @@ test("noms longs : « … » puis nom complet au survol, majuscules correctes", 
   await page.getByText("age (Âge (mois))").hover();
   await page.waitForTimeout(600);
   await expect(tip).toHaveCount(0);
+});
+
+test("matrice de complétude : 8 variables au départ, repliable, choix gardé ; logo et icône", async ({ page }) => {
+  const head = Array.from({ length: 12 }, (_, i) => `col_${i + 1}`).join(",");
+  const csv = `${head}\n${Array.from({ length: 12 }, (_, i) => i).join(",")}\n`;
+  await page.goto("/app/onboarding");
+  await page.locator("#name").fill("Matrice repliable");
+  await page.locator("#file").setInputFiles({ name: "m.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
+  await page.waitForURL(/\/app\/projects\/[^/]+$/, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Exploration (EDA)", exact: true }).click();
+
+  // Le panneau « Sources d'importation » n'existe plus.
+  await expect(page.getByText("Sources d'importation")).toHaveCount(0);
+
+  const list = page.locator("#completeness-list");
+  await expect(list.getByText(/% complétude/)).toHaveCount(8);
+  await page.getByRole("button", { name: "Afficher les 4 autres variables" }).click();
+  await expect(list.getByText(/% complétude/)).toHaveCount(12);
+  await page.getByRole("button", { name: "Afficher moins" }).click();
+  await expect(list.getByText(/% complétude/)).toHaveCount(8);
+
+  const toggle = page.getByRole("button", { name: "Replier", exact: true });
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(list).toHaveCount(0);
+  await expect(page.getByText("12 variables")).toBeVisible();
+  await page.screenshot({ path: "test-results/matrice-repliee.png" });
+
+  // Le choix est gardé : toujours replié après rechargement.
+  await page.reload();
+  await page.getByRole("button", { name: "Exploration (EDA)", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Afficher", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Afficher", exact: true }).click();
+  await expect(list.getByText(/% complétude/)).toHaveCount(8);
+
+  // Icône d'onglet : le logo D.
+  const icon = await page.locator('link[rel="icon"]').first().getAttribute("href");
+  expect(icon).toMatch(/icon\.svg/);
+  const svg = await (await page.request.get(icon!)).text();
+  expect(svg).toContain("M19 15h11a17 17 0 0 1 0 34H19z");
+});
+
+test("logo téléchargeable depuis la page Profil", async ({ page }) => {
+  await page.goto("/app/account");
+  await expect(page.getByRole("heading", { name: "Logo DataClira" })).toBeVisible();
+  for (const name of ["Logo PNG (grand)", "Logo PNG (moyen)", "Logo SVG", "Logo + nom (fond clair)", "Logo + nom (fond sombre)"]) {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name }).click()]);
+    expect(file.suggestedFilename()).toMatch(/^dataclira-logo/);
+    expect(await file.failure()).toBeNull();
+  }
+  await page.getByRole("heading", { name: "Logo DataClira" }).locator("..").screenshot({ path: "test-results/logo-profil.png" });
 });

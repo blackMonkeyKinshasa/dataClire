@@ -161,7 +161,7 @@ export function Workbench({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {tab === "eda" && <EdaPanel project={project} onOpenTab={setTab} />}
+      {tab === "eda" && <EdaPanel project={project} />}
       {tab === "data" && <DataGrid project={project} onChange={save} />}
       {tab === "codebook" && <CodebookPanel project={project} onChange={save} />}
       {tab === "rules" && <RulesPanel project={project} onChange={save} />}

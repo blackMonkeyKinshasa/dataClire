@@ -124,7 +124,6 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
   eda: {
     completeness:
       "The percentage of rows where the column is filled in.\nAn empty cell is only an error if you made the column required (“Required field” rule).",
-    sources: "The file used by this project. To work on another file, create a new project.",
     numeric:
       "The distribution of the values of a numeric column, as bars.\n• Mean: the average value\n• Median: half of the children are below, half above\n• Standard deviation: the larger it is, the more spread out the values\n• Box (Q1 · Q3): half of the children have a value between these two numbers.\nAn isolated bar, far from the others, often signals a data-entry error.",
     frequencies:

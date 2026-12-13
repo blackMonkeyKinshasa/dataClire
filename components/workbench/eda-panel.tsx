@@ -10,24 +10,18 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BarChart3, Globe } from "lucide-react";
-import { Badge, Card } from "@/components/ui/card";
+import { BarChart3, ChevronDown } from "lucide-react";
+import { Card } from "@/components/ui/card";
 import { HeadingWithHelp } from "@/components/ui/field-help";
 import { completeness, crosstab, describeNumeric, frequencyTable, histogramBins } from "@/lib/engine/stats";
 import { HELP } from "@/lib/help/copy";
 import { formatNumber } from "@/lib/utils";
-import type { Project, WorkbenchTab } from "@/types";
+import type { Project } from "@/types";
 import { tr } from "@/lib/i18n";
-import { tipProps } from "@/components/ui/action-tip";
+import { Button } from "@/components/ui/button";
 import { TruncatedText } from "@/components/ui/truncated-text";
 
-export function EdaPanel({
-  project,
-  onOpenTab,
-}: {
-  project: Project;
-  onOpenTab: (tab: WorkbenchTab) => void;
-}) {
+export function EdaPanel({ project }: { project: Project }) {
   const numericVars = project.codebook.filter((variable) => variable.type === "numeric");
   const factorVars = project.codebook.filter(
     (variable) => variable.type === "categorical" || variable.type === "binary",
@@ -46,85 +40,7 @@ export function EdaPanel({
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="p-6 lg:col-span-2">
-          <div className="mb-1 flex items-center gap-2">
-            <BarChart3 className="size-5 shrink-0 text-cyan-500" aria-hidden />
-            <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.completeness}>
-              {tr("Matrice de complétude des variables", "Variable completeness matrix")}
-            </HeadingWithHelp>
-          </div>
-          <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.completeness}</p>
-          <div className="space-y-4">
-            {project.codebook.map((variable) => {
-              const pct = completeness(project.clean.table, variable);
-              return (
-                <div key={variable.name} className="space-y-1">
-                  <div className="flex items-baseline justify-between gap-3 text-xs">
-                    <TruncatedText
-                      text={`${variable.name} (${variable.label})`}
-                      className="font-mono font-semibold"
-                    >
-                      {variable.name}{" "}
-                      <span className="font-sans font-normal text-muted-foreground">({variable.label})</span>
-                    </TruncatedText>
-                    <span
-                      className={`shrink-0 whitespace-nowrap font-mono font-bold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}
-                    >
-                      {tr(`${pct} % complétude`, `${pct}% complete`)}
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={`h-full ${pct < 80 ? "bg-amber-500" : "bg-cyan-500"}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-        <Card className="flex flex-col justify-between p-6">
-          <div>
-            <div className="mb-1 flex items-center gap-2">
-              <Globe className="size-5 shrink-0 text-indigo-400" aria-hidden />
-              <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.sources}>
-                {tr("Sources d'importation", "Import sources")}
-              </HeadingWithHelp>
-            </div>
-            <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.sources}</p>
-            <p className="mb-4 text-xs text-muted-foreground">
-              {tr("Fichier actuel", "Current file")} : {project.dataset.originalFilename || project.dataset.name} ({project.dataset.source})
-            </p>
-            <div className="space-y-2">
-              {["KoboToolbox Server API", "ODK Central", "REDCap", "CSV / XLSX / Stata"].map((src) => (
-                <div
-                  key={src}
-                  className="flex items-center justify-between rounded-xl border border-border bg-background p-3 text-xs"
-                >
-                  <span>{src}</span>
-                  <Badge tone="emerald">{tr("Prêt", "Ready")}</Badge>
-                </div>
-              ))}
-            </div>
-          </div>
-          <button
-            type="button"
-            {...tipProps(tr("Ouvrir la matrice pour parcourir et corriger les données ligne par ligne", "Open the grid to browse and fix the data row by row"))} onClick={() => onOpenTab("data")}
-            className="mt-6 min-h-11 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-xs font-bold text-slate-950"
-          >
-            {tr("Explorer les données brutes", "Explore the raw data")}
-          </button>
-          <button
-            type="button"
-            {...tipProps(tr("Ouvrir le rédacteur pour composer un rapport avec tableaux et graphiques", "Open the writer to build a report with tables and charts"))} onClick={() => onOpenTab("report")}
-            className="mt-2 min-h-11 rounded-xl border border-border text-xs font-bold"
-          >
-            {tr("Rédiger un rapport illustré", "Write an illustrated report")}
-          </button>
-        </Card>
-      </div>
+      <CompletenessMatrix project={project} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6">
@@ -135,18 +51,27 @@ export function EdaPanel({
               </HeadingWithHelp>
               <p className="mt-1 text-xs text-muted-foreground">{HELP.eda.numeric}</p>
             </div>
-            <select
-              className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
-              value={numeric}
-              onChange={(e) => setNumeric(e.target.value)}
-              aria-label={tr("Variable numérique", "Numeric variable")}
-            >
-              {numericVars.map((variable) => (
-                <option key={variable.name} value={variable.name}>
-                  {variable.name}
-                </option>
-              ))}
-            </select>
+            {numericVars.length === 0 ? (
+              <p className="w-full rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground">
+                {tr(
+                  "Aucune colonne de nombres dans ce fichier. Si une colonne devrait en être une (poids, taille…), changez son type dans l'onglet Dictionnaire.",
+                  "No numeric column in this file. If a column should be one (weight, height…), change its type in the Codebook tab.",
+                )}
+              </p>
+            ) : (
+              <select
+                className="h-9 rounded-xl border border-input bg-background px-2 text-xs"
+                value={numeric}
+                onChange={(e) => setNumeric(e.target.value)}
+                aria-label={tr("Variable numérique", "Numeric variable")}
+              >
+                {numericVars.map((variable) => (
+                  <option key={variable.name} value={variable.name}>
+                    {variable.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
@@ -278,5 +203,102 @@ function Stat({ label, value }: { label: string; value: string }) {
       <p className="text-[10px] text-muted-foreground">{label}</p>
       <p className="font-mono font-bold">{value}</p>
     </div>
+  );
+}
+
+/** Variables montrées au départ ; les autres s'affichent à la demande. */
+const PREVIEW_COUNT = 8;
+const OPEN_KEY = "dataclira:eda-completeness-open";
+
+/**
+ * Matrice de complétude, repliable : fermée ou ouverte selon le dernier choix
+ * (gardé dans ce navigateur), et limitée aux premières variables au démarrage.
+ */
+function CompletenessMatrix({ project }: { project: Project }) {
+  const [open, setOpen] = useState(() =>
+    typeof window === "undefined" ? true : window.localStorage.getItem(OPEN_KEY) !== "0",
+  );
+  const [all, setAll] = useState(false);
+  const rows = useMemo(
+    () => project.codebook.map((variable) => ({ variable, pct: completeness(project.clean.table, variable) })),
+    [project.codebook, project.clean.table],
+  );
+  const low = rows.filter((row) => row.pct < 80).length;
+  const shown = all ? rows : rows.slice(0, PREVIEW_COUNT);
+  const hidden = rows.length - shown.length;
+
+  function toggle() {
+    const next = !open;
+    setOpen(next);
+    window.localStorage.setItem(OPEN_KEY, next ? "1" : "0");
+  }
+
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <BarChart3 className="size-5 shrink-0 text-cyan-500" aria-hidden />
+        <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.completeness}>
+          {tr("Matrice de complétude des variables", "Variable completeness matrix")}
+        </HeadingWithHelp>
+        <span className="text-xs text-muted-foreground">
+          {tr(`${rows.length} variables`, `${rows.length} variables`)}
+          {low > 0 && (
+            <span className="font-semibold text-amber-600 dark:text-amber-400">
+              {" · "}
+              {tr(`${low} remplie(s) à moins de 80 %`, `${low} filled below 80%`)}
+            </span>
+          )}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto"
+          aria-expanded={open}
+          aria-controls="completeness-list"
+          tip={
+            open
+              ? tr("Replier la matrice pour gagner de la place. Votre choix est gardé.", "Collapse the matrix to save space. Your choice is kept.")
+              : tr("Afficher le taux de remplissage de chaque variable.", "Show how filled in each variable is.")
+          }
+          onClick={toggle}
+        >
+          <ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+          {open ? tr("Replier", "Collapse") : tr("Afficher", "Show")}
+        </Button>
+      </div>
+      {open && (
+        <div id="completeness-list" className="mt-3">
+          <p className="mb-4 text-xs text-muted-foreground">{HELP.eda.completeness}</p>
+          <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+            {shown.map(({ variable, pct }) => (
+              <div key={variable.name} className="min-w-0 space-y-1">
+                <div className="flex items-baseline justify-between gap-3 text-xs">
+                  <TruncatedText text={`${variable.name} (${variable.label})`} className="font-mono font-semibold">
+                    {variable.name}{" "}
+                    <span className="font-sans font-normal text-muted-foreground">({variable.label})</span>
+                  </TruncatedText>
+                  <span
+                    className={`shrink-0 whitespace-nowrap font-mono font-bold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}
+                  >
+                    {tr(`${pct} % complétude`, `${pct}% complete`)}
+                  </span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className={`h-full ${pct < 80 ? "bg-amber-500" : "bg-cyan-500"}`} style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          {rows.length > PREVIEW_COUNT && (
+            <Button variant="ghost" size="sm" className="mt-4" onClick={() => setAll((value) => !value)}>
+              <ChevronDown className={`size-4 transition-transform ${all ? "rotate-180" : ""}`} aria-hidden />
+              {all
+                ? tr("Afficher moins", "Show less")
+                : tr(`Afficher les ${hidden} autres variables`, `Show the ${hidden} other variables`)}
+            </Button>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }
