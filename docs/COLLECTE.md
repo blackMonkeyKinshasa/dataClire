@@ -1,0 +1,118 @@
+# Collecte terrain (enquêtes, enquêteurs, application mobile)
+
+DataClira contient son propre système de collecte, sur le modèle de KoboToolbox / ODK :
+
+- **Superviseur** (`/app/collect`) : crée l'enquête, construit le questionnaire (= le
+  dictionnaire des variables), le publie, crée les enquêteurs, suit les fiches reçues et
+  les importe dans un projet DataClira pour le nettoyage et le rapport.
+- **Enquêteur** (`/collect`) : application web installable (PWA) sur téléphone. Saisie
+  une question par écran, hors ligne, envoi automatique au retour du réseau.
+
+Phase actuelle : **serveur local** (fichiers dans `.collect-data/`, jamais versionné).
+La structure Supabase est prête dans `supabase/collect.sql` (voir plus bas).
+
+## Tester en local
+
+### Sur l'ordinateur seul
+
+```bash
+npm run dev
+```
+
+1. Ouvrir `http://localhost:3000/app/collect`, créer l'organisation (mot de passe de 10
+   caractères au moins), une enquête, des questions, puis « Publier la version 1 ».
+2. Ajouter un enquêteur : noter le code d'accès (affiché une seule fois).
+3. Ouvrir `http://localhost:3000/collect` dans une autre fenêtre (ou en mode « téléphone »
+   des outils de développement), saisir le code, remplir une fiche.
+
+### Avec de vrais téléphones (même Wi-Fi)
+
+```bash
+npm run dev:lan
+```
+
+Le terminal affiche l'adresse réseau (`Network: http://192.168.x.x:3000`). Sur le
+téléphone, ouvrir `http://192.168.x.x:3000/collect`. Si le téléphone n'arrive pas à se
+connecter, vérifier le pare-feu de l'ordinateur (port 3000).
+
+Limites du test en `http` sur le réseau local (règles des navigateurs, pas de DataClira) :
+
+| Fonction | `localhost` / `https` | `http://192.168…` |
+| --- | --- | --- |
+| Saisie, enregistrement sur le téléphone, envoi | oui | oui |
+| Saisie sans réseau, page déjà ouverte | oui | oui |
+| Rouvrir l'application sans aucun réseau (service worker) | oui (build de production) | **non** |
+| Installer sur l'écran d'accueil comme une vraie appli | oui | partiel (raccourci) |
+| Question GPS | oui | **non** (message clair à l'enquêteur) |
+
+Tout fonctionne dès que l'application est servie en `https` (déploiement Vercel /
+Supabase, ou un tunnel https pendant les essais).
+
+## Sécurité et absence de perte
+
+Sur le téléphone :
+
+- chaque réponse est écrite dans le stockage du téléphone (IndexedDB) **dès qu'elle
+  change**, avec des transactions « durables » : batterie vide, appel entrant ou
+  fermeture de l'onglet ne font rien perdre ;
+- l'application demande au navigateur un stockage **persistant** (non effacé quand
+  la mémoire manque) ;
+- une fiche reçoit un identifiant unique (UUID) à sa création, puis une **empreinte
+  SHA-256** quand elle est terminée ;
+- une fiche n'est **jamais effacée automatiquement** : elle passe « envoyée » seulement
+  après l'accusé de réception du serveur ; l'enquêteur peut ensuite effacer les fiches
+  envoyées s'il le souhaite ;
+- chaque version de questionnaire reçue est gardée : un brouillon commencé sur la
+  version 1 se termine sur la version 1, même si la version 2 est publiée entre-temps ;
+- se déconnecter ne supprime rien ; un téléphone peut servir à plusieurs enquêteurs ;
+- **Sauvegarde (fichier)** : export JSON complet, que le superviseur importe depuis
+  « Collecte terrain » si un téléphone ne peut pas envoyer.
+
+Sur le serveur :
+
+- un envoi déjà reçu (même identifiant, même empreinte) est reconnu (« duplicate ») :
+  l'enquêteur peut réessayer autant que nécessaire, jamais de doublon ;
+- une fiche modifiée ou abîmée en route (empreinte différente) est refusée et **reste
+  sur le téléphone** ; même identifiant avec un autre contenu = conflit, refusé ;
+- rien n'est jeté : enquête fermée, version inconnue ou valeur hors bornes → la fiche
+  est gardée avec le statut « à vérifier » ;
+- écriture atomique (fichier temporaire + `fsync` + renommage, copie `.bak`), fiches en
+  ajout seul (`.jsonl`), écrites sur le disque **avant** l'accusé de réception ;
+- superviseur : mot de passe haché (scrypt), session signée (cookie `httpOnly`,
+  `SameSite=Strict`, 12 h) ; enquêteur : code d'accès de 12 caractères stocké seulement
+  sous forme d'empreinte HMAC, jeton signé de 30 jours, révocable (« Retirer l'accès »,
+  « Nouveau code ») ; 8 essais ratés par quart d'heure au plus ; contrôle d'origine sur
+  toutes les écritures.
+
+Variables d'environnement facultatives :
+
+- `COLLECT_DATA_DIR` : dossier des données (défaut `.collect-data/`) ;
+- `COLLECT_SECRET` : clé de signature des sessions (sinon générée dans
+  `.collect-data/secret.key`, droits 600).
+
+## Passage à Supabase
+
+`supabase/collect.sql` (après `schema.sql`, `connexions.sql`, `organisations.sql`) :
+
+| Local | Supabase |
+| --- | --- |
+| superviseur | membre `investigateur` |
+| enquêteur (code d'accès) | membre `enqueteur` (compte Supabase) |
+| enquête | `enquetes` (brouillon du questionnaire, statut) |
+| version publiée | `formulaires` (`enquete_id`, `version`, figée par trigger) |
+| attribution | `attributions` |
+| fiche | `fiches` (`id` = UUID du téléphone, `empreinte`, `statut`, `problemes`) |
+
+La réception passe par la fonction `recevoir_fiches(lot)` : la base **vérifie elle-même
+l'empreinte SHA-256** de chaque fiche (le téléphone envoie le JSON canonique exact qu'il
+a haché), l'attribution, la version, et répond un accusé par fiche — exactement comme
+le serveur local. L'insertion directe dans `fiches` est retirée aux enquêteurs.
+
+Tester le schéma sur un PostgreSQL local :
+
+```bash
+bash supabase/tests/run.sh
+```
+
+Côté application, seul `lib/collect/server/store.ts` (interface `CollectStore`) et
+l'authentification changeront ; le téléphone et l'espace superviseur restent identiques.

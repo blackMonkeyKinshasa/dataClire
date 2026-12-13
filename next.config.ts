@@ -1,3 +1,4 @@
+import os from "os";
 import path from "path";
 import type { NextConfig } from "next";
 
@@ -53,19 +54,43 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // Aucune API sensible utilisée : on les ferme toutes explicitement.
+  // API sensibles fermées, sauf la position (question GPS de la collecte terrain, sur ce site seulement).
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
 ];
 
+/**
+ * Test de la collecte sur le réseau local (`npm run dev:lan`) : les téléphones
+ * ouvrent l'adresse IP de l'ordinateur, que le serveur de dev doit accepter.
+ */
+function lanAddresses() {
+  if (!isDev) return [];
+  return Object.values(os.networkInterfaces())
+    .flat()
+    .filter((entry) => entry && entry.family === "IPv4" && !entry.internal)
+    .map((entry) => entry!.address);
+}
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  allowedDevOrigins: lanAddresses(),
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      {
+        // Service worker de l'application enquêteur : toujours relu, jamais mis en cache HTTP.
+        source: "/collect-sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/collect" },
+        ],
+      },
+    ];
   },
   turbopack: {
     root: path.join(__dirname),

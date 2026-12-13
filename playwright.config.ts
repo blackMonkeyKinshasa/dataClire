@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const PORT = Number(process.env.E2E_PORT ?? 3100);
@@ -26,7 +28,11 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     // Le test du connecteur Kobo utilise un faux serveur sur localhost (http).
-    env: { DATACLIRA_CONNECTOR_ALLOW_PRIVATE: "1" },
+    // Collecte terrain : un dossier vide à chaque lancement (le test crée l'organisation).
+    env: {
+      DATACLIRA_CONNECTOR_ALLOW_PRIVATE: "1",
+      COLLECT_DATA_DIR: process.env.COLLECT_DATA_DIR ?? path.join(os.tmpdir(), `dataclira-collect-e2e-${process.pid}`),
+    },
     timeout: 300_000,
   },
 });

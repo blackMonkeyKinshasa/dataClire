@@ -88,6 +88,8 @@ interface AppState {
     /** Lignes du fichier source (peut dépasser la table si la lecture a été plafonnée). */
     totalRows?: number;
     codebook?: CodebookVariable[];
+    /** Dictionnaire déjà exact (ex. questionnaire de collecte) : utilisé tel quel. */
+    trustedCodebook?: boolean;
     source: DataSource;
     filename?: string;
     truncateToLimit?: boolean;
@@ -208,6 +210,7 @@ export const useAppStore = create<AppState>()(
         table,
         totalRows,
         codebook: inferred,
+        trustedCodebook,
         source,
         filename,
         truncateToLimit,
@@ -244,7 +247,7 @@ export const useAppStore = create<AppState>()(
         const childDefaults = usesChildNutritionDefaults(researchType);
         // Le dictionnaire du worker porte les plages enfant : ré-inféré sans elles hors nutrition.
         const codebook =
-          inferred && working === table && childDefaults
+          inferred && working === table && (childDefaults || trustedCodebook)
             ? inferred
             : inferCodebookFromTable(working, { childRanges: childDefaults });
         const rules = defaultRulesFromCodebook(codebook);

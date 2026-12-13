@@ -1,0 +1,209 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Copy, KeyRound, Loader2, UserPlus, Users } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge, Card } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/input";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { adminApi, apiErrorMessage } from "@/components/collect/admin-api";
+import { useSurveys } from "@/components/collect/surveys-card";
+import { tr } from "@/lib/i18n";
+import { formatDateTime } from "@/lib/utils";
+import type { EnumeratorInfo } from "@/lib/collect/types";
+
+/** Gestion des enquêteurs : création, code d'accès (montré une fois), enquêtes attribuées, accès. */
+export function EnumeratorsCard() {
+  const [list, setList] = useState<EnumeratorInfo[] | null>(null);
+  const [surveys] = useSurveys();
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [shownCode, setShownCode] = useState<{ name: string; code: string } | null>(null);
+  const [confirmDialog, confirm] = useConfirm();
+
+  const reload = useCallback(async () => {
+    try {
+      setList((await adminApi<{ enumerators: EnumeratorInfo[] }>("enumerators")).enumerators);
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    }
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reload();
+  }, [reload]);
+
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const openSurveys = (surveys ?? []).filter((survey) => survey.status !== "closed").map((survey) => survey.id);
+      const result = await adminApi<{ enumerator: EnumeratorInfo; code: string }>("enumerators", {
+        body: { name, phone, surveyIds: openSurveys },
+      });
+      setShownCode({ name: result.enumerator.name, code: result.code });
+      setName("");
+      setPhone("");
+      await reload();
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function patch(enumerator: EnumeratorInfo, body: Record<string, unknown>) {
+    try {
+      const result = await adminApi<{ enumerator: EnumeratorInfo; code?: string }>(`enumerators/${enumerator.id}`, {
+        method: "PATCH",
+        body,
+      });
+      if (result.code) setShownCode({ name: result.enumerator.name, code: result.code });
+      await reload();
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    }
+  }
+
+  async function renewCode(enumerator: EnumeratorInfo) {
+    const ok = await confirm({
+      title: tr(`Nouveau code pour ${enumerator.name} ?`, `New code for ${enumerator.name}?`),
+      body: tr(
+        "L'ancien code ne fonctionnera plus et le téléphone devra se reconnecter avec le nouveau. Les fiches déjà saisies restent sur le téléphone et partiront après reconnexion.",
+        "The old code will stop working and the phone must sign in again with the new one. Records already entered stay on the phone and will be sent after signing in.",
+      ),
+      confirmLabel: tr("Créer un nouveau code", "Create a new code"),
+    });
+    if (ok) await patch(enumerator, { newCode: true });
+  }
+
+  async function toggleActive(enumerator: EnumeratorInfo) {
+    if (enumerator.active) {
+      const ok = await confirm({
+        title: tr(`Retirer l'accès de ${enumerator.name} ?`, `Remove ${enumerator.name}'s access?`),
+        body: tr(
+          "Son téléphone ne pourra plus envoyer de fiches ni recevoir les questionnaires. Les fiches déjà reçues sont gardées. Vous pourrez rendre l'accès plus tard.",
+          "Their phone can no longer send records or receive questionnaires. Records already received are kept. You can restore access later.",
+        ),
+        confirmLabel: tr("Retirer l'accès", "Remove access"),
+        destructive: true,
+      });
+      if (!ok) return;
+    }
+    await patch(enumerator, { active: !enumerator.active });
+  }
+
+  function toggleSurvey(enumerator: EnumeratorInfo, surveyId: string) {
+    const surveyIds = enumerator.surveyIds.includes(surveyId)
+      ? enumerator.surveyIds.filter((id) => id !== surveyId)
+      : [...enumerator.surveyIds, surveyId];
+    void patch(enumerator, { surveyIds });
+  }
+
+  return (
+    <Card className="space-y-4 p-5">
+      <h2 className="flex items-center gap-2 text-base font-bold">
+        <Users className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+        {tr("Enquêteurs", "Enumerators")}
+      </h2>
+      <form onSubmit={create} className="grid gap-2 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+        <div>
+          <Label htmlFor="enum-name">{tr("Nom de l'enquêteur", "Enumerator name")}</Label>
+          <Input id="enum-name" required value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="enum-phone">{tr("Téléphone (facultatif)", "Phone (optional)")}</Label>
+          <Input id="enum-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
+        </div>
+        <Button type="submit" variant="accent" disabled={busy || !name.trim()}>
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <UserPlus className="size-4" />}
+          {tr("Ajouter", "Add")}
+        </Button>
+      </form>
+
+      {shownCode && (
+        <div role="status" data-testid="enumerator-code" className="space-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4">
+          <p className="text-sm">
+            {tr(`Code d'accès de ${shownCode.name} :`, `Access code for ${shownCode.name}:`)}{" "}
+            <span className="font-mono text-lg font-bold tracking-wider">{shownCode.code}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {tr(
+              "Notez-le maintenant et remettez-le à l'enquêteur en main propre : il ne sera plus jamais affiché (seul un nouveau code peut être créé).",
+              "Write it down now and hand it to the enumerator in person: it will never be shown again (only a new code can be created).",
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard?.writeText(shownCode.code).then(() => toast.success(tr("Code copié.", "Code copied.")));
+              }}
+            >
+              <Copy className="size-4" />
+              {tr("Copier", "Copy")}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setShownCode(null)}>
+              {tr("J'ai noté le code", "I have noted the code")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!list ? (
+        <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
+      ) : list.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{tr("Aucun enquêteur pour l'instant.", "No enumerator yet.")}</p>
+      ) : (
+        <ul className="space-y-2">
+          {list.map((enumerator) => (
+            <li key={enumerator.id} className="space-y-2 rounded-xl border border-border p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{enumerator.name}</span>
+                {enumerator.phone && <span className="text-xs text-muted-foreground">{enumerator.phone}</span>}
+                <Badge tone={enumerator.active ? "emerald" : "slate"}>
+                  {enumerator.active ? tr("Actif", "Active") : tr("Accès retiré", "Access removed")}
+                </Badge>
+                <span className="text-xs text-muted-foreground">
+                  {tr("code …", "code …")}
+                  {enumerator.codeHint}
+                  {enumerator.lastSeenAt ? ` · ${tr("vu", "seen")} ${formatDateTime(enumerator.lastSeenAt)}` : ` · ${tr("jamais connecté", "never signed in")}`}
+                </span>
+                <span className="ml-auto flex gap-1">
+                  <Button type="button" size="sm" variant="ghost" onClick={() => void renewCode(enumerator)} tip={tr("Créer un nouveau code d'accès (l'ancien cesse de fonctionner)", "Create a new access code (the old one stops working)")}>
+                    <KeyRound className="size-4" />
+                    {tr("Nouveau code", "New code")}
+                  </Button>
+                  <Button type="button" size="sm" variant={enumerator.active ? "ghost" : "outline"} onClick={() => void toggleActive(enumerator)}>
+                    {enumerator.active ? tr("Retirer l'accès", "Remove access") : tr("Rendre l'accès", "Restore access")}
+                  </Button>
+                </span>
+              </div>
+              {surveys && surveys.length > 0 && (
+                <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+                  <legend className="sr-only">{tr(`Enquêtes de ${enumerator.name}`, `${enumerator.name}'s surveys`)}</legend>
+                  {surveys.map((survey) => (
+                    <label key={survey.id} className="inline-flex min-h-9 items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-cyan-600"
+                        checked={enumerator.surveyIds.includes(survey.id)}
+                        onChange={() => toggleSurvey(enumerator, survey.id)}
+                      />
+                      {survey.title}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {confirmDialog}
+    </Card>
+  );
+}

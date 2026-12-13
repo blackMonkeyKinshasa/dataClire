@@ -1,0 +1,536 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CloudOff,
+  Download,
+  FilePlus2,
+  KeyRound,
+  Loader2,
+  LogOut,
+  RefreshCw,
+  Trash2,
+  Wifi,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge, Card } from "@/components/ui/card";
+import { Input, Label } from "@/components/ui/input";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { LogoMark } from "@/components/brand/logo";
+import { LanguageSwitch } from "@/components/i18n/locale-provider";
+import { RecordFiller } from "@/components/collect/field/record-filler";
+import { newSubmissionId } from "@/lib/collect/form";
+import {
+  allRecords,
+  currentForms,
+  deleteSentRecords,
+  discardEmptyDraft,
+  formKey,
+  getForm,
+  getSession,
+  putRecord,
+  requestPersistentStorage,
+  saveSession,
+  type LocalRecord,
+  type Session,
+} from "@/lib/collect/client/db";
+import { exportBackup, signIn, syncNow, type SyncOutcome } from "@/lib/collect/client/sync";
+import type { AssignedForm } from "@/lib/collect/types";
+import { tr } from "@/lib/i18n";
+import { cn, formatDateTime } from "@/lib/utils";
+
+type Screen = { kind: "home" } | { kind: "fill"; form: AssignedForm; record: LocalRecord };
+
+const AUTO_SYNC_MS = 60_000;
+
+function useOnline() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online;
+}
+
+function errorText(code: string) {
+  const messages: Record<string, () => string> = {
+    wrong_code: () => tr("Code d'accès incorrect ou désactivé.", "Wrong or disabled access code."),
+    too_many_attempts: () => tr("Trop d'essais. Réessayez dans 15 minutes.", "Too many attempts. Try again in 15 minutes."),
+    network: () => tr("Pas de connexion au serveur. Les fiches restent sur le téléphone.", "No connection to the server. Records stay on the phone."),
+    checksum: () => tr("Fiche abîmée pendant l'envoi : refaites une sauvegarde et prévenez le superviseur.", "Record damaged in transit: make a backup and tell your supervisor."),
+    conflict: () => tr("Une autre version de cette fiche existe déjà sur le serveur.", "Another version of this record already exists on the server."),
+    not_assigned: () => tr("Cette enquête ne vous est plus attribuée : prévenez le superviseur.", "This survey is no longer assigned to you: tell your supervisor."),
+    unknown_survey: () => tr("Enquête inconnue du serveur.", "Survey unknown to the server."),
+  };
+  return (messages[code] ?? (() => tr(`Erreur : ${code}`, `Error: ${code}`)))();
+}
+
+/** Application des enquêteurs : fonctionne hors ligne, rien ne quitte le téléphone sans accusé du serveur. */
+export function FieldApp() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [forms, setForms] = useState<AssignedForm[]>([]);
+  const [records, setRecords] = useState<LocalRecord[]>([]);
+  const [screen, setScreen] = useState<Screen>({ kind: "home" });
+  const [syncing, setSyncing] = useState(false);
+  const [lastSync, setLastSync] = useState<{ at: string; outcome: SyncOutcome } | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const online = useOnline();
+  const [confirmDialog, confirm] = useConfirm();
+
+  const reload = useCallback(async () => {
+    try {
+      const [nextSession, nextForms, nextRecords] = await Promise.all([getSession(), currentForms(), allRecords()]);
+      setSession(nextSession);
+      setForms(nextForms);
+      setRecords(nextRecords);
+      setStorageError(null);
+    } catch {
+      setSession(null);
+      setStorageError(
+        tr(
+          "Le stockage du téléphone est inaccessible (navigation privée ?). N'utilisez pas l'application dans ce mode : les fiches ne seraient pas gardées.",
+          "Phone storage is unavailable (private browsing?). Do not use the app in this mode: records would not be kept.",
+        ),
+      );
+    }
+  }, []);
+
+  const sync = useCallback(
+    async (manual = false) => {
+      setSyncing(true);
+      const outcome = await syncNow();
+      setSyncing(false);
+      // Sans session, l'écran de connexion s'affiche : rien à noter.
+      if (outcome.state !== "signed_out") setLastSync({ at: new Date().toISOString(), outcome });
+      await reload();
+      if (!manual) return;
+      if (outcome.state === "done") {
+        toast.success(
+          outcome.sent
+            ? tr(`${outcome.sent} fiche(s) envoyée(s) et confirmée(s).`, `${outcome.sent} record(s) sent and confirmed.`)
+            : tr("Tout est à jour.", "Everything is up to date."),
+        );
+      } else if (outcome.state === "offline") toast.warning(tr("Pas de réseau : les fiches partiront plus tard.", "No network: records will be sent later."));
+      else if (outcome.state === "error") toast.error(errorText(outcome.message));
+    },
+    [reload],
+  );
+
+  useEffect(() => {
+    // Chargement depuis le stockage du téléphone, puis synchronisation.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void reload().then(() => sync());
+  }, [reload, sync]);
+
+  // Envoi automatique : retour du réseau, retour sur l'application, et toutes les minutes.
+  useEffect(() => {
+    const onOnline = () => void sync();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void sync();
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void sync();
+    }, AUTO_SYNC_MS);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [sync]);
+
+  // Fiches non envoyées : on prévient avant de fermer l'onglet.
+  const pending = records.filter((record) => record.status !== "sent");
+  useEffect(() => {
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (records.some((record) => record.status === "ready")) event.preventDefault();
+    }
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, [records]);
+
+  const exitFiller = useCallback(() => {
+    setScreen({ kind: "home" });
+    void reload();
+  }, [reload]);
+
+  async function startRecord(form: AssignedForm) {
+    if (!session) return;
+    const now = new Date().toISOString();
+    const record: LocalRecord = {
+      id: newSubmissionId(),
+      surveyId: form.surveyId,
+      version: form.version,
+      answers: {},
+      startedAt: now,
+      updatedAt: now,
+      status: "draft",
+      attempts: 0,
+      enumeratorId: session.enumerator.id,
+    };
+    try {
+      await putRecord(record);
+      setScreen({ kind: "fill", form, record });
+    } catch {
+      toast.error(tr("Impossible d'écrire sur le téléphone (stockage plein ?).", "Cannot write on the phone (storage full?)."));
+    }
+  }
+
+  async function openRecord(record: LocalRecord) {
+    const form = await getForm(formKey(record.surveyId, record.version));
+    if (!form) {
+      toast.error(tr("Questionnaire de cette fiche introuvable sur le téléphone.", "This record's questionnaire is missing on the phone."));
+      return;
+    }
+    setScreen({ kind: "fill", form, record });
+  }
+
+  async function backup() {
+    const blob = await exportBackup();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `dataclira-sauvegarde-${session?.enumerator.name.replace(/\W+/g, "_") ?? "telephone"}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+    toast.success(tr("Sauvegarde enregistrée dans les téléchargements.", "Backup saved to downloads."));
+  }
+
+  async function clearSent() {
+    const sent = records.filter((record) => record.status === "sent");
+    if (!sent.length) return;
+    const ok = await confirm({
+      title: tr(`Effacer ${sent.length} fiche(s) envoyée(s) du téléphone ?`, `Erase ${sent.length} sent record(s) from the phone?`),
+      body: tr(
+        "Elles sont déjà confirmées par le serveur : seule la copie du téléphone est effacée. Les brouillons et fiches non envoyées ne sont jamais touchés.",
+        "They are already confirmed by the server: only the phone copy is erased. Drafts and unsent records are never touched.",
+      ),
+      confirmLabel: tr("Effacer les fiches envoyées", "Erase sent records"),
+      destructive: true,
+    });
+    if (!ok) return;
+    const count = await deleteSentRecords(sent.map((record) => record.id));
+    toast.success(tr(`${count} fiche(s) effacée(s) du téléphone.`, `${count} record(s) erased from the phone.`));
+    await reload();
+  }
+
+  async function signOut() {
+    const unsent = records.filter((record) => record.status !== "sent" && record.enumeratorId === session?.enumerator.id).length;
+    const ok = await confirm({
+      title: tr("Se déconnecter ?", "Sign out?"),
+      body: unsent
+        ? tr(
+            `${unsent} fiche(s) ne sont pas encore envoyées : elles RESTENT sur le téléphone et partiront quand vous vous reconnecterez avec votre code.`,
+            `${unsent} record(s) are not sent yet: they STAY on the phone and will be sent when you sign in again with your code.`,
+          )
+        : tr("Vous devrez saisir votre code d'accès pour revenir.", "You will need your access code to come back."),
+      confirmLabel: tr("Se déconnecter", "Sign out"),
+    });
+    if (!ok) return;
+    await saveSession(null);
+    await reload();
+  }
+
+  if (storageError) {
+    return (
+      <Card className="m-4 space-y-2 border-rose-500/50 p-5 text-sm">
+        <p className="flex items-center gap-2 font-bold text-rose-700 dark:text-rose-400">
+          <AlertTriangle className="size-5" aria-hidden />
+          {tr("Stockage indisponible", "Storage unavailable")}
+        </p>
+        <p>{storageError}</p>
+      </Card>
+    );
+  }
+  if (session === undefined) {
+    return (
+      <p className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" aria-hidden /> {tr("Chargement…", "Loading…")}
+      </p>
+    );
+  }
+  if (!session) return <SignIn onDone={() => sync()} pendingOnPhone={pending.length} />;
+  if (screen.kind === "fill") {
+    return (
+      <RecordFiller
+        form={screen.form}
+        initial={screen.record}
+        onExit={exitFiller}
+        onFinished={() => {
+          setScreen({ kind: "home" });
+          toast.success(tr("Fiche terminée. Envoi dès qu'il y a du réseau.", "Record finished. Sent as soon as there is network."));
+          void sync();
+        }}
+      />
+    );
+  }
+
+  const mine = records.filter((record) => record.enumeratorId === session.enumerator.id);
+  const drafts = mine.filter((record) => record.status === "draft");
+  const ready = mine.filter((record) => record.status === "ready");
+  const rejected = mine.filter((record) => record.status === "rejected");
+  const sent = mine.filter((record) => record.status === "sent");
+
+  return (
+    <div className="mx-auto max-w-xl space-y-4 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm">
+          {tr("Enquêteur :", "Enumerator:")} <span className="font-semibold">{session.enumerator.name}</span>
+        </p>
+        <span className={cn("inline-flex items-center gap-1 text-xs font-semibold", online ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
+          {online ? <Wifi className="size-4" aria-hidden /> : <CloudOff className="size-4" aria-hidden />}
+          {online ? tr("En ligne", "Online") : tr("Hors ligne", "Offline")}
+        </span>
+      </div>
+
+      <Card className="space-y-3 p-4" data-testid="sync-card">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1 text-sm">
+            {ready.length ? (
+              <p className="font-semibold text-amber-700 dark:text-amber-400">
+                {tr(`${ready.length} fiche(s) en attente d'envoi`, `${ready.length} record(s) waiting to be sent`)}
+              </p>
+            ) : (
+              <p className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="size-4" aria-hidden />
+                {tr("Aucune fiche en attente", "No record waiting")}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {lastSync
+                ? `${tr("Dernier essai", "Last attempt")} ${formatDateTime(lastSync.at)} · ${
+                    lastSync.outcome.state === "done"
+                      ? tr("réussi", "succeeded")
+                      : lastSync.outcome.state === "offline"
+                        ? tr("pas de réseau", "no network")
+                        : lastSync.outcome.state === "error"
+                          ? errorText(lastSync.outcome.message)
+                          : tr("session expirée", "session expired")
+                  }`
+                : tr("Pas encore synchronisé", "Not synced yet")}
+            </p>
+          </div>
+          <Button type="button" variant="accent" className="h-12" onClick={() => void sync(true)} disabled={syncing}>
+            <RefreshCw className={cn("size-4", syncing && "animate-spin")} />
+            {tr("Envoyer", "Send")}
+          </Button>
+        </div>
+      </Card>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">{tr("Questionnaires", "Questionnaires")}</h2>
+        {forms.length === 0 ? (
+          <Card className="p-4 text-sm text-muted-foreground">
+            {tr(
+              "Aucun questionnaire reçu. Connectez-vous au réseau et appuyez sur « Envoyer » ; sinon, demandez au superviseur de vous attribuer l'enquête.",
+              "No questionnaire received. Connect to the network and tap “Send”; otherwise ask your supervisor to assign you the survey.",
+            )}
+          </Card>
+        ) : (
+          forms.map((form) => (
+            <Card key={form.surveyId} className="space-y-2 p-4">
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{form.title}</p>
+                  <p className="text-xs text-muted-foreground">
+                    v{form.version} · {form.form.questions.length} {tr("question(s)", "question(s)")}
+                  </p>
+                </div>
+                {form.status === "closed" && <Badge tone="slate">{tr("Fermée", "Closed")}</Badge>}
+              </div>
+              {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
+              <Button type="button" variant="outline" className="h-12 w-full text-base" disabled={form.status !== "open"} onClick={() => void startRecord(form)} aria-label={`${tr("Nouvelle fiche", "New record")} : ${form.title}`}>
+                <FilePlus2 className="size-5" />
+                {tr("Nouvelle fiche", "New record")}
+              </Button>
+            </Card>
+          ))
+        )}
+      </section>
+
+      <RecordList title={tr("Fiches refusées", "Rejected records")} records={rejected} forms={forms} onOpen={openRecord} tone="rose" renderNote={(record) => errorText(record.lastError ?? "rejected")} onRetry={async (record) => {
+        await putRecord({ ...record, status: "ready", lastError: undefined });
+        await reload();
+        void sync(true);
+      }} />
+      <RecordList title={tr("Brouillons", "Drafts")} records={drafts} forms={forms} onOpen={openRecord} onDiscard={async (record) => {
+        if (await discardEmptyDraft(record.id)) await reload();
+      }} />
+      <RecordList title={tr("Prêtes à envoyer", "Ready to send")} records={ready} forms={forms} onOpen={openRecord} tone="amber" />
+      <RecordList title={tr("Envoyées et confirmées", "Sent and confirmed")} records={sent.slice(0, 30)} total={sent.length} forms={forms} onOpen={openRecord} tone="emerald" />
+
+      <Card className="space-y-2 p-4 text-sm">
+        <h2 className="font-bold">{tr("Sécurité des données", "Data safety")}</h2>
+        <p className="text-muted-foreground">
+          {tr(
+            "Les fiches restent sur ce téléphone jusqu'à la confirmation du serveur. Si l'envoi est impossible longtemps, faites une sauvegarde et transmettez le fichier au superviseur.",
+            "Records stay on this phone until the server confirms. If sending is impossible for a long time, make a backup and give the file to your supervisor.",
+          )}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void backup()}>
+            <Download className="size-4" />
+            {tr("Sauvegarde (fichier)", "Backup (file)")}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void clearSent()} disabled={!sent.length}>
+            <Trash2 className="size-4" />
+            {tr("Effacer les fiches envoyées", "Erase sent records")}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()}>
+            <LogOut className="size-4" />
+            {tr("Se déconnecter", "Sign out")}
+          </Button>
+        </div>
+      </Card>
+      {confirmDialog}
+    </div>
+  );
+}
+
+function RecordList({
+  title,
+  records,
+  total,
+  forms,
+  onOpen,
+  onDiscard,
+  onRetry,
+  tone,
+  renderNote,
+}: {
+  title: string;
+  records: LocalRecord[];
+  total?: number;
+  forms: AssignedForm[];
+  onOpen: (record: LocalRecord) => void;
+  onDiscard?: (record: LocalRecord) => void;
+  onRetry?: (record: LocalRecord) => void;
+  tone?: "rose" | "amber" | "emerald";
+  renderNote?: (record: LocalRecord) => string;
+}) {
+  const titles = useMemo(() => new Map(forms.map((form) => [form.surveyId, form.title])), [forms]);
+  if (!records.length) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+        {title} ({total ?? records.length})
+      </h2>
+      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        {records.map((record) => {
+          const preview = Object.values(record.answers)
+            .filter((value) => typeof value === "string" || typeof value === "number")
+            .slice(0, 2)
+            .join(" · ");
+          return (
+            <li key={record.id} className="flex items-center gap-2 pr-2">
+              <button type="button" onClick={() => onOpen(record)} className="min-h-14 min-w-0 flex-1 px-4 py-2 text-left">
+                <span className="block truncate text-sm font-semibold">{preview || tr("(fiche vide)", "(empty record)")}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {titles.get(record.surveyId) ?? record.surveyId} · {formatDateTime(record.updatedAt)}
+                  {record.serverStatus === "review" ? ` · ${tr("à vérifier par le superviseur", "to be reviewed by supervisor")}` : ""}
+                </span>
+                {renderNote && <span className={cn("block text-xs", tone === "rose" && "text-rose-700 dark:text-rose-400")}>{renderNote(record)}</span>}
+              </button>
+              {onRetry && (
+                <Button type="button" variant="outline" size="sm" onClick={() => onRetry(record)}>
+                  <RefreshCw className="size-4" />
+                  {tr("Réessayer", "Retry")}
+                </Button>
+              )}
+              {onDiscard && !Object.keys(record.answers).length && (
+                <Button type="button" variant="ghost" size="sm" aria-label={tr("Abandonner ce brouillon vide", "Discard this empty draft")} onClick={() => onDiscard(record)}>
+                  <Trash2 className="size-4" />
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendingOnPhone: number }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await signIn(code);
+      await requestPersistentStorage();
+      await onDone();
+    } catch (problem) {
+      const message = problem instanceof Error ? problem.message : "network";
+      setError(errorText(message.startsWith("http_") || message.includes("fetch") ? "network" : message));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-md space-y-4 p-4 pt-10">
+      <div className="flex items-center gap-3">
+        <LogoMark className="size-12 rounded-xl" />
+        <div>
+          <h1 className="text-xl font-black">{tr("Collecte DataClira", "DataClira collection")}</h1>
+          <p className="text-sm text-muted-foreground">{tr("Application des enquêteurs", "Enumerator app")}</p>
+        </div>
+      </div>
+      <Card className="p-5">
+        <form onSubmit={submit} className="space-y-4">
+          <div>
+            <Label htmlFor="access-code">{tr("Votre code d'accès", "Your access code")}</Label>
+            <Input
+              id="access-code"
+              className="h-14 font-mono text-lg uppercase tracking-widest"
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="XXXX-XXXX-XXXX"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              required
+            />
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {tr("Donné par votre superviseur. La première connexion demande du réseau.", "Given by your supervisor. The first sign-in needs network.")}
+            </p>
+          </div>
+          {error && (
+            <p role="alert" className="text-sm font-semibold text-rose-700 dark:text-rose-400">
+              {error}
+            </p>
+          )}
+          <Button type="submit" variant="accent" className="h-12 w-full text-base" disabled={busy || code.replace(/\W/g, "").length < 12}>
+            {busy ? <Loader2 className="size-5 animate-spin" /> : <KeyRound className="size-5" />}
+            {tr("Se connecter", "Sign in")}
+          </Button>
+        </form>
+      </Card>
+      {pendingOnPhone > 0 && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
+          {tr(
+            `${pendingOnPhone} fiche(s) non envoyée(s) sont gardées sur ce téléphone. Elles partiront après la connexion de leur enquêteur.`,
+            `${pendingOnPhone} unsent record(s) are kept on this phone. They will be sent after their enumerator signs in.`,
+          )}
+        </p>
+      )}
+      <div className="flex justify-center">
+        <LanguageSwitch />
+      </div>
+    </div>
+  );
+}

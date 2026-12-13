@@ -47,6 +47,7 @@ export type DataSource =
   | "odk"
   | "redcap"
   | "qualtrics"
+  | "collect"
   | "sample";
 
 export type CellValue = string | number | boolean | null;

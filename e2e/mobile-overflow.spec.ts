@@ -7,7 +7,7 @@ async function pageWidth(page: Page) {
 
 test("téléphone : aucune page ni étape du projet ne déborde", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const url of ["/", "/app", "/app/faq", "/app/onboarding"]) {
+  for (const url of ["/", "/collect", "/app/collect", "/app", "/app/faq", "/app/onboarding"]) {
     await page.goto(url);
     await page.waitForTimeout(300);
     expect(await pageWidth(page), url).toBeLessThanOrEqual(390);

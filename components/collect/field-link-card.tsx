@@ -1,0 +1,40 @@
+"use client";
+
+import { useSyncExternalStore } from "react";
+import { Smartphone } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { tr } from "@/lib/i18n";
+
+const noop = () => () => undefined;
+
+/** Adresse à ouvrir sur le téléphone des enquêteurs. */
+export function FieldLinkCard() {
+  const origin = useSyncExternalStore(noop, () => window.location.origin, () => "");
+  const local = /localhost|127\.0\.0\.1/.test(origin);
+  return (
+    <Card className="space-y-2 p-5 text-sm">
+      <h2 className="flex items-center gap-2 text-base font-bold">
+        <Smartphone className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+        {tr("Application des enquêteurs", "Enumerator app")}
+      </h2>
+      <p>
+        {tr("Sur le téléphone, ouvrir :", "On the phone, open:")}{" "}
+        <span className="font-mono font-semibold">{origin ? `${origin}/collect` : "/collect"}</span>
+      </p>
+      <p className="text-muted-foreground">
+        {tr(
+          "Puis « Ajouter à l'écran d'accueil » : l'application s'installe comme une appli (PWA) et fonctionne sans réseau. L'enquêteur se connecte avec son code d'accès.",
+          "Then “Add to home screen”: it installs like an app (PWA) and works without network. The enumerator signs in with their access code.",
+        )}
+      </p>
+      {local && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs">
+          {tr(
+            "Test local : « localhost » ne marche pas depuis un téléphone. Lancez l'application avec « npm run dev:lan » et ouvrez l'adresse IP de cet ordinateur sur le même Wi-Fi (voir docs/COLLECTE.md).",
+            "Local test: “localhost” does not work from a phone. Start the app with “npm run dev:lan” and open this computer's IP address on the same Wi-Fi (see docs/COLLECTE.md).",
+          )}
+        </p>
+      )}
+    </Card>
+  );
+}

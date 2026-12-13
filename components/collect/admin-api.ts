@@ -1,0 +1,46 @@
+/** Appels de l'espace superviseur vers /api/collect/admin/* (cookie de session). */
+import { tr } from "@/lib/i18n";
+
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string,
+    public readonly status: number,
+    public readonly details?: unknown,
+  ) {
+    super(code);
+  }
+}
+
+export async function adminApi<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const response = await fetch(`/api/collect/admin/${path}`, {
+    method: init.method ?? (init.body ? "POST" : "GET"),
+    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+    body: init.body ? JSON.stringify(init.body) : undefined,
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  const data = (await response.json().catch(() => ({}))) as { error?: string; details?: unknown };
+  if (!response.ok) throw new ApiError(data.error ?? "network", response.status, data.details);
+  return data as T;
+}
+
+/** Message clair pour chaque code d'erreur du serveur. */
+export function apiErrorMessage(error: unknown): string {
+  const code = error instanceof ApiError ? error.code : "network";
+  const messages: Record<string, () => string> = {
+    network: () => tr("Serveur injoignable. Vérifiez que l'application tourne et votre connexion.", "Server unreachable. Check the app is running and your connection."),
+    unauthorized: () => tr("Session expirée : reconnectez-vous.", "Session expired: sign in again."),
+    wrong_password: () => tr("Mot de passe incorrect.", "Wrong password."),
+    too_many_attempts: () => tr("Trop d'essais. Réessayez dans 15 minutes.", "Too many attempts. Try again in 15 minutes."),
+    weak_password: () => tr("Mot de passe trop court (10 caractères au moins).", "Password too short (at least 10 characters)."),
+    already_configured: () => tr("L'organisation est déjà configurée.", "The organisation is already set up."),
+    missing_name: () => tr("Le nom est obligatoire.", "The name is required."),
+    missing_title: () => tr("Le titre est obligatoire.", "The title is required."),
+    form_invalid: () => tr("Le questionnaire contient des erreurs (voir la liste).", "The questionnaire has errors (see the list)."),
+    nothing_to_publish: () => tr("Aucune modification depuis la dernière version publiée.", "No change since the last published version."),
+    not_published: () => tr("Publiez d'abord le questionnaire.", "Publish the questionnaire first."),
+    forbidden: () => tr("Requête refusée.", "Request refused."),
+    too_large: () => tr("Questionnaire trop volumineux.", "Questionnaire too large."),
+  };
+  return (messages[code] ?? (() => tr(`Erreur : ${code}`, `Error: ${code}`)))();
+}

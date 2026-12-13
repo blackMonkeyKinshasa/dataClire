@@ -1,0 +1,174 @@
+/**
+ * Stockage sur le téléphone de l'enquêteur (IndexedDB).
+ *
+ * Règles anti-perte :
+ * - chaque réponse est écrite immédiatement (transaction terminée = donnée sur le disque) ;
+ * - une fiche n'est jamais effacée automatiquement, même envoyée : seul l'enquêteur peut
+ *   effacer les fiches DÉJÀ confirmées par le serveur, après confirmation ;
+ * - la déconnexion ne touche pas aux fiches (seul le jeton est oublié) ;
+ * - le navigateur est prié de rendre le stockage « persistant » (pas de nettoyage
+ *   automatique quand le téléphone manque de place).
+ */
+import type { Answers } from "@/lib/collect/form";
+import type { AssignedForm } from "@/lib/collect/types";
+
+export type RecordStatus = "draft" | "ready" | "sent" | "rejected";
+
+export interface LocalRecord {
+  id: string;
+  surveyId: string;
+  version: number;
+  answers: Answers;
+  startedAt: string;
+  updatedAt: string;
+  completedAt?: string;
+  checksum?: string;
+  status: RecordStatus;
+  /** Question où l'enquêteur s'est arrêté. */
+  position?: number;
+  attempts: number;
+  lastError?: string;
+  sentAt?: string;
+  /** Confirmation du serveur : « conforme » ou « à vérifier ». */
+  serverStatus?: "stored" | "duplicate" | "review";
+  /** Enquêteur qui a saisi la fiche (un téléphone peut servir à plusieurs). */
+  enumeratorId: string;
+}
+
+export interface Session {
+  token: string;
+  enumerator: { id: string; name: string };
+  signedInAt: string;
+}
+
+const DB_NAME = "dataclira-collect";
+const DB_VERSION = 1;
+
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function open(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
+      if (!db.objectStoreNames.contains("forms")) db.createObjectStore("forms");
+      if (!db.objectStoreNames.contains("records")) {
+        const store = db.createObjectStore("records", { keyPath: "id" });
+        store.createIndex("status", "status");
+      }
+    };
+    request.onsuccess = () => {
+      const db = request.result;
+      // Une autre fenêtre met la base à jour : on se ferme proprement, elle sera rouverte.
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
+    request.onerror = () => {
+      dbPromise = null;
+      reject(request.error);
+    };
+  });
+  return dbPromise;
+}
+
+function run<T>(store: string, mode: IDBTransactionMode, action: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
+  return open().then(
+    (db) =>
+      new Promise<T>((resolve, reject) => {
+        const tx = db.transaction(store, mode, { durability: "strict" } as IDBTransactionOptions);
+        let result: T;
+        const request = action(tx.objectStore(store));
+        if (request) request.onsuccess = () => (result = request.result);
+        // On ne répond qu'une fois la transaction validée (écriture réellement faite).
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error ?? new Error("aborted"));
+      }),
+  );
+}
+
+export async function getSession(): Promise<Session | null> {
+  return ((await run("meta", "readonly", (s) => s.get("session"))) as Session | undefined) ?? null;
+}
+
+export function saveSession(session: Session | null) {
+  return run<unknown>("meta", "readwrite", (s) => {
+    if (session) s.put(session, "session");
+    else s.delete("session");
+  });
+}
+
+export function formKey(surveyId: string, version: number) {
+  return `${surveyId}@${version}`;
+}
+
+/** Garde chaque version reçue : une fiche commencée continue sur sa version. */
+export async function saveForms(forms: AssignedForm[]) {
+  await run("forms", "readwrite", (s) => {
+    for (const form of forms) s.put(form, formKey(form.surveyId, form.version));
+  });
+  await run("meta", "readwrite", (s) => s.put(forms.map((form) => formKey(form.surveyId, form.version)), "currentForms"));
+}
+
+export async function currentForms(): Promise<AssignedForm[]> {
+  const keys = ((await run("meta", "readonly", (s) => s.get("currentForms"))) as string[] | undefined) ?? [];
+  const forms = await Promise.all(keys.map((key) => getForm(key)));
+  return forms.filter((form): form is AssignedForm => !!form);
+}
+
+export async function getForm(key: string): Promise<AssignedForm | null> {
+  return ((await run("forms", "readonly", (s) => s.get(key))) as AssignedForm | undefined) ?? null;
+}
+
+export function putRecord(record: LocalRecord) {
+  return run("records", "readwrite", (s) => s.put(record));
+}
+
+export async function getRecord(id: string): Promise<LocalRecord | null> {
+  return ((await run("records", "readonly", (s) => s.get(id))) as LocalRecord | undefined) ?? null;
+}
+
+export async function allRecords(): Promise<LocalRecord[]> {
+  const records = ((await run("records", "readonly", (s) => s.getAll())) as LocalRecord[]) ?? [];
+  return records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Efface seulement des fiches confirmées par le serveur. */
+export async function deleteSentRecords(ids: string[]) {
+  const records = await Promise.all(ids.map((id) => getRecord(id)));
+  const deletable = records.filter((record): record is LocalRecord => record?.status === "sent").map((record) => record.id);
+  await run("records", "readwrite", (s) => {
+    for (const id of deletable) s.delete(id);
+  });
+  return deletable.length;
+}
+
+/** Brouillon jamais commencé (aucune réponse) : peut être abandonné. */
+export async function discardEmptyDraft(id: string) {
+  const record = await getRecord(id);
+  if (!record || record.status !== "draft" || Object.keys(record.answers).length) return false;
+  await run("records", "readwrite", (s) => s.delete(id));
+  return true;
+}
+
+export async function requestPersistentStorage() {
+  try {
+    if (navigator.storage?.persisted && (await navigator.storage.persisted())) return true;
+    return (await navigator.storage?.persist?.()) ?? false;
+  } catch {
+    return false;
+  }
+}
+
+export async function storageEstimate() {
+  try {
+    return (await navigator.storage?.estimate?.()) ?? null;
+  } catch {
+    return null;
+  }
+}

@@ -49,3 +49,6 @@ engine-rs/target/
 # playwright
 /test-results/
 /playwright-report/
+
+# Données de la collecte (serveur local) : jamais dans Git
+/.collect-data/

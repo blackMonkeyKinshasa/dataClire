@@ -1,0 +1,209 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AlertTriangle, DatabaseZap, Loader2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge, Card } from "@/components/ui/card";
+import { adminApi, apiErrorMessage } from "@/components/collect/admin-api";
+import { formCodebook, mergedQuestions, submissionsTable } from "@/lib/collect/to-project";
+import type { Submission, Survey } from "@/lib/collect/types";
+import { formatNumber, tr } from "@/lib/i18n";
+import { useAppStore } from "@/lib/store/app-store";
+import { formatDateTime } from "@/lib/utils";
+
+interface Data {
+  survey: Survey;
+  submissions: Submission[];
+  enumerators: Record<string, string>;
+}
+
+const PREVIEW_ROWS = 50;
+
+/** Fiches reçues : suivi par enquêteur, aperçu, et import dans un projet DataClira. */
+export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
+  const [data, setData] = useState<Data | null>(null);
+  const [loading, setLoading] = useState(false);
+  const createProject = useAppStore((state) => state.createProject);
+  const router = useRouter();
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setData(await adminApi<Data>(`surveys/${surveyId}/submissions`));
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
+  }, [surveyId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  const questions = useMemo(() => (data ? mergedQuestions(data.survey.versions) : []), [data]);
+  const byEnumerator = useMemo(() => {
+    const counts = new Map<string, { name: string; ok: number; review: number; last: string }>();
+    for (const submission of data?.submissions ?? []) {
+      const entry = counts.get(submission.enumeratorId) ?? {
+        name: data?.enumerators[submission.enumeratorId] ?? submission.enumeratorId,
+        ok: 0,
+        review: 0,
+        last: "",
+      };
+      if (submission.status === "ok") entry.ok += 1;
+      else entry.review += 1;
+      if (submission.receivedAt > entry.last) entry.last = submission.receivedAt;
+      counts.set(submission.enumeratorId, entry);
+    }
+    return Array.from(counts.values()).sort((a, b) => b.ok + b.review - (a.ok + a.review));
+  }, [data]);
+
+  function importIntoProject() {
+    if (!data || !data.submissions.length) return;
+    const table = submissionsTable(questions, data.submissions, data.enumerators);
+    const result = createProject({
+      name: data.survey.title,
+      discipline: tr("Collecte terrain", "Field collection"),
+      description: data.survey.description || tr(`Fiches de l'enquête « ${data.survey.title} ».`, `Records of the “${data.survey.title}” survey.`),
+      table,
+      codebook: formCodebook(questions),
+      trustedCodebook: true,
+      source: "collect",
+      filename: `${data.survey.title}.collect`,
+    });
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+    toast.success(tr(`${formatNumber(table.rowCount)} fiche(s) importées dans un nouveau projet.`, `${formatNumber(table.rowCount)} record(s) imported into a new project.`));
+    router.push(`/app/projects/${result.project.id}`);
+  }
+
+  if (!data) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" aria-hidden /> {tr("Chargement…", "Loading…")}
+      </p>
+    );
+  }
+
+  const review = data.submissions.filter((item) => item.status === "review").length;
+  const preview = data.submissions.slice(-PREVIEW_ROWS).reverse();
+
+  return (
+    <div className="space-y-4">
+      <Card className="flex flex-wrap items-center gap-3 p-4">
+        <p className="text-sm">
+          <span className="font-mono text-lg font-bold tabular-nums" data-testid="submission-count">
+            {formatNumber(data.submissions.length)}
+          </span>{" "}
+          {tr("fiche(s) reçue(s)", "record(s) received")}
+          {review > 0 && (
+            <span className="ml-2 inline-flex items-center gap-1 text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="size-3.5" aria-hidden />
+              {tr(`dont ${review} à vérifier`, `including ${review} to review`)}
+            </span>
+          )}
+        </p>
+        <span className="ml-auto flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
+            {tr("Actualiser", "Refresh")}
+          </Button>
+          <Button type="button" variant="accent" size="sm" onClick={importIntoProject} disabled={!data.submissions.length} tip={tr("Créer un projet DataClira avec ces fiches et le dictionnaire du questionnaire, pour les nettoyer et faire le rapport", "Create a DataClira project with these records and the questionnaire dictionary, to clean them and build the report")}>
+            <DatabaseZap className="size-4" />
+            {tr("Importer dans un projet", "Import into a project")}
+          </Button>
+        </span>
+      </Card>
+
+      {byEnumerator.length > 0 && (
+        <Card className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <caption className="sr-only">{tr("Fiches par enquêteur", "Records per enumerator")}</caption>
+            <thead className="border-b border-border text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5">{tr("Enquêteur", "Enumerator")}</th>
+                <th className="px-4 py-2.5 text-right">{tr("Conformes", "Valid")}</th>
+                <th className="px-4 py-2.5 text-right">{tr("À vérifier", "To review")}</th>
+                <th className="px-4 py-2.5">{tr("Dernier envoi", "Last upload")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {byEnumerator.map((row) => (
+                <tr key={row.name} className="border-b border-border/60 last:border-0">
+                  <td className="px-4 py-2 font-semibold">{row.name}</td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">{row.ok}</td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">{row.review}</td>
+                  <td className="px-4 py-2">{formatDateTime(row.last)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {preview.length > 0 ? (
+        <Card className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <caption className="px-4 pt-3 text-left text-xs text-muted-foreground">
+              {tr(`Les ${preview.length} dernières fiches`, `The last ${preview.length} records`)}
+            </caption>
+            <thead className="border-b border-border text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2">{tr("Reçue", "Received")}</th>
+                <th className="px-3 py-2">{tr("Enquêteur", "Enumerator")}</th>
+                <th className="px-3 py-2">v</th>
+                {questions.map((question) => (
+                  <th key={question.name} className="px-3 py-2 font-mono">
+                    {question.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {preview.map((submission) => (
+                <tr key={submission.id} className="border-b border-border/60 align-top last:border-0">
+                  <td className="whitespace-nowrap px-3 py-2">
+                    {formatDateTime(submission.receivedAt)}
+                    {submission.status === "review" && (
+                      <Badge tone="amber" className="ml-1" title={(submission.issues ?? []).map((item) => `${item.question}: ${item.issue}`).join(" · ")}>
+                        {tr("à vérifier", "to review")}
+                      </Badge>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2">{data.enumerators[submission.enumeratorId] ?? submission.enumeratorId}</td>
+                  <td className="px-3 py-2 font-mono">{submission.version}</td>
+                  {questions.map((question) => {
+                    const value = submission.answers[question.name];
+                    const text =
+                      value === null || value === undefined
+                        ? ""
+                        : Array.isArray(value)
+                          ? value.join(" ")
+                          : typeof value === "object"
+                            ? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
+                            : String(value);
+                    return (
+                      <td key={question.name} className="max-w-48 truncate px-3 py-2" title={text}>
+                        {text}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {tr("Aucune fiche reçue pour l'instant. Elles apparaissent ici dès que les téléphones se synchronisent.", "No record received yet. They show up here as soon as phones sync.")}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
+  ClipboardList,
   CreditCard,
   FolderKanban,
   FolderOpen,
@@ -58,6 +59,7 @@ function navLinks() {
   return [
     { href: "/app", label: tr("Projets", "Projects"), icon: FolderKanban },
     { href: "/app/onboarding", label: tr("Nouveau projet", "New project"), icon: Plus },
+    { href: "/app/collect", label: tr("Collecte terrain", "Field collection"), icon: ClipboardList },
     { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
     { href: "/app/faq", label: tr("FAQ · Comment faire", "FAQ · How do I"), icon: LifeBuoy },
     { href: "/app/account", label: tr("Compte & RGPD", "Account & GDPR"), icon: UserRound },
@@ -217,7 +219,7 @@ function SidebarContent({
 
       <nav aria-label={tr("Menu principal", "Main menu")} className="space-y-0.5">
         {navLinks().map((link) => {
-          const active = pathname === link.href;
+          const active = pathname === link.href || (link.href === "/app/collect" && pathname.startsWith("/app/collect/"));
           return (
             <Link
               key={link.href}

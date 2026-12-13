@@ -47,6 +47,33 @@ const SOURCES: FaqSource[] = [
     },
   },
   {
+    id: "field-collection",
+    category: "import",
+    keywords: "collecte terrain enquete enqueteur telephone mobile hors ligne pwa questionnaire kobo odk code acces synchroniser sauvegarde",
+    fr: {
+      q: "Collecter les données sur le terrain avec les téléphones des enquêteurs",
+      steps: [
+        "Menu « Collecte terrain » : créez l'organisation (mot de passe superviseur), puis une enquête.",
+        "Construisez le questionnaire (une question = une variable : type, bornes, réponses, conditions d'affichage), puis « Publier ».",
+        "Ajoutez chaque enquêteur : un code d'accès s'affiche UNE fois, remettez-le en main propre.",
+        "Sur le téléphone, ouvrez l'adresse indiquée (…/collect), saisissez le code et ajoutez l'application à l'écran d'accueil.",
+        "Les fiches se saisissent même sans réseau et partent toutes seules au retour du réseau. Dans l'enquête, onglet « Données reçues », puis « Importer dans un projet ».",
+      ],
+      tip: "Une fiche reste sur le téléphone tant que le serveur n'a pas confirmé sa réception. En cas de panne, l'enquêteur fait « Sauvegarde (fichier) » et vous l'importez depuis « Collecte terrain ».",
+    },
+    en: {
+      q: "Collect data in the field with enumerators' phones",
+      steps: [
+        "“Field collection” menu: create the organisation (supervisor password), then a survey.",
+        "Build the questionnaire (one question = one variable: type, bounds, choices, display conditions), then “Publish”.",
+        "Add each enumerator: an access code is shown ONCE, hand it over in person.",
+        "On the phone, open the address shown (…/collect), enter the code and add the app to the home screen.",
+        "Records are entered even without network and are sent automatically when it comes back. In the survey, “Received data” tab, then “Import into a project”.",
+      ],
+      tip: "A record stays on the phone until the server confirms it. If something fails, the enumerator taps “Backup (file)” and you import it from “Field collection”.",
+    },
+  },
+  {
     id: "edit-project",
     category: "import",
     keywords: "renommer modifier nom projet type recherche discipline objectif changer",

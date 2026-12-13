@@ -9,10 +9,11 @@
   },
   "scripts": {
     "dev": "next dev --turbopack",
+    "dev:lan": "next dev --turbopack -H 0.0.0.0",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test lib/engine/*.test.ts lib/store/*.test.ts lib/connectors/*.test.ts lib/i18n/*.test.ts",
+    "test": "tsx --test lib/engine/*.test.ts lib/store/*.test.ts lib/connectors/*.test.ts lib/i18n/*.test.ts lib/collect/*.test.ts",
     "prisma:generate": "prisma generate",
     "prisma:studio": "prisma studio",
     "prisma:push": "prisma db push",

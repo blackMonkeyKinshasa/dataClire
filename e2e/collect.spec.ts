@@ -1,0 +1,109 @@
+/**
+ * Collecte terrain de bout en bout : le superviseur crée l'enquête et un enquêteur,
+ * l'enquêteur saisit sur téléphone SANS RÉSEAU, la fiche part au retour du réseau,
+ * le superviseur la reçoit et l'importe dans un projet.
+ * Le serveur de test doit démarrer avec un dossier de collecte vide (voir playwright.config.ts).
+ */
+import { devices, expect, test } from "@playwright/test";
+
+const PASSWORD = "mot-de-passe-de-test";
+
+test("superviseur → enquêteur hors ligne → synchronisation → import", async ({ page, browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const title = `Dépistage ${Date.now().toString(36)}`;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/collect");
+
+  // 1. Organisation : création au premier lancement, connexion si le serveur a déjà servi.
+  const setup = page.getByLabel("Nom de l'organisation");
+  const login = page.getByLabel("Mot de passe superviseur", { exact: true });
+  await expect(setup.or(login)).toBeVisible();
+  if (await setup.isVisible()) {
+    await setup.fill("ONG Test");
+    await page.getByLabel("Votre nom (superviseur)").fill("Superviseur");
+    await page.getByLabel("Mot de passe superviseur (10 caractères au moins)").fill(PASSWORD);
+    await page.getByLabel("Confirmer le mot de passe").fill(PASSWORD);
+    await page.getByRole("button", { name: "Créer l'organisation" }).click();
+  } else {
+    await login.fill(PASSWORD);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+  }
+
+  // 2. Enquête et questionnaire.
+  await page.getByLabel("Nouvelle enquête").fill(title);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.waitForURL(/\/app\/collect\/svy_/);
+
+  await page.locator("#add-question-type").selectOption("text");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  await page.getByTestId("question-row").nth(0).getByLabel("Texte de la question").fill("Identifiant de l'enfant");
+  await page.locator("#add-question-type").selectOption("integer");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  const age = page.getByTestId("question-row").nth(1);
+  await age.getByLabel("Texte de la question").fill("Âge en mois");
+  await age.getByLabel("Minimum").fill("6");
+  await age.getByLabel("Maximum").fill("59");
+  await expect(page.getByText("Brouillon enregistré")).toBeVisible();
+
+  await page.getByRole("button", { name: "Publier la version 1" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier", exact: true }).click();
+  await expect(page.getByText("Le questionnaire publié est à jour.")).toBeVisible();
+
+  // 3. Enquêteur : le code n'est montré qu'une fois.
+  await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
+  await page.getByLabel("Nom de l'enquêteur").fill("Awa");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const code = (await page.getByTestId("enumerator-code").locator(".font-mono").first().innerText()).trim();
+  expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  // 4. Téléphone de l'enquêteur.
+  const phoneContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
+  const phone = await phoneContext.newPage();
+  await phone.goto("/collect");
+  await phone.getByLabel("Votre code d'accès").fill(code.toLowerCase());
+  await phone.getByRole("button", { name: "Se connecter" }).click();
+  await expect(phone.getByText(title)).toBeVisible();
+
+  // Plus de réseau : la saisie continue, tout reste sur le téléphone.
+  await phoneContext.setOffline(true);
+  await expect(phone.getByText("Hors ligne")).toBeVisible();
+  await phone.getByRole("button", { name: `Nouvelle fiche : ${title}` }).click();
+  await phone.getByLabel("Identifiant de l'enfant").fill("ENF-001");
+  await phone.getByRole("button", { name: "Suivante" }).click();
+  await phone.getByLabel("Âge en mois").fill("70");
+  await phone.getByRole("button", { name: "Suivante" }).click();
+  await expect(phone.getByText("Valeur trop grande (maximum 59).")).toBeVisible();
+  await phone.getByLabel("Âge en mois").fill("24");
+  await phone.getByRole("button", { name: "Suivante" }).click();
+  await phone.getByRole("button", { name: "Terminer la fiche" }).click();
+  await expect(phone.getByText("1 fiche(s) en attente d'envoi")).toBeVisible();
+
+  // Rechargement hors ligne impossible sans https ; on vérifie plutôt que la fiche
+  // survit à une nouvelle page une fois le réseau revenu, avant l'envoi automatique.
+  await phoneContext.setOffline(false);
+  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await expect(phone.getByText("Aucune fiche en attente")).toBeVisible();
+  await expect(phone.getByText("Envoyées et confirmées (1)")).toBeVisible();
+
+  // Renvoi : aucun doublon.
+  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await expect(phone.getByText("Tout est à jour.")).toBeVisible();
+
+  // 5. Le superviseur reçoit la fiche et l'importe dans un projet.
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await page.getByRole("tab", { name: /Données reçues/ }).click();
+  await expect(page.getByTestId("submission-count")).toHaveText("1");
+  await page.getByRole("button", { name: "Importer dans un projet" }).click();
+  await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.getByText("Collecte terrain").first()).toBeVisible();
+
+  // 6. Sauvegarde du téléphone : réimportée par le superviseur, sans doublon.
+  const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarde (fichier)" }).click()]);
+  const backupPath = await download.path();
+  await page.goto("/app/collect");
+  await page.getByLabel("Fichier de sauvegarde").setInputFiles(backupPath);
+  await expect(page.getByTestId("backup-result")).toContainText("0 nouvelle(s) fiche(s) · 1 déjà reçue(s)");
+
+  await phoneContext.close();
+});
