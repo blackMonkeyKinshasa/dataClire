@@ -110,7 +110,7 @@ export function RemoteSource({
   const ready = Boolean(serverUrl) && (kobo ? Boolean(token.trim()) : Boolean(email.trim() && password));
 
   return (
-    <div className="space-y-3 rounded-2xl border border-dashed border-cyan-500/40 bg-cyan-500/5 p-5">
+    <div className="space-y-3 rounded-xl border border-dashed border-cyan-500/40 bg-cyan-500/5 p-5">
       {kobo ? (
         <div>
           <LabelWithHelp htmlFor="remote-server" help={HELP.connectors.koboServer}>
@@ -118,7 +118,7 @@ export function RemoteSource({
           </LabelWithHelp>
           <select
             id="remote-server"
-            className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+            className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
             value={preset}
             disabled={disabled || loading}
             onChange={(event) => {
@@ -239,7 +239,7 @@ export function RemoteSource({
           </LabelWithHelp>
           <select
             id="remote-form"
-            className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+            className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
             value={formId}
             disabled={disabled}
             onChange={(event) => pickForm(event.target.value)}

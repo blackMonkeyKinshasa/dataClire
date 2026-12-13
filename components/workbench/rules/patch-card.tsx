@@ -163,7 +163,7 @@ export function PatchCard({
           <Button tip={tr("Enregistrer cette correction ; elle s'appliquera à chaque nettoyage", "Save this correction; it will apply at every cleaning")} type="submit" className="flex-1">
             {tr("Ajouter", "Add")}
           </Button>
-          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs">
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 text-xs">
             <Upload className="size-4" />
             CSV
             <FieldHelp text={HELP.patches.csv} label={tr("Aide import CSV corrections", "Corrections CSV import help")} />

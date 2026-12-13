@@ -264,7 +264,7 @@ export function TransformCard({ project, onChange }: { project: Project; onChang
                 <span className="min-w-0 truncate font-mono">{describeTransform(transform)}</span>
                 <button
                   type="button"
-                  className="flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-muted pointer-coarse:size-9"
+                  className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-muted pointer-coarse:size-9"
                   aria-label={tr(`Annuler : ${describeTransform(transform)}`, `Undo: ${describeTransform(transform)}`)}
                   onClick={() => remove(transform)}
                 >

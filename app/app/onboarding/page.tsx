@@ -346,7 +346,7 @@ export default function OnboardingPage() {
             </LabelWithHelp>
             <select
               id="research-type"
-              className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
               value={researchType}
               onChange={(e) => pickResearchType(e.target.value as ResearchType)}
               disabled={busy}
@@ -397,7 +397,7 @@ export default function OnboardingPage() {
                 <label
                   key={item.id}
                   className={cn(
-                    "flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm",
+                    "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm",
                     sourceKind === item.id
                       ? "border-cyan-500 bg-cyan-500/10 font-semibold"
                       : "border-border hover:bg-muted/50",
@@ -422,7 +422,7 @@ export default function OnboardingPage() {
           {sourceKind === "file" ? (
           <div
             className={cn(
-              "rounded-2xl border border-dashed p-5",
+              "rounded-xl border border-dashed p-5",
               fileError ? "border-rose-500/50 bg-rose-500/5" : "border-cyan-500/40 bg-cyan-500/5",
             )}
           >

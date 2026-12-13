@@ -212,7 +212,7 @@ export function RegroupCard({ project, onChange }: { project: Project; onChange:
                     « {patch.matchValue} » → « {patch.setValue} »
                     <button
                       type="button"
-                      className="flex size-6 items-center justify-center rounded-full hover:bg-muted pointer-coarse:size-9"
+                      className="flex size-6 items-center justify-center rounded-md hover:bg-muted pointer-coarse:size-9"
                       aria-label={tr(`Annuler le regroupement de « ${patch.matchValue} »`, `Undo the regrouping of “${patch.matchValue}”`)}
                       onClick={() => undo(String(patch.matchValue))}
                     >

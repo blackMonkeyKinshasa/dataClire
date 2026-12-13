@@ -114,7 +114,7 @@ export function FieldSelect({
       )}
       <select
         id={id}
-        className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+        className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >

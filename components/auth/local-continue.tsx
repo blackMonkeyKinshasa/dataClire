@@ -38,7 +38,7 @@ export function LocalContinue({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-cyan-500/25 bg-cyan-500/5 p-4">
+      <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/5 p-4">
         <p className="flex items-center gap-2 text-sm font-bold text-foreground">
           <HardDrive className="size-4 text-cyan-500" />
           {title}

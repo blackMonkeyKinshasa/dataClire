@@ -315,7 +315,7 @@ export function CodebookPanel({
               <Download className="size-4" />
               {tr("1. Télécharger le modèle", "1. Download the template")}
             </Button>
-            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs font-semibold hover:bg-muted pointer-coarse:h-11">
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 text-xs font-semibold hover:bg-muted pointer-coarse:h-11">
               <Upload className="size-4" />
               {tr("2. Importer le fichier rempli", "2. Import the filled-in file")}
               <input

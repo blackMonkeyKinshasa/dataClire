@@ -150,7 +150,7 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
 
       {!loaded && (
         <label
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-input px-3 text-xs font-semibold hover:bg-muted"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-input px-3 text-xs font-semibold hover:bg-muted"
           aria-busy={reading}
         >
           {reading ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}

@@ -104,7 +104,7 @@ export function Workbench({ projectId }: { projectId: string }) {
         </label>
         <select
           id="workbench-step"
-          className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm font-semibold"
+          className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm font-semibold"
           value={tab}
           onChange={(event) => setTab(event.target.value as WorkbenchTab)}
         >
