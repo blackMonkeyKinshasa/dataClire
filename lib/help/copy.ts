@@ -82,10 +82,16 @@ export const HELP_FR = {
     lod: "La limite de détection du laboratoire. Les valeurs en dessous (ou notées « < 0,5 ») sont signalées.",
   },
   codebook: {
+    regroup:
+      "Réunir plusieurs façons d’écrire la même réponse en une seule.\nExemple : « Feminin », « F » et « femme » deviennent « Féminin ».\nCochez les réponses, écrivez la réponse finale, puis cliquez « Regrouper ». Chaque réponse reste annulable, et le regroupement est repris dans les scripts Stata, R, Python et SPSS.",
+    combine:
+      "Réunir deux colonnes (ou plus) en une seule : pour chaque ligne, la première valeur remplie est gardée.\nExemple : le poids est dans « poids_kg » pour certains enfants et dans « poids_2 » pour d’autres → une seule colonne « poids ».\nÀ la fin, vous pouvez supprimer les colonnes d’origine (une confirmation est demandée).",
+    export:
+      "Cochée : la colonne fait partie de la base propre (export CSV / Excel) et peut apparaître dans le rapport.\nDécochée : elle reste dans le projet et sert toujours aux règles et aux calculs, mais elle n’est ni exportée ni montrée dans le rapport.",
     section:
       "Le dictionnaire décrit chaque colonne : son nom lisible, son type, ses limites et ses codes de non-réponse.\nModifiez-le, puis cliquez « Synchroniser » pour appliquer vos changements aux données.",
     remove:
-      "Retire la colonne du projet. Après « Synchroniser », elle disparaît aussi des données, des règles et des calculs qui l’utilisent.",
+      "Supprimer cette variable du projet. Une fenêtre vous dit d’abord ce qui sera retiré avec elle (règles, calculs, corrections) ; rien n’est fait sans votre confirmation.",
     mapping:
       "Renommer plusieurs colonnes d’un coup avec un fichier (ancien nom → nouveau nom).\nPratique après un export KoboToolbox aux noms très longs.\nLe fichier (CSV ou Excel) a deux colonnes : « actuel » et « nouveau » (from/to ou old/new marchent aussi). Les majuscules du nouveau nom sont gardées.",
     label: "Le nom lisible de la colonne, affiché dans les tableaux et le rapport.\nExemple : « PB / MUAC (mm) » au lieu de pb_mm.",
@@ -97,6 +103,8 @@ export const HELP_FR = {
       "Les codes qui veulent dire « pas de réponse », séparés par des virgules.\nExemple : -99, 999, NA.",
   },
   report: {
+    kpiPicker:
+      "Choisissez les chiffres du bloc : cochez ceux du jeu (N, lignes sans anomalie, MAS / MAM / MAG…) ou ajoutez une moyenne, une médiane ou le % d’une réponse pour une variable. Renommez-les et changez leur ordre ; le rapport exporté suit ce choix.",
     title: "Le titre du rapport, en haut de la première page.",
     subtitle: "Une précision courte : lieu, période, tour d’enquête.",
     authors: "Les noms ou l’équipe, affichés sous le titre.",
@@ -304,7 +312,7 @@ const ENGINE_HELP_FR: Record<RuleEngineId, string> = {
 const REPORT_BLOCK_HELP_FR: Record<ReportBlockKind, string> = {
   heading: "Un titre pour séparer les parties du rapport (ex. « Résultats »).",
   text: "Un paragraphe que vous écrivez : contexte, méthode, interprétation des chiffres.",
-  kpis: "Les chiffres clés : nombre d’enfants (N), de colonnes, part des lignes sans problème. À mettre en début de rapport.",
+  kpis: "Les chiffres clés, au choix : N, colonnes, lignes sans problème, MAS / MAM / MAG, ou une moyenne ou un % sur la variable de votre choix (bouton « Choisir les indicateurs »). À mettre en début de rapport.",
   completeness:
     "Pour chaque colonne, la part des cases remplies. Montre au lecteur la qualité de la collecte.",
   histogram:

@@ -11,6 +11,16 @@ test("rapport : onglets et blocs fixes, ajout depuis le bas, aperçu", async ({ 
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await page.getByRole("button", { name: "Rédacteur", exact: true }).click();
 
+  // Le bloc « Rédacteur de rapport » est replié par défaut en une ligne : Aperçu + exports.
+  const writer = page.getByTestId("report-writer-card");
+  await expect(page.locator("#rep-title")).toHaveCount(0);
+  expect((await writer.boundingBox())!.height).toBeLessThan(140);
+  // Déplié pour régler le titre, puis replié : le choix est gardé.
+  await writer.getByRole("button", { name: "Afficher", exact: true }).click();
+  await expect(page.locator("#rep-title")).toBeVisible();
+  await writer.getByRole("button", { name: "Replier", exact: true }).click();
+  await expect(page.locator("#rep-title")).toHaveCount(0);
+
   // Bas de la page.
   const bottomAdd = page.locator("#report-preview").getByRole("button", { name: "Paragraphe" });
   await bottomAdd.scrollIntoViewIfNeeded();
@@ -27,6 +37,10 @@ test("rapport : onglets et blocs fixes, ajout depuis le bas, aperçu", async ({ 
   await expect(palette).toBeInViewport();
   // La palette passe sous la barre d'onglets, sans la chevaucher.
   expect((await palette.boundingBox())!.y).toBeGreaterThan(nav.y + nav.height);
+  // Rédacteur fixé sous les onglets : Aperçu et exports sans remonter.
+  await expect(writer.getByRole("button", { name: "Aperçu", exact: true })).toBeInViewport();
+  await expect(writer.getByRole("button", { name: "Word", exact: true })).toBeInViewport();
+  expect((await writer.boundingBox())!.y).toBeGreaterThan(nav.y + nav.height - 1);
   await page.screenshot({ path: "test-results/rapport-bas.png" });
 
   // Ajout depuis le bas : le bloc arrive à la fin, sans remonter.

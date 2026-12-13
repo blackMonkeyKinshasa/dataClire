@@ -12,6 +12,7 @@ import {
   Plus,
   Sparkles,
   UserRound,
+  LifeBuoy,
 } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
@@ -51,6 +52,7 @@ function navLinks() {
     { href: "/app", label: tr("Projets", "Projects"), icon: FolderKanban },
     { href: "/app/onboarding", label: tr("Nouveau projet", "New project"), icon: Plus },
     { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
+    { href: "/app/faq", label: tr("FAQ · Comment faire", "FAQ · How do I"), icon: LifeBuoy },
     { href: "/app/account", label: tr("Compte & RGPD", "Account & GDPR"), icon: UserRound },
   ].filter((link) => !link.saas || isSaasEnabled());
 }

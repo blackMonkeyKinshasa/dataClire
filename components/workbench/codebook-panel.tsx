@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Download, Loader2, RefreshCw, Upload } from "lucide-react";
+import { Download, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -14,8 +14,11 @@ import {
   VARIABLE_ROLE_LABEL,
   VARIABLE_TYPE_HELP,
 } from "@/lib/help/copy";
-import { patchCodebook, patchColumnMap } from "@/lib/store/app-store";
+import { patchCodebook, patchColumnMap, variableImpact } from "@/lib/store/app-store";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { MergeCard } from "@/components/workbench/merge-card";
+import { CombineCard } from "@/components/workbench/combine-card";
+import { RegroupCard } from "@/components/workbench/regroup-card";
 import { cn, downloadText } from "@/lib/utils";
 import type { CodebookVariable, Project, VariableRole, VariableType } from "@/types";
 import { tr } from "@/lib/i18n";
@@ -45,6 +48,7 @@ export function CodebookPanel({
 }) {
   const [draft, setDraft] = useState<CodebookVariable[]>(() => cloneCodebook(project.codebook));
   const [busy, setBusy] = useState(false);
+  const [confirmDialog, confirm] = useConfirm();
   const committedKey = useMemo(() => JSON.stringify(project.codebook), [project.codebook]);
   // Réinitialise le brouillon quand le dictionnaire validé (ou le projet) change,
   // pendant le rendu plutôt que dans un effet (évite un rendu supplémentaire).
@@ -64,6 +68,19 @@ export function CodebookPanel({
     setDraft((current) =>
       current.map((variable) => (variable.name === name ? { ...variable, ...patch } : variable)),
     );
+  }
+
+  /**
+   * Case « Export » : enregistrée tout de suite (rien à recalculer), sans perdre
+   * les autres modifications encore en brouillon.
+   */
+  function setExported(target: (name: string) => boolean, keep: boolean) {
+    const apply = (list: CodebookVariable[]) =>
+      list.map((variable) => (target(variable.name) ? { ...variable, exported: keep ? undefined : false } : variable));
+    const codebook = apply(project.codebook);
+    setDraft(apply);
+    setSyncedKey(`${project.id}\u0000${JSON.stringify(codebook)}`);
+    onChange({ ...project, codebook });
   }
 
   function discardDraft() {
@@ -98,6 +115,67 @@ export function CodebookPanel({
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function removeVariable(name: string) {
+    const impact = variableImpact(project, [name]);
+    const lost = [
+      impact.rules.length
+        ? tr(`${impact.rules.length} règle(s) : ${impact.rules.slice(0, 3).join(", ")}${impact.rules.length > 3 ? "…" : ""}`, `${impact.rules.length} rule(s): ${impact.rules.slice(0, 3).join(", ")}${impact.rules.length > 3 ? "…" : ""}`)
+        : "",
+      impact.derived.length
+        ? tr(`${impact.derived.length} variable(s) calculée(s) : ${impact.derived.join(", ")}`, `${impact.derived.length} computed variable(s): ${impact.derived.join(", ")}`)
+        : "",
+      impact.patches ? tr(`${impact.patches} correction(s)`, `${impact.patches} correction(s)`) : "",
+      impact.blocks
+        ? tr(`${impact.blocks} bloc(s) du rapport perdent cette variable`, `${impact.blocks} report block(s) lose this variable`)
+        : "",
+    ].filter(Boolean);
+    const ok = await confirm({
+      title: tr(`Supprimer « ${name} » ?`, `Delete “${name}”?`),
+      destructive: true,
+      confirmLabel: tr("Supprimer la variable", "Delete the variable"),
+      body: (
+        <>
+          <p>
+            {tr(
+              "La colonne disparaît du projet : matrice, exploration, rapport et export.",
+              "The column disappears from the project: grid, exploration, report and export.",
+            )}
+          </p>
+          {lost.length ? (
+            <>
+              <p className="font-semibold text-foreground">{tr("Sera aussi retiré :", "Also removed:")}</p>
+              <ul className="list-disc space-y-0.5 pl-5">
+                {lost.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p>{tr("Aucune règle, aucun calcul ni aucune correction ne l'utilise.", "No rule, calculation or correction uses it.")}</p>
+          )}
+          {dirty && (
+            <p className="text-amber-600 dark:text-amber-400">
+              {tr("Vos autres modifications en attente seront appliquées en même temps.", "Your other pending changes will be applied at the same time.")}
+            </p>
+          )}
+          <p>
+            {tr(
+              "Votre fichier d'origine n'est pas touché : pour retrouver la colonne, il faudra le réimporter.",
+              "Your original file is not touched: to get the column back, you will need to import it again.",
+            )}
+          </p>
+        </>
+      ),
+    });
+    if (!ok) return;
+    try {
+      onChange(patchCodebook(project, draft.filter((variable) => variable.name !== name)));
+      toast.success(tr(`Variable « ${name} » supprimée.`, `Variable “${name}” deleted.`));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr("Suppression impossible.", "Deletion failed."));
     }
   }
 
@@ -155,6 +233,12 @@ export function CodebookPanel({
           </HeadingWithHelp>
           <p className="text-xs text-muted-foreground">
             {tr("Éditez librement : les données et le pipeline ne bougent qu’au clic sur Synchroniser.", "Edit freely: the data and the pipeline only change when you click Synchronise.")}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {tr(
+              `${draft.filter((variable) => variable.exported !== false).length} / ${draft.length} colonnes dans la base propre et le rapport.`,
+              `${draft.filter((variable) => variable.exported !== false).length} / ${draft.length} columns in the clean dataset and the report.`,
+            )}
           </p>
           {dirty ? (
             <p className="mt-2 text-xs font-semibold text-amber-500">
@@ -247,11 +331,39 @@ export function CodebookPanel({
           </div>
         </CollapsibleCard>
         <MergeCard project={project} onChange={onChange} />
+        <CombineCard project={project} onChange={onChange} />
+        <RegroupCard project={project} onChange={onChange} />
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-border bg-background text-muted-foreground">
             <tr>
+              <th className="px-3 py-3.5">
+                <span className="flex flex-col items-start gap-1">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                    {tr("Export", "Export")}
+                    <FieldHelp text={HELP.codebook.export} side="bottom" />
+                  </span>
+                  <span className="flex gap-1 text-[10px] font-normal">
+                    <button
+                      type="button"
+                      className="rounded px-1 underline-offset-2 hover:underline"
+                      {...tipProps(tr("Garder toutes les colonnes dans la base propre et le rapport", "Keep every column in the clean dataset and the report"))}
+                      onClick={() => setExported(() => true, true)}
+                    >
+                      {tr("tout", "all")}
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded px-1 underline-offset-2 hover:underline"
+                      {...tipProps(tr("Décocher toutes les colonnes, pour ne recocher que celles à garder", "Untick every column, to tick back only those to keep"))}
+                      onClick={() => setExported(() => true, false)}
+                    >
+                      {tr("aucune", "none")}
+                    </button>
+                  </span>
+                </span>
+              </th>
               <th className="px-4 py-3.5 font-mono">Variable</th>
               <th className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
@@ -286,11 +398,26 @@ export function CodebookPanel({
                   <FieldHelp text={HELP.codebook.sentinels} side="bottom" />
                 </span>
               </th>
+              <th className="px-4 py-3.5">
+                <span className="sr-only">{tr("Supprimer", "Delete")}</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {draft.map((variable) => (
-              <tr key={variable.name} className="align-top hover:bg-muted/30">
+              <tr
+                key={variable.name}
+                className={cn("align-top hover:bg-muted/30", variable.exported === false && "opacity-60")}
+              >
+                <td className="px-3 py-3 text-center">
+                  <input
+                    type="checkbox"
+                    className="mt-2.5 size-4 accent-cyan-500"
+                    aria-label={tr(`Garder ${variable.name} dans l'export et le rapport`, `Keep ${variable.name} in the export and the report`)}
+                    checked={variable.exported !== false}
+                    onChange={(event) => setExported((name) => name === variable.name, event.target.checked)}
+                  />
+                </td>
                 <td className="max-w-56 px-4 py-3 font-mono font-bold text-cyan-500">
                   <TruncatedText text={variable.name} />
                 </td>
@@ -372,6 +499,20 @@ export function CodebookPanel({
                     placeholder="-99, 999, NA"
                   />
                 </td>
+                <td className="px-2 py-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400"
+                    aria-label={tr(`Supprimer la variable ${variable.name}`, `Delete the variable ${variable.name}`)}
+                    tip={HELP.codebook.remove}
+                    disabled={busy}
+                    onClick={() => void removeVariable(variable.name)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -398,6 +539,7 @@ export function CodebookPanel({
           </Card>
         </div>
       ) : null}
+      {confirmDialog}
     </div>
   );
 }

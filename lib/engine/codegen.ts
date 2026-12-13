@@ -381,6 +381,18 @@ ${labels.join("\n  /")}.
 `;
 }
 
+/** Colonnes décochées « Dans l'export » : retirées juste avant d'enregistrer la base propre. */
+function dropUnexported(ctx: ScriptContext, names: string[]) {
+  if (!names.length) return "";
+  const note = ctx.comment(
+    tr("Colonnes non gardées dans la base propre (décochées dans le dictionnaire)", "Columns left out of the clean dataset (unticked in the dictionary)"),
+  );
+  if (ctx.lang === "r") return `${note}\nclean_data <- clean_data %>% select(-any_of(c(${names.map(rString).join(", ")})))\n`;
+  if (ctx.lang === "python") return `${note}\ndf = df.drop(columns=[${names.map(pyString).join(", ")}], errors="ignore")\n`;
+  if (ctx.lang === "stata") return `${note}\ndrop ${names.map((name) => ctx.key(name)).join(" ")}\n`;
+  return `${note}\nDELETE VARIABLES ${names.map((name) => ctx.key(name)).join(" ")}.\n`;
+}
+
 function footer(lang: CodeLang) {
   if (lang === "r") {
     return `write_csv(clean_data, "data_cleaned.csv")
@@ -1093,6 +1105,7 @@ export function generateScript(
       ),
     ),
   );
+  const unexported = codebook.filter((variable) => variable.exported === false).map((variable) => variable.name);
   const head = `${header(ctx, columns, codebook, stamp)}${joinNotes.length ? `\n${joinNotes.join("\n")}\n` : ""}`;
 
   if (lang === "r") {
@@ -1116,12 +1129,12 @@ if (requireNamespace("labelled", quietly = TRUE)) {
     return `${head}
 clean_data <- raw_data${chain ? ` %>%\n${chain}` : ""}
 ${labels}
-${footer(lang)}
+${dropUnexported(ctx, unexported)}${footer(lang)}
 `;
   }
 
   const body = steps.map((step) => `${ctx.comment(step.title)}\n${step.code}`).join("\n\n");
-  return `${head}\n${body}${body ? "\n\n" : ""}${footer(lang)}\n`;
+  return `${head}\n${body}${body ? "\n\n" : ""}${dropUnexported(ctx, unexported)}${footer(lang)}\n`;
 }
 
 function markdownCell(text: string) {

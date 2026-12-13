@@ -67,6 +67,11 @@ export interface CodebookVariable {
   max?: number | null;
   missingValues: Array<string | number>;
   categories?: string[];
+  /**
+   * Gardée dans la base propre (export CSV / Excel, scripts) et visible dans le rapport.
+   * Absent = oui. `false` : la colonne reste dans le projet (règles, calculs) sans sortir.
+   */
+  exported?: boolean;
 }
 
 export type RuleKind =
@@ -244,9 +249,44 @@ export type ReportBlockKind =
   | "codebook"
   | "rules";
 
+/**
+ * Un chiffre du bloc « Indicateurs ». Les indicateurs du jeu (n, p, clean…) n'ont
+ * pas de variable ; mean / median / share / filled portent sur `variable`
+ * (`value` = la réponse comptée pour share).
+ */
+export type ReportKpiKind =
+  | "n"
+  | "p"
+  | "clean"
+  | "flagged"
+  | "anomalies"
+  | "rules"
+  | "completeness"
+  | "derived"
+  | "patches"
+  | "classified"
+  | "gam"
+  | "mas"
+  | "mam"
+  | "mean"
+  | "median"
+  | "share"
+  | "filled";
+
+export interface ReportKpi {
+  id: string;
+  kind: ReportKpiKind;
+  variable?: string;
+  value?: string;
+  /** Libellé choisi par l'utilisateur ; sinon un libellé automatique. */
+  label?: string;
+}
+
 export interface ReportBlock {
   id: string;
   kind: ReportBlockKind;
+  /** Bloc « Indicateurs » : les chiffres choisis, dans l'ordre. Absent = choix par défaut. */
+  kpis?: ReportKpi[];
   title?: string;
   body?: string;
   variable?: string;

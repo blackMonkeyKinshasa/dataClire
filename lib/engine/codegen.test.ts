@@ -82,3 +82,23 @@ describe("codegen · z-scores méthode zscore06", () => {
     assert.match(r, /# +ssc install zscore06/);
   });
 });
+
+describe("codegen · colonnes décochées « Dans l'export »", () => {
+  it("les quatre langages retirent la colonne avant d'enregistrer la base propre", () => {
+    const codebook: CodebookVariable[] = [
+      { name: "id", label: "ID", type: "id", role: "ID", missingValues: [] },
+      { name: "note_interne", label: "Note", type: "text", role: "Other", missingValues: [], exported: false },
+    ];
+    const patterns = {
+      r: /select\(-any_of\(c\("note_interne"\)\)\)\n[\s\S]*write_csv/,
+      python: /df = df\.drop\(columns=\["note_interne"\], errors="ignore"\)\n[\s\S]*to_csv/,
+      stata: /drop note_interne\n[\s\S]*save "data_cleaned\.dta"/,
+      spss: /DELETE VARIABLES note_interne\.\n[\s\S]*SAVE OUTFILE/,
+    } as const;
+    for (const [lang, pattern] of Object.entries(patterns)) {
+      assert.match(generateScript([], codebook, lang as keyof typeof patterns, [], []), pattern, lang);
+    }
+    // Rien de retiré quand tout est coché.
+    assert.doesNotMatch(generateScript([], [codebook[0]], "stata", [], []), /^drop /m);
+  });
+});

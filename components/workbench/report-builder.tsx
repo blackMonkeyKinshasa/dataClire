@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import {
   BarChart3,
   Eye,
@@ -11,6 +11,7 @@ import {
   Plus,
   Presentation,
   Printer,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Type,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ReportBlockView } from "@/components/workbench/report-charts";
+import { KpiPicker } from "@/components/workbench/kpi-picker";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
@@ -39,17 +41,19 @@ import {
 } from "@/lib/engine/report-export";
 import { usePipelineStatus } from "@/lib/store/app-store";
 import { printReportHtml, reportPrintHtml } from "@/lib/engine/report-print";
-import { downloadBlob, downloadText, nowIso, uid } from "@/lib/utils";
+import { cn, downloadBlob, downloadText, nowIso, uid } from "@/lib/utils";
+import { projectForExport } from "@/lib/engine/dataset-export";
 import type { Project, ReportBlock, ReportBlockKind, ReportCondensedGroup, ReportDocument } from "@/types";
 import { tr } from "@/lib/i18n";
 import { tipProps } from "@/components/ui/action-tip";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { CollapseToggle, usePersistentOpen } from "@/components/ui/collapsible";
 
 function palette(): Array<{ kind: ReportBlockKind; label: string; hint: string }> {
   return [
     { kind: "heading", label: tr("Titre", "Heading"), hint: tr("Titre de section", "Section heading") },
     { kind: "text", label: tr("Paragraphe", "Paragraph"), hint: tr("Texte libre, rédigeable", "Free text you can write") },
-    { kind: "kpis", label: tr("Indicateurs", "Indicators"), hint: tr("N, P, qualité", "N, P, quality") },
+    { kind: "kpis", label: tr("Indicateurs", "Indicators"), hint: tr("Chiffres clés au choix", "Key figures of your choice") },
     { kind: "completeness", label: tr("Complétude", "Completeness"), hint: tr("Barres / groupes", "Bars / groups") },
     { kind: "histogram", label: tr("Histogramme", "Histogram"), hint: tr("Distribution numérique", "Numeric distribution") },
     { kind: "frequencies", label: tr("Fréquences", "Frequencies"), hint: tr("Camembert en barres", "Pie chart as bars") },
@@ -60,29 +64,37 @@ function palette(): Array<{ kind: ReportBlockKind; label: string; hint: string }
 }
 
 export function ReportBuilder({
-  project,
+  project: fullProject,
   onChange,
 }: {
   project: Project;
   onChange: (project: Project) => void;
 }) {
-  const report = ensureReport(project);
+  // Le rapport ne voit que les colonnes cochées « Dans l'export » du dictionnaire ;
+  // les enregistrements repartent toujours du projet complet.
+  const project = useMemo(() => projectForExport(fullProject), [fullProject]);
+  // On édite le rapport complet (rien n'est perdu quand on décoche une colonne) ;
+  // on affiche les blocs vus à travers les colonnes gardées.
+  const report = ensureReport(fullProject);
+  const shownBlocks = new Map(ensureReport(project).blocks.map((block) => [block.id, block]));
   /** Exports bloqués tant que le nettoyage tourne : pas de rapport sur un état périmé. */
   const computing = usePipelineStatus(project.id)?.state === "running";
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [editingGroups, setEditingGroups] = useState(false);
+  const [editingKpis, setEditingKpis] = useState<string | null>(null);
+  const [writerOpen, setWriterOpen] = usePersistentOpen("report-writer", false);
   const [variableFilter, setVariableFilter] = useState("");
 
   useEffect(() => {
     if (!project.report) {
-      onChange({ ...project, report: defaultReport(project), updatedAt: nowIso() });
+      onChange({ ...fullProject, report: defaultReport(project), updatedAt: nowIso() });
     }
-  }, [project.id, project.report, project, onChange]);
+  }, [project.id, project.report, project, fullProject, onChange]);
 
   function save(next: ReportDocument) {
-    onChange({ ...project, report: next, updatedAt: nowIso() });
+    onChange({ ...fullProject, report: next, updatedAt: nowIso() });
   }
 
   function insert(kind: ReportBlockKind, at = report.blocks.length) {
@@ -167,7 +179,7 @@ export function ReportBuilder({
 
   function trackExport(format: string, filename: string) {
     onChange({
-      ...project,
+      ...fullProject,
       report,
       exportHistory: [
         {
@@ -273,6 +285,44 @@ export function ReportBuilder({
   );
   const numerics = project.codebook.filter((variable) => variable.type === "numeric");
 
+  function exportButtons(size: "default" | "sm" = "default") {
+    return (
+      <>
+            <Button
+              type="button"
+              size={size}
+              variant="accent"
+              disabled={computing || previewing}
+              aria-busy={previewing}
+              tip={tr("Voir le rapport exactement comme il sera exporté (Word, PDF), avant de le télécharger", "See the report exactly as it will be exported (Word, PDF), before downloading it")}
+              onClick={() => void openPreview()}
+            >
+              {previewing ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
+              {tr("Aperçu", "Preview")}
+            </Button>
+            <Button type="button" size={size} variant="outline" disabled={computing} tip={tr("Télécharger le rapport en document Word (.docx), avec tableaux et graphiques", "Download the report as a Word document (.docx), with tables and charts")} onClick={() => void exportOffice("docx")}>
+              <FileText className="size-4" />
+              Word
+            </Button>
+            <Button type="button" size={size} variant="outline" disabled={computing} tip={tr("Télécharger le rapport en présentation PowerPoint (.pptx), une diapositive par section", "Download the report as a PowerPoint deck (.pptx), one slide per section")} onClick={() => void exportOffice("pptx")}>
+              <Presentation className="size-4" />
+              PowerPoint
+            </Button>
+            <Button type="button" size={size} variant="outline" disabled={computing} tip={tr("Télécharger le rapport en classeur Excel (.xlsx), un onglet par tableau", "Download the report as an Excel workbook (.xlsx), one sheet per table")} onClick={() => void exportOffice("xlsx")}>
+              <FileSpreadsheet className="size-4" />
+              Excel
+            </Button>
+            <Button type="button" size={size} variant="outline" disabled={computing} tip={tr("Télécharger le rapport en page web autonome (.html), lisible dans tout navigateur", "Download the report as a standalone web page (.html), readable in any browser")} onClick={() => void exportHtml()}>
+              HTML
+            </Button>
+            <Button type="button" size={size} variant="outline" disabled={computing} tip={tr("Ouvrir la version imprimable ; choisissez « Enregistrer en PDF » pour obtenir un PDF", "Open the print version; choose “Save as PDF” to get a PDF")} onClick={() => void exportPdf()}>
+              <Printer className="size-4" />
+              {tr("Imprimer / PDF", "Print / PDF")}
+            </Button>
+      </>
+    );
+  }
+
   return (
     <div className="grid gap-4 lg:grid-cols-[240px_1fr] animate-fade-in">
       {/* Fixe sous l'en-tête et la barre d'onglets (≈ 146 px) : les blocs restent à portée en bas d'un long rapport. */}
@@ -309,7 +359,15 @@ export function ReportBuilder({
       </aside>
 
       <div className="space-y-4">
-        <Card className="no-print space-y-3 p-4">
+        {/* Replié (par défaut) : une ligne fixe sous la barre d'onglets, Aperçu et exports toujours à portée.
+            Déplié pour régler titre et auteurs : il défile normalement et ne cache pas le rapport. */}
+        <Card
+          className={cn(
+            "no-print space-y-3 p-4",
+            !writerOpen && "sticky top-[146px] z-20 bg-card/95 py-3 shadow-lg backdrop-blur",
+          )}
+          data-testid="report-writer-card"
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-black">
@@ -317,15 +375,26 @@ export function ReportBuilder({
                 {tr("Rédacteur de rapport", "Report writer")}
                 <FieldHelp text={HELP.panels.reportWriter} label={tr("Aide : rédacteur de rapport", "Help: report writer")} />
               </h2>
-              <p className="text-xs text-muted-foreground">
+              <p className={writerOpen ? "text-xs text-muted-foreground" : "sr-only"}>
                 {tr("Rédigez, insérez des graphiques, condensez les dizaines de variables, puis exportez Word, PowerPoint, Excel, HTML ou PDF.", "Write, insert charts, condense dozens of variables, then export to Word, PowerPoint, Excel, HTML or PDF.")}
               </p>
             </div>
-            <Badge tone={project.codebook.length > 12 ? "amber" : "cyan"}>
-              {project.codebook.length} variables
-              {report.groups.length ? ` · ${report.groups.length} ${tr("groupe", "group")}${report.groups.length > 1 ? "s" : ""}` : ""}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge tone={project.codebook.length > 12 ? "amber" : "cyan"}>
+                {project.codebook.length} variables
+                {report.groups.length ? ` · ${report.groups.length} ${tr("groupe", "group")}${report.groups.length > 1 ? "s" : ""}` : ""}
+              </Badge>
+              <CollapseToggle
+                open={writerOpen}
+                onToggle={() => setWriterOpen(!writerOpen)}
+                controls="report-writer-body"
+                name={tr("le rédacteur", "the writer")}
+              />
+            </div>
           </div>
+          {!writerOpen && <div className="flex flex-wrap items-center gap-2">{exportButtons("sm")}</div>}
+          {writerOpen && (
+          <div id="report-writer-body" className="space-y-3">
           <div className="grid gap-3 md:grid-cols-3">
             <div>
               <LabelWithHelp htmlFor="rep-title" help={HELP.report.title}>
@@ -374,40 +443,13 @@ export function ReportBuilder({
               <Type className="size-4" />
               {tr("Générer la synthèse", "Generate the summary")}
             </Button>
-            <Button
-              type="button"
-              variant="accent"
-              disabled={computing || previewing}
-              aria-busy={previewing}
-              tip={tr("Voir le rapport exactement comme il sera exporté (Word, PDF), avant de le télécharger", "See the report exactly as it will be exported (Word, PDF), before downloading it")}
-              onClick={() => void openPreview()}
-            >
-              {previewing ? <Loader2 className="size-4 animate-spin" /> : <Eye className="size-4" />}
-              {tr("Aperçu", "Preview")}
-            </Button>
-            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en document Word (.docx), avec tableaux et graphiques", "Download the report as a Word document (.docx), with tables and charts")} onClick={() => void exportOffice("docx")}>
-              <FileText className="size-4" />
-              Word
-            </Button>
-            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en présentation PowerPoint (.pptx), une diapositive par section", "Download the report as a PowerPoint deck (.pptx), one slide per section")} onClick={() => void exportOffice("pptx")}>
-              <Presentation className="size-4" />
-              PowerPoint
-            </Button>
-            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en classeur Excel (.xlsx), un onglet par tableau", "Download the report as an Excel workbook (.xlsx), one sheet per table")} onClick={() => void exportOffice("xlsx")}>
-              <FileSpreadsheet className="size-4" />
-              Excel
-            </Button>
-            <Button type="button" variant="outline" disabled={computing} tip={tr("Télécharger le rapport en page web autonome (.html), lisible dans tout navigateur", "Download the report as a standalone web page (.html), readable in any browser")} onClick={() => void exportHtml()}>
-              HTML
-            </Button>
-            <Button type="button" variant="outline" disabled={computing} tip={tr("Ouvrir la version imprimable ; choisissez « Enregistrer en PDF » pour obtenir un PDF", "Open the print version; choose “Save as PDF” to get a PDF")} onClick={() => void exportPdf()}>
-              <Printer className="size-4" />
-              {tr("Imprimer / PDF", "Print / PDF")}
-            </Button>
+            {exportButtons()}
             <Button type="button" variant="ghost" tip={tr("Remplacer le rapport actuel par le modèle de départ (vos modifications seront perdues)", "Replace the current report with the starting template (your changes will be lost)")} onClick={() => save(defaultReport(project))}>
               {tr("Réinitialiser le modèle", "Reset the template")}
             </Button>
           </div>
+          </div>
+          )}
         </Card>
 
         {(editingGroups || report.groups.length > 0) && (
@@ -559,6 +601,19 @@ export function ReportBuilder({
                     {palette().find((item) => item.kind === block.kind)?.label}
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
+                    {block.kind === "kpis" && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editingKpis === block.id ? "default" : "outline"}
+                        aria-expanded={editingKpis === block.id}
+                        onClick={() => setEditingKpis(editingKpis === block.id ? null : block.id)}
+                        tip={HELP.report.kpiPicker}
+                      >
+                        <SlidersHorizontal className="size-3.5" />
+                        {editingKpis === block.id ? tr("Fermer le choix", "Close") : tr("Choisir les indicateurs", "Choose indicators")}
+                      </Button>
+                    )}
                     {block.kind === "histogram" && (
                       <select
                         className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
@@ -660,7 +715,14 @@ export function ReportBuilder({
                         label={tr(`Aide : bloc ${palette().find((item) => item.kind === block.kind)?.label ?? ""}`, `Help: ${palette().find((item) => item.kind === block.kind)?.label ?? ""} block`)}
                       />
                     </h3>
-                    <ReportBlockView project={project} block={block} />
+                    {block.kind === "kpis" && editingKpis === block.id && (
+                      <KpiPicker
+                        project={project}
+                        block={shownBlocks.get(block.id) ?? block}
+                        onChange={(kpis) => updateBlock(block.id, { kpis })}
+                      />
+                    )}
+                    <ReportBlockView project={project} block={shownBlocks.get(block.id) ?? block} />
                   </div>
                 )}
               </article>

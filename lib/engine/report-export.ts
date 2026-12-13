@@ -14,7 +14,7 @@ import {
   type ChartSpec,
 } from "@/lib/engine/office-chart";
 import type { Project, ReportBlock } from "@/types";
-import { cleanRowCount } from "@/lib/engine/result";
+import { kpiRows } from "@/lib/engine/report-kpis";
 import { bilingual, tr } from "@/lib/i18n";
 
 export type ReportTable = { headers: string[]; rows: string[][] };
@@ -101,21 +101,11 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
     return { id: block.id, title, paragraphs: block.body ? [block.body] : [] };
   }
   if (block.kind === "kpis") {
-    const valid = cleanRowCount(project.clean);
-    const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
     return {
       id: block.id,
       title,
       paragraphs: [],
-      table: {
-        headers: [tr("Indicateur", "Indicator"), tr("Valeur", "Value")],
-        rows: [
-          ["N", String(project.clean.table.rowCount)],
-          ["P", String(project.codebook.length)],
-          [tr("Sans anomalie", "Without issues"), `${rate} %`],
-          [tr("Règles actives", "Active rules"), String(project.rules.filter((rule) => rule.active).length)],
-        ],
-      },
+      table: { headers: [tr("Indicateur", "Indicator"), tr("Valeur", "Value")], rows: kpiRows(project, block) },
     };
   }
   if (block.kind === "completeness") {

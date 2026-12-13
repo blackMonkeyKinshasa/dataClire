@@ -52,6 +52,7 @@ import type {
   Subscription,
   UserProfile,
 } from "@/types";
+import { combineColumns, combinePreview } from "@/lib/engine/combine";
 
 /** État du calcul en arrière-plan d'un projet (non persisté). */
 export interface PipelineStatus {
@@ -547,6 +548,25 @@ function derivedUsesVariable(item: DerivedVariable, removed: Set<string>) {
   return derivedOutputNames(item).some((name) => removed.has(name));
 }
 
+/**
+ * Ce qui disparaît avec des variables supprimées : à montrer avant de confirmer.
+ * Même logique que `patchCodebook`, sans rien modifier.
+ */
+export function variableImpact(project: Project, names: string[]) {
+  const removed = new Set(names);
+  return {
+    rules: project.rules.filter((rule) => ruleUsesVariable(rule, removed)).map((rule) => rule.name),
+    derived: (project.derived ?? [])
+      .filter((item) => derivedUsesVariable(item, removed))
+      .map((item) => item.name)
+      .filter((name) => !removed.has(name)),
+    patches: (project.patches ?? []).filter((patch) => removed.has(patch.matchVar) || removed.has(patch.setVar)).length,
+    blocks: (project.report?.blocks ?? []).filter(
+      (block) => (block.variable && removed.has(block.variable)) || (block.variable2 && removed.has(block.variable2)),
+    ).length,
+  };
+}
+
 export function patchCodebook(project: Project, codebook: CodebookVariable[]) {
   const kept = new Set(codebook.map((variable) => variable.name));
   const removedNames = project.codebook
@@ -880,6 +900,51 @@ export function mergeDataset(project: Project, other: ColumnarTable, source: str
     ),
     preview,
   };
+}
+
+/**
+ * Réunit des colonnes en une nouvelle (première valeur remplie, dans l'ordre donné).
+ * Avec `removeSources`, les colonnes d'origine sont ensuite supprimées comme depuis
+ * le dictionnaire (règles, calculs et corrections qui les utilisaient retirés).
+ */
+export function combineProjectColumns(project: Project, sources: string[], name: string, removeSources: boolean) {
+  const target = name.trim();
+  if (!target) throw new Error(tr("Donnez un nom à la nouvelle colonne.", "Give the new column a name."));
+  if (project.codebook.some((variable) => variable.name === target) || project.raw.names.includes(target)) {
+    throw new Error(tr(`Une colonne « ${target} » existe déjà.`, `A column “${target}” already exists.`));
+  }
+  if (sources.length < 2) throw new Error(tr("Choisissez au moins deux colonnes.", "Choose at least two columns."));
+  const stats = combinePreview(project.raw, sources);
+  const raw = combineColumns(project.raw, sources, target);
+  const childDefaults = usesChildNutritionDefaults(project.researchType ?? DEFAULT_RESEARCH_TYPE);
+  const [inferred] = inferCodebookFromTable({ ...raw, names: [target] }, { childRanges: childDefaults });
+  const sourceLabel = project.codebook.find((variable) => variable.name === sources[0])?.label;
+  const added = {
+    ...inferred,
+    label: sourceLabel && sourceLabel !== sources[0] ? sourceLabel : tr(`Réunion de ${sources.join(", ")}`, `Combined from ${sources.join(", ")}`),
+  };
+  // La nouvelle colonne se place juste après la première colonne d'origine.
+  const codebook = [...project.codebook];
+  const at = codebook.findIndex((variable) => variable.name === sources[0]);
+  codebook.splice(at < 0 ? codebook.length : at + 1, 0, added);
+  let next = log(
+    {
+      ...project,
+      raw,
+      codebook,
+      dataset: { ...project.dataset, columnCount: codebook.length },
+    },
+    tr("Réunion de colonnes", "Columns combined"),
+    tr(
+      `${sources.join(" + ")} → ${target} : ${stats.filled} ligne(s) remplie(s), ${stats.conflicts} avec des valeurs différentes (première colonne gardée)`,
+      `${sources.join(" + ")} → ${target}: ${stats.filled} filled row(s), ${stats.conflicts} with different values (first column kept)`,
+    ),
+  );
+  if (removeSources) {
+    const removed = new Set(sources);
+    next = patchCodebook(next, next.codebook.filter((variable) => !removed.has(variable.name)));
+  }
+  return { project: next, stats };
 }
 
 export function patchColumnMap(project: Project, pairs: ColumnRename[]) {

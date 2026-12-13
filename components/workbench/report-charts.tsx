@@ -13,7 +13,8 @@ import { completeness, crosstab, frequencyTable, histogramBins } from "@/lib/eng
 import { roleLabel, summarizeGroups } from "@/lib/engine/report-doc";
 import { formatNumber } from "@/lib/utils";
 import type { Project, ReportBlock } from "@/types";
-import { cleanRowCount } from "@/lib/engine/result";
+import { kpiRows } from "@/lib/engine/report-kpis";
+import { tipProps } from "@/components/ui/action-tip";
 import { tr } from "@/lib/i18n";
 import { RULE_ACTION_LABEL } from "@/components/workbench/rules/shared";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -205,20 +206,22 @@ export function CodebookBlock({ project }: { project: Project }) {
   );
 }
 
-export function KpiBlock({ project }: { project: Project }) {
-  const valid = cleanRowCount(project.clean);
-  const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
-  const items = [
-    ["N", String(project.clean.table.rowCount)],
-    ["P", String(project.codebook.length)],
-    [tr("Sans anomalie", "Without issues"), `${rate}%`],
-    [tr("Règles", "Rules"), String(project.rules.filter((rule) => rule.active).length)],
-  ];
+export function KpiBlock({ project, block }: { project: Project; block: ReportBlock }) {
+  const items = kpiRows(project, block);
+  if (!items.length) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {tr("Aucun indicateur choisi. Cliquez sur « Choisir les indicateurs ».", "No indicator chosen. Click “Choose indicators”.")}
+      </p>
+    );
+  }
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {items.map(([label, value]) => (
-        <div key={label} className="rounded-xl border border-border bg-background p-3">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="kpi-grid">
+      {items.map(([label, value], index) => (
+        <div key={`${index}-${label}`} className="min-w-0 rounded-xl border border-border bg-background p-3">
+          <p className="line-clamp-2 break-words text-[10px] font-bold uppercase tracking-wider text-muted-foreground" {...tipProps(label)}>
+            {label}
+          </p>
           <p className="text-xl font-black text-cyan-500">{value}</p>
         </div>
       ))}
@@ -240,7 +243,7 @@ export function RulesBlock({ project }: { project: Project }) {
 }
 
 export function ReportBlockView({ project, block }: { project: Project; block: ReportBlock }) {
-  if (block.kind === "kpis") return <KpiBlock project={project} />;
+  if (block.kind === "kpis") return <KpiBlock project={project} block={block} />;
   if (block.kind === "completeness") return <CompletenessBlock project={project} />;
   if (block.kind === "histogram") return <HistogramBlock project={project} variable={block.variable} />;
   if (block.kind === "frequencies") return <FrequenciesBlock project={project} variable={block.variable} />;

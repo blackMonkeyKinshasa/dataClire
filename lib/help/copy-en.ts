@@ -68,10 +68,16 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     lod: "The laboratory detection limit. Values below it (or written “< 0.5”) are flagged.",
   },
   codebook: {
+    regroup:
+      "Merge several ways of writing the same answer into one.\nExample: “Feminin”, “F” and “femme” become “Féminin”.\nTick the answers, write the final answer, then click “Regroup”. Each answer can be undone, and the regrouping is carried into the Stata, R, Python and SPSS scripts.",
+    combine:
+      "Merge two (or more) columns into one: for each row, the first filled value is kept.\nExample: weight is in “poids_kg” for some children and in “poids_2” for others → a single “poids” column.\nAt the end you can delete the original columns (you are asked to confirm).",
+    export:
+      "Ticked: the column is part of the clean dataset (CSV / Excel export) and can appear in the report.\nUnticked: it stays in the project and is still used by rules and calculations, but it is neither exported nor shown in the report.",
     section:
       "The data dictionary describes each column: its readable name, its type, its limits and its non-response codes.\nEdit it, then click “Sync” to apply your changes to the data.",
     remove:
-      "Removes the column from the project. After “Sync”, it also disappears from the data, the rules and the calculations that use it.",
+      "Delete this variable from the project. A window first tells you what will be removed with it (rules, calculations, corrections); nothing happens without your confirmation.",
     mapping:
       "Rename several columns at once with a file (old name → new name).\nHandy after a KoboToolbox export with very long names.\nThe file (CSV or Excel) has two columns: “actuel” and “nouveau” (from/to or old/new also work). The new name keeps its capital letters.",
     label: "The readable name of the column, shown in tables and in the report.\nExample: “MUAC (mm)” instead of pb_mm.",
@@ -82,6 +88,8 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     sentinels: "The codes that mean “no answer”, separated by commas.\nExample: -99, 999, NA.",
   },
   report: {
+    kpiPicker:
+      "Choose the figures of the block: tick dataset ones (N, rows without issues, SAM / MAM / GAM…) or add a mean, a median or the % of an answer for a variable. Rename and reorder them; the exported report follows this choice.",
     title: "The report title, at the top of the first page.",
     subtitle: "A short detail: place, period, survey round.",
     authors: "The names or the team, shown under the title.",
@@ -285,7 +293,7 @@ export const ENGINE_HELP_EN: Record<RuleEngineId, string> = {
 export const REPORT_BLOCK_HELP_EN: Record<ReportBlockKind, string> = {
   heading: "A title to separate the parts of the report (e.g. “Results”).",
   text: "A paragraph you write: context, method, interpretation of the figures.",
-  kpis: "The key figures: number of children (N), of columns, share of rows without problems. Put it at the start of the report.",
+  kpis: "The key figures, your choice: N, columns, rows without problems, SAM / MAM / GAM, or a mean or a % on any variable (“Choose indicators” button). Put it at the start of the report.",
   completeness: "For each column, the share of filled cells. Shows the reader the quality of data collection.",
   histogram:
     "The distribution of a measurement (age, MUAC, WHZ…) as bars. Useful to see whether values look normal or whether many children are below a cut-off.",

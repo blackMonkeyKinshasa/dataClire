@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   BarChart3,
   Code2,
@@ -16,6 +17,7 @@ import {
   ShieldCheck,
   Upload,
   Compass,
+  LifeBuoy,
 } from "lucide-react";
 import { StartGuide, useGuideHidden } from "@/components/workbench/start-guide";
 import { Button } from "@/components/ui/button";
@@ -116,6 +118,14 @@ export function Workbench({ projectId }: { projectId: string }) {
               Guide
             </Button>
           )}
+          <Link
+            href="/app/faq"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-xs font-semibold hover:bg-muted"
+            {...tipProps(tr("Toutes les options expliquées : « Comment faire… »", "Every option explained: “How do I…”"))}
+          >
+            <LifeBuoy className="size-4" />
+            FAQ
+          </Link>
           <PipelineIndicator projectId={project.id} />
         </div>
       </div>
