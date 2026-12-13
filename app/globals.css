@@ -31,6 +31,8 @@
   --radius: 8px;
   --header: rgba(240, 243, 247, 0.9);
   --sidebar: #f0f3f7;
+  --scrollbar: #b4bfcc;
+  --scrollbar-hover: #8d9aab;
   --grid: #d4dbe4;
   --code: #0f172a;
 }
@@ -59,6 +61,8 @@
   --ring: #22d3ee;
   --header: rgba(15, 23, 42, 0.82);
   --sidebar: #0a1120;
+  --scrollbar: #2a3547;
+  --scrollbar-hover: #3d4a5f;
   --grid: #1e293b;
   --code: #022c22;
 }
@@ -182,5 +186,62 @@ select {
   main,
   .min-h-screen {
     display: block !important;
+  }
+}
+
+/*
+ * Barres de défilement fines et discrètes (sans flèches), en clair comme en sombre.
+ * Chrome / Edge / Safari : pseudo-éléments ::-webkit-scrollbar (pouce arrondi).
+ * Firefox : propriétés standard (il ne connaît pas les pseudo-éléments).
+ */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar);
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar) transparent;
+  }
+}
+
+/* Menu latéral : barre invisible tant que la souris n'est pas dessus. */
+.scroll-quiet::-webkit-scrollbar {
+  width: 8px;
+}
+.scroll-quiet::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-width: 2px;
+}
+.scroll-quiet:hover::-webkit-scrollbar-thumb,
+.scroll-quiet:focus-within::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar);
+}
+.scroll-quiet::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover);
+}
+@supports (-moz-appearance: none) {
+  .scroll-quiet {
+    scrollbar-color: transparent transparent;
+  }
+  .scroll-quiet:hover,
+  .scroll-quiet:focus-within {
+    scrollbar-color: var(--scrollbar) transparent;
   }
 }

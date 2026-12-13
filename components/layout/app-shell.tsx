@@ -235,7 +235,7 @@ function SidebarContent({
         })}
       </nav>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
         <ProjectSteps collapsed={collapsed} onPick={onNavigate} />
       </div>
 
@@ -335,7 +335,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {drawer && (
         <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={tr("Menu", "Menu")}>
           <button type="button" className="absolute inset-0 bg-slate-950/50" aria-label={tr("Fermer le menu", "Close the menu")} onClick={() => setDrawer(false)} />
-          <div className="relative h-full w-72 max-w-[85vw] overflow-y-auto border-r border-border bg-sidebar shadow-xl">
+          <div className="relative h-full w-72 max-w-[85vw] overflow-y-auto scroll-quiet border-r border-border bg-sidebar shadow-xl">
             <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-3 z-10" aria-label={tr("Fermer le menu", "Close the menu")} onClick={() => setDrawer(false)}>
               <X className="size-5" />
             </Button>
