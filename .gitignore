@@ -52,3 +52,10 @@ engine-rs/target/
 
 # Données de la collecte (serveur local) : jamais dans Git
 /.collect-data/
+
+# Configuration locale de l'agent et des outils (jamais versionnée : le dépôt est public)
+.mcp.json
+.claude/settings.local.json
+.agents/
+supabase/.temp/
+graphify-out/

@@ -21,3 +21,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Règles détaillées : `.cursor/rules/omnidata-product.mdc` (toujours) et `.cursor/rules/ui-ux-anti-ia.mdc` (fichiers UI)
 
 Le bloc Next.js ci-dessus est réécrit par `next dev` — ne pas le supprimer. Ajouter le reste **en dessous**.
+
+## Façon de travailler
+
+- Répondre en français. Le dépôt GitHub est **public** : aucun secret dans un fichier versionné (`.env*`, `.mcp.json`, `supabase/.temp/` sont ignorés).
+- Une branche depuis `main` par lot, pull request **vers `main`**, fusion en squash après tests (unitaires, types, lint, Playwright des écrans touchés).
+- Code d'interface : skill `modern-web-guidance` d'abord. Supabase / Postgres : skills `supabase` et `supabase-postgres-best-practices` (toutes dans `.claude/skills/`).
+- État du projet, travail en cours et prochain chantier : `docs/REPRISE-CLOUD.md`.
