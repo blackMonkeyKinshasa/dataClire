@@ -117,6 +117,61 @@ describe("collecte : serveur local", () => {
     assert.equal(auth.attemptAllowed("test:ip"), true);
   });
 
+  it("adresse du client : en-têtes ignorés sans proxy de confiance", async () => {
+    const { clientKey } = await import("@/lib/server/rate-limit");
+    const spoofed = (ip: string) => ({ headers: new Headers({ "x-forwarded-for": ip }) }) as never;
+    const previous = { trust: process.env.DATACLIRA_TRUST_PROXY, vercel: process.env.VERCEL };
+    try {
+      delete process.env.DATACLIRA_TRUST_PROXY;
+      delete process.env.VERCEL;
+      // Inventer une adresse à chaque essai ne donne pas un nouveau compteur.
+      assert.equal(clientKey(spoofed("1.1.1.1"), "login"), clientKey(spoofed("2.2.2.2"), "login"));
+      process.env.DATACLIRA_TRUST_PROXY = "1";
+      // Derrière le proxy : la dernière adresse, celle que le proxy a ajoutée.
+      assert.equal(clientKey(spoofed("6.6.6.6, 203.0.113.9"), "login"), "login:203.0.113.9");
+    } finally {
+      if (previous.trust === undefined) delete process.env.DATACLIRA_TRUST_PROXY;
+      else process.env.DATACLIRA_TRUST_PROXY = previous.trust;
+      if (previous.vercel !== undefined) process.env.VERCEL = previous.vercel;
+    }
+
+    const auth = await import("@/lib/collect/server/auth");
+    auth.resetAttempts();
+    for (let i = 0; i < 31; i++) auth.recordFailure("login:shared");
+    assert.equal(auth.attemptAllowed("login:shared"), true);
+    auth.recordFailure("login:shared");
+    assert.equal(auth.attemptAllowed("login:shared"), false);
+    // Une connexion réussie d'un autre client ne remet pas le compteur commun à zéro.
+    auth.recordSuccess("login:shared");
+    assert.equal(auth.attemptAllowed("login:shared"), false);
+    auth.resetAttempts();
+  });
+
+  it("code d'installation : aléatoire, comparé sans tenir compte des tirets, oublié ensuite", async () => {
+    const auth = await import("@/lib/collect/server/auth");
+    const previous = process.env.COLLECT_SETUP_CODE;
+    delete process.env.COLLECT_SETUP_CODE;
+    try {
+      await auth.forgetSetupCode();
+      assert.equal(await auth.setupCodeMatches(""), false);
+      assert.equal(await auth.setupCodeMatches("AAAA-BBBB-CCCC"), false);
+      const code = (await fs.readFile(path.join(dir, "setup-code"), "utf8")).trim();
+      assert.match(code, /^[2-9A-Z]{4}-[2-9A-Z]{4}-[2-9A-Z]{4}$/);
+      assert.equal(await auth.setupCodeMatches(code.toLowerCase().replace(/-/g, " ")), true);
+      await auth.forgetSetupCode();
+      assert.equal(await auth.setupCodeMatches(code), false);
+
+      process.env.COLLECT_SETUP_CODE = "code-fixe-pour-test";
+      assert.equal(await auth.setupCodeMatches("code-fixe-pour-test"), true);
+      process.env.COLLECT_SETUP_CODE = "court";
+      assert.equal(await auth.setupCodeMatches("court"), false);
+    } finally {
+      if (previous === undefined) delete process.env.COLLECT_SETUP_CODE;
+      else process.env.COLLECT_SETUP_CODE = previous;
+      await auth.forgetSetupCode();
+    }
+  });
+
   it("importe la sauvegarde d'un téléphone sans doublon ni fiche modifiée", async () => {
     const service = await import("@/lib/collect/server/service");
     const survey = await service.createSurvey({ title: "Sauvegarde", draft: form });

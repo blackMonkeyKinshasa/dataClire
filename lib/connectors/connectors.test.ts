@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, it } from "node:test";
+import { gzipSync } from "node:zlib";
 import { columnNames, submissionsToMatrix } from "@/lib/connectors/records";
+import { guardedFetch } from "@/lib/connectors/guarded-fetch";
 import { checkServer, fetchSubmissions, isPrivateAddress, listForms } from "@/lib/connectors/server";
 import { matrixToTable } from "@/lib/engine/parse";
 import { cellOf } from "@/lib/engine/table";
@@ -79,6 +83,14 @@ describe("connecteurs Kobo / ODK : relais", () => {
     }
     assert.ok(isPrivateAddress("172.20.1.1"));
     assert.ok(!isPrivateAddress("93.184.216.34"));
+    // Formes IPv6 qui cachent une adresse interne (le navigateur réécrit
+    // [::ffff:127.0.0.1] en [::ffff:7f00:1]).
+    for (const ip of ["::ffff:7f00:1", "::ffff:127.0.0.1", "::ffff:a9fe:a9fe", "64:ff9b::a00:1", "2002:c0a8:101::1", "fd12::1", "fe80::1", "2001:db8::1", "::", "::1"]) {
+      assert.ok(isPrivateAddress(ip), ip);
+    }
+    for (const ip of ["198.18.0.1", "192.0.2.10", "203.0.113.5", "240.0.0.1"]) assert.ok(isPrivateAddress(ip), ip);
+    assert.ok(!isPrivateAddress("2606:4700::1111"));
+    assert.ok(!isPrivateAddress("::ffff:5db8:d822"));
     assert.equal(await checkServer("93.184.216.34", false), SERVER);
     // Réseau local explicitement autorisé (ODK sur le réseau du projet).
     assert.equal(await checkServer("http://192.168.1.10:8080", true), "http://192.168.1.10:8080");
@@ -132,5 +144,41 @@ describe("connecteurs Kobo / ODK : relais", () => {
     const { impl } = fakeFetch({ [`${SERVER}/api/v2/assets/`]: { detail: "Invalid token." } }, 401);
     await assert.rejects(listForms("kobo", SERVER, { token: "mauvais" }, impl), /auth/);
     await assert.rejects(listForms("kobo", SERVER, {}, impl), /auth/);
+  });
+});
+
+describe("connecteurs : connexion protégée contre le changement d'adresse DNS", () => {
+  async function localServer(): Promise<{ server: Server; port: number }> {
+    const server = createServer((request, response) => {
+      const body = gzipSync(JSON.stringify({ ok: true, path: request.url }));
+      response.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip" });
+      response.end(body);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return { server, port: (server.address() as AddressInfo).port };
+  }
+
+  it("refuse un nom qui se résout en adresse interne au moment de la connexion", async () => {
+    const { server, port } = await localServer();
+    try {
+      // « localhost » passe ici sans checkServer : c'est la résolution de la connexion
+      // elle-même qui doit refuser 127.0.0.1.
+      await assert.rejects(guardedFetch(false)(`https://localhost:${port}/`), /blocked_server/);
+      await assert.rejects(guardedFetch(false)(`http://localhost:${port}/`), /blocked_server/);
+      await assert.rejects(guardedFetch(false)(`https://127.0.0.1:${port}/`), /blocked_server/);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("joint un serveur autorisé et décompresse la réponse", async () => {
+    const { server, port } = await localServer();
+    try {
+      const response = await guardedFetch(true)(`http://localhost:${port}/v1/projects`, { headers: { Accept: "application/json" } });
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { ok: true, path: "/v1/projects" });
+    } finally {
+      server.close();
+    }
   });
 });

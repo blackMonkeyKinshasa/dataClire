@@ -1,11 +1,14 @@
 import type { NextRequest } from "next/server";
 import {
+  announceSetupCode,
   attemptAllowed,
   clientKey,
   currentSupervisor,
+  forgetSetupCode,
   recordFailure,
   recordSuccess,
   supervisorCookie,
+  setupCodeMatches,
   supervisorToken,
   verifyPassword,
 } from "@/lib/collect/server/auth";
@@ -16,12 +19,14 @@ import { getCollectStore } from "@/lib/collect/server/store";
 /**
  * Session superviseur.
  * GET  → { configured, signedIn, organisation? }
- * POST { action: "setup", name, supervisorName, password }  (une seule fois)
+ * POST { action: "setup", setupCode, name, supervisorName, password }  (une seule fois ;
+ *      code d'installation affiché dans le terminal du serveur ou COLLECT_SETUP_CODE)
  *      { action: "login", password } | { action: "logout" } | { action: "password", password }
  */
 export async function GET(request: NextRequest) {
   try {
     const org = await getCollectStore().getOrganisation();
+    if (!org) await announceSetupCode();
     const signedIn = org ? await currentSupervisor(request) : null;
     return json({
       configured: !!org,
@@ -41,11 +46,20 @@ export async function POST(request: NextRequest) {
     const key = clientKey(request, "supervisor");
 
     if (action === "setup") {
+      const setupKey = clientKey(request, "setup");
+      if (!attemptAllowed(setupKey)) return fail("too_many_attempts", 429);
+      if (await getCollectStore().getOrganisation()) return fail("already_configured", 409);
+      if (!(await setupCodeMatches(str(body.setupCode, 200)))) {
+        recordFailure(setupKey);
+        return fail("wrong_setup_code", 401);
+      }
       const org = await setupOrganisation({
         name: str(body.name, 200),
         supervisorName: str(body.supervisorName, 200),
         password: str(body.password, 200),
       });
+      recordSuccess(setupKey);
+      await forgetSetupCode();
       return json({ ok: true }, { headers: { "Set-Cookie": supervisorCookie(await supervisorToken(org), request) } });
     }
 

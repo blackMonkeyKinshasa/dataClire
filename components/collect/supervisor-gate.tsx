@@ -66,6 +66,7 @@ export function SupervisorGate({ children }: { children: (org: { name: string; s
 }
 
 function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
+  const [setupCode, setSetupCode] = useState("");
   const [name, setName] = useState("");
   const [supervisorName, setSupervisorName] = useState("");
   const [password, setPassword] = useState("");
@@ -80,7 +81,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
     }
     setBusy(true);
     try {
-      await adminApi("session", { body: { action: "setup", name, supervisorName, password } });
+      await adminApi("session", { body: { action: "setup", setupCode, name, supervisorName, password } });
       toast.success(tr("Organisation créée.", "Organisation created."));
       await onDone();
     } catch (problem) {
@@ -104,6 +105,29 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
               "Only once. The password protects questionnaires, enumerator codes and received data. It is never stored in plain text.",
             )}
           </p>
+        </div>
+        <div>
+          <Label htmlFor="org-setup-code">{tr("Code d'installation", "Setup code")}</Label>
+          <p id="org-setup-code-help" className="mb-1 text-xs text-muted-foreground">
+            {tr(
+              "Affiché dans le terminal où le serveur DataClira a été lancé (ou valeur de COLLECT_SETUP_CODE). Il empêche une autre personne du réseau de prendre la place du superviseur.",
+              "Shown in the terminal where the DataClira server was started (or the COLLECT_SETUP_CODE value). It stops someone else on the network from taking the supervisor's place.",
+            )}
+          </p>
+          <Input
+            id="org-setup-code"
+            name="setup-code"
+            required
+            value={setupCode}
+            onChange={(e) => setSetupCode(e.target.value)}
+            autoComplete="one-time-code"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            enterKeyHint="next"
+            aria-describedby="org-setup-code-help"
+            className="font-mono"
+          />
         </div>
         <div>
           <Label htmlFor="org-name">{tr("Nom de l'organisation", "Organisation name")}</Label>

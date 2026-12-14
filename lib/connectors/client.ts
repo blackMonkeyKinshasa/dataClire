@@ -88,6 +88,7 @@ const CONNECTOR_ERROR_TEXT_FR: Record<string, string> = {
   network: "Serveur injoignable. Vérifiez l'adresse et votre connexion Internet.",
   upstream: "Le serveur a renvoyé une erreur. Réessayez plus tard.",
   forbidden: "Demande refusée.",
+  too_many_requests: "Trop de demandes en peu de temps. Réessayez dans quelques minutes.",
 };
 
 const CONNECTOR_ERROR_TEXT_EN: Record<string, string> = {
@@ -100,6 +101,7 @@ const CONNECTOR_ERROR_TEXT_EN: Record<string, string> = {
   network: "Server unreachable. Check the address and your Internet connection.",
   upstream: "The server returned an error. Try again later.",
   forbidden: "Request refused.",
+  too_many_requests: "Too many requests in a short time. Try again in a few minutes.",
 };
 
 /** Messages d'erreur dans la langue choisie. */

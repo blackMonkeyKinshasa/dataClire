@@ -7,10 +7,13 @@
  *
  * Protection : seules des adresses publiques en HTTPS sont jointes (pas de
  * localhost ni de réseau interne), sauf si DATACLIRA_CONNECTOR_ALLOW_PRIVATE=1
- * (serveur ODK installé sur le réseau local d'un projet, tests).
+ * (serveur ODK installé sur le réseau local d'un projet, tests). L'adresse est
+ * vérifiée à la saisie (checkServer) puis à chaque connexion (guarded-fetch.ts).
  */
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { isPrivateAddress } from "@/lib/connectors/address";
+import { BlockedAddressError, guardedFetch } from "@/lib/connectors/guarded-fetch";
 import {
   submissionsToMatrix,
   type ConnectorMatrix,
@@ -65,32 +68,7 @@ export const MAX_CONNECTOR_ROWS = 500_000;
 // Adresse du serveur
 // ---------------------------------------------------------------------------
 
-function privateIPv4(ip: string) {
-  const [a, b] = ip.split(".").map(Number);
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    a >= 224
-  );
-}
-
-export function isPrivateAddress(ip: string) {
-  const version = isIP(ip);
-  if (version === 4) return privateIPv4(ip);
-  if (version === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === "::" || lower === "::1") return true;
-    const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-    if (mapped) return privateIPv4(mapped[1]);
-    return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(lower);
-  }
-  return false;
-}
+export { isPrivateAddress };
 
 export function allowPrivateServers() {
   return process.env.DATACLIRA_CONNECTOR_ALLOW_PRIVATE === "1";
@@ -144,6 +122,7 @@ async function getJson(fetchImpl: FetchLike, url: string, headers: Record<string
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
+    if (error instanceof BlockedAddressError) throw new ConnectorError("blocked_server", 400);
     const name = error instanceof Error ? error.name : "";
     throw new ConnectorError(name === "TimeoutError" || name === "AbortError" ? "timeout" : "network", 504);
   }
@@ -290,7 +269,7 @@ export async function listForms(
   provider: ConnectorProvider,
   server: string,
   credentials: ConnectorCredentials,
-  fetchImpl: FetchLike = fetch,
+  fetchImpl: FetchLike = guardedFetch(allowPrivateServers()),
 ): Promise<ConnectorForm[]> {
   const origin = await checkServer(server);
   return provider === "kobo"
@@ -304,7 +283,7 @@ export async function fetchSubmissions(
   credentials: ConnectorCredentials,
   formId: string,
   maxRows: number,
-  fetchImpl: FetchLike = fetch,
+  fetchImpl: FetchLike = guardedFetch(allowPrivateServers()),
 ): Promise<ConnectorData> {
   const origin = await checkServer(server);
   const limit = Math.max(1, Math.min(MAX_CONNECTOR_ROWS, Math.floor(maxRows) || MAX_CONNECTOR_ROWS));

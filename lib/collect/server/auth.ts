@@ -7,7 +7,10 @@
  *   fois au superviseur ; le serveur n'en garde qu'un HMAC. Jeton signé de 30 jours
  *   (le terrain peut rester longtemps hors ligne), invalidé dès que le code est
  *   renouvelé ou l'accès retiré.
- * - Tentatives de connexion limitées (par adresse IP).
+ * - Tentatives de connexion limitées (par adresse IP derrière un proxy de confiance,
+ *   sinon compteur commun à tous les clients).
+ * - Première configuration : code d'installation (COLLECT_SETUP_CODE, sinon code
+ *   aléatoire affiché dans le terminal du serveur).
  * - Clé de signature : variable COLLECT_SECRET, sinon fichier secret.key créé au
  *   premier démarrage dans le dossier de données (droits 600).
  */
@@ -17,6 +20,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { NextRequest } from "next/server";
 import { collectDataDir, getCollectStore, type EnumeratorRecord, type Organisation } from "@/lib/collect/server/store";
+import { clientKey, RateLimiter } from "@/lib/server/rate-limit";
 
 const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, keylen: number) => Promise<Buffer>;
 
@@ -153,35 +157,89 @@ export async function currentEnumerator(request: NextRequest): Promise<Enumerato
   return enumerator;
 }
 
-// ——— Limitation des tentatives de connexion (mémoire du serveur).
+// ——— Limitation des tentatives de connexion (mémoire du serveur, voir lib/server/rate-limit.ts).
 
-const attempts = new Map<string, { count: number; until: number }>();
-const MAX_ATTEMPTS = 8;
-const WINDOW_MS = 15 * 60 * 1000;
+/** 8 échecs par adresse et par quart d'heure ; 32 pour le compteur partagé. */
+const loginAttempts = new RateLimiter(8, 15 * 60 * 1000);
 
-export function clientKey(request: NextRequest, scope: string) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local";
-  return `${scope}:${ip}`;
-}
+export { clientKey };
 
 /** `false` si trop d'échecs récents : il faut attendre. */
 export function attemptAllowed(key: string) {
-  const entry = attempts.get(key);
-  if (!entry || entry.until < Date.now()) return true;
-  return entry.count < MAX_ATTEMPTS;
+  return loginAttempts.allowed(key);
 }
 
 export function recordFailure(key: string) {
-  const entry = attempts.get(key);
-  if (!entry || entry.until < Date.now()) attempts.set(key, { count: 1, until: Date.now() + WINDOW_MS });
-  else entry.count += 1;
+  loginAttempts.hit(key);
 }
 
 export function recordSuccess(key: string) {
-  attempts.delete(key);
+  // Compteur partagé : une connexion réussie ne remet pas à zéro les essais des autres.
+  if (!key.endsWith(":shared")) loginAttempts.clear(key);
 }
 
 /** Pour les tests. */
 export function resetAttempts() {
-  attempts.clear();
+  loginAttempts.reset();
+}
+
+// ——— Code d'installation (première configuration de l'organisation).
+//
+// Sans lui, la première personne qui ouvre /app/collect sur une installation neuve
+// (par exemple sur le même Wi-Fi pendant `npm run dev:lan`) deviendrait superviseur.
+// Le code vient de COLLECT_SETUP_CODE, sinon il est tiré au hasard, gardé dans
+// `setup-code` (droits 600) et affiché dans le terminal du serveur.
+
+const SETUP_FILE = "setup-code";
+let setupAnnounced = false;
+
+function envSetupCode(): string | null {
+  const value = process.env.COLLECT_SETUP_CODE;
+  return value && normaliseCode(value).length >= 8 ? value : null;
+}
+
+async function storedSetupCode(): Promise<string> {
+  const file = path.join(collectDataDir(), SETUP_FILE);
+  try {
+    return (await fs.readFile(file, "utf8")).trim();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  const fresh = newAccessCode();
+  try {
+    await fs.writeFile(file, fresh, { mode: 0o600, flag: "wx" });
+    return fresh;
+  } catch {
+    return (await fs.readFile(file, "utf8")).trim();
+  }
+}
+
+async function setupCode(): Promise<string> {
+  return envSetupCode() ?? (await storedSetupCode());
+}
+
+/** Affiche le code d'installation dans le terminal (une fois par démarrage). */
+export async function announceSetupCode() {
+  if (setupAnnounced) return;
+  setupAnnounced = true;
+  if (envSetupCode()) {
+    console.warn("DataClira collecte : organisation à configurer. Code d'installation : valeur de COLLECT_SETUP_CODE.");
+    return;
+  }
+  const code = await setupCode();
+  console.warn(`DataClira collecte : organisation à configurer. Code d'installation : ${code}`);
+}
+
+/** Comparaison à temps constant, sans tenir compte des tirets ni de la casse. */
+export async function setupCodeMatches(input: string): Promise<boolean> {
+  const expected = createHmac("sha256", "setup").update(normaliseCode(await setupCode())).digest();
+  const actual = createHmac("sha256", "setup").update(normaliseCode(input)).digest();
+  return normaliseCode(input).length > 0 && timingSafeEqual(expected, actual);
+}
+
+/** Après la configuration : le code ne sert plus. */
+export async function forgetSetupCode() {
+  await fs.rm(path.join(collectDataDir(), SETUP_FILE), { force: true });
+  setupAnnounced = false;
 }
