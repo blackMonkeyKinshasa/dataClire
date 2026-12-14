@@ -1,6 +1,6 @@
 # Reprise du travail dans le cloud
 
-État au 14 décembre 2026, rédigé pour reprendre le travail sur une autre machine
+État au 14 décembre 2026 (fin de journée), rédigé pour reprendre le travail sur une autre machine
 (session Claude Code dans le cloud ou poste plus puissant). **Le dépôt GitHub est
 public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas).
 
@@ -17,83 +17,67 @@ public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas)
 - Pour tout ce qui touche Supabase ou Postgres : skills **supabase** et
   **supabase-postgres-best-practices**.
 
-## Déjà fait (fusionné dans `main`)
+## Déjà fait (dans `main`)
 
-| PR | Contenu |
+| Lot | Contenu |
 |---|---|
 | #2 | Sécurité : relais Kobo/ODK (Origin exigé, limite de débit, adresse vérifiée à la connexion contre le changement de réponse DNS, IPv6 mappées), limite d'essais sans faire confiance à `x-forwarded-for`, code d'installation de la collecte. |
 | #3 | Collecte : un enquêteur créé pendant le chargement de la page ne recevait aucune enquête ; synchronisation du téléphone relancée au lieu d'un résultat périmé. |
 | #4 | Accessibilité : champs du dictionnaire nommés, boutons de la grille, plus aucun `window.confirm`. |
 | #5 | Fenêtres modales sur `<dialog>` natif (`components/ui/modal.tsx`), tiroir mobile compris. |
+| #6 | Préparation de la reprise dans le cloud (skills, `.mcp.example.json`, ce document). |
+| #7 | Grille de données en vrai tableau ARIA, bulles survolables (WCAG 1.4.13). |
+| `eed71c8` | Finitions de la revue design / accessibilité : barres de défilement, `color-scheme`, thème, FAQ, blocs repliables (`hidden="until-found"`), cibles tactiles de 44 px, `toSorted()`, `AbortSignal.timeout()`. |
+| 14/12 | **ADR 0010** « Collecte multi-tenant » (`docs/adr/0010-collecte-multi-tenant.md`) et **schéma complet de la base** (`docs/DATABASE.md`) : 6 migrations dans `supabase/migrations/`, 178 tests pgTAP réussis. |
 
-## En cours
+Reste facultatif de la revue : glissé au doigt du tiroir mobile (scroll-snap, guide
+« navigation-drawer ») ; `aria-describedby` au lieu de `aria-description` pour les bulles.
 
-- **`fix/grille-infobulles`** (poussée, PR à ouvrir ou ouverte) : grille de données en
-  vrai tableau ARIA, zone focusable, focus rendu après correction ; bulles survolables
-  (WCAG 1.4.13). Tests ciblés réussis ; **la suite Playwright complète reste à lancer**
-  avant de fusionner.
-- **`feat/p1-multi-tenant`** (poussée) : socle Supabase multi-tenant (migrations, RLS,
-  stockage, tests pgTAP, ADR 0001 à 0009, CI, retrait de Prisma). Elle part d'un ancien
-  `main` : ne pas la fusionner telle quelle (voir « Prochain chantier »).
+## Schéma de la base (état au 14/12/2026)
 
-## Reste de la revue design / accessibilité (lot « finitions »)
-
-Constats vérifiés pendant la revue Modern Web Guidance, pas encore corrigés :
-
-1. Barres de défilement (`app/globals.css`) : contraste du pouce d'environ 1,6:1 (viser
-   3:1) ; `.scroll-quiet` invisible sans survol ; rien pour `prefers-contrast` ni
-   `forced-colors` ; propriétés standard `scrollbar-color` / `scrollbar-width` d'abord,
-   `::-webkit-scrollbar` en repli.
-2. `components/theme-toggle.tsx` : utiliser `resolvedTheme` (sans effet quand le thème
-   suit le système).
-3. `color-scheme` en CSS (`:root` clair, `.dark` sombre) ; `themeColor` de
-   `app/collect/layout.tsx` aligné sur `--background`.
-4. FAQ (`app/app/faq/page.tsx`) : `<details>` non contrôlé (ouvrir une question referme
-   les autres), marqueur Lucide en cyan-700.
-5. `components/ui/collapsible.tsx` : garder le contenu monté avec
-   `hidden="until-found"` (recherche dans la page).
-6. Menu latéral (`components/layout/app-shell.tsx`) : cibles de 40 px et en-têtes de
-   groupe d'environ 22 px, à porter à 44 px au doigt ; rotation du chevron sous
-   `motion-safe`.
-7. `legacy-scan` : 8 tris d'une copie remplaçables par `toSorted()`, une minuterie
-   manuelle par `AbortSignal.timeout()` (`lib/collect/client/sync.ts`).
-8. Facultatif : glissé au doigt du tiroir mobile (scroll-snap, guide
-   « navigation-drawer ») ; `aria-describedby` au lieu de `aria-description` pour les
-   bulles.
+- `supabase/migrations/` contient désormais le socle de `feat/p1-multi-tenant` (tenancy,
+  stockage, suppression de l'ancien schéma) **plus** :
+  - `20261214090000_field_collection.sql` : collecte terrain (ADR 0010) ;
+  - `20261214090100_datasets.sql` : datasets, versions, transformations, règles, rapports,
+    tâches, exports, import incrémental d'enquête ;
+  - `20261214090200_sources_ai_usage.sql` : connexions Kobo/ODK, IA, consommation.
+- Deux corrections du socle trouvées par les tests : `remove_member` journalisait après
+  avoir retiré le membre (quitter soi-même une organisation échouait) ; un test d'audit
+  comptait aussi l'espace personnel.
+- `handle_new_user` ne crée plus de profil pour les sessions anonymes (téléphones).
+- Tests sans Docker : `bash supabase/tests/local/run.sh` (PostgreSQL 16 + pgTAP :
+  `apt-get install -y postgresql-16-pgtap`). Référence : CI de `feat/p1-multi-tenant`
+  (`supabase start && supabase test db`).
+- Le projet Supabase de production (`clera_prod`) est **vide** : rien n'a été appliqué.
+  Ne rien pousser avant la validation CTO des ADR 0007 et 0010.
+- Les anciens fichiers `supabase/schema.sql`, `connexions.sql`, `organisations.sql`,
+  `collect.sql` (et `supabase/tests/run.sh`) restent pour l'instant mais sont obsolètes.
 
 ## Prochain chantier : collecte multi-tenant sur Supabase
 
-Objectif : enquêtes accessibles à tous sans charger Vercel. Principe proposé :
+Décisions prises (14/12/2026) :
 
-- Les téléphones parlent **directement à Supabase** (supabase-js, RPC par lots).
-  Vercel ne sert que des fichiers statiques et le shell PWA (CDN).
-- Réception par une fonction `recevoir_fiches(lot)` : empreinte SHA-256 recalculée,
-  doublons reconnus. **La liste de problèmes envoyée par le téléphone n'est pas crue**
-  (faille encore ouverte dans `supabase/collect.sql`) : la validation
-  (`checkSubmission`) est refaite dans le navigateur du chercheur à l'import.
-- Questionnaires publiés immuables, donc mis en cache indéfiniment.
-- Traitement des données toujours dans le navigateur (moteur local, Workers) ;
-  import incrémental des nouvelles fiches.
-- Modèle d'organisation : celui de `feat/p1-multi-tenant` (`organizations`,
-  `research_projects`, rôles owner / admin / researcher / analyst / viewer), plus des
-  rôles terrain au niveau du projet (superviseur, enquêteur). Enquêteur : code d'accès
-  échangé contre une session Supabase.
+- « Enquêtes disponibles pour tout le monde » = **les deux** : enquêteurs attribués (code
+  d'accès échangé contre une session Supabase anonyme) par défaut, et **lien public** en
+  option par enquête (captcha, plafond obligatoire, 20 fiches / heure / session).
+- Les téléphones parlent directement à Supabase ; Vercel ne sert que le statique et la PWA.
+- La liste de problèmes envoyée par le téléphone n'est plus crue (`client_issues`,
+  indicatif) ; `checkSubmission` est refait dans le navigateur du chercheur à l'import.
+- Le serveur local (`FileStore`) reste comme mode « données sensibles / sans internet » ;
+  pas d'implémentation Supabase de `CollectStore` (elle ferait passer les téléphones par
+  Vercel) : une interface de transport côté navigateur, deux implémentations.
 
-Ordre proposé : ADR 0010 « Collecte multi-tenant », puis migration SQL qui reconstruit
-la collecte sur ce modèle (tests pgTAP), puis implémentation Supabase de
-`CollectStore`, puis application enquêteur en supabase-js, puis import incrémental,
-puis rebase de `feat/p1-multi-tenant` sur `main`.
+Étapes suivantes :
 
-Conflits connus entre `feat/p1-multi-tenant` et `main` : la branche supprime
-`supabase/schema.sql`, `connexions.sql`, Prisma et `public.users`, alors que
-`organisations.sql` et `collect.sql` (sur `main`) en dépendent ; deux types
-`public.org_role` différents ; deux modèles d'organisation ; fichiers SQL de `main`
-non migrés (ignorés par `supabase db reset` et la CI).
-
-**Question ouverte pour l'utilisateur** : « enquêtes disponibles pour tout le monde »
-veut-il dire (a) tous les enquêteurs attribués (code ou compte), ou (b) un lien public
-que n'importe qui peut remplir ? Le cas (b) demande un anti-robot et une limite par
-enquête.
+1. Rebase de `feat/p1-multi-tenant` sur `main` (elle supprime Prisma, `public.users` et
+   les anciens fichiers SQL ; garder les migrations de `main`, qui contiennent ses
+   corrections) ; CI pgTAP verte.
+2. Client Supabase de collecte (`lib/collect/client/`) : interface de transport commune
+   (HTTP local / Supabase), `signInAnonymously` + `claim_field_access`, envoi par
+   `receive_submissions`, versions gardées dans IndexedDB.
+3. Écran chercheur : enquêtes, équipe de terrain et lien public via supabase-js (RLS).
+4. Import incrémental (`submissions.seq`, `survey_imports`) avec contrôle refait.
+5. Page publique `/r/{token}` (captcha Turnstile).
 
 ## Mettre en place l'environnement
 

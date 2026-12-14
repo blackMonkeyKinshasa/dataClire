@@ -103,27 +103,27 @@ Variables d'environnement facultatives :
 
 ## Passage à Supabase
 
-`supabase/collect.sql` (après `schema.sql`, `connexions.sql`, `organisations.sql`) :
+Décision : [ADR 0010](adr/0010-collecte-multi-tenant.md). Schéma :
+`supabase/migrations/20261214090000_field_collection.sql`, décrit dans
+[DATABASE.md](DATABASE.md) §3.2. (L'ancien `supabase/collect.sql` est obsolète.)
 
 | Local | Supabase |
 | --- | --- |
-| superviseur | membre `investigateur` |
-| enquêteur (code d'accès) | membre `enqueteur` (compte Supabase) |
-| enquête | `enquetes` (brouillon du questionnaire, statut) |
-| version publiée | `formulaires` (`enquete_id`, `version`, figée par trigger) |
-| attribution | `attributions` |
-| fiche | `fiches` (`id` = UUID du téléphone, `empreinte`, `statut`, `problemes`) |
+| superviseur | membre `researcher` (ou plus) de l'organisation |
+| enquêteur (code d'accès) | `field_agents` : code échangé contre une session anonyme (`claim_field_access`) |
+| enquête | `surveys`, rattachée à un projet de recherche |
+| version publiée | `survey_versions` (immuable) |
+| attribution | `survey_assignments` |
+| fiche | `submissions` (`id` = UUID du téléphone, `checksum`, `seq`, `status`) |
+| — | lien public optionnel (`set_survey_public_access`, `submit_public`) |
 
-La réception passe par la fonction `recevoir_fiches(lot)` : la base **vérifie elle-même
-l'empreinte SHA-256** de chaque fiche (le téléphone envoie le JSON canonique exact qu'il
-a haché), l'attribution, la version, et répond un accusé par fiche — exactement comme
-le serveur local. L'insertion directe dans `fiches` est retirée aux enquêteurs.
+Les téléphones appellent Supabase directement (`receive_submissions(lot)`), sans passer
+par Vercel. La base recalcule l'empreinte SHA-256, reconnaît les doublons et répond un
+accusé par fiche, comme le serveur local. La liste de problèmes envoyée par le téléphone
+n'est pas crue : le contrôle des réponses est refait à l'import.
 
-Tester le schéma sur un PostgreSQL local :
+Tester le schéma sans Docker :
 
 ```bash
-bash supabase/tests/run.sh
+bash supabase/tests/local/run.sh
 ```
-
-Côté application, seul `lib/collect/server/store.ts` (interface `CollectStore`) et
-l'authentification changeront ; le téléphone et l'espace superviseur restent identiques.

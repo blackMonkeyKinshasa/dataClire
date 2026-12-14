@@ -1,0 +1,161 @@
+# DataClira — schéma complet de la base de données
+
+> État au 14/12/2026. Source unique du schéma : `supabase/migrations/` (ADR 0006).
+> Tests : `supabase/tests/database/*.test.sql` (pgTAP). Sans Docker :
+> `bash supabase/tests/local/run.sh` (PostgreSQL ≥ 15 et pgTAP installés) ; la référence
+> reste la CI : `supabase start && supabase test db`.
+>
+> Les fichiers `supabase/schema.sql`, `connexions.sql`, `organisations.sql` et `collect.sql`
+> décrivent l'**ancien modèle** (mono-utilisateur, en français) : ils ne sont plus appliqués
+> et disparaîtront au rebase de `feat/p1-multi-tenant`.
+
+## 1. Règles
+
+- PostgreSQL (Supabase, version 17). Autorisation **uniquement par RLS** (ADR 0002), via
+  `has_org_role()`, `can_read_project()` et les fonctions qui en dérivent.
+- **Aucune donnée tabulaire** en base (ADR 0007) : fichiers bruts et Parquet dans le bucket
+  `datasets`. Exception assumée : `submissions`, boîte de réception des fiches de collecte
+  (ADR 0010 §7).
+- `org_id` sur toutes les tables métier ; il est **recopié par trigger** ou vérifié par
+  clé étrangère composite `(org_id, …)`, jamais cru tel qu'envoyé par le client.
+- Écritures sensibles par fonctions `security definer` à `search_path = ''`, qui vérifient
+  elles-mêmes les droits. Privilèges par colonne : un client n'écrit que les colonnes prévues.
+- Identifiants `uuid`, horodatages `timestamptz`, noms anglais en `snake_case`.
+- `anon` n'a accès à rien ; les sessions anonymes Supabase (téléphones) sont `authenticated`
+  mais n'ont ni profil ni organisation.
+
+## 2. Vue d'ensemble
+
+```mermaid
+erDiagram
+  profiles ||--o{ organization_members : "membre de"
+  organizations ||--o{ organization_members : a
+  organizations ||--o{ organization_invitations : invite
+  organizations ||--o{ audit_logs : trace
+  organizations ||--o{ research_projects : possède
+  research_projects ||--o{ project_members : "accès restreint"
+
+  research_projects ||--o{ surveys : "enquêtes"
+  surveys ||--o{ survey_versions : "versions publiées"
+  research_projects ||--o{ field_agents : "équipe de terrain"
+  field_agents ||--o{ field_agent_sessions : "téléphones liés"
+  field_agents ||--o{ survey_assignments : attribué
+  surveys ||--o{ survey_assignments : "remplie par"
+  field_agents ||--o{ field_supervisions : supervise
+  surveys ||--o{ submissions : reçoit
+  field_agents |o--o{ submissions : envoie
+
+  research_projects ||--o{ datasets : contient
+  surveys |o--o{ datasets : "source collecte"
+  datasets ||--o{ dataset_versions : versions
+  dataset_versions |o--o{ dataset_versions : parent
+  datasets ||--o{ codebooks : documente
+  dataset_versions ||--o{ transformations : "base de"
+  dataset_versions ||--o{ validation_reports : contrôlée
+  dataset_versions ||--o{ exports : exportée
+  research_projects ||--o{ cleaning_rules : définit
+  research_projects ||--o{ processing_jobs : exécute
+  surveys ||--o{ survey_imports : "importée dans"
+  datasets ||--o{ survey_imports : alimente
+
+  organizations ||--o{ source_connections : "Kobo / ODK"
+  source_connections ||--o{ source_forms : formulaires
+  source_forms ||--o{ sync_runs : synchros
+  research_projects ||--o{ ai_sessions : assistant
+  ai_sessions ||--o{ ai_messages : contient
+  ai_sessions |o--o{ transformations : propose
+  organizations ||--o{ usage_events : consomme
+```
+
+## 3. Tables par domaine
+
+### 3.1 Comptes, organisations, projets — `20261203090100_tenancy.sql`
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `profiles` | `id` (= `auth.users`), `email`, `full_name`, `institution`, `country`, `discipline`, `deleted_at` | Créé à l'inscription (sauf session anonyme). |
+| `organizations` | `kind` (`personal` / `team`), `name`, `slug`, `plan`, `quota_*`, `ai_policy` (`off` / `masked` / `full`) | Un espace personnel par compte. |
+| `organization_members` | `org_id`, `user_id`, `role` (`owner` < `admin` < `researcher` < `analyst` < `viewer`) | Ordre de l'enum = ordre des privilèges. |
+| `research_projects` | `org_id`, `name`, `discipline`, `restricted`, `archived_at` | `restricted` : admins + `project_members` seulement. |
+| `project_members` | `project_id`, `user_id` | Accès nominatif à un projet restreint. |
+| `organization_invitations` | `email`, `role`, `expires_at`, `accepted_at`, `revoked_at` | Sans jeton : l'invité prouve son e-mail par OTP. |
+| `audit_logs` | `org_id`, `actor_id`, `action`, `entity`, `entity_id`, `payload`, `at` | Ajout seul (trigger), lu par les admins. |
+
+Stockage (`20261203090200_storage.sql`) : bucket privé `datasets`, chemins
+`org/{org_id}/projects/{project_id}/datasets/{dataset_id}/…` ; lecture viewer + accès au
+projet, dépôt researcher, suppression admin, jamais de réécriture.
+
+### 3.2 Collecte terrain — `20261214090000_field_collection.sql` (ADR 0010)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `surveys` | `org_id`, `project_id`, `title`, `status` (`draft` / `open` / `closed`), `draft` (questionnaire), `public_enabled`, `public_token`, `public_max_submissions`, `public_closes_at` | Pas d'ouverture sans version ; pas de retour au brouillon. Jeton non lisible en direct. |
+| `survey_versions` | `survey_id`, `version`, `definition`, `signature`, `published_at` | **Immuable** : mise en cache sans fin sur le téléphone. |
+| `field_agents` | `project_id`, `role` (`enumerator` / `supervisor`), `display_name`, `phone`, `code_hash`, `code_hint`, `revoked_at`, `last_seen_at` | **Pas membre de l'organisation.** Code jamais stocké en clair. |
+| `field_agent_sessions` | `user_id` (session Supabase), `agent_id` | Supprimées au retrait d'accès ou au nouveau code. |
+| `field_access_attempts` | `user_id`, `succeeded`, `at` | 8 échecs / session / 15 min ; 500 échecs / 15 min au total. |
+| `survey_assignments` | `survey_id`, `agent_id` | Enquêteur actif du même projet (trigger). |
+| `field_supervisions` | `supervisor_id`, `enumerator_id` | Même projet (trigger). |
+| `submissions` | `id` (UUID du téléphone), `seq`, `survey_id`, `version`, `source` (`agent` / `member` / `public`), `agent_id`, `checksum`, `payload`, `answers`, `status` (`received` / `review`), `server_issues`, `client_issues` | Jamais modifiée. `client_issues` indicatif, ne fixe pas le statut. |
+
+### 3.3 Données et traitements — `20261214090100_datasets.sql` (ADR 0004, 0005, 0007)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `datasets` | `project_id`, `name`, `source` (`upload` / `collect` / `kobo` / `odk` / `api`), `sensitivity`, `survey_id`, `current_version_id` | Retour arrière = déplacer `current_version_id`. |
+| `dataset_versions` | `dataset_id`, `parent_id`, `stage` (`raw` / `working` / `validated`), `number`, `storage_prefix`, `content_sha256`, `row_count`, `schema`, `profile`, `dsl_version`, `frozen_at` | Numéro attribué par la base. RAW : sans parent, empreinte obligatoire, contenu figé une fois décrit. VALIDATED : figée (`freeze_version`). |
+| `codebooks` | `dataset_id`, `version_id`, `variables` | Dictionnaire des variables. |
+| `transformations` | `base_version_id`, `result_version_id`, `seq`, `operation`, `status`, `actor_kind` (`user` / `agent`), `approved_by`, `idempotency_key` | Opération non modifiable. Une proposition de l'IA exige un accord humain (ADR 0008). |
+| `cleaning_rules` | `project_id`, `name`, `operation`, `active`, `revision` | Révision +1 à chaque changement d'opération. |
+| `validation_reports` | `version_id`, `rules_revision`, `summary`, `storage_path` | Détail ligne à ligne en Parquet. |
+| `processing_jobs` | `project_id`, `kind`, `status`, `input`, `result`, `error`, `idempotency_key`, `compute_seconds` | Mise en file par `enqueue_job` ; statut écrit par les workers. |
+| `exports` | `version_id`, `format`, `storage_path`, `expires_at` | Visibles à partir d'`analyst`. |
+| `survey_imports` | `survey_id`, `dataset_id`, `last_seq`, `imported_count` | Curseur de l'import incrémental ; ne recule jamais. |
+
+### 3.4 Connexions, IA, consommation — `20261214090200_sources_ai_usage.sql`
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `source_connections` | `platform` (`kobo` / `odk`), `label`, `server_url` (https), `credentials_encrypted`, `credentials_hint`, `status` | Gérées par admin ; identifiants jamais relus par le client. |
+| `source_forms` | `connection_id`, `project_id`, `dataset_id`, `source_form_id`, `cursor_pk`, `cursor_at`, `sensitive_fields` | Formulaire distant relié à un dataset. |
+| `sync_runs` | `source_form_id`, `status`, `fetched`, `inserted`, `message` | Écrites par les workers. |
+| `ai_sessions` | `project_id`, `dataset_id`, `model`, `prompt_version`, `status`, `tokens_in/out` | `start_ai_session` : refusée si politique `off` ou dataset `restricted`. |
+| `ai_messages` | `session_id`, `role`, `content`, `tool_calls`, `input_digest` | Lues par l'auteur de la session et les admins. |
+| `usage_events` | `org_id`, `kind`, `quantity`, `at` | Base des quotas ; lue par les admins. |
+
+Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
+(`NEXT_PUBLIC_SAAS_ENABLED=false`) ; `organizations.plan` et `quota_*` suffisent.
+
+## 4. Fonctions appelables (RPC)
+
+| Domaine | Fonction | Rôle minimal |
+| --- | --- | --- |
+| Organisation | `create_team_organization`, `invite_member`, `revoke_invitation`, `accept_invitation`, `change_member_role`, `remove_member`, `set_ai_policy` | voir `tenancy.sql` |
+| Collecte (chercheur) | `publish_survey_version`, `set_survey_public_access`, `create_field_agent`, `renew_field_agent_code`, `revoke_field_agent` | researcher |
+| Collecte (téléphone) | `claim_field_access`, `field_assigned_surveys`, `field_progress`, `receive_submissions` | session liée par code |
+| Lien public | `public_survey`, `submit_public` | session anonyme (captcha) |
+| Données | `freeze_version`, `review_transformation` | researcher |
+| Tâches | `enqueue_job` (analyst ; researcher pour `ingest`, `execute`, `sync`, `ai`), `cancel_job` | analyst |
+| IA, quotas | `start_ai_session` (researcher), `current_month_usage` (admin) | — |
+
+## 5. Matrice des droits (membres de l'organisation)
+
+| Action | owner | admin | researcher | analyst | viewer | terrain |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| Lire projets, enquêtes, datasets, versions, rapports | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| Lire les fiches brutes de collecte, les exports | ✓ | ✓ | ✓ | ✓ | — | — |
+| Lancer profilage, contrôles, exports | ✓ | ✓ | ✓ | ✓ | — | — |
+| Créer enquêtes, publier, gérer l'équipe de terrain, lien public | ✓ | ✓ | ✓ | — | — | — |
+| Importer, transformer, approuver, figer, règles, connexions (lecture) | ✓ | ✓ | ✓ | — | — | — |
+| Supprimer enquête, dataset, projet ; gérer membres et connexions | ✓ | ✓ | — | — | — | — |
+| Facturation, suppression de l'organisation, politique IA | ✓ | — | — | — | — | — |
+| Remplir une enquête attribuée (sans rien relire) | — | — | ✓ | — | — | ✓ |
+
+Projets `restricted` : chaque ligne ci-dessus exige en plus `can_read_project()`.
+
+## 6. Mise en production
+
+Le projet Supabase de production est vierge (aucune migration appliquée au 14/12/2026).
+Avant d'appliquer : rebase de `feat/p1-multi-tenant` (CI pgTAP), validation CTO des ADR
+0007 et 0010, puis `supabase db push`. Activer aussi `enable_anonymous_sign_ins` et
+`auth.captcha` (Turnstile ou hCaptcha) pour la collecte.
