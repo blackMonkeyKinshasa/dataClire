@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -22,6 +22,7 @@ import { Logo } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { Badge } from "@/components/ui/card";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench-tabs";
@@ -296,11 +297,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const tab = useWorkbenchNav((state) => state.tab);
   const step = project ? workbenchTabs().find((item) => item.id === tab)?.label : undefined;
 
+  const drawerId = useId();
+
+  // Écran élargi pendant que le tiroir est ouvert : il disparaît (lg:hidden), il ne
+  // doit pas laisser la page inerte derrière lui.
   useEffect(() => {
     if (!drawer) return;
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setDrawer(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => wide.matches && setDrawer(false);
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
   }, [drawer]);
 
   function toggleSidebar() {
@@ -326,7 +332,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Téléphone / tablette : barre fine + menu en tiroir. */}
       <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-sidebar/95 px-3 backdrop-blur lg:hidden">
-        <Button type="button" variant="ghost" size="icon" aria-label={tr("Ouvrir le menu", "Open the menu")} aria-expanded={drawer} onClick={() => setDrawer(true)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={tr("Ouvrir le menu", "Open the menu")} aria-expanded={drawer} aria-controls={drawerId} onClick={() => setDrawer(true)}>
           <Menu className="size-5" />
         </Button>
         <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
@@ -334,16 +340,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         {step && <span className="ml-1 min-w-0 truncate text-sm font-semibold">{step}</span>}
       </header>
+      {/* <dialog> modal (guide « navigation-drawer ») : page inerte, Échap, focus rendu
+          au bouton Menu ; un appui sur la zone assombrie ferme le tiroir. */}
       {drawer && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={tr("Menu", "Menu")}>
-          <button type="button" className="absolute inset-0 bg-slate-950/50" aria-label={tr("Fermer le menu", "Close the menu")} onClick={() => setDrawer(false)} />
-          <div className="relative h-full w-72 max-w-[85vw] overflow-y-auto scroll-quiet border-r border-border bg-sidebar shadow-xl">
-            <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-3 z-10" aria-label={tr("Fermer le menu", "Close the menu")} onClick={() => setDrawer(false)}>
+        <Modal
+          id={drawerId}
+          label={tr("Menu", "Menu")}
+          closedBy="any"
+          onDismiss={() => setDrawer(false)}
+          className="no-print m-0 h-dvh max-h-none w-72 max-w-[85vw] lg:hidden"
+        >
+          <div className="relative h-full overflow-y-auto scroll-quiet border-r border-border bg-sidebar shadow-xl">
+            <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-3 z-10" aria-label={tr("Fermer le menu", "Close the menu")} data-autofocus onClick={() => setDrawer(false)}>
               <X className="size-5" />
             </Button>
             <SidebarContent key={pathname} collapsed={false} onNavigate={() => setDrawer(false)} />
           </div>
-        </div>
+        </Modal>
       )}
 
       <main className="min-w-0 overflow-x-clip p-4 sm:p-6 lg:p-8">{children}</main>

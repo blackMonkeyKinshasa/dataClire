@@ -166,6 +166,35 @@ select {
   }
 }
 
+/*
+ * Fenêtres modales (<dialog> natif, components/ui/modal.tsx). Dans une couche :
+ * les classes Tailwind passées à chaque fenêtre l'emportent sur ces valeurs.
+ */
+@layer components {
+  .modal-dialog {
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--foreground);
+    width: calc(100% - 2rem);
+    max-width: 32rem;
+    max-height: calc(100dvh - 2rem);
+    overflow: visible;
+  }
+
+  /* Sans ces deux règles, faire défiler au-dessus du fond fait défiler la page derrière. */
+  .modal-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  .modal-dialog::backdrop {
+    background: rgb(2 6 23 / 0.7);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
 @media print {
   .no-print,
   [data-sonner-toaster] {

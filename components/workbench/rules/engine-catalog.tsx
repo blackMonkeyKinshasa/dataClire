@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { FieldHelp, HeadingWithHelp } from "@/components/ui/field-help";
 import { ENGINE_HELP, HELP } from "@/lib/help/copy";
 import { ENGINE_SLOTS, guessEngineMapping, RULE_ENGINES, type EngineMapping, type EngineSlot } from "@/lib/engine/engines";
@@ -206,18 +206,13 @@ export function EngineMappingModal({
   }
 
   const modal = (
-    <div
-      className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="engine-mapping-title"
-    >
-      <Card className="flex max-h-[min(90vh,720px)] w-full max-w-lg flex-col overflow-hidden shadow-2xl">
+    <Modal labelledBy="engine-mapping-title" onDismiss={onClose}>
+      <Card className="flex max-h-[min(calc(100dvh-2rem),720px)] flex-col overflow-hidden shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
           <div>
-            <h3 id="engine-mapping-title" className="font-bold">
+            <h1 id="engine-mapping-title" className="font-bold">
               {tr(`Colonnes pour « ${meta?.name ?? engineId} »`, `Columns for “${meta?.name ?? engineId}”`)}
-            </h3>
+            </h1>
             <p className="mt-1 text-xs text-muted-foreground">
               {tr("Préremplies automatiquement — ajustez avant d'ajouter le moteur.", "Filled in automatically — adjust before adding the engine.")}
             </p>
@@ -293,8 +288,8 @@ export function EngineMappingModal({
           </Button>
         </div>
       </Card>
-    </div>
+    </Modal>
   );
 
-  return createPortal(modal, document.body);
+  return modal;
 }

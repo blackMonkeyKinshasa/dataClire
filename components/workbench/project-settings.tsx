@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Modal } from "@/components/ui/modal";
 import { LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Textarea } from "@/components/ui/input";
 import { HELP } from "@/lib/help/copy";
@@ -45,13 +47,25 @@ function ProjectSettingsDialog({ project, onClose }: { project: Project; onClose
   const research = researchTypeMeta(researchType);
   const typeChanged = researchType !== currentType;
 
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+  const [confirmDialog, confirm] = useConfirm();
+  const dirty =
+    name !== project.name || researchType !== currentType || discipline !== project.discipline || description !== project.description;
+
+  // Échap ou geste « retour » : rien n'est perdu sans accord.
+  async function dismiss() {
+    if (
+      dirty &&
+      !(await confirm({
+        title: tr("Abandonner les modifications ?", "Discard the changes?"),
+        body: tr("Les modifications du projet ne sont pas enregistrées.", "The project changes are not saved."),
+        confirmLabel: tr("Abandonner", "Discard"),
+        destructive: true,
+      }))
+    ) {
+      return;
     }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    onClose();
+  }
 
   function pickType(next: ResearchType) {
     // La discipline suit le type tant que l'utilisateur ne l'a pas personnalisée.
@@ -75,23 +89,18 @@ function ProjectSettingsDialog({ project, onClose }: { project: Project; onClose
   }
 
   return (
-    <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/70 p-4" onClick={onClose}>
-      <Card
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${ids}-title`}
-        className="max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto p-5 shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
+    // Formulaire : pas de fermeture par clic extérieur (closedBy par défaut).
+    <Modal labelledBy={`${ids}-title`} onDismiss={() => void dismiss()}>
+      <Card className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 shadow-2xl">
         <form onSubmit={submit} className="space-y-4">
-          <h2 id={`${ids}-title`} className="text-base font-bold">
+          <h1 id={`${ids}-title`} className="text-base font-bold">
             {tr("Modifier le projet", "Edit the project")}
-          </h2>
+          </h1>
           <div>
             <LabelWithHelp htmlFor={`${ids}-name`} help={HELP.onboarding.name}>
               {tr("Nom du projet", "Project name")}
             </LabelWithHelp>
-            <Input id={`${ids}-name`} required value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <Input id={`${ids}-name`} required value={name} onChange={(e) => setName(e.target.value)} data-autofocus />
           </div>
           <div>
             <LabelWithHelp htmlFor={`${ids}-type`} help={HELP.onboarding.researchType}>
@@ -144,6 +153,7 @@ function ProjectSettingsDialog({ project, onClose }: { project: Project; onClose
           </div>
         </form>
       </Card>
-    </div>
+      {confirmDialog}
+    </Modal>
   );
 }

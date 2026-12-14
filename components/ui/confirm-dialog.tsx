@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { tr } from "@/lib/i18n";
 
 type ConfirmOptions = {
@@ -43,35 +44,20 @@ export function useConfirm() {
 }
 
 function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose: (ok: boolean) => void }) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    // Le focus va sur « Annuler » : une touche Entrée par réflexe n'efface rien.
-    cancelRef.current?.focus();
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose(false);
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const ids = useId();
   return (
-    <div className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/70 p-4" onClick={() => onClose(false)}>
-      <Card
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-title"
-        aria-describedby="confirm-body"
-        className="w-full max-w-md space-y-4 p-5 shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 id="confirm-title" className="flex items-center gap-2 text-base font-bold">
+    <Modal role="alertdialog" labelledBy={`${ids}-title`} describedBy={`${ids}-body`} closedBy="any" onDismiss={() => onClose(false)} className="max-w-md">
+      <Card className="space-y-4 p-5 shadow-2xl">
+        <h1 id={`${ids}-title`} className="flex items-center gap-2 text-base font-bold">
           {options.destructive && <AlertTriangle className="size-5 shrink-0 text-rose-500" aria-hidden />}
           {options.title}
-        </h2>
-        <div id="confirm-body" className="space-y-2 text-sm text-muted-foreground">
+        </h1>
+        <div id={`${ids}-body`} className="space-y-2 text-sm text-muted-foreground">
           {options.body}
         </div>
         <div className="flex flex-wrap justify-end gap-2">
-          <Button ref={cancelRef} type="button" variant="outline" onClick={() => onClose(false)}>
+          {/* Focus sur « Annuler » : une touche Entrée par réflexe n'efface rien. */}
+          <Button type="button" variant="outline" data-autofocus onClick={() => onClose(false)}>
             {tr("Annuler", "Cancel")}
           </Button>
           <Button
@@ -84,6 +70,6 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
           </Button>
         </div>
       </Card>
-    </div>
+    </Modal>
   );
 }
