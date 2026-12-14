@@ -5,6 +5,7 @@ import { GitMerge, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CollapsibleCard } from "@/components/ui/collapsible";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { HeadingWithHelp } from "@/components/ui/field-help";
 import { FieldSelect } from "@/components/workbench/rules/shared";
@@ -33,6 +34,7 @@ const MERGE_HELP = () =>
 
 export function MergeCard({ project, onChange }: { project: Project; onChange: (project: Project) => void }) {
   const plan = useAppStore((state) => state.subscription.plan);
+  const [confirmDialog, confirm] = useConfirm();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [reading, setReading] = useState(false);
   const [leftKey, setLeftKey] = useState("");
@@ -94,19 +96,23 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.raw, loaded, optionsKey]);
 
-  function apply() {
+  async function apply() {
     if (!loaded || !options || !preview) return;
     if (!preview.matchedRows) {
       toast.error(tr("Aucune ligne ne correspond : vérifiez les deux clés.", "No row matches: check both keys."));
       return;
     }
     if (how === "inner" && preview.rowsAfter < preview.rowsBefore) {
-      const accepted = window.confirm(
-        tr(
-          `${formatNumber(preview.rowsBefore - preview.rowsAfter)} ligne(s) sans correspondance seront retirées des données. Continuer ?`,
-          `${formatNumber(preview.rowsBefore - preview.rowsAfter)} unmatched row(s) will be removed from the data. Continue?`,
+      const removed = formatNumber(preview.rowsBefore - preview.rowsAfter);
+      const accepted = await confirm({
+        title: tr("Retirer les lignes sans correspondance ?", "Remove unmatched rows?"),
+        body: tr(
+          `${removed} ligne(s) sans correspondance dans la base liée seront retirées des données (fusion « seulement les lignes retrouvées »).`,
+          `${removed} row(s) with no match in the linked dataset will be removed from the data (“matched rows only” merge).`,
         ),
-      );
+        confirmLabel: tr(`Fusionner et retirer ${removed} ligne(s)`, `Merge and remove ${removed} row(s)`),
+        destructive: true,
+      });
       if (!accepted) return;
     }
     try {
@@ -327,7 +333,7 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
               "Ajouter ces colonnes aux données du projet (l'opération est notée dans l'historique)",
               "Add these columns to the project data (the operation is recorded in the history)",
             )}
-            onClick={apply}
+            onClick={() => void apply()}
           >
             <GitMerge className="size-4" />
             {tr("Fusionner", "Merge")}
@@ -349,6 +355,7 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
           ))}
         </ul>
       )}
+      {confirmDialog}
     </CollapsibleCard>
   );
 }

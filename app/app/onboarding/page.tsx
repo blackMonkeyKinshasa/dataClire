@@ -23,6 +23,7 @@ import { formatNumber, tr } from "@/lib/i18n";
 import { cn, formatBytes } from "@/lib/utils";
 import type { ResearchType } from "@/types";
 import { LogoMark } from "@/components/brand/logo";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 const LOADING_TOAST = "dataset-import";
 
@@ -48,6 +49,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const createProject = useAppStore((state) => state.createProject);
   const plan = useAppStore((state) => state.subscription.plan);
+  const [confirmDialog, confirm] = useConfirm();
   const [name, setName] = useState(() => tr("Mon projet de recherche", "My research project"));
   const [researchType, setResearchType] = useState<ResearchType>(DEFAULT_RESEARCH_TYPE);
   const [discipline, setDiscipline] = useState(researchTypeMeta(DEFAULT_RESEARCH_TYPE).discipline);
@@ -147,9 +149,22 @@ export default function OnboardingPage() {
       let result = createProject(input);
       if (!result.ok && result.canTruncate && result.maxRows) {
         toast.dismiss(LOADING_TOAST);
-        const accepted = window.confirm(
-          `${result.error}\n\n${tr(`Importer les ${formatNumber(result.maxRows)} premières lignes pour continuer ?`, `Import the first ${formatNumber(result.maxRows)} rows to continue?`)}`,
-        );
+        const firstRows = formatNumber(result.maxRows);
+        const accepted = await confirm({
+          title: tr("Fichier au-delà de la limite", "File over the limit"),
+          body: (
+            <>
+              <span className="block">{result.error}</span>
+              <span className="mt-2 block">
+                {tr(
+                  `Vous pouvez importer les ${firstRows} premières lignes ; les suivantes ne seront pas lues.`,
+                  `You can import the first ${firstRows} rows; the following ones will not be read.`,
+                )}
+              </span>
+            </>
+          ),
+          confirmLabel: tr(`Importer les ${firstRows} premières lignes`, `Import the first ${firstRows} rows`),
+        });
         if (!accepted) {
           toast.message(tr("Import annulé.", "Import cancelled."));
           return;
@@ -537,6 +552,7 @@ export default function OnboardingPage() {
           </Button>
         </form>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

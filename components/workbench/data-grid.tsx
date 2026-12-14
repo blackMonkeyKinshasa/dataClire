@@ -921,22 +921,26 @@ export function DataGrid({
                   >
                     {hasEstimate ? (
                       <div className="flex min-w-0 flex-col gap-0.5">
-                        <div className="flex min-w-0 items-center gap-1">
+                        {/* Écart de 8 px : cibles de 18 px dont les cercles de 24 px ne se
+                            chevauchent pas (WCAG 2.5.8), la ligne ne fait que 34 px de haut. */}
+                        <div className="flex min-w-0 items-center gap-2">
                           <button
                             type="button"
-                            {...tipProps(tr("Accepter les estimations de cette ligne", "Accept this row's estimates"))}
+                            aria-label={tr(`Accepter les estimations de la ligne ${row._id}`, `Accept the estimates of row ${row._id}`)}
+                            data-tip={tr("Accepter les estimations de cette ligne", "Accept this row's estimates")}
                             className="rounded border border-estimate/40 p-0.5 text-estimate hover:bg-estimate/10"
                             onClick={() => acceptScope({ rowIds: [row._id] })}
                           >
-                            <Check className="size-3" />
+                            <Check className="size-3" aria-hidden />
                           </button>
                           <button
                             type="button"
-                            {...tipProps(tr("Refuser les estimations de cette ligne", "Reject this row's estimates"))}
+                            aria-label={tr(`Refuser les estimations de la ligne ${row._id}`, `Reject the estimates of row ${row._id}`)}
+                            data-tip={tr("Refuser les estimations de cette ligne", "Reject this row's estimates")}
                             className="rounded border border-border p-0.5 text-muted-foreground hover:bg-muted"
                             onClick={() => rejectScope({ rowIds: [row._id] })}
                           >
-                            <X className="size-3" />
+                            <X className="size-3" aria-hidden />
                           </button>
                           <span className="truncate text-[10px] font-semibold text-estimate">
                             {tr("Estim.", "Est.")} · {pendingCountByRow.get(row._id) ?? 0}

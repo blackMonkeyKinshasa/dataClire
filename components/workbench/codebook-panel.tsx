@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { Download, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -50,6 +50,10 @@ export function CodebookPanel({
   const [draft, setDraft] = useState<CodebookVariable[]>(() => cloneCodebook(project.codebook));
   const [busy, setBusy] = useState(false);
   const [confirmDialog, confirm] = useConfirm();
+  // Identifiants pour nommer chaque champ du tableau : « Libellé, poids_kg ».
+  const tableId = useId();
+  const colId = (column: string) => `${tableId}-col-${column}`;
+  const rowId = (index: number) => `${tableId}-row-${index}`;
   const committedKey = useMemo(() => JSON.stringify(project.codebook), [project.codebook]);
   // Réinitialise le brouillon quand le dictionnaire validé (ou le projet) change,
   // pendant le rendu plutôt que dans un effet (évite un rendu supplémentaire).
@@ -194,12 +198,15 @@ export function CodebookPanel({
       return;
     }
     if (dirty) {
-      const accepted = window.confirm(
-        tr(
-          "Des modifications du dictionnaire ne sont pas encore synchronisées. Continuer le mapping (elles seront perdues) ?",
-          "Some dictionary changes are not synchronised yet. Continue the mapping (they will be lost)?",
+      const accepted = await confirm({
+        title: tr("Modifications non synchronisées", "Unsynchronised changes"),
+        body: tr(
+          "Des modifications du dictionnaire ne sont pas encore synchronisées. Si vous appliquez le mapping maintenant, elles seront perdues.",
+          "Some dictionary changes are not synchronised yet. If you apply the mapping now, they will be lost.",
         ),
-      );
+        confirmLabel: tr("Appliquer et perdre les modifications", "Apply and lose the changes"),
+        destructive: true,
+      });
       if (!accepted) return;
     }
     const { project: next, applied, skipped } = patchColumnMap(project, pairs);
@@ -338,6 +345,7 @@ export function CodebookPanel({
       </div>
       <Card className="overflow-x-auto">
         <table className="w-full text-left text-xs">
+          <caption className="sr-only">{tr("Dictionnaire des variables", "Variable dictionary")}</caption>
           <thead className="border-b border-border bg-background text-muted-foreground">
             <tr>
               <th className="px-3 py-3.5">
@@ -366,16 +374,16 @@ export function CodebookPanel({
                   </span>
                 </span>
               </th>
-              <th className="px-4 py-3.5 font-mono">Variable</th>
-              <th className="px-4 py-3.5">
+              <th scope="col" className="px-4 py-3.5 font-mono">Variable</th>
+              <th scope="col" className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
-                  {tr("Libellé", "Label")}
+                  <span id={colId("label")}>{tr("Libellé", "Label")}</span>
                   <FieldHelp text={HELP.codebook.label} side="bottom" />
                 </span>
               </th>
               <th className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
-                  Type
+                  <span id={colId("type")}>Type</span>
                   <FieldHelp
                     text={`${HELP.codebook.type} ${tr("Ex. :", "E.g.:")} ${VARIABLE_TYPE_HELP.numeric}`}
                     side="bottom"
@@ -384,7 +392,7 @@ export function CodebookPanel({
               </th>
               <th className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
-                  {tr("Rôle", "Role")}
+                  <span id={colId("role")}>{tr("Rôle", "Role")}</span>
                   <FieldHelp text={HELP.codebook.role} side="bottom" />
                 </span>
               </th>
@@ -396,7 +404,7 @@ export function CodebookPanel({
               </th>
               <th className="px-4 py-3.5">
                 <span className="inline-flex items-center gap-1">
-                  {tr("Sentinelles", "Sentinel codes")}
+                  <span id={colId("sentinels")}>{tr("Sentinelles", "Sentinel codes")}</span>
                   <FieldHelp text={HELP.codebook.sentinels} side="bottom" />
                 </span>
               </th>
@@ -406,7 +414,7 @@ export function CodebookPanel({
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {draft.map((variable) => (
+            {draft.map((variable, index) => (
               <tr
                 key={variable.name}
                 className={cn("align-top hover:bg-muted/30", variable.exported === false && "opacity-60")}
@@ -420,12 +428,17 @@ export function CodebookPanel({
                     onChange={(event) => setExported((name) => name === variable.name, event.target.checked)}
                   />
                 </td>
-                <td className="max-w-56 px-4 py-3 font-mono font-bold text-cyan-500">
+                <th
+                  scope="row"
+                  id={rowId(index)}
+                  className="max-w-56 px-4 py-3 font-mono font-bold text-cyan-700 dark:text-cyan-400"
+                >
                   <TruncatedText text={variable.name} />
-                </td>
+                </th>
                 <td className="px-4 py-3">
                   <input
                     className="h-9 w-full rounded-lg border border-input bg-background px-2"
+                    aria-labelledby={`${colId("label")} ${rowId(index)}`}
                     value={variable.label}
                     onChange={(e) => update(variable.name, { label: e.target.value })}
                   />
@@ -433,6 +446,7 @@ export function CodebookPanel({
                 <td className="px-4 py-3">
                   <select
                     className="h-9 rounded-lg border border-input bg-background px-2"
+                    aria-labelledby={`${colId("type")} ${rowId(index)}`}
                     value={variable.type}
                     onChange={(e) => update(variable.name, { type: e.target.value as VariableType })}
                   >
@@ -446,6 +460,7 @@ export function CodebookPanel({
                 <td className="px-4 py-3">
                   <select
                     className="h-9 rounded-lg border border-input bg-background px-2"
+                    aria-labelledby={`${colId("role")} ${rowId(index)}`}
                     value={variable.role}
                     {...tipProps(VARIABLE_ROLE_HELP[variable.role])}
                     onChange={(e) => update(variable.name, { role: e.target.value as VariableRole })}
@@ -463,6 +478,7 @@ export function CodebookPanel({
                       <input
                         type="number"
                         className="h-9 w-16 rounded-lg border border-input bg-background px-2 font-mono"
+                        aria-label={tr(`Minimum de ${variable.name}`, `Minimum of ${variable.name}`)}
                         value={variable.min ?? ""}
                         onChange={(e) =>
                           update(variable.name, {
@@ -473,6 +489,7 @@ export function CodebookPanel({
                       <input
                         type="number"
                         className="h-9 w-16 rounded-lg border border-input bg-background px-2 font-mono"
+                        aria-label={tr(`Maximum de ${variable.name}`, `Maximum of ${variable.name}`)}
                         value={variable.max ?? ""}
                         onChange={(e) =>
                           update(variable.name, {
@@ -487,7 +504,8 @@ export function CodebookPanel({
                 </td>
                 <td className="px-4 py-3">
                   <input
-                    className="h-9 w-40 rounded-lg border border-input bg-background px-2 font-mono text-amber-500"
+                    className="h-9 w-40 rounded-lg border border-input bg-background px-2 font-mono text-amber-700 dark:text-amber-400"
+                    aria-labelledby={`${colId("sentinels")} ${rowId(index)}`}
                     value={variable.missingValues.join(", ")}
                     onChange={(e) =>
                       update(variable.name, {
