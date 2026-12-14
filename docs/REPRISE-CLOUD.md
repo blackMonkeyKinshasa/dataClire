@@ -28,6 +28,7 @@ public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas)
 | #6 | Préparation de la reprise dans le cloud (skills, `.mcp.example.json`, ce document). |
 | #7 | Grille de données en vrai tableau ARIA, bulles survolables (WCAG 1.4.13). |
 | `eed71c8` | Finitions de la revue design / accessibilité : barres de défilement, `color-scheme`, thème, FAQ, blocs repliables (`hidden="until-found"`), cibles tactiles de 44 px, `toSorted()`, `AbortSignal.timeout()`. |
+| 15/12 (2) | **ADR 0012** « Comptes et choix cloud / local » : connexion par code e-mail ou Google (agents de terrain : code d'accès), téléphone facultatif, choix cloud ou local à chaque projet (envoi de la version RAW, ouverture sur un autre appareil), écrans `/app/organisation` (propriétaires) et `/admin` (équipe DataClira, TOTP), bandeau d'incident, remontée des erreurs du navigateur, sonde `/api/health`, santé et purge planifiées. 235 tests pgTAP ; parcours Playwright `e2e/cloud-local-stack.spec.ts` (8 étapes) contre un Supabase local. |
 | 15/12 | **ADR 0011** « Supervision » : espace équipe DataClira (santé, erreurs, tâches, organisations ; agrégats seulement, double authentification) et tableau de bord des propriétaires (quotas, activité, collecte, alertes). Migration `20261215090000_monitoring.sql`, 221 tests pgTAP réussis au total. |
 | 14/12 | **ADR 0010** « Collecte multi-tenant » (`docs/adr/0010-collecte-multi-tenant.md`) et **schéma complet de la base** (`docs/DATABASE.md`) : 6 migrations dans `supabase/migrations/`, 178 tests pgTAP réussis. |
 
@@ -79,10 +80,32 @@ Décisions prises (14/12/2026) :
 3. Écran chercheur : enquêtes, équipe de terrain et lien public via supabase-js (RLS).
 4. Import incrémental (`submissions.seq`, `survey_imports`) avec contrôle refait.
 5. Page publique `/r/{token}` (captcha Turnstile).
-6. Supervision (ADR 0011) : écrans `/admin` (équipe DataClira) et
-   `/app/organisation/supervision` (propriétaires), Edge Function de contrôle de santé,
-   purge planifiée (`purge_monitoring`), remontée des erreurs du navigateur
-   (`report_client_event`).
+6. ~~Supervision (ADR 0011)~~ : fait (`/admin`, `/app/organisation`, `/api/health`,
+   pg_cron, `report_client_event`). Reste : graphique de `platform_timeseries`, gestion
+   des membres de l'équipe DataClira à l'écran (`platform_set_admin` en SQL pour l'instant).
+7. Synchroniser le travail de nettoyage des projets cloud (transformations, ADR 0005) :
+   aujourd'hui seule la version RAW part dans le cloud.
+
+## Supabase local sans Docker (`scripts/supabase-native/`)
+
+Les images Docker de Supabase ne passent pas le proxy de l'environnement cloud. Pile
+équivalente en binaires : PostgreSQL 16, GoTrue (Auth), PostgREST, Mailpit (e-mails) et une
+passerelle Node (`gateway.mjs`, port 54321) qui imite Kong et un Storage minimal (les
+droits passent par PostgREST avec le jeton de la personne : RLS s'applique).
+
+```bash
+bash scripts/supabase-native/start.sh      # base neuve + toutes les migrations
+cp .supabase-native/env.local .env.local   # jamais versionné ; ajouter CRON_SECRET=…
+npm run dev
+# codes de connexion : http://127.0.0.1:54324 (Mailpit)
+E2E_SUPABASE_LOCAL=1 E2E_PORT=3000 npx playwright test e2e/cloud-local-stack.spec.ts --trace off
+bash scripts/supabase-native/stop.sh
+```
+
+Supprimer `.env.local` avant la suite Playwright habituelle (elle teste le mode local sans
+compte). Limites : pas de pg_cron ni de Google en local (la migration saute pg_cron avec un
+avis) ; le premier membre de l'équipe DataClira s'ajoute en SQL :
+`insert into public.platform_admins (user_id, role) values ('<uuid>', 'superadmin');`.
 
 ## Mettre en place l'environnement
 

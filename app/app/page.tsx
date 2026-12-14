@@ -15,6 +15,8 @@ import { formatDateTime } from "@/lib/utils";
 import type { Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
+import { CloudOnlyProjects, SendToCloudButton, StorageBadge, useCloudContext } from "@/components/cloud/cloud-projects";
+import type { CloudContext } from "@/lib/cloud/projects";
 
 export default function ProjectsPage() {
   const projects = useAppStore((state) => state.projects);
@@ -22,13 +24,18 @@ export default function ProjectsPage() {
   const deleteProject = useAppStore((state) => state.deleteProject);
   const [confirmDialog, confirm] = useConfirm();
   const limits = effectiveLimits(subscription.plan);
+  const cloud = useCloudContext();
 
   async function remove(project: Project) {
     const ok = await confirm({
       title: tr(`Supprimer « ${project.name} » ?`, `Delete “${project.name}”?`),
       body: tr(
-        "Le projet et ses données seront supprimés définitivement de cet appareil.",
-        "The project and its data will be permanently deleted from this device.",
+        project.storage === "cloud"
+          ? "Le projet sera supprimé de cet appareil. La copie du cloud reste disponible pour l'organisation."
+          : "Le projet et ses données seront supprimés définitivement de cet appareil.",
+        project.storage === "cloud"
+          ? "The project will be deleted from this device. The cloud copy stays available to the organisation."
+          : "The project and its data will be permanently deleted from this device.",
       ),
       confirmLabel: tr("Supprimer définitivement", "Delete permanently"),
       destructive: true,
@@ -90,18 +97,19 @@ export default function ProjectsPage() {
         <ul className="grid gap-4 md:grid-cols-2">
           {projects.map((project) => (
             <li key={project.id}>
-              <ProjectCard project={project} onDelete={() => void remove(project)} />
+              <ProjectCard project={project} cloud={cloud} onDelete={() => void remove(project)} />
             </li>
           ))}
         </ul>
       )}
+      <CloudOnlyProjects context={cloud} />
       {confirmDialog}
     </div>
   );
 }
 
 /** Suppression confirmée dans la fenêtre commune (focus sur « Annuler », Échap). */
-function ProjectCard({ project, onDelete }: { project: Project; onDelete: () => void }) {
+function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: CloudContext | null; onDelete: () => void }) {
   const status = useAppStore((state) => state.pipeline[project.id]);
   const open = project.clean.anomalyRows;
   const computing = status?.state === "running";
@@ -120,6 +128,9 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: () => 
         </div>
         <Badge tone="indigo">{project.discipline}</Badge>
       </div>
+      <p className="mt-2">
+        <StorageBadge project={project} />
+      </p>
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
         <div>
@@ -167,6 +178,7 @@ function ProjectCard({ project, onDelete }: { project: Project; onDelete: () => 
           {tr("Ouvrir le workbench", "Open the workbench")}
         </LinkButton>
         <EditProjectButton project={project} size="icon" />
+        <SendToCloudButton project={project} context={cloud} />
         <Button size="sm" variant="ghost" tip={tr("Supprimer ce projet (une confirmation sera demandée)", "Delete this project (you will be asked to confirm)")} onClick={onDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
           <Trash2 className="size-4" />
         </Button>

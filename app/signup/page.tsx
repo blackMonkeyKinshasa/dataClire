@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { LocalContinue } from "@/components/auth/local-continue";
 import { OtpForm } from "@/components/auth/otp-form";
+import { GoogleButton } from "@/components/auth/google-button";
 import { Card } from "@/components/ui/card";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { tr } from "@/lib/i18n";
@@ -25,7 +26,10 @@ export default function SignupPage() {
         </p>
         <div className="mt-6">
           {cloudAuth ? (
-            <OtpForm mode="signup" submitLabel={tr("Envoyer le code d’essai", "Send the trial code")} />
+            <>
+              <GoogleButton />
+              <OtpForm mode="signup" submitLabel={tr("Envoyer le code d’essai", "Send the trial code")} />
+            </>
           ) : (
             <LocalContinue
               title={tr("Démarrer en local", "Start locally")}

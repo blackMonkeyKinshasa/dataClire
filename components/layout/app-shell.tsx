@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Building2,
   UserRound,
   X,
 } from "lucide-react";
@@ -35,6 +36,9 @@ import { useAppStore } from "@/lib/store/app-store";
 import { useWorkbenchNav } from "@/lib/store/workbench-nav";
 import { cn } from "@/lib/utils";
 import { tipProps } from "@/components/ui/action-tip";
+import { isCloudAuthEnabled } from "@/lib/auth/mode";
+import { IncidentBanner } from "@/components/monitoring/incident-banner";
+import { ErrorReporter } from "@/components/monitoring/error-reporter";
 
 const SIDEBAR_KEY = "dataclera-sidebar-collapsed";
 const SIDEBAR_EVENT = "dataclera-sidebar-change";
@@ -62,9 +66,10 @@ function navLinks() {
     { href: "/app/onboarding", label: tr("Nouveau projet", "New project"), icon: Plus },
     { href: "/app/collect", label: tr("Collecte terrain", "Field collection"), icon: ClipboardList },
     { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
+    { href: "/app/organisation", label: tr("Supervision", "Monitoring"), icon: Building2, cloud: true },
     { href: "/app/faq", label: tr("FAQ · Comment faire", "FAQ · How do I"), icon: LifeBuoy },
     { href: "/app/account", label: tr("Compte & RGPD", "Account & GDPR"), icon: UserRound },
-  ].filter((link) => !link.saas || isSaasEnabled());
+  ].filter((link) => (!link.saas || isSaasEnabled()) && (!link.cloud || isCloudAuthEnabled()));
 }
 
 const itemClass = (active: boolean, collapsed: boolean) =>
@@ -257,9 +262,15 @@ function SidebarContent({
             </span>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{userName}</p>
-              <Badge tone="cyan" {...tipProps(tr("Vos données restent sur cet ordinateur", "Your data stays on this computer"))}>
-                {tr("Mode local", "Local mode")}
-              </Badge>
+              {isCloudAuthEnabled() ? (
+                <Badge tone="indigo" {...tipProps(tr("Compte connecté : chaque projet reste local ou part dans le cloud, au choix", "Signed in: each project stays local or goes to the cloud, your choice"))}>
+                  {tr("Local + cloud", "Local + cloud")}
+                </Badge>
+              ) : (
+                <Badge tone="cyan" {...tipProps(tr("Vos données restent sur cet ordinateur", "Your data stays on this computer"))}>
+                  {tr("Mode local", "Local mode")}
+                </Badge>
+              )}
             </div>
           </div>
         )}
@@ -359,7 +370,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Modal>
       )}
 
-      <main className="min-w-0 overflow-x-clip p-4 sm:p-6 lg:p-8">{children}</main>
+      <main className="min-w-0 overflow-x-clip">
+        <IncidentBanner />
+        <ErrorReporter />
+        <div className="p-4 sm:p-6 lg:p-8">{children}</div>
+      </main>
     </div>
   );
 }

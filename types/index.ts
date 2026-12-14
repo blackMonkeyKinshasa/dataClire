@@ -416,6 +416,12 @@ export interface Project {
   transforms?: ColumnTransform[];
   /** Formulaire Kobo / ODK lié (synchronisation des nouvelles réponses). */
   remote?: RemoteLink;
+  /**
+   * Où vivent les données : « local » (cet appareil seulement, défaut) ou « cloud »
+   * (copie RAW envoyée dans l'organisation choisie, ADR 0012).
+   */
+  storage?: StorageMode;
+  cloud?: CloudLink;
   imputations?: CellImputation[];
   auditLog: AuditEntry[];
   /** Détail des modifications des entrées récentes du journal (annulation). */
@@ -427,6 +433,18 @@ export interface Project {
   report?: ReportDocument;
 }
 
+export type StorageMode = "local" | "cloud";
+
+/** Identifiants Supabase d'un projet envoyé dans le cloud. */
+export interface CloudLink {
+  orgId: string;
+  orgName: string;
+  projectId: string;
+  datasetId: string;
+  versionId: string;
+  syncedAt: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -434,6 +452,8 @@ export interface UserProfile {
   institution: string;
   country: string;
   discipline: string;
+  /** Format international, facultatif. */
+  phone?: string;
   createdAt: string;
 }
 

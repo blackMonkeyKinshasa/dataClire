@@ -10,6 +10,7 @@ import { applyAuthUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { tr } from "@/lib/i18n";
+import { isValidPhone } from "@/lib/auth/phone";
 
 const RESEND_SECONDS = 60;
 
@@ -22,6 +23,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
   const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [institution, setInstitution] = useState("");
+  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
@@ -50,6 +52,8 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
             ? {
                 full_name: fullName.trim(),
                 institution: institution.trim() || undefined,
+                // Facultatif ; la base ne le garde que s'il est au format international (+243…).
+                phone: phone.trim() || undefined,
               }
             : undefined,
       },
@@ -78,6 +82,10 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
     event.preventDefault();
     if (mode === "signup" && fullName.trim().length < 2) {
       toast.error(tr("Indiquez votre nom complet.", "Enter your full name."));
+      return;
+    }
+    if (mode === "signup" && phone.trim() && !isValidPhone(phone)) {
+      toast.error(tr("Numéro au format international, par exemple +243 81 234 5678 — ou laissez vide.", "Use the international format, e.g. +243 81 234 5678 — or leave it empty."));
       return;
     }
     setPending(true);
@@ -212,6 +220,25 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
               value={institution}
               onChange={(event) => setInstitution(event.target.value)}
             />
+          </div>
+          <div>
+            <Label htmlFor="phone">
+              {tr("Téléphone", "Phone")}{" "}
+              <span className="font-normal text-muted-foreground">{tr("(facultatif)", "(optional)")}</span>
+            </Label>
+            <Input
+              id="phone"
+              type="tel"
+              autoComplete="tel"
+              inputMode="tel"
+              placeholder="+243 81 234 5678"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              aria-describedby="phone-help"
+            />
+            <p id="phone-help" className="mt-1.5 text-xs text-muted-foreground">
+              {tr("Format international avec l’indicatif du pays. Sert uniquement à vous joindre au sujet de votre compte.", "International format with the country code. Only used to reach you about your account.")}
+            </p>
           </div>
         </>
       ) : null}

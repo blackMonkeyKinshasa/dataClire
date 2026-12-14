@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { LocalContinue } from "@/components/auth/local-continue";
 import { OtpForm } from "@/components/auth/otp-form";
+import { GoogleButton } from "@/components/auth/google-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card } from "@/components/ui/card";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
@@ -33,11 +34,18 @@ export default function LoginPage() {
           </div>
           {cloudAuth ? (
             <>
+              <GoogleButton />
               <OtpForm mode="login" submitLabel={tr("Recevoir un code", "Get a code")} />
               <p className="mt-4 text-center text-sm text-muted-foreground">
                 {tr("Pas de compte ?", "No account?")}{" "}
                 <Link href="/signup" className="text-cyan-500">
                   {tr("Créer un essai", "Start a trial")}
+                </Link>
+              </p>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                {tr("Agent de terrain ?", "Field agent?")}{" "}
+                <Link href="/collect" className="text-cyan-600 dark:text-cyan-400">
+                  {tr("Entrez votre code d’accès", "Enter your access code")}
                 </Link>
               </p>
             </>

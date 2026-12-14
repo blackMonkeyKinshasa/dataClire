@@ -24,6 +24,8 @@ import { cn, formatBytes } from "@/lib/utils";
 import type { ResearchType } from "@/types";
 import { LogoMark } from "@/components/brand/logo";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { StorageChoice, type StorageSelection } from "@/components/cloud/storage-choice";
+import { sendProjectToCloud } from "@/lib/cloud/projects";
 
 const LOADING_TOAST = "dataset-import";
 
@@ -67,7 +69,25 @@ export default function OnboardingPage() {
   const [remote, setRemote] = useState<RemoteSelection | null>(null);
   const [rememberAccess, setRememberAccess] = useState(true);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [storage, setStorage] = useState<StorageSelection>({ mode: "local" });
   const busy = step !== null;
+
+  /** Projet « cloud » : envoi de la version brute ; en cas d'échec, il reste local. */
+  async function openProject(projectId: string) {
+    if (storage.mode === "cloud" && storage.org) {
+      toast.loading(tr("Envoi dans le cloud…", "Uploading to the cloud…"), { id: LOADING_TOAST });
+      try {
+        await sendProjectToCloud(projectId, storage.org);
+        toast.success(tr("Projet enregistré dans le cloud.", "Project saved to the cloud."), { id: LOADING_TOAST });
+      } catch {
+        toast.error(
+          tr("Envoi dans le cloud impossible : le projet reste sur cet appareil. Réessayez depuis la liste des projets.", "Cloud upload failed: the project stays on this device. Retry from the project list."),
+          { id: LOADING_TOAST },
+        );
+      }
+    }
+    router.push(`/app/projects/${projectId}`);
+  }
 
   function pickFile(next: File | null) {
     setFile(next);
@@ -121,7 +141,7 @@ export default function OnboardingPage() {
         }
         setStep("open");
         toast.success(tr("Données chargées. Ouverture du workbench…", "Data loaded. Opening the workbench…"), { id: LOADING_TOAST });
-        router.push(`/app/projects/${result.project.id}`);
+        await openProject(result.project.id);
         return;
       }
 
@@ -186,7 +206,7 @@ export default function OnboardingPage() {
             ),
         { id: LOADING_TOAST },
       );
-      router.push(`/app/projects/${result.project.id}`);
+      await openProject(result.project.id);
     } catch (error) {
       const quota =
         (error instanceof DOMException && error.name === "QuotaExceededError") ||
@@ -262,7 +282,7 @@ export default function OnboardingPage() {
           : tr(`${count} réponses importées. Dictionnaire préparé.`, `${count} responses imported. Dictionary ready.`),
         { id: LOADING_TOAST },
       );
-      router.push(`/app/projects/${result.project.id}`);
+      await openProject(result.project.id);
     } catch (error) {
       const code = error instanceof ConnectorRequestError ? error.message : "upstream";
       toast.error(CONNECTOR_ERROR_FR[code] ?? CONNECTOR_ERROR_FR.upstream, { id: LOADING_TOAST });
@@ -535,6 +555,7 @@ export default function OnboardingPage() {
               </label>
             </div>
           )}
+          <StorageChoice onChange={setStorage} />
           <Button
             tip={tr("Créer le projet, lancer le nettoyage automatique et ouvrir l'atelier", "Create the project, run the automatic cleaning and open the workbench")} type="submit"
             variant="accent"

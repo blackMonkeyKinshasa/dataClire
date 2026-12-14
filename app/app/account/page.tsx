@@ -11,6 +11,7 @@ import { Input, Label } from "@/components/ui/input";
 import { useAppStore } from "@/lib/store/app-store";
 import { downloadText } from "@/lib/utils";
 import { tr } from "@/lib/i18n";
+import { AccountCloudSettings } from "@/components/cloud/account-cloud";
 
 export default function AccountPage() {
   const router = useRouter();
@@ -57,6 +58,7 @@ export default function AccountPage() {
           </div>
         </form>
       </Card>
+      <AccountCloudSettings />
       <Card className="space-y-4 p-6">
         <h2 className="font-bold">{tr("Logo DataClira", "DataClira logo")}</h2>
         <p className="text-sm text-muted-foreground">

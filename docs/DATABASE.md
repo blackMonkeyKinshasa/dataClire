@@ -79,8 +79,8 @@ erDiagram
 
 | Table | Colonnes clés | Notes |
 | --- | --- | --- |
-| `profiles` | `id` (= `auth.users`), `email`, `full_name`, `institution`, `country`, `discipline`, `deleted_at` | Créé à l'inscription (sauf session anonyme). |
-| `organizations` | `kind` (`personal` / `team`), `name`, `slug`, `plan`, `quota_*`, `ai_policy` (`off` / `masked` / `full`) | Un espace personnel par compte. |
+| `profiles` | `id` (= `auth.users`), `email`, `full_name`, `institution`, `country`, `discipline`, `phone` (facultatif, E.164), `storage_preference` (`local` / `cloud` / null), `deleted_at` | Créé à l'inscription (sauf session anonyme). Téléphone invalide ignoré. |
+| `organizations` | `kind` (`personal` / `team`), `name`, `slug`, `plan`, `quota_*`, `ai_policy` (`off` / `masked` / `full`), `default_storage` | Un espace personnel par compte (`default_storage` local) ; équipes en cloud par défaut (ADR 0012). |
 | `organization_members` | `org_id`, `user_id`, `role` (`owner` < `admin` < `researcher` < `analyst` < `viewer`) | Ordre de l'enum = ordre des privilèges. |
 | `research_projects` | `org_id`, `name`, `discipline`, `restricted`, `archived_at` | `restricted` : admins + `project_members` seulement. |
 | `project_members` | `project_id`, `user_id` | Accès nominatif à un projet restreint. |
@@ -137,7 +137,7 @@ projet, dépôt researcher, suppression admin, jamais de réécriture.
 | `platform_admins` | `user_id`, `role` (`superadmin` < `support` < `observer`), `revoked_at` | Équipe DataClira, hors organisations ; double authentification exigée. |
 | `platform_audit_logs` | `actor_id`, `action`, `target_org_id`, `payload`, `at` | Actions de l'équipe DataClira, ajout seul. |
 | `app_events` | `level`, `source`, `code`, `message`, `org_id`, `user_id`, `request_id`, `release`, `context` | Erreurs et avertissements, sans donnée personnelle ; purgés après 90 jours. |
-| `health_checks` | `component`, `status` (`ok` / `degraded` / `down`), `latency_ms` | Écrits par une Edge Function planifiée. |
+| `health_checks` | `component`, `status` (`ok` / `degraded` / `down`), `latency_ms` | Écrits par `/api/health` (auth, api, storage) et `record_db_health()` (database, jobs, collect), toutes les 5 min. |
 | `platform_incidents` | `title`, `severity`, `status`, `components`, `public_message`, `internal_notes` | Message public en bandeau ; notes internes réservées à l'équipe. |
 
 Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
@@ -158,6 +158,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Supervision de la plateforme | `platform_overview`, `platform_org_stats`, `platform_job_stats`, `platform_error_summary`, `platform_timeseries` | équipe DataClira `observer` (aal2) |
 | Équipe DataClira | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
 | Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
+| Tâches planifiées | `record_db_health`, `purge_monitoring` (pg_cron si présent, sinon planificateur externe) | service_role |
 
 ## 5. Matrice des droits (membres de l'organisation)
 
@@ -184,4 +185,6 @@ organisations (ADR 0011).
 Le projet Supabase de production est vierge (aucune migration appliquée au 14/12/2026).
 Avant d'appliquer : rebase de `feat/p1-multi-tenant` (CI pgTAP), validation CTO des ADR
 0007 et 0010, puis `supabase db push`. Activer aussi `enable_anonymous_sign_ins` et
-`auth.captcha` (Turnstile ou hCaptcha) pour la collecte.
+`auth.captcha` (Turnstile ou hCaptcha) pour la collecte, la double authentification TOTP,
+le modèle d'e-mail « code » et, si voulu, Google (ADR 0012). Planifier `/api/health`
+toutes les 5 minutes avec `CRON_SECRET`.

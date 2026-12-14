@@ -11,6 +11,7 @@ export function profileFromAuthUser(user: User): UserProfile {
     institution: String(meta.institution || "Laboratoire indépendant"),
     country: String(meta.country || "France"),
     discipline: String(meta.discipline || "Sciences sociales"),
+    ...(typeof meta.phone === "string" && meta.phone ? { phone: meta.phone } : {}),
     createdAt: user.created_at,
   };
 }

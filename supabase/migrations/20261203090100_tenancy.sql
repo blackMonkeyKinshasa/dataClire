@@ -565,8 +565,18 @@ create policy organizations_delete on public.organizations for delete to authent
 create policy organization_members_select on public.organization_members for select to authenticated
   using (public.has_org_role(org_id, 'viewer'));
 
+-- Colonnes de la ligne elle-même (pas can_read_project, qui relit la table) : sinon un
+-- INSERT … RETURNING ne voit pas encore la ligne créée et l'API refuse la création.
 create policy research_projects_select on public.research_projects for select to authenticated
-  using (public.can_read_project(org_id, id));
+  using (
+    public.has_org_role(org_id, 'viewer')
+    and (
+      not restricted
+      or public.has_org_role(org_id, 'admin')
+      or exists (select 1 from public.project_members pm
+                 where pm.project_id = research_projects.id and pm.user_id = (select auth.uid()))
+    )
+  );
 create policy research_projects_insert on public.research_projects for insert to authenticated
   with check (public.has_org_role(org_id, 'researcher') and created_by = (select auth.uid()));
 create policy research_projects_update on public.research_projects for update to authenticated

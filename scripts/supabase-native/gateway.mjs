@@ -1,0 +1,239 @@
+// Passerelle locale qui imite l'API Supabase sur un seul port (comme Kong dans
+// `supabase start`) : /auth/v1 → GoTrue, /rest/v1 → PostgREST, /storage/v1 → petit
+// service de fichiers ci-dessous. Réservé aux tests locaux sans Docker.
+//
+// Stockage : chaque opération passe par PostgREST AVEC le jeton de l'utilisateur, donc
+// par les politiques RLS de storage.objects (comme Supabase Storage) ; les octets sont
+// écrits sur le disque. Ce n'est pas Supabase Storage : seules les opérations dont
+// l'application a besoin existent (envoi, lecture, liste, suppression).
+import http from "node:http";
+import { promises as fs, createReadStream } from "node:fs";
+import path from "node:path";
+
+const PORT = Number(process.env.GATEWAY_PORT ?? 54321);
+const AUTH = process.env.AUTH_URL ?? "http://127.0.0.1:9999";
+const REST = process.env.REST_URL ?? "http://127.0.0.1:3001";
+const FILES = process.env.STORAGE_DIR ?? path.resolve(".supabase-native/storage");
+const TEMPLATES = process.env.TEMPLATES_DIR ?? path.resolve("supabase/templates");
+const ANON_KEY = process.env.ANON_KEY ?? "";
+
+function cors(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS,HEAD");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    req.headers["access-control-request-headers"] ?? "authorization,apikey,content-type,x-client-info,x-upsert,prefer,accept-profile,content-profile,range",
+  );
+  res.setHeader("Access-Control-Expose-Headers", "content-range,content-length,content-type,x-supabase-api-version");
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+async function proxy(req, res, target, prefix) {
+  const url = new URL(req.url.slice(prefix.length) || "/", target);
+  const body = ["GET", "HEAD"].includes(req.method) ? undefined : await readBody(req);
+  const headers = { ...req.headers };
+  delete headers.host;
+  delete headers["content-length"];
+  // Kong ajoute ce jeton quand le client n'envoie que la clé : même comportement.
+  if (!headers.authorization && headers.apikey) headers.authorization = `Bearer ${headers.apikey}`;
+  const upstream = await fetch(url, { method: req.method, headers, body, redirect: "manual" });
+  res.statusCode = upstream.status;
+  upstream.headers.forEach((value, key) => {
+    if (!["content-encoding", "transfer-encoding", "connection", "access-control-allow-origin"].includes(key)) {
+      res.setHeader(key, value);
+    }
+  });
+  res.end(Buffer.from(await upstream.arrayBuffer()));
+}
+
+function bearer(req) {
+  const header = req.headers.authorization;
+  if (header?.startsWith("Bearer ")) return header;
+  return `Bearer ${req.headers.apikey ?? ANON_KEY}`;
+}
+
+function claims(token) {
+  try {
+    return JSON.parse(Buffer.from(token.replace(/^Bearer /, "").split(".")[1], "base64url").toString());
+  } catch {
+    return {};
+  }
+}
+
+function safePath(bucket, name) {
+  if (!/^[a-z0-9_-]+$/.test(bucket) || !name || name.split("/").some((part) => part === ".." || part === "")) {
+    throw Object.assign(new Error("Chemin invalide"), { status: 400 });
+  }
+  return path.join(FILES, bucket, name);
+}
+
+async function rest(method, query, token, body, extra = {}) {
+  const response = await fetch(`${REST}/objects${query}`, {
+    method,
+    headers: {
+      authorization: token,
+      "accept-profile": "storage",
+      "content-profile": "storage",
+      "content-type": "application/json",
+      ...extra,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  return { status: response.status, data: text ? JSON.parse(text) : null };
+}
+
+function multipartFile(buffer, boundary) {
+  const delimiter = Buffer.from(`--${boundary}`);
+  let start = buffer.indexOf(delimiter);
+  while (start !== -1) {
+    const next = buffer.indexOf(delimiter, start + delimiter.length);
+    if (next === -1) break;
+    const part = buffer.subarray(start + delimiter.length + 2, next - 2); // \r\n de part et d'autre
+    const split = part.indexOf("\r\n\r\n");
+    const head = part.subarray(0, split).toString();
+    if (/filename=/i.test(head)) {
+      const type = /content-type:\s*([^\r\n]+)/i.exec(head)?.[1] ?? "application/octet-stream";
+      return { data: part.subarray(split + 4), type };
+    }
+    start = next;
+  }
+  return { data: Buffer.alloc(0), type: "application/octet-stream" };
+}
+
+function json(res, status, value) {
+  res.statusCode = status;
+  res.setHeader("content-type", "application/json");
+  res.end(JSON.stringify(value));
+}
+
+async function storage(req, res) {
+  const url = new URL(req.url, "http://local");
+  const parts = url.pathname.replace(/^\/storage\/v1\//, "").split("/").map(decodeURIComponent);
+  const token = bearer(req);
+
+  // Liste des compartiments : GET /bucket (sonde de santé).
+  if (parts[0] === "bucket" && req.method === "GET") {
+    const response = await fetch(`${REST}/buckets?select=id,name,public`, {
+      headers: { authorization: token, "accept-profile": "storage" },
+    });
+    res.statusCode = response.status;
+    res.setHeader("content-type", "application/json");
+    return res.end(await response.text());
+  }
+
+  // Liste : POST /object/list/{bucket} { prefix, limit, offset }
+  if (parts[0] === "object" && parts[1] === "list" && req.method === "POST") {
+    const bucket = parts[2];
+    const { prefix = "", limit = 100, offset = 0 } = JSON.parse((await readBody(req)).toString() || "{}");
+    const like = `${prefix}${prefix && !prefix.endsWith("/") ? "/" : ""}*`;
+    const { status, data } = await rest(
+      "GET",
+      `?select=id,name,metadata,created_at,updated_at&bucket_id=eq.${bucket}&name=like.${encodeURIComponent(like)}&limit=${limit}&offset=${offset}&order=name`,
+      token,
+    );
+    if (status >= 300) return json(res, status, { error: "list_failed", message: JSON.stringify(data) });
+    const base = prefix ? `${prefix.replace(/\/$/, "")}/` : "";
+    return json(res, 200, data.map((row) => ({ ...row, name: row.name.slice(base.length) })));
+  }
+
+  // Suppression : DELETE /object/{bucket} { prefixes: [...] }
+  if (parts[0] === "object" && parts.length === 2 && req.method === "DELETE") {
+    const bucket = parts[1];
+    const { prefixes = [] } = JSON.parse((await readBody(req)).toString() || "{}");
+    const list = prefixes.map((name) => `"${String(name).replace(/"/g, "")}"`).join(",");
+    const { status, data } = await rest("DELETE", `?bucket_id=eq.${bucket}&name=in.(${encodeURIComponent(list)})`, token, null, {
+      prefer: "return=representation",
+    });
+    if (status >= 300) return json(res, status, { error: "delete_failed", message: JSON.stringify(data) });
+    for (const row of data) await fs.rm(safePath(bucket, row.name), { force: true });
+    return json(res, 200, data);
+  }
+
+  // Envoi : POST|PUT /object/{bucket}/{chemin}
+  if (parts[0] === "object" && ["POST", "PUT"].includes(req.method) && parts.length >= 3) {
+    const bucket = parts[1];
+    const name = parts.slice(2).join("/");
+    const file = safePath(bucket, name);
+    let body = await readBody(req);
+    let mimetype = req.headers["content-type"] ?? "application/octet-stream";
+    // supabase-js envoie un Blob / File en multipart : on garde la partie « fichier ».
+    const boundary = /multipart\/form-data;\s*boundary=(.+)$/i.exec(mimetype)?.[1];
+    if (boundary) {
+      const file = multipartFile(body, boundary.replace(/^"|"$/g, ""));
+      body = file.data;
+      mimetype = file.type;
+    }
+    const { status, data } = await rest(
+      "POST",
+      "",
+      token,
+      {
+        bucket_id: bucket,
+        name,
+        owner: claims(token).sub ?? null,
+        metadata: { size: body.length, mimetype },
+      },
+      { prefer: "return=representation" },
+    );
+    if (status === 409) return json(res, 409, { statusCode: "409", error: "Duplicate", message: "The resource already exists" });
+    if (status >= 300) {
+      return json(res, status === 401 ? 401 : 403, {
+        statusCode: "403",
+        error: "Unauthorized",
+        message: "new row violates row-level security policy",
+      });
+    }
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, body);
+    return json(res, 200, { Key: `${bucket}/${name}`, Id: data[0]?.id });
+  }
+
+  // Lecture : GET /object/(authenticated/)?{bucket}/{chemin}
+  if (parts[0] === "object" && ["GET", "HEAD"].includes(req.method)) {
+    const rest_ = parts[1] === "authenticated" || parts[1] === "public" ? parts.slice(2) : parts.slice(1);
+    const bucket = rest_[0];
+    const name = rest_.slice(1).join("/");
+    const file = safePath(bucket, name);
+    const { status, data } = await rest("GET", `?select=id,metadata&bucket_id=eq.${bucket}&name=eq.${encodeURIComponent(name)}`, token);
+    if (status >= 300 || !data?.length) return json(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    res.statusCode = 200;
+    res.setHeader("content-type", data[0].metadata?.mimetype ?? "application/octet-stream");
+    if (req.method === "HEAD") return res.end();
+    return createReadStream(file).pipe(res);
+  }
+
+  return json(res, 404, { error: "not_supported", message: `${req.method} ${url.pathname}` });
+}
+
+const server = http.createServer(async (req, res) => {
+  cors(req, res);
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    return res.end();
+  }
+  try {
+    if (req.url.startsWith("/auth/v1")) return await proxy(req, res, AUTH, "/auth/v1");
+    if (req.url.startsWith("/rest/v1")) return await proxy(req, res, REST, "/rest/v1");
+    if (req.url.startsWith("/storage/v1")) return await storage(req, res);
+    if (req.url.startsWith("/templates/")) {
+      const name = path.basename(req.url);
+      res.setHeader("content-type", "text/html; charset=utf-8");
+      return res.end(await fs.readFile(path.join(TEMPLATES, name)));
+    }
+    return json(res, 404, { error: "not_found" });
+  } catch (error) {
+    return json(res, error.status ?? 502, { error: "gateway", message: String(error.message ?? error) });
+  }
+});
+
+server.listen(PORT, "127.0.0.1", () => console.log(`Passerelle Supabase locale : http://127.0.0.1:${PORT}`));

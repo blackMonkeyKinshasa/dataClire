@@ -59,3 +59,6 @@ engine-rs/target/
 .agents/
 supabase/.temp/
 graphify-out/
+
+# Pile Supabase locale sans Docker (scripts/supabase-native)
+.supabase-native/
