@@ -2,7 +2,7 @@
 
 > État au 15/12/2026. Source unique du schéma : `supabase/migrations/` (ADR 0006).
 > Tests : `supabase/tests/database/*.test.sql` (pgTAP). Sans Docker :
-> `bash supabase/tests/local/run.sh` (PostgreSQL ≥ 15 et pgTAP installés) ; la référence
+> `bash scripts/pgtap-local/run.sh` (PostgreSQL ≥ 15 et pgTAP installés) ; la référence
 > reste la CI : `supabase start && supabase test db`.
 >
 > Les fichiers `supabase/schema.sql`, `connexions.sql`, `organisations.sql` et `collect.sql`

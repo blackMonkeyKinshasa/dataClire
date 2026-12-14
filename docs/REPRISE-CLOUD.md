@@ -48,7 +48,7 @@ Reste facultatif de la revue : glissé au doigt du tiroir mobile (scroll-snap, g
   avoir retiré le membre (quitter soi-même une organisation échouait) ; un test d'audit
   comptait aussi l'espace personnel.
 - `handle_new_user` ne crée plus de profil pour les sessions anonymes (téléphones).
-- Tests sans Docker : `bash supabase/tests/local/run.sh` (PostgreSQL 16 + pgTAP :
+- Tests sans Docker : `bash scripts/pgtap-local/run.sh` (PostgreSQL 16 + pgTAP :
   `apt-get install -y postgresql-16-pgtap`). Référence : CI de `feat/p1-multi-tenant`
   (`supabase start && supabase test db`).
 - Le projet Supabase de production (`clera_prod`) est **vide** : rien n'a été appliqué.

@@ -22,7 +22,7 @@
     "db:types": "supabase gen types typescript --local --schema public > lib/supabase/database.types.ts",
     "db:native": "bash scripts/supabase-native/start.sh",
     "db:native:stop": "bash scripts/supabase-native/stop.sh",
-    "db:test:local": "bash supabase/tests/local/run.sh"
+    "db:test:local": "bash scripts/pgtap-local/run.sh"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.4",

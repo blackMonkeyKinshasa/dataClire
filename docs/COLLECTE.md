@@ -125,5 +125,5 @@ n'est pas crue : le contrôle des réponses est refait à l'import.
 Tester le schéma sans Docker :
 
 ```bash
-bash supabase/tests/local/run.sh
+bash scripts/pgtap-local/run.sh
 ```

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Rejoue supabase/migrations/*.sql puis supabase/tests/database/*.test.sql sur un
 # PostgreSQL local jetable (≥ 15, extension pgTAP installée), sans Docker.
-# Usage : bash supabase/tests/local/run.sh [motif-de-test]
+# Usage : bash scripts/pgtap-local/run.sh [motif-de-test]
 # La référence reste la CI : supabase start && supabase test db.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
-root="$(cd "$here/../.." && pwd)"
+root="$(cd "$here/../../supabase" && pwd)"
 bin="${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}"
 port="${PG_TEST_PORT:-54339}"
 dir="$(mktemp -d)"
@@ -23,7 +23,7 @@ for file in "$root"/migrations/*.sql; do
   psql_ "-o /dev/null -f '$file'"
 done
 failed=0
-for file in "$here"/../database/*${1:-}*.test.sql; do
+for file in "$root"/tests/database/*${1:-}*.test.sql; do
   out="$(psql_ "-t -A -f '$file'" 2>&1)" || { echo "$out"; failed=1; continue; }
   total="$(grep -cE '^(not )?ok ' <<<"$out" || true)"
   bad="$(grep -E '^not ok ' <<<"$out" || true)"
