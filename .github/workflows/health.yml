@@ -1,0 +1,32 @@
+# Sonde de santé de la production (ADR 0011 / 0012) : appelle /api/health toutes les
+# 5 minutes. Vercel Cron ne le permet pas sur l'offre Hobby (une tâche par jour).
+# GitHub peut retarder les exécutions planifiées de quelques minutes.
+# Secret du dépôt requis : CRON_SECRET (même valeur que dans Vercel, production).
+name: Santé production
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: health
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Appeler /api/health
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          HEALTH_URL: https://dataclera.vercel.app/api/health
+        run: |
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 30 \
+            -H "Authorization: Bearer $CRON_SECRET" "$HEALTH_URL")
+          echo "HTTP $code"
+          cat body.json; echo
+          test "$code" = "200"

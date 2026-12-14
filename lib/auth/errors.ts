@@ -49,4 +49,4 @@ export function authErrorMessage(error: AuthLikeError, fallback: string) {
 }
 
 export const MISSING_SUPABASE_ENV =
-  "Ajoutez l’URL et la clé anon Supabase dans .env.local, puis relancez npm run dev.";
+  "Ajoutez l’URL et la clé publishable Supabase dans .env.local, puis relancez npm run dev.";

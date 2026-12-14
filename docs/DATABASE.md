@@ -189,16 +189,28 @@ organisations (ADR 0011).
 
 ## 6. Mise en production
 
-Les 9 migrations sont appliquées sur `clera_prod` (14/12/2026, sur demande du propriétaire du
+Les 9 premières migrations sont appliquées sur `clera_prod` (14/12/2026, sur demande du propriétaire du
 projet). Contrôle : empreintes des fonctions, des politiques RLS et des droits par colonne
 identiques à un rejeu local des fichiers ; aucune fonction exécutable par `anon` ; versions de
 `supabase_migrations.schema_migrations` alignées sur les noms de fichiers (un `supabase db push`
 n'appliquera que les nouvelles). pg_cron installé : `dataclira-db-health` (toutes les 5 min) et
 `dataclira-purge-monitoring` (3 h 17). Bucket `docs` préexistant laissé tel quel.
 
+`20261215120000_service_role_grants.sql` : les projets Supabase récents ne donnent plus
+SELECT / INSERT / UPDATE / DELETE par défaut aux rôles de l'API ; `authenticated` les reçoit
+table par table, `service_role` les reçoit désormais par cette migration (sans elle,
+`/api/health` et les workers échouent en « permission denied »).
+
+Vercel (14/12/2026) : `NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+(tous environnements), `SUPABASE_SECRET_KEY` et `CRON_SECRET` (production, sensibles).
+L'équipe Vercel est sur l'offre Hobby (une tâche planifiée par jour au plus) : `/api/health`
+est appelée toutes les 5 minutes par GitHub Actions (`.github/workflows/health.yml`, secret
+de dépôt `CRON_SECRET`, même valeur que dans Vercel).
+
 Reste à régler dans le tableau de bord (non couvert par les migrations) : connexions anonymes
 (`enable_anonymous_sign_ins`) et captcha (Turnstile ou hCaptcha) pour la collecte, double
-authentification TOTP, modèle d'e-mail « code », Google si voulu (ADR 0012). Côté Vercel :
-`CRON_SECRET` et `SUPABASE_SECRET_KEY`, puis planifier `/api/health` toutes les 5 minutes.
+authentification TOTP, modèle d'e-mail « code », Google si voulu (ADR 0012). Côté Supabase : désactiver
+les anciennes clés JWT `anon` / `service_role` (Settings → API Keys) une fois la production
+vérifiée.
 Premier superadmin : `insert into public.platform_admins (user_id, role) values ('<uuid>', 'superadmin');`
 en SQL (service_role).

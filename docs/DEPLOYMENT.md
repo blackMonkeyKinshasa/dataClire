@@ -16,7 +16,7 @@ flowchart LR
 
 | Composant | Hébergement | Notes |
 | --- | --- | --- |
-| `apps/web` | Vercel | Aucun calcul lourd, aucune clé serveur |
+| `apps/web` | Vercel | Aucun calcul lourd ; clé secrète Supabase en production seulement, pour `/api/health` |
 | `services/core` (`api`, `worker`) | Conteneurs (Fly.io, Render, Cloud Run ou VM Docker) | Choix à trancher ; critères : région proche des utilisateurs, mémoire ≥ 16 Go par worker, mise à l'échelle des workers |
 | Base, Auth, Storage, Queues | Supabase (un projet par environnement) | Région à choisir selon la résidence des données |
 | Observabilité | Sentry + OpenTelemetry (traces API → job → worker) | `org_id` en attribut, jamais de données |

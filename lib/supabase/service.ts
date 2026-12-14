@@ -1,13 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 
 /**
- * Client à clé secrète (`sb_secret_…`, ancienne clé `service_role` en secours) :
+ * Client à clé secrète (`sb_secret_…`, rôle service_role) :
  * serveur uniquement, jamais exposé au navigateur.
  * Réservé aux tâches de plateforme (sondes de santé, purge) — pas aux données de recherche.
  */
 export function serviceEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = process.env.SUPABASE_SECRET_KEY;
   return url && key ? { url, key } : null;
 }
 

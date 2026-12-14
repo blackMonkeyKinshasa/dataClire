@@ -5,7 +5,7 @@
 | Menace | Impact | Contre-mesure principale |
 | --- | --- | --- |
 | Un membre de l'organisation A lit les données de B | Critique | RLS + `org_id` partout + préfixes Storage + tests pgTAP |
-| Fuite de la clé `service_role` | Critique | Uniquement dans les workers, jamais dans Vercel ; rotation documentée |
+| Fuite de la clé secrète (`sb_secret_…`, rôle `service_role`) | Critique | Workers, et Vercel **production** seulement (variable « sensible ») pour `/api/health` ; jamais côté navigateur ; rotation documentée |
 | Données de santé envoyées à un LLM | Critique | `ai_policy` par organisation, sensibilité par dataset, masquage |
 | Fichier piégé (XLSX, CSV) | Élevé | Parsing dans un worker isolé, limites taille/lignes/colonnes, pas d'évaluation de formules |
 | Injection via le DSL | Élevé | Opérations validées par JSON Schema ; aucune exécution de code ; `derive.expr` = grammaire bornée |
@@ -36,7 +36,9 @@
 
 - Jamais dans le dépôt, les logs, les messages d'erreur ni les réponses API.
   `.env*` ignoré (sauf `.env.example`, sans valeur).
-- Vercel : uniquement `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, URL de l'API.
+- Vercel : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, URL de l'API ;
+  en **production seulement**, variables « sensibles » `SUPABASE_SECRET_KEY` et `CRON_SECRET`,
+  lues par la seule route `/api/health` (décision du 14/12/2026).
 - Workers : `SUPABASE_SECRET_KEY`, `CREDENTIALS_ENCRYPTION_KEY`, clés LLM — dans le
   gestionnaire de secrets de l'hébergeur ; rotation au moins annuelle et à chaque départ.
 - Chiffrement des identifiants Kobo/ODK : AES-256-GCM, clé versionnée (`key_id` dans le
@@ -59,7 +61,10 @@
 
 - En-têtes de sécurité et CSP déjà définis dans `next.config.ts` : à étendre au domaine
   de l'API.
-- Aucune clé serveur (`SUPABASE_SECRET_KEY`) dans un Client Component ni dans Vercel.
+- Aucune clé serveur (`SUPABASE_SECRET_KEY`) dans un Client Component ni dans une variable
+  `NEXT_PUBLIC_*` ; sur Vercel, uniquement en production et pour `/api/health`.
+- Clés API Supabase au nouveau format seulement (`sb_publishable_…`, `sb_secret_…`) ; les
+  anciennes clés JWT `anon` / `service_role` sont à désactiver dans le tableau de bord.
 - Dépendances : `npm audit` et `pip-audit` en CI ; Dependabot hebdomadaire.
 - SheetJS installé depuis le CDN officiel (`package.json`) : version épinglée, à
   vérifier à chaque mise à jour.
