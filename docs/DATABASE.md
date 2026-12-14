@@ -189,9 +189,16 @@ organisations (ADR 0011).
 
 ## 6. Mise en production
 
-Le projet Supabase de production est vierge (aucune migration appliquée au 14/12/2026).
-Avant d'appliquer : rebase de `feat/p1-multi-tenant` (CI pgTAP), validation CTO des ADR
-0007 et 0010, puis `supabase db push`. Activer aussi `enable_anonymous_sign_ins` et
-`auth.captcha` (Turnstile ou hCaptcha) pour la collecte, la double authentification TOTP,
-le modèle d'e-mail « code » et, si voulu, Google (ADR 0012). Planifier `/api/health`
-toutes les 5 minutes avec `CRON_SECRET`.
+Les 9 migrations sont appliquées sur `clera_prod` (14/12/2026, sur demande du propriétaire du
+projet). Contrôle : empreintes des fonctions, des politiques RLS et des droits par colonne
+identiques à un rejeu local des fichiers ; aucune fonction exécutable par `anon` ; versions de
+`supabase_migrations.schema_migrations` alignées sur les noms de fichiers (un `supabase db push`
+n'appliquera que les nouvelles). pg_cron installé : `dataclira-db-health` (toutes les 5 min) et
+`dataclira-purge-monitoring` (3 h 17). Bucket `docs` préexistant laissé tel quel.
+
+Reste à régler dans le tableau de bord (non couvert par les migrations) : connexions anonymes
+(`enable_anonymous_sign_ins`) et captcha (Turnstile ou hCaptcha) pour la collecte, double
+authentification TOTP, modèle d'e-mail « code », Google si voulu (ADR 0012). Côté Vercel :
+`CRON_SECRET` et `SUPABASE_SECRET_KEY`, puis planifier `/api/health` toutes les 5 minutes.
+Premier superadmin : `insert into public.platform_admins (user_id, role) values ('<uuid>', 'superadmin');`
+en SQL (service_role).

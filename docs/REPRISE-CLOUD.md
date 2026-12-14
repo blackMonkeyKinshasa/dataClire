@@ -51,8 +51,8 @@ Reste facultatif de la revue : glissé au doigt du tiroir mobile (scroll-snap, g
 - Tests sans Docker : `bash scripts/pgtap-local/run.sh` (PostgreSQL 16 + pgTAP :
   `apt-get install -y postgresql-16-pgtap`). Référence : CI de `feat/p1-multi-tenant`
   (`supabase start && supabase test db`).
-- Le projet Supabase de production (`clera_prod`) est **vide** : rien n'a été appliqué.
-  Ne rien pousser avant la validation CTO des ADR 0007 et 0010.
+- Production (`clera_prod`) : les 9 migrations sont appliquées (14/12/2026). Réglages Auth
+  et variables Vercel restants : voir `docs/DATABASE.md` §6.
 - Les anciens fichiers SQL (`schema.sql`, `connexions.sql`, `organisations.sql`,
   `collect.sql`, `supabase/tests/run.sh`) et Prisma sont retirés (ADR 0006).
 
