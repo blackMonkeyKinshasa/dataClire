@@ -36,8 +36,8 @@
 
 - Jamais dans le dépôt, les logs, les messages d'erreur ni les réponses API.
   `.env*` ignoré (sauf `.env.example`, sans valeur).
-- Vercel : uniquement `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, URL de l'API.
-- Workers : `SUPABASE_SERVICE_ROLE_KEY`, `CREDENTIALS_ENCRYPTION_KEY`, clés LLM — dans le
+- Vercel : uniquement `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, URL de l'API.
+- Workers : `SUPABASE_SECRET_KEY`, `CREDENTIALS_ENCRYPTION_KEY`, clés LLM — dans le
   gestionnaire de secrets de l'hébergeur ; rotation au moins annuelle et à chaque départ.
 - Chiffrement des identifiants Kobo/ODK : AES-256-GCM, clé versionnée (`key_id` dans le
   blob) pour permettre la rotation sans tout déchiffrer en une fois.
@@ -59,7 +59,7 @@
 
 - En-têtes de sécurité et CSP déjà définis dans `next.config.ts` : à étendre au domaine
   de l'API.
-- Aucune clé serveur (`SUPABASE_SERVICE_ROLE_KEY`) dans un Client Component ni dans Vercel.
+- Aucune clé serveur (`SUPABASE_SECRET_KEY`) dans un Client Component ni dans Vercel.
 - Dépendances : `npm audit` et `pip-audit` en CI ; Dependabot hebdomadaire.
 - SheetJS installé depuis le CDN officiel (`package.json`) : version épinglée, à
   vérifier à chaque mise à jour.
