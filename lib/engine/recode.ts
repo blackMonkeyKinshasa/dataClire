@@ -54,7 +54,7 @@ export function suggestGroups(values: ValueCount[]): Array<{ target: string; mem
   return [...groups.values()]
     .filter((members) => members.length > 1)
     .map((members) => {
-      const sorted = [...members].sort((a, b) => b.count - a.count);
+      const sorted = members.toSorted((a, b) => b.count - a.count);
       return { target: sorted[0].value, members: sorted.map((item) => item.value) };
     });
 }

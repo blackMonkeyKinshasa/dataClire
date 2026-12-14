@@ -92,8 +92,17 @@ test("matrice de complétude : 8 variables au départ, repliable, choix gardé ;
   const toggle = matrix.getByRole("button", { name: "Replier", exact: true });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();
-  await expect(list).toHaveCount(0);
+  await expect(list).toBeHidden();
   await expect(matrix.getByText("12 variables")).toBeVisible();
+  // Replié mais gardé dans la page : la recherche du navigateur (Ctrl+F) le trouve
+  // et l'ouvre (évènement beforematch, simulé ici), puis on le replie de nouveau.
+  const body = page.locator("#collapsible-eda-completeness");
+  await expect(body).toHaveAttribute("hidden", "until-found");
+  await body.dispatchEvent("beforematch");
+  await expect(list).toBeVisible();
+  await expect(matrix.getByRole("button", { name: "Replier", exact: true })).toHaveAttribute("aria-expanded", "true");
+  await matrix.getByRole("button", { name: "Replier", exact: true }).click();
+  await expect(list).toBeHidden();
 
   // Chiffres clés : repliés sur une seule ligne.
   const kpis = page.getByRole("region", { name: "Indicateurs de qualité du jeu de données" });

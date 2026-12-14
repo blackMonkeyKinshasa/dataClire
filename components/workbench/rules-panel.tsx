@@ -54,7 +54,7 @@ export function RulesPanel({
             ).includes(needle),
           )
         : project.rules;
-    return [...filtered].sort((a, b) => Number(b.active) - Number(a.active));
+    return filtered.toSorted((a, b) => Number(b.active) - Number(a.active));
   }, [project.rules, query]);
 
   function toggle(id: string) {

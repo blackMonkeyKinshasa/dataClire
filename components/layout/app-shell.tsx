@@ -69,7 +69,7 @@ function navLinks() {
 
 const itemClass = (active: boolean, collapsed: boolean) =>
   cn(
-    "relative flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium transition-colors",
+    "relative flex min-h-10 pointer-coarse:min-h-11 w-full items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium transition-colors",
     collapsed && "justify-center px-0",
     active
       ? "bg-cyan-500/12 text-cyan-800 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-full before:bg-cyan-600 dark:bg-cyan-400/10 dark:text-cyan-200 dark:before:bg-cyan-400"
@@ -92,14 +92,14 @@ function ProjectSteps({ collapsed, onPick }: { collapsed: boolean; onPick: () =>
         aria-controls="sidebar-project-steps"
         onClick={() => setOpen(!open)}
         className={cn(
-          "flex min-h-10 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted",
+          "flex min-h-10 pointer-coarse:min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold hover:bg-muted",
           collapsed && "justify-center px-0",
         )}
         {...tipProps(open ? tr("Replier les étapes du projet", "Collapse the project steps") : tr("Afficher les étapes du projet", "Show the project steps"))}
       >
         <FolderOpen className="size-4 shrink-0 text-cyan-600 dark:text-cyan-400" aria-hidden />
         <span className={cn("min-w-0 flex-1 truncate", collapsed && "sr-only")}>{project.name}</span>
-        {!collapsed && <ChevronDown className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} aria-hidden />}
+        {!collapsed && <ChevronDown className={cn("size-4 shrink-0 motion-safe:transition-transform", open && "rotate-180")} aria-hidden />}
       </button>
       {open && (
         <nav id="sidebar-project-steps" aria-label={tr("Étapes du projet", "Project steps")} className="mt-1 space-y-2">
@@ -173,11 +173,11 @@ function StepGroup({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
+        className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 pointer-coarse:min-h-11 pointer-coarse:py-0 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
         {...tipProps(open ? tr(`Replier « ${group.label} »`, `Collapse “${group.label}”`) : tr(`Afficher « ${group.label} »`, `Show “${group.label}”`))}
       >
         <span className="min-w-0 flex-1 truncate">{group.label}</span>
-        <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")} aria-hidden />
+        <ChevronDown className={cn("size-3.5 shrink-0 motion-safe:transition-transform", !open && "-rotate-90")} aria-hidden />
       </button>
       {visible.length > 0 && (
         <ul id={listId} className="space-y-0.5">
@@ -238,7 +238,7 @@ function SidebarContent({
         })}
       </nav>
 
-      <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <ProjectSteps collapsed={collapsed} onPick={onNavigate} />
       </div>
 
@@ -350,7 +350,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onDismiss={() => setDrawer(false)}
           className="no-print m-0 h-dvh max-h-none w-72 max-w-[85vw] lg:hidden"
         >
-          <div className="relative h-full overflow-y-auto scroll-quiet border-r border-border bg-sidebar shadow-xl">
+          <div className="relative h-full overflow-y-auto border-r border-border bg-sidebar shadow-xl">
             <Button type="button" variant="ghost" size="icon" className="absolute right-2 top-3 z-10" aria-label={tr("Fermer le menu", "Close the menu")} data-autofocus onClick={() => setDrawer(false)}>
               <X className="size-5" />
             </Button>

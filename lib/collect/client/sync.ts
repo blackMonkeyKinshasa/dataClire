@@ -33,23 +33,18 @@ let running: Promise<SyncOutcome> | null = null;
 export class SessionExpired extends Error {}
 
 async function call<T>(session: Session, path: string, init: RequestInit = {}): Promise<T> {
-  const controller = new AbortController();
-  // Réseau de terrain lent : 45 s par requête, puis on réessaiera plus tard.
-  const timeout = window.setTimeout(() => controller.abort(), 45_000);
-  try {
-    const response = await fetch(`/api/collect/field/${path}`, {
-      ...init,
-      headers: { ...(init.headers ?? {}), Authorization: `Bearer ${session.token}` },
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    if (response.status === 401) throw new SessionExpired();
-    const data = (await response.json().catch(() => ({}))) as T & { error?: string };
-    if (!response.ok) throw new Error(data.error ?? `http_${response.status}`);
-    return data;
-  } finally {
-    window.clearTimeout(timeout);
-  }
+  // Réseau de terrain lent : 45 s par requête (lecture de la réponse comprise),
+  // puis on réessaiera plus tard.
+  const response = await fetch(`/api/collect/field/${path}`, {
+    ...init,
+    headers: { ...(init.headers ?? {}), Authorization: `Bearer ${session.token}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(45_000),
+  });
+  if (response.status === 401) throw new SessionExpired();
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new Error(data.error ?? `http_${response.status}`);
+  return data;
 }
 
 export async function signIn(code: string): Promise<Session> {
@@ -70,7 +65,7 @@ export async function refreshForms(session: Session): Promise<{ forms: AssignedF
   const before = await currentForms();
   const { forms } = await call<{ forms: AssignedForm[] }>(session, "forms");
   await saveForms(forms);
-  const signature = (list: AssignedForm[]) => list.map((form) => `${form.surveyId}@${form.version}:${form.status}`).sort().join("|");
+  const signature = (list: AssignedForm[]) => list.map((form) => `${form.surveyId}@${form.version}:${form.status}`).toSorted().join("|");
   return { forms, updated: signature(before) !== signature(forms) };
 }
 
@@ -150,8 +145,11 @@ async function doSync(): Promise<SyncOutcome> {
       await saveSession(null);
       return { state: "signed_out" };
     }
+    // Délai dépassé (TimeoutError) ou coupure (TypeError de fetch) : problème de réseau.
+    const name = error instanceof Error ? error.name : "";
     const message = error instanceof Error ? error.message : "network";
-    return { state: "error", message: message === "AbortError" || message.includes("fetch") ? "network" : message };
+    const network = name === "TimeoutError" || name === "AbortError" || error instanceof TypeError;
+    return { state: "error", message: network ? "network" : message };
   }
   const pending = (await allRecords()).filter((record) => record.status === "ready").length;
   return { state: "done", sent, review, rejected, pending, formsUpdated };

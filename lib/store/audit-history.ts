@@ -180,7 +180,7 @@ export function revertChangeSet(project: Project, changeSet: AuditChangeSet): Pr
       .filter((item) => !added.has(keyOf(item)))
       .map((item) => restored.get(keyOf(item)) ?? item);
     const present = new Set(list.map(keyOf));
-    for (const { item, index } of [...change.removed].sort((a, b) => a.index - b.index)) {
+    for (const { item, index } of change.removed.toSorted((a, b) => a.index - b.index)) {
       if (present.has(keyOf(item))) continue;
       list = [...list.slice(0, index), item, ...list.slice(index)];
     }

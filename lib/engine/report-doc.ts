@@ -72,7 +72,7 @@ export function summarizeGroups(project: Project, groups: ReportCondensedGroup[]
 }
 
 export function featuredVariables(project: Project, limit = 6) {
-  const ranked = [...project.codebook].sort((a, b) => {
+  const ranked = project.codebook.toSorted((a, b) => {
     const roleScore = (variable: CodebookVariable) =>
       variable.role === "Outcome" ? 0 : variable.role === "ID" ? 3 : variable.type === "numeric" ? 1 : 2;
     const completenessDelta = completeness(project.clean.table, a) - completeness(project.clean.table, b);
@@ -115,7 +115,7 @@ export function draftNarrative(project: Project) {
   const valid = cleanRowCount(project.clean);
   const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
   const { summaries } = summarizeGroups(project, project.report?.groups);
-  const weakest = [...summaries].sort((a, b) => a.avgCompleteness - b.avgCompleteness)[0];
+  const weakest = summaries.toSorted((a, b) => a.avgCompleteness - b.avgCompleteness)[0];
   const groupNames = summaries.map((group) => group.name).join(", ");
   const plural = summaries.length > 1 ? "s" : "";
   return `${tr(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -88,7 +88,7 @@ export function CollapseToggle({
       }
       onClick={onToggle}
     >
-      <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} aria-hidden />
+      <ChevronDown className={cn("size-4 motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
       {!iconOnly && (open ? tr("Replier", "Collapse") : tr("Afficher", "Show"))}
     </Button>
   );
@@ -126,6 +126,25 @@ export function CollapsibleCard({
   const [remembered, setOpen] = usePersistentOpen(storageKey, defaultOpen);
   const open = remembered || forceOpen;
   const bodyId = `collapsible-${storageKey}`;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Replié : contenu gardé dans la page avec hidden="until-found", pour que la
+  // recherche du navigateur (Ctrl+F) le trouve et l'ouvre. React ne connaît pas
+  // cette valeur (il écrirait hidden="") : on la pose sur l'élément après le rendu.
+  // Navigateurs sans until-found : l'attribut vaut un simple « hidden ».
+  useLayoutEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    if (open) body.removeAttribute("hidden");
+    else body.setAttribute("hidden", "until-found");
+  }, [open]);
+  // La recherche a révélé le contenu : la carte passe « ouverte ».
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const reveal = () => setOpen(true);
+    body.addEventListener("beforematch", reveal);
+    return () => body.removeEventListener("beforematch", reveal);
+  }, [setOpen]);
   return (
     <Card
       className={cn("p-5", className, !open && "py-3")}
@@ -144,11 +163,10 @@ export function CollapsibleCard({
           className="ml-auto"
         />
       </div>
-      {open && (
-        <div id={bodyId} className={cn("mt-3 space-y-4", bodyClassName)}>
-          {children}
-        </div>
-      )}
+      {/* Aucun style sur l'élément masqué : marges et espacements sur l'enveloppe intérieure. */}
+      <div id={bodyId} ref={bodyRef} hidden={!open}>
+        <div className={cn("mt-3 space-y-4", bodyClassName)}>{children}</div>
+      </div>
     </Card>
   );
 }

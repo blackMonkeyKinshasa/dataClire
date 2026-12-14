@@ -194,7 +194,7 @@ export function applyCellPatches(rows: DataRow[], allPatches: CellPatch[]) {
       hits = hits ? [...hits, ...list] : list;
     }
     if (!hits) return row;
-    if (matchVars.length > 1) hits = [...hits].sort((a, b) => a - b);
+    if (matchVars.length > 1) hits = hits.toSorted((a, b) => a - b);
     // Les patches successifs voient les valeurs déjà corrigées (comportement historique) :
     // on revérifie la correspondance au fil de l'application.
     let current: DataRow | null = null;

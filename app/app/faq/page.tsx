@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { LifeBuoy, Search, X } from "lucide-react";
+import { ChevronDown, LifeBuoy, Search, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/components/i18n/locale-provider";
@@ -13,21 +13,33 @@ export default function FaqPage() {
   const locale = useLocale();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<FaqCategory | "all">("all");
-  const [openId, setOpenId] = useState<string | null>(null);
   // `locale` recalcule les textes quand on change de langue.
   const entries = useMemo(() => (locale ? faqEntries() : []), [locale]);
   const found = searchFaq(entries, query).filter((entry) => category === "all" || entry.category === category);
   const categories = Object.keys(FAQ_CATEGORIES) as FaqCategory[];
   const name = (key: FaqCategory) => FAQ_CATEGORIES[key][locale === "en" ? "en" : "fr"];
 
+  // Les réponses sont des <details> non contrôlés : le navigateur gère l'ouverture,
+  // plusieurs réponses peuvent rester ouvertes, et la recherche de la page (Ctrl+F)
+  // ouvre celle qui contient le mot cherché.
   // Lien direct /app/faq#merge-base : la réponse s'ouvre.
   useEffect(() => {
     const id = window.location.hash.slice(1);
-    if (!id) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture unique de l'ancre au chargement
-    setOpenId(id);
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    const target = id ? document.getElementById(id) : null;
+    if (!(target instanceof HTMLDetailsElement)) return;
+    target.open = true;
+    requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
   }, []);
+
+  // Recherche avec 3 réponses ou moins : elles s'ouvrent d'elles-mêmes.
+  const foundIds = found.map((entry) => entry.id).join(" ");
+  useEffect(() => {
+    if (!query.trim() || !foundIds || foundIds.split(" ").length > 3) return;
+    for (const id of foundIds.split(" ")) {
+      const details = document.getElementById(id);
+      if (details instanceof HTMLDetailsElement) details.open = true;
+    }
+  }, [query, foundIds]);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 animate-fade-in">
@@ -108,19 +120,15 @@ export default function FaqPage() {
                   <details
                     key={entry.id}
                     id={entry.id}
-                    open={openId === entry.id || (query.trim() !== "" && found.length <= 3)}
-                    onToggle={(event) => {
-                      const open = (event.currentTarget as HTMLDetailsElement).open;
-                      if (open) setOpenId(entry.id);
-                      else if (openId === entry.id) setOpenId(null);
-                    }}
                     className="group scroll-mt-40 rounded-xl border border-border bg-card"
                   >
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold hover:bg-muted/50 [&::-webkit-details-marker]:hidden">
+                      {/* Marqueur juste avant la question ; pivote, sans animation si mouvement réduit. */}
+                      <ChevronDown
+                        className="size-4 shrink-0 -rotate-90 text-cyan-700 group-open:rotate-0 motion-safe:transition-transform dark:text-cyan-400"
+                        aria-hidden
+                      />
                       <span className="min-w-0">{entry.q}</span>
-                      <span className="shrink-0 text-cyan-500 transition-transform group-open:rotate-45" aria-hidden>
-                        +
-                      </span>
                     </summary>
                     <div className="space-y-2 border-t border-border px-4 py-3 text-sm">
                       <ol className="list-decimal space-y-1.5 pl-5 leading-6">

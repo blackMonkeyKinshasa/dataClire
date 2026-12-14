@@ -14,8 +14,9 @@ export const viewport: Viewport = {
   initialScale: 1,
   // Pas de zoom automatique sur les champs, mais le zoom manuel reste possible.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1120" },
+    // Mêmes valeurs que --background (app/globals.css), clair et sombre.
+    { media: "(prefers-color-scheme: light)", color: "#e9edf2" },
+    { media: "(prefers-color-scheme: dark)", color: "#020617" },
   ],
 };
 
