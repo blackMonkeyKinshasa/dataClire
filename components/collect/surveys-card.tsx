@@ -83,7 +83,7 @@ export function SurveysCard() {
           <Input
             id="new-survey"
             required
-            placeholder={tr("ex. Dépistage nutritionnel Kasaï 2026", "e.g. Nutrition screening 2026")}
+            placeholder={tr("ex. Enquête ménages Kasaï 2026", "e.g. Household survey 2026")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />

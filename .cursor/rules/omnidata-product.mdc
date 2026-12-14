@@ -5,7 +5,7 @@ alwaysApply: true
 
 # DataClira
 
-Studio no-code/low-code de nettoyage des données de malnutrition infantile (6–59 mois, OMS 2006 / CMAM). UI en français. Moteur local-first (Zustand `dataclera-workbench`, `skipHydration`).
+Studio no-code/low-code de collecte et de nettoyage des données pour toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) ; la malnutrition infantile (6–59 mois, OMS 2006 / CMAM) est un type de recherche avec ses moteurs dédiés. UI en français. Moteur local-first (Zustand `dataclera-workbench`, `skipHydration`).
 
 ## Stack & commandes
 
@@ -23,7 +23,7 @@ Studio no-code/low-code de nettoyage des données de malnutrition infantile (6�
 
 - Ne pas ajouter de dépendance lourde si le besoin est couvert (ZIP OOXML, `xlsx`, HTML/PDF)
 - Moteurs nutrition (z-scores OMS, issues CMAM) **appliqués automatiquement** à l’import si les colonnes correspondent ; les autres moteurs restent **opt-in**. Tous génériques (alias de colonnes), jamais de patches EfRAMAS en dur
-- Valeurs par défaut pensées pour les enfants de 6–59 mois : âge en mois, poids kg, taille cm, PB en mm (`lib/engine/anthropometry.ts`)
+- Type « malnutrition infantile » : valeurs par défaut pensées pour les enfants de 6–59 mois : âge en mois, poids kg, taille cm, PB en mm (`lib/engine/anthropometry.ts`)
 - Tokens CSS sémantiques dans `app/globals.css` (clair + `.dark`) — pas de hex bruts dans les composants
 - Vérifier tout changement UI dans le navigateur (flux réel, pas un seul screenshot)
 - Ne pas committer sauf demande explicite

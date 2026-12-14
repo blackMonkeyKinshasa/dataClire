@@ -157,5 +157,5 @@ test("offre SaaS en pause : pas de tarifs ni d'abonnement", async ({ page }) => 
   await expect(page.getByText("Plan actuel")).toHaveCount(0);
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Tarifs" })).toHaveCount(0);
-  await expect(page.getByText(/malnutrition|dépistage nutritionnel/i).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Des données de recherche propres, sans écrire de code." })).toBeVisible();
 });

@@ -47,7 +47,7 @@ export function Logo({ compact = false, badge = true, className }: { compact?: b
             </span>}
           </p>
           <p className="truncate text-[11px] text-muted-foreground">
-            {tr("Données nutritionnelles 6–59 mois", "Nutrition data, 6–59 months")}
+            {tr("Données de recherche, sans code", "Research data, no code")}
           </p>
         </div>
       )}

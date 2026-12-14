@@ -16,7 +16,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - `npm run dev` · `npm run build` · `npm run lint`
 - Produit : DataClira
 - Phase actuelle : local-first sans compte (`NEXT_PUBLIC_AUTH_ENABLED=false`), offre SaaS en pause (`NEXT_PUBLIC_SAAS_ENABLED=false`)
-- Domaine : malnutrition infantile (6–59 mois, OMS 2006 / CMAM) — les valeurs par défaut en tiennent compte
+- Domaine : toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) ; la malnutrition infantile (6–59 mois, OMS 2006 / CMAM) est un type de recherche parmi d'autres, avec ses moteurs dédiés
 - Base cloud (prévue) : Prisma + Supabase (`docs/PRISMA.md`)
 - Règles détaillées : `.cursor/rules/omnidata-product.mdc` (toujours) et `.cursor/rules/ui-ux-anti-ia.mdc` (fichiers UI)
 

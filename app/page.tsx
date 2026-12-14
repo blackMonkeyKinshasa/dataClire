@@ -20,34 +20,34 @@ function modules() {
   return [
     {
       icon: Upload,
-      title: tr("Import des dépistages", "Screening data import"),
+      title: tr("Import et collecte", "Import and collection"),
       text: tr(
-        "Fichier CSV / Excel, ou réponses récupérées directement depuis KoboToolbox et ODK Central : âge (mois), sexe, poids, taille, PB et œdèmes reconnus.",
-        "CSV / Excel files, or answers pulled directly from KoboToolbox and ODK Central: age (months), sex, weight, height, MUAC and oedema are recognised.",
+        "Fichier CSV / Excel, réponses récupérées depuis KoboToolbox et ODK Central, ou votre propre collecte sur les téléphones des enquêteurs, même hors ligne.",
+        "CSV / Excel files, answers pulled from KoboToolbox and ODK Central, or your own collection on enumerators' phones, even offline.",
       ),
     },
     {
       icon: Database,
-      title: tr("Plages 6–59 mois", "6–59 month ranges"),
+      title: tr("Dictionnaire et contrôles", "Codebook and checks"),
       text: tr(
-        "Plages plausibles par défaut (poids, taille, PB), codes 99 / 999 repérés, un PB de 88 mm gardé comme vraie mesure.",
-        "Plausible ranges by default (weight, height, MUAC), 99 / 999 codes detected, an 88 mm MUAC kept as a real measurement.",
+        "Types, unités, plages plausibles, codes manquants (99, 999) et doublons repérés, avec des contrôles adaptés à votre type de recherche.",
+        "Types, units, plausible ranges, missing-value codes (99, 999) and duplicates detected, with checks suited to your kind of research.",
       ),
     },
     {
       icon: SlidersHorizontal,
-      title: tr("Z-scores OMS & statut CMAM", "WHO z-scores & CMAM status"),
+      title: tr("Calculs par domaine", "Domain calculations"),
       text: tr(
-        "HAZ, WAZ, WHZ (OMS 2006) et statut MAS / MAM calculés automatiquement : PB < 115 mm, WHZ < −3 ou œdèmes.",
-        "HAZ, WAZ, WHZ (WHO 2006) and SAM / MAM status computed automatically: MUAC < 115 mm, WHZ < −3 or oedema.",
+        "Recodages, regroupements et formules libres pour toute étude ; modules spécialisés, comme les z-scores OMS 2006 et le statut MAS / MAM en nutrition.",
+        "Recoding, grouping and free formulas for any study; specialised modules, such as WHO 2006 z-scores and SAM / MAM status in nutrition.",
       ),
     },
     {
       icon: BarChart3,
       title: tr("Exploration des données", "Data exploration"),
       text: tr(
-        "Complétude, distribution du WHZ, statut nutritionnel par sexe ou par village, doublons d'enfants.",
-        "Completeness, WHZ distribution, nutritional status by sex or village, duplicate children.",
+        "Complétude, distributions, tableaux croisés et lecture automatique des graphiques.",
+        "Completeness, distributions, cross-tabulations and automatic reading of the charts.",
       ),
     },
     {
@@ -62,8 +62,8 @@ function modules() {
       icon: FileCheck2,
       title: tr("Rapports & exports", "Reports & exports"),
       text: tr(
-        "Rapport nutritionnel (prévalences MAS / MAM) en Word, PowerPoint, Excel ou PDF avec graphiques, et tableau nettoyé.",
-        "Nutrition report (SAM / MAM prevalence) in Word, PowerPoint, Excel or PDF with charts, plus the cleaned table.",
+        "Rapport en Word, PowerPoint, Excel ou PDF, avec graphiques et indicateurs au choix, et tableau nettoyé.",
+        "Report in Word, PowerPoint, Excel or PDF, with charts and the indicators you choose, plus the cleaned table.",
       ),
     },
   ];
@@ -72,9 +72,9 @@ function modules() {
 export default function HomePage() {
   const steps = [
     ["1", tr("Importer", "Import"), tr("Déposez un fichier, connectez KoboToolbox / ODK, ou partez du projet démo.", "Upload a file, connect KoboToolbox / ODK, or start from the demo project.")],
-    ["2", tr("Vérifier", "Check"), tr("Mesures, unités, codes manquants et plages 6–59 mois sont détectés.", "Measurements, units, missing-value codes and 6–59 month ranges are detected.")],
-    ["3", tr("Classer", "Classify"), tr("Z-scores OMS et statut MAS / MAM calculés ; ajustez les règles au besoin.", "WHO z-scores and SAM / MAM status computed; adjust the rules if needed.")],
-    ["4", tr("Publier", "Publish"), tr("Exportez le tableau nettoyé, le rapport nutritionnel et le script R, Stata, Python ou SPSS.", "Export the cleaned table, the nutrition report and the R, Stata, Python or SPSS script.")],
+    ["2", tr("Vérifier", "Check"), tr("Types, unités, codes manquants, valeurs hors plage et doublons sont détectés.", "Types, units, missing-value codes, out-of-range values and duplicates are detected.")],
+    ["3", tr("Transformer", "Transform"), tr("Recodez, regroupez, calculez de nouvelles variables ; ajustez les règles au besoin.", "Recode, group, compute new variables; adjust the rules if needed.")],
+    ["4", tr("Publier", "Publish"), tr("Exportez le tableau nettoyé, le rapport et le script R, Stata, Python ou SPSS.", "Export the cleaned table, the report and the R, Stata, Python or SPSS script.")],
   ];
   return (
     <div className="min-h-screen">
@@ -85,18 +85,18 @@ export default function HomePage() {
           <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
             <div className="space-y-6">
               <Badge tone="cyan">
-                {tr("Malnutrition infantile · 6–59 mois · OMS / CMAM", "Child malnutrition · 6–59 months · WHO / CMAM")}
+                {tr("Enquêtes · Essais cliniques · Laboratoire · Nutrition", "Surveys · Clinical trials · Laboratory · Nutrition")}
               </Badge>
               <h1 className="text-4xl font-black tracking-tight text-foreground sm:text-5xl">
                 {tr(
-                  "Des données de dépistage nutritionnel propres, sans écrire de code.",
-                  "Clean nutrition screening data, without writing code.",
+                  "Des données de recherche propres, sans écrire de code.",
+                  "Clean research data, without writing code.",
                 )}
               </h1>
               <p className="max-w-xl text-lg leading-8 text-muted-foreground">
                 {tr(
-                  "DataClira importe vos mesures d'enfants de 6 à 59 mois, repère les erreurs de saisie, calcule les z-scores OMS et le statut MAS / MAM, puis génère le rapport et le script reproductible. Sans compte : tout reste dans votre navigateur.",
-                  "DataClira imports measurements of children aged 6 to 59 months, spots data-entry errors, computes WHO z-scores and SAM / MAM status, then produces the report and a reproducible script. No account: everything stays in your browser.",
+                  "DataClira collecte ou importe les données de votre étude, repère les erreurs de saisie, applique les contrôles et calculs propres à votre domaine, puis génère le rapport et le script reproductible. Sans compte : tout reste dans votre navigateur.",
+                  "DataClira collects or imports your study data, spots data-entry errors, applies the checks and calculations of your field, then produces the report and a reproducible script. No account: everything stays in your browser.",
                 )}
               </p>
               <div className="flex flex-wrap gap-3">
@@ -113,7 +113,7 @@ export default function HomePage() {
                   {tr("Sauvegarde locale · pas de compte", "Saved locally · no account")}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Globe className="size-4 text-indigo-400" /> CSV · Excel · KoboToolbox · ODK Central
+                  <Globe className="size-4 text-indigo-400" /> CSV · Excel · KoboToolbox · ODK · {tr("collecte terrain", "field collection")}
                 </span>
               </div>
             </div>
@@ -168,7 +168,7 @@ export default function HomePage() {
             {tr("Modules sans code", "No-code modules")}
           </p>
           <h2 className="mt-2 text-3xl font-black">
-            {tr("Du dépistage au rapport, guidé pas à pas.", "From screening to report, step by step.")}
+            {tr("De la collecte au rapport, guidé pas à pas.", "From collection to report, step by step.")}
           </h2>
           <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {modules().map((module) => (

@@ -19,9 +19,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DataClira — Données de malnutrition infantile, sans code",
+  title: "DataClira — Données de recherche propres, sans code",
   description:
-    "Studio no-code local-first pour les dépistages nutritionnels (enfants de 6 à 59 mois) : contrôles de saisie, z-scores OMS 2006, statut MAS / MAM, rapport et scripts R, Stata, Python et SPSS.",
+    "Studio no-code local-first pour toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) : collecte terrain, contrôles de saisie, nettoyage, rapport et scripts R, Stata, Python et SPSS.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
