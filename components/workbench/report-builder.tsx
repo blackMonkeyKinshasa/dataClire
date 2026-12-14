@@ -23,6 +23,7 @@ import { ReportBlockView } from "@/components/workbench/report-charts";
 import { KpiPicker } from "@/components/workbench/kpi-picker";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Textarea } from "@/components/ui/input";
 import { HELP, REPORT_BLOCK_HELP } from "@/lib/help/copy";
@@ -792,24 +793,12 @@ export function ReportBuilder({
 
 /** Aperçu plein écran : la page imprimable exacte (mêmes tableaux et graphiques que l'export). */
 function ReportPreview({ html, onClose, onPrint }: { html: string; onClose: () => void; onPrint: () => void }) {
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-    };
-  }, [onClose]);
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={tr("Aperçu du rapport", "Report preview")}
-      className="no-print fixed inset-0 z-100 flex flex-col bg-slate-950/80 p-2 sm:p-6"
+    <Modal
+      label={tr("Aperçu du rapport", "Report preview")}
+      closedBy="any"
+      onDismiss={onClose}
+      className="no-print h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-5xl flex-col open:flex sm:h-[calc(100dvh-3rem)]"
     >
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-border bg-card px-4 py-2">
         <p className="text-sm font-bold">
@@ -830,7 +819,7 @@ function ReportPreview({ html, onClose, onPrint }: { html: string; onClose: () =
           <Button
             type="button"
             size="sm"
-            autoFocus
+            data-autofocus
             tip={tr("Fermer l'aperçu et revenir au rédacteur (touche Échap)", "Close the preview and go back to the writer (Esc key)")}
             onClick={onClose}
           >
@@ -845,6 +834,6 @@ function ReportPreview({ html, onClose, onPrint }: { html: string; onClose: () =
         sandbox=""
         className="mx-auto w-full max-w-5xl flex-1 rounded-b-2xl border border-t-0 border-border bg-white"
       />
-    </div>
+    </Modal>
   );
 }

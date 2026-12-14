@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
 import { AlertTriangle, CheckCircle2, FolderKanban, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { LinkButton } from "@/components/ui/link-button";
 import { EditProjectButton } from "@/components/workbench/project-settings";
 import { Badge, Card } from "@/components/ui/card";
@@ -20,12 +20,21 @@ export default function ProjectsPage() {
   const projects = useAppStore((state) => state.projects);
   const subscription = useAppStore((state) => state.subscription);
   const deleteProject = useAppStore((state) => state.deleteProject);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [confirmDialog, confirm] = useConfirm();
   const limits = effectiveLimits(subscription.plan);
 
-  function remove(project: Project) {
+  async function remove(project: Project) {
+    const ok = await confirm({
+      title: tr(`Supprimer « ${project.name} » ?`, `Delete “${project.name}”?`),
+      body: tr(
+        "Le projet et ses données seront supprimés définitivement de cet appareil.",
+        "The project and its data will be permanently deleted from this device.",
+      ),
+      confirmLabel: tr("Supprimer définitivement", "Delete permanently"),
+      destructive: true,
+    });
+    if (!ok) return;
     deleteProject(project.id);
-    setConfirming(null);
     toast.success(tr(`« ${project.name} » supprimé de cet appareil.`, `“${project.name}” deleted from this device.`));
   }
 
@@ -81,34 +90,18 @@ export default function ProjectsPage() {
         <ul className="grid gap-4 md:grid-cols-2">
           {projects.map((project) => (
             <li key={project.id}>
-              <ProjectCard
-                project={project}
-                confirming={confirming === project.id}
-                onAskDelete={() => setConfirming(project.id)}
-                onCancelDelete={() => setConfirming(null)}
-                onDelete={() => remove(project)}
-              />
+              <ProjectCard project={project} onDelete={() => void remove(project)} />
             </li>
           ))}
         </ul>
       )}
+      {confirmDialog}
     </div>
   );
 }
 
-function ProjectCard({
-  project,
-  confirming,
-  onAskDelete,
-  onCancelDelete,
-  onDelete,
-}: {
-  project: Project;
-  confirming: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
-  onDelete: () => void;
-}) {
+/** Suppression confirmée dans la fenêtre commune (focus sur « Annuler », Échap). */
+function ProjectCard({ project, onDelete }: { project: Project; onDelete: () => void }) {
   const status = useAppStore((state) => state.pipeline[project.id]);
   const open = project.clean.anomalyRows;
   const computing = status?.state === "running";
@@ -169,37 +162,14 @@ function ProjectCard({
         <span className="ml-auto text-muted-foreground">{tr("MAJ", "Updated")} {formatDateTime(project.updatedAt)}</span>
       </p>
 
-      <div className="mt-auto pt-4">
-        {confirming ? (
-          <div
-            role="alertdialog"
-            aria-label={tr(`Confirmer la suppression de ${project.name}`, `Confirm deletion of ${project.name}`)}
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/5 p-3"
-          >
-            <p className="min-w-40 flex-1 text-xs text-foreground">
-              {tr(
-                "Supprimer définitivement ce projet et ses données de cet appareil ?",
-                "Permanently delete this project and its data from this device?",
-              )}
-            </p>
-            <Button size="sm" variant="destructive" tip={tr("Supprimer définitivement ce projet de cet ordinateur", "Permanently delete this project from this computer")} onClick={onDelete}>
-              {tr("Supprimer", "Delete")}
-            </Button>
-            <Button size="sm" variant="ghost" tip={tr("Garder le projet", "Keep the project")} onClick={onCancelDelete} autoFocus>
-              {tr("Annuler", "Cancel")}
-            </Button>
-          </div>
-        ) : (
-          <div className="flex gap-2">
-            <LinkButton tip={tr("Ouvrir ce projet pour nettoyer les données et rédiger le rapport", "Open this project to clean the data and write the report")} href={`/app/projects/${project.id}`} size="sm">
-              {tr("Ouvrir le workbench", "Open the workbench")}
-            </LinkButton>
-            <EditProjectButton project={project} size="icon" />
-            <Button size="sm" variant="ghost" tip={tr("Supprimer ce projet (une confirmation sera demandée)", "Delete this project (you will be asked to confirm)")} onClick={onAskDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        )}
+      <div className="mt-auto flex gap-2 pt-4">
+        <LinkButton tip={tr("Ouvrir ce projet pour nettoyer les données et rédiger le rapport", "Open this project to clean the data and write the report")} href={`/app/projects/${project.id}`} size="sm">
+          {tr("Ouvrir le workbench", "Open the workbench")}
+        </LinkButton>
+        <EditProjectButton project={project} size="icon" />
+        <Button size="sm" variant="ghost" tip={tr("Supprimer ce projet (une confirmation sera demandée)", "Delete this project (you will be asked to confirm)")} onClick={onDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
+          <Trash2 className="size-4" />
+        </Button>
       </div>
     </Card>
   );

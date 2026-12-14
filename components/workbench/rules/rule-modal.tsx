@@ -1,10 +1,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
 import { LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Label } from "@/components/ui/input";
 import { HELP, RULE_ACTION_HELP, RULE_KIND_HELP } from "@/lib/help/copy";
@@ -135,17 +135,12 @@ export function RuleModal({
   const vars = project.codebook.map((variable) => ({ value: variable.name, label: variable.name }));
 
   const modal = (
-    <div
-      className="fixed inset-0 z-100 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="rule-modal-title"
-    >
-      <Card className="flex max-h-[min(90vh,720px)] w-full max-w-lg flex-col overflow-hidden shadow-2xl">
+    <Modal labelledBy="rule-modal-title" onDismiss={onClose}>
+      <Card className="flex max-h-[min(calc(100dvh-2rem),720px)] flex-col overflow-hidden shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
-          <h3 id="rule-modal-title" className="font-bold">
+          <h1 id="rule-modal-title" className="font-bold">
             {tr("Ajouter une règle", "Add a rule")}
-          </h3>
+          </h1>
           <button
             type="button"
             {...tipProps(tr("Fermer", "Close"))} onClick={onClose}
@@ -160,7 +155,7 @@ export function RuleModal({
             <LabelWithHelp htmlFor="rule-name" help={HELP.rule.name}>
               {tr("Nom", "Name")}
             </LabelWithHelp>
-            <Input id="rule-name" required value={name} onChange={(e) => setName(e.target.value)} />
+            <Input data-autofocus id="rule-name" required value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <FieldSelect
@@ -462,9 +457,8 @@ export function RuleModal({
           </div>
         </form>
       </Card>
-    </div>
+    </Modal>
   );
 
-  if (typeof document === "undefined") return null;
-  return createPortal(modal, document.body);
+  return modal;
 }
