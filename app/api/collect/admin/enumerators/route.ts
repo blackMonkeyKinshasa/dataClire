@@ -14,7 +14,9 @@ export function POST(request: NextRequest) {
     const result = await createEnumerator({
       name: str(body.name, 200),
       phone: str(body.phone, 60),
-      surveyIds: Array.isArray(body.surveyIds) ? body.surveyIds.map((id) => str(id, 80)) : [],
+      // Absent : toutes les enquêtes non fermées (décidé par le serveur, pas par une
+      // liste que la page n'a peut-être pas fini de charger).
+      surveyIds: Array.isArray(body.surveyIds) ? body.surveyIds.map((id) => str(id, 80)) : undefined,
     });
     return json(result, { status: 201 });
   });

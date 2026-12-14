@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Copy, KeyRound, Loader2, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, Copy, KeyRound, Loader2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -39,9 +39,10 @@ export function EnumeratorsCard() {
     event.preventDefault();
     setBusy(true);
     try {
-      const openSurveys = (surveys ?? []).filter((survey) => survey.status !== "closed").map((survey) => survey.id);
+      // Le serveur attribue toutes les enquêtes non fermées : pas de dépendance à la
+      // liste affichée, qui peut être encore en chargement.
       const result = await adminApi<{ enumerator: EnumeratorInfo; code: string }>("enumerators", {
-        body: { name, phone, surveyIds: openSurveys },
+        body: { name, phone },
       });
       setShownCode({ name: result.enumerator.name, code: result.code });
       setName("");
@@ -168,6 +169,12 @@ export function EnumeratorsCard() {
                 <Badge tone={enumerator.active ? "emerald" : "slate"}>
                   {enumerator.active ? tr("Actif", "Active") : tr("Accès retiré", "Access removed")}
                 </Badge>
+                {enumerator.active && enumerator.surveyIds.length === 0 && (
+                  <Badge tone="amber" className="gap-1">
+                    <AlertTriangle className="size-3" aria-hidden />
+                    {tr("Aucune enquête : son téléphone restera vide", "No survey: their phone will stay empty")}
+                  </Badge>
+                )}
                 <span className="text-xs text-muted-foreground">
                   {tr("code …", "code …")}
                   {enumerator.codeHint}

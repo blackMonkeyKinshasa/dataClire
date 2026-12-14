@@ -157,9 +157,27 @@ async function doSync(): Promise<SyncOutcome> {
   return { state: "done", sent, review, rejected, pending, formsUpdated };
 }
 
+let queued: Promise<SyncOutcome> | null = null;
+
+/**
+ * Une synchronisation à la fois. Demandée pendant qu'une autre tourne, elle est
+ * relancée juste après : celle en cours a pu démarrer avant une connexion ou une
+ * fiche terminée, son résultat ne suffit pas.
+ */
 export function syncNow(): Promise<SyncOutcome> {
-  if (!running) running = doSync().finally(() => (running = null));
-  return running;
+  if (!running) {
+    running = doSync().finally(() => (running = null));
+    return running;
+  }
+  if (!queued) {
+    queued = running
+      .catch(() => undefined)
+      .then(() => {
+        queued = null;
+        return syncNow();
+      });
+  }
+  return queued;
 }
 
 /** Sauvegarde complète du téléphone (fichier à transmettre si l'envoi est impossible). */
