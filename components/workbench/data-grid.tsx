@@ -3,6 +3,7 @@
 import {
   useDeferredValue,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -88,6 +89,8 @@ export function DataGrid({
   const [estimatesOnly, setEstimatesOnly] = useState(false);
   const [selectedRows, setSelectedRows] = useState<Set<number>>(() => new Set());
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const editTrigger = useRef<HTMLElement | null>(null);
+  const gridId = useId();
   /** Le nettoyage tourne en arrière-plan : actions dépendant des lignes à jour suspendues. */
   const computing = usePipelineStatus(project.id)?.state === "running";
   const scrollFrame = useRef<number | null>(null);
@@ -383,8 +386,21 @@ export function DataGrid({
   }
 
   function startEdit(row: DataRow, column: string) {
+    // Bouton de la cellule : le focus y revient après la correction (ou sur la grille
+    // s'il a disparu parce que la valeur est désormais correcte).
+    editTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditing({ rowId: row._id, column });
     setDraft(formatCell(row[column]));
+  }
+
+  function closeEdit() {
+    setEditing(null);
+    requestAnimationFrame(() => {
+      const trigger = editTrigger.current;
+      editTrigger.current = null;
+      if (trigger?.isConnected) trigger.focus();
+      else scrollerRef.current?.focus();
+    });
   }
 
   function saveEdit() {
@@ -397,7 +413,7 @@ export function DataGrid({
     });
     onChange(next);
     toast.success(tr(`Ligne #${editing.rowId} · ${editing.column} corrigée (audit).`, `Row #${editing.rowId} · ${editing.column} corrected (audited).`));
-    setEditing(null);
+    closeEdit();
   }
 
   function estimateMissing() {
@@ -769,23 +785,25 @@ export function DataGrid({
       {editing && (
         <Card className="flex flex-wrap items-end gap-3 border-amber-500/40 bg-amber-500/5 p-4">
           <div className="min-w-48 flex-1">
-            <p className="text-xs font-bold text-amber-700 dark:text-amber-400">
+            <p id={`${gridId}-edit`} className="text-xs font-bold text-amber-700 dark:text-amber-400">
               {tr("Corriger · ligne", "Correct · row")} #{editing.rowId} · {editing.column}
             </p>
             <Input
               className="mt-2"
               value={draft}
               autoFocus
+              aria-labelledby={`${gridId}-edit`}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") saveEdit();
-                if (e.key === "Escape") setEditing(null);
+                // Pas pendant une saisie en composition (claviers chinois, japonais, coréen).
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) saveEdit();
+                if (e.key === "Escape") closeEdit();
               }}
               placeholder={tr("Nouvelle valeur (laisser vide = cellule vide)", "New value (leave empty = empty cell)")}
             />
           </div>
           <Button tip={tr("Enregistrer la nouvelle valeur ; la correction est notée dans l'audit", "Save the new value; the fix is recorded in the audit trail")} onClick={saveEdit}>{tr("Enregistrer (audit)", "Save (audited)")}</Button>
-          <Button variant="ghost" tip={tr("Fermer sans modifier la cellule", "Close without changing the cell")} onClick={() => setEditing(null)}>
+          <Button variant="ghost" tip={tr("Fermer sans modifier la cellule", "Close without changing the cell")} onClick={closeEdit}>
             {tr("Annuler", "Cancel")}
           </Button>
         </Card>
@@ -818,23 +836,36 @@ export function DataGrid({
           )}
         </div>
 
+        {/* Zone focusable (guide « responsive-table ») : défilement au clavier, même
+            sur les lignes sans bouton. */}
         <div
           ref={scrollerRef}
+          role="region"
+          tabIndex={0}
+          aria-label={tr("Données du projet", "Project data")}
           className={cn(
-            "relative max-h-[min(70vh,720px)] overflow-auto",
+            "relative max-h-[min(70vh,720px)] overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             resizingCol && "select-none",
           )}
           onScroll={handleScroll}
         >
+          {/* Lignes et colonnes affichées par fenêtre : aria-rowcount / aria-colcount
+              donnent la taille réelle, aria-rowindex / aria-colindex la position. */}
           <div
+            role="table"
+            aria-label={tr("Lignes du jeu de données", "Dataset rows")}
+            aria-rowcount={filtered.length + 1}
+            aria-colcount={visibleColumns.length + 2}
             className="relative"
             style={{
               width: stickyW + colOffsets.total,
               height: Math.max(filtered.length * ROW_H + ROW_H, viewport.h),
             }}
           >
-            <div className="sticky top-0 z-30 flex h-8.5 border-b border-border bg-background text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+            <div role="row" aria-rowindex={1} className="sticky top-0 z-30 flex h-8.5 border-b border-border bg-background text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               <div
+                role="columnheader"
+                aria-colindex={1}
                 className="sticky left-0 z-40 flex items-center border-r border-border bg-background px-2"
                 style={{ width: idColW }}
               >
@@ -848,6 +879,8 @@ export function DataGrid({
                 />
               </div>
               <div
+                role="columnheader"
+                aria-colindex={2}
                 className="sticky z-40 flex items-center border-r border-border bg-background px-2"
                 style={{ left: idColW, width: anomaliesColW }}
               >
@@ -862,9 +895,11 @@ export function DataGrid({
               </div>
               <div className="relative flex-1">
                 <div className="absolute top-0 flex h-full" style={{ left: windowOffsetX }}>
-                  {windowColumns.map((column) => (
+                  {windowColumns.map((column, columnIndex) => (
                     <div
                       key={column}
+                      role="columnheader"
+                      aria-colindex={colStart + columnIndex + 3}
                       className="relative flex h-full items-center border-r border-border/60 px-2 font-mono"
                       style={{ width: columnWidths[column], minWidth: columnWidths[column] }}
                     >
@@ -890,6 +925,8 @@ export function DataGrid({
               return (
                 <div
                   key={row._id}
+                  role="row"
+                  aria-rowindex={rowStart + index + 2}
                   className={cn(
                     "absolute left-0 flex border-b border-border/50",
                     row._anomalies.length > 0 && "bg-amber-500/5",
@@ -899,6 +936,8 @@ export function DataGrid({
                   style={{ top, height: ROW_H, width: stickyW + colOffsets.total }}
                 >
                   <div
+                    role="rowheader"
+                    aria-colindex={1}
                     className="sticky left-0 z-20 flex items-center gap-1.5 border-r border-border/60 bg-card px-1.5 font-mono text-[11px] text-muted-foreground"
                     style={{ width: idColW }}
                   >
@@ -916,6 +955,8 @@ export function DataGrid({
                     <span className="truncate">{row._id}</span>
                   </div>
                   <div
+                    role="cell"
+                    aria-colindex={2}
                     className="sticky z-20 flex items-center border-r border-border/60 bg-card px-2"
                     style={{ left: idColW, width: anomaliesColW }}
                   >
@@ -981,7 +1022,7 @@ export function DataGrid({
                   </div>
                   <div className="relative flex-1">
                     <div className="absolute top-0 flex h-full" style={{ left: windowOffsetX }}>
-                      {windowColumns.map((column) => {
+                      {windowColumns.map((column, columnIndex) => {
                         const estimate = pendingByCell.get(`${row._id}:${column}`);
                         const text = estimate ? estimate.value : formatCell(row[column]);
                         const alert = !estimate && isAlertCell(row, column);
@@ -990,6 +1031,8 @@ export function DataGrid({
                         return (
                           <div
                             key={column}
+                            role="cell"
+                            aria-colindex={colStart + columnIndex + 3}
                             title={
                               estimate
                                 ? tr(
@@ -1009,7 +1052,12 @@ export function DataGrid({
                             )}
                           >
                             {estimate ? (
-                              <span className="truncate italic">{text}</span>
+                              <span className="truncate italic">
+                                {text}
+                                <span className="sr-only">
+                                  {tr(` (estimation : ${sourceLabel(estimate.source)}, à accepter ou refuser)`, ` (estimate: ${sourceLabel(estimate.source)}, to accept or reject)`)}
+                                </span>
+                              </span>
                             ) : alert ? (
                               <button
                                 type="button"

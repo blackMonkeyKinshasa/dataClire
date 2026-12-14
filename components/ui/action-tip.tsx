@@ -10,8 +10,14 @@ import { createPortal } from "react-dom";
  * affiche une bulle au survol (après un court délai, pour ne pas gêner) et dès qu'il
  * reçoit le focus au clavier. Le texte est aussi exposé aux lecteurs d'écran via
  * `aria-description` (posé par `Button` / `LinkButton`).
+ *
+ * WCAG 1.4.13 : la bulle se ferme avec Échap, et la souris peut s'y poser pour la lire
+ * (délai de grâce entre le bouton et la bulle). Seule la bulle « par-dessus » (nom
+ * tronqué) laisse passer les clics : elle couvre exactement le texte qu'elle complète.
  */
 const SHOW_DELAY_MS = 350;
+/** Le temps de passer du bouton à la bulle : elle reste ouverte si la souris y arrive. */
+const HIDE_GRACE_MS = 200;
 const GAP = 8;
 const MARGIN = 8;
 /** Marge intérieure de la bulle « par-dessus » : le texte tombe pile sur le texte coupé. */
@@ -30,6 +36,7 @@ export function ActionTipLayer() {
   const [place, setPlace] = useState<Place | null>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | null>(null);
+  const hideTimer = useRef<number | null>(null);
   const current = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -37,11 +44,22 @@ export function ActionTipLayer() {
       if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = null;
     }
+    function cancelHide() {
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
     function hide() {
       clearTimer();
+      cancelHide();
       current.current = null;
       setTip(null);
     }
+    function hideSoon() {
+      clearTimer();
+      cancelHide();
+      hideTimer.current = window.setTimeout(hide, HIDE_GRACE_MS);
+    }
+    const inBubble = (node: EventTarget | null) => node instanceof Node && !!bubbleRef.current?.contains(node);
     function show(target: HTMLElement, delay: number) {
       const text = target.dataset.tip?.trim();
       if (!text) return;
@@ -55,15 +73,21 @@ export function ActionTipLayer() {
     function onOver(event: PointerEvent) {
       // Au doigt, la bulle resterait collée : on s'en tient au survol souris / stylet.
       if (event.pointerType === "touch") return;
+      // Souris sur la bulle ouverte : elle reste.
+      if (inBubble(event.target)) return cancelHide();
       const target = tipTarget(event.target);
-      if (target === current.current) return;
-      if (!target) return hide();
+      if (target && target === current.current) return cancelHide();
+      if (!target) {
+        if (current.current) hideSoon();
+        return;
+      }
+      cancelHide();
       show(target, SHOW_DELAY_MS);
     }
     function onOut(event: PointerEvent) {
       const from = tipTarget(event.target);
       const to = tipTarget(event.relatedTarget);
-      if (from && from !== to) hide();
+      if (from && from !== to && !inBubble(event.relatedTarget)) hideSoon();
     }
     function onFocusIn(event: FocusEvent) {
       const target = tipTarget(event.target);
@@ -88,17 +112,22 @@ export function ActionTipLayer() {
     document.addEventListener("pointerout", onOut);
     document.addEventListener("focusin", onFocusIn);
     document.addEventListener("focusout", hide);
-    document.addEventListener("pointerdown", hide, true);
+    function onPointerDown(event: PointerEvent) {
+      // Clic dans la bulle (sélectionner le texte) : elle reste.
+      if (!inBubble(event.target)) hide();
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKey);
     window.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
     return () => {
       clearTimer();
+      cancelHide();
       document.removeEventListener("pointerover", onOver);
       document.removeEventListener("pointerout", onOut);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("focusout", hide);
-      document.removeEventListener("pointerdown", hide, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", follow, true);
       window.removeEventListener("resize", follow);
@@ -161,7 +190,7 @@ export function ActionTipLayer() {
     <div
       ref={bubbleRef}
       role="tooltip"
-      className="pointer-events-none fixed z-200 max-w-72 rounded-xl border border-border bg-popover px-3 py-2 text-left text-xs leading-relaxed text-popover-foreground shadow-lg"
+      className="fixed z-200 max-w-72 rounded-xl border border-border bg-popover px-3 py-2 text-left text-xs leading-relaxed text-popover-foreground shadow-lg"
       style={{
         top: placed?.top ?? 0,
         left: placed?.left ?? 0,
