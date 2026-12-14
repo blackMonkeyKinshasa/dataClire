@@ -28,6 +28,7 @@ public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas)
 | #6 | Préparation de la reprise dans le cloud (skills, `.mcp.example.json`, ce document). |
 | #7 | Grille de données en vrai tableau ARIA, bulles survolables (WCAG 1.4.13). |
 | `eed71c8` | Finitions de la revue design / accessibilité : barres de défilement, `color-scheme`, thème, FAQ, blocs repliables (`hidden="until-found"`), cibles tactiles de 44 px, `toSorted()`, `AbortSignal.timeout()`. |
+| 15/12 | **ADR 0011** « Supervision » : espace équipe DataClira (santé, erreurs, tâches, organisations ; agrégats seulement, double authentification) et tableau de bord des propriétaires (quotas, activité, collecte, alertes). Migration `20261215090000_monitoring.sql`, 221 tests pgTAP réussis au total. |
 | 14/12 | **ADR 0010** « Collecte multi-tenant » (`docs/adr/0010-collecte-multi-tenant.md`) et **schéma complet de la base** (`docs/DATABASE.md`) : 6 migrations dans `supabase/migrations/`, 178 tests pgTAP réussis. |
 
 Reste facultatif de la revue : glissé au doigt du tiroir mobile (scroll-snap, guide
@@ -78,6 +79,10 @@ Décisions prises (14/12/2026) :
 3. Écran chercheur : enquêtes, équipe de terrain et lien public via supabase-js (RLS).
 4. Import incrémental (`submissions.seq`, `survey_imports`) avec contrôle refait.
 5. Page publique `/r/{token}` (captcha Turnstile).
+6. Supervision (ADR 0011) : écrans `/admin` (équipe DataClira) et
+   `/app/organisation/supervision` (propriétaires), Edge Function de contrôle de santé,
+   purge planifiée (`purge_monitoring`), remontée des erreurs du navigateur
+   (`report_client_event`).
 
 ## Mettre en place l'environnement
 

@@ -1,6 +1,6 @@
 # DataClira — schéma complet de la base de données
 
-> État au 14/12/2026. Source unique du schéma : `supabase/migrations/` (ADR 0006).
+> État au 15/12/2026. Source unique du schéma : `supabase/migrations/` (ADR 0006).
 > Tests : `supabase/tests/database/*.test.sql` (pgTAP). Sans Docker :
 > `bash supabase/tests/local/run.sh` (PostgreSQL ≥ 15 et pgTAP installés) ; la référence
 > reste la CI : `supabase start && supabase test db`.
@@ -65,6 +65,12 @@ erDiagram
   ai_sessions ||--o{ ai_messages : contient
   ai_sessions |o--o{ transformations : propose
   organizations ||--o{ usage_events : consomme
+  plan_limits ||--o{ organizations : "limites de l'offre"
+  organizations |o--o{ app_events : "erreurs"
+
+  profiles ||--o| platform_admins : "équipe DataClira"
+  platform_admins ||--o{ platform_audit_logs : trace
+  platform_admins ||--o{ platform_incidents : gère
 ```
 
 ## 3. Tables par domaine
@@ -123,6 +129,17 @@ projet, dépôt researcher, suppression admin, jamais de réécriture.
 | `ai_messages` | `session_id`, `role`, `content`, `tool_calls`, `input_digest` | Lues par l'auteur de la session et les admins. |
 | `usage_events` | `org_id`, `kind`, `quantity`, `at` | Base des quotas ; lue par les admins. |
 
+### 3.5 Supervision — `20261215090000_monitoring.sql` (ADR 0011)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `plan_limits` | `plan`, `max_members`, `max_projects`, `rows`, `storage_bytes`, `compute_seconds_month`, `ai_tokens_month`, `submissions_month` | Limites par offre (free / pro / team), lisibles de tous. |
+| `platform_admins` | `user_id`, `role` (`superadmin` < `support` < `observer`), `revoked_at` | Équipe DataClira, hors organisations ; double authentification exigée. |
+| `platform_audit_logs` | `actor_id`, `action`, `target_org_id`, `payload`, `at` | Actions de l'équipe DataClira, ajout seul. |
+| `app_events` | `level`, `source`, `code`, `message`, `org_id`, `user_id`, `request_id`, `release`, `context` | Erreurs et avertissements, sans donnée personnelle ; purgés après 90 jours. |
+| `health_checks` | `component`, `status` (`ok` / `degraded` / `down`), `latency_ms` | Écrits par une Edge Function planifiée. |
+| `platform_incidents` | `title`, `severity`, `status`, `components`, `public_message`, `internal_notes` | Message public en bandeau ; notes internes réservées à l'équipe. |
+
 Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 (`NEXT_PUBLIC_SAAS_ENABLED=false`) ; `organizations.plan` et `quota_*` suffisent.
 
@@ -137,6 +154,10 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Données | `freeze_version`, `review_transformation` | researcher |
 | Tâches | `enqueue_job` (analyst ; researcher pour `ingest`, `execute`, `sync`, `ai`), `cancel_job` | analyst |
 | IA, quotas | `start_ai_session` (researcher), `current_month_usage` (admin) | — |
+| Supervision du propriétaire | `org_overview`, `org_activity`, `org_member_activity`, `org_field_monitoring`, `org_recent_errors`, `org_alerts`, `org_limits` | admin de l'organisation |
+| Supervision de la plateforme | `platform_overview`, `platform_org_stats`, `platform_job_stats`, `platform_error_summary`, `platform_timeseries` | équipe DataClira `observer` (aal2) |
+| Équipe DataClira | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
+| Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
 
 ## 5. Matrice des droits (membres de l'organisation)
 
@@ -148,10 +169,15 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Créer enquêtes, publier, gérer l'équipe de terrain, lien public | ✓ | ✓ | ✓ | — | — | — |
 | Importer, transformer, approuver, figer, règles, connexions (lecture) | ✓ | ✓ | ✓ | — | — | — |
 | Supprimer enquête, dataset, projet ; gérer membres et connexions | ✓ | ✓ | — | — | — | — |
+| Tableau de bord de supervision de l'organisation | ✓ | ✓ | — | — | — | — |
 | Facturation, suppression de l'organisation, politique IA | ✓ | — | — | — | — | — |
 | Remplir une enquête attribuée (sans rien relire) | — | — | ✓ | — | — | ✓ |
 
 Projets `restricted` : chaque ligne ci-dessus exige en plus `can_read_project()`.
+
+Équipe DataClira (`platform_admins`) : indicateurs agrégés de toute la plateforme, erreurs,
+santé, incidents ; **aucune lecture** des projets, fiches, datasets ou messages IA des
+organisations (ADR 0011).
 
 ## 6. Mise en production
 
