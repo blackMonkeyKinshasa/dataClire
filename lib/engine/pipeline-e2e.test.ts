@@ -3,13 +3,13 @@
  * rapport (Markdown, Word, PowerPoint, Excel) → scripts → export du tableau nettoyé.
  *
  * Deux jeux : l'exemple CSV livré (`public/samples/kobo_wave1.csv`) et un export
- * Kobo réel de 100 lignes (`tmp/kobo-sample-100.xlsx`).
+ * Kobo réel de 100 lignes (`tmp/kobo-sample-100.xlsx`, hors Git : sauté s'il manque).
  *
  * Avec `DATACLIRA_E2E_OUT=<dossier>`, les fichiers produits (CSV/XLSX avant-après,
  * rapports, scripts, synthèse `avant-apres.md`) sont écrits dans ce dossier.
  */
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import Papa from "papaparse";
@@ -296,8 +296,11 @@ describe("E2E · jeu d'exemple kobo_wave1.csv", async () => {
 // Scénario 2 : export Kobo réel (100 lignes, 133 colonnes, XLSX)
 // ---------------------------------------------------------------------------
 
-describe("E2E · export Kobo réel kobo-sample-100.xlsx", async () => {
-  const buffer = readFileSync(path.join(ROOT, "tmp/kobo-sample-100.xlsx"));
+// Fichier réel gardé hors de Git (données de terrain) : le scénario est sauté sans lui.
+const KOBO_SAMPLE = path.join(ROOT, "tmp/kobo-sample-100.xlsx");
+
+describe("E2E · export Kobo réel kobo-sample-100.xlsx", { skip: !existsSync(KOBO_SAMPLE) && "tmp/kobo-sample-100.xlsx absent (hors Git)" }, async () => {
+  const buffer = readFileSync(KOBO_SAMPLE);
   const { table: raw, totalRows } = await parseFileToTable(
     new File([buffer], "kobo-sample-100.xlsx"),
     100_000,

@@ -30,6 +30,7 @@ import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench
 import { signOutWorkbench } from "@/lib/auth/session";
 import { tr } from "@/lib/i18n";
 import type { WorkbenchTab } from "@/types";
+import { SIDEBAR_STORAGE_KEY } from "@/lib/brand";
 import { PLAN_LIMITS } from "@/lib/plans";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { useAppStore } from "@/lib/store/app-store";
@@ -40,8 +41,9 @@ import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { IncidentBanner } from "@/components/monitoring/incident-banner";
 import { ErrorReporter } from "@/components/monitoring/error-reporter";
 
-const SIDEBAR_KEY = "dataclera-sidebar-collapsed";
-const SIDEBAR_EVENT = "dataclera-sidebar-change";
+const SIDEBAR_KEY = SIDEBAR_STORAGE_KEY;
+/** Événement interne à l'onglet (non persisté). */
+const SIDEBAR_EVENT = "dataclira-sidebar-change";
 
 function readSidebarCollapsed() {
   try {

@@ -40,10 +40,26 @@ L'offre SaaS (tarifs, abonnement, limites de plan) est aussi **en pause** : aucu
 
 Le bouton **FR / EN** de l’en-tête change toute l’interface, l’aide « ? », les messages, les noms de règles générés et les rapports exportés (Word, PowerPoint, Excel, HTML / PDF, scripts). Le choix est gardé dans le navigateur ; par défaut, la langue du navigateur. Dans le code, chaque texte est écrit en paire au plus près de son usage : `tr("Nom du projet", "Project name")` (`lib/i18n`). Les noms de règles et le journal d’audit sont rédigés dans la langue active au moment où ils sont créés.
 
+## Architecture cible (en cours de validation)
+
+DataClira évolue vers une plateforme SaaS multi-tenant capable de traiter des dizaines de
+millions de lignes, tout en conservant le mode local-first pour les données sensibles.
+
+| Document | Contenu |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Existant, cible, composants, monorepo |
+| [docs/DATA_PROCESSING.md](docs/DATA_PROCESSING.md) | RAW / WORKING / VALIDATED, pipeline Polars, langage d'opérations |
+| [docs/DATABASE.md](docs/DATABASE.md) | Schéma multi-tenant, RLS, stockage objet |
+| [docs/AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md) | Assistant IA : propose, l'humain approuve, le moteur exécute |
+| [docs/SECURITY.md](docs/SECURITY.md) | Isolation, secrets, données sensibles, audit |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Environnements, CI/CD, exploitation |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Phases, tickets, critères d'acceptation, décisions ouvertes |
+| [docs/adr/](docs/adr/README.md) | Décisions d'architecture (ADR) |
+
 ## Production (prévue)
 
-- Schéma PostgreSQL + RLS : `supabase/schema.sql` puis `supabase/connexions.sql`
-- ORM serveur : Prisma (`docs/PRISMA.md`) — `npm run prisma:studio`
+- Schéma PostgreSQL + RLS : migrations `supabase/migrations/` (appliquées par `supabase db push`)
+- Base locale : `npm run db:start` puis `npm run db:test` (Docker requis) — guide `docs/SUPABASE.md`
 - Auth (optionnelle) : email + OTP Supabase
 - Variables : `.env.example`
 - Architecture : `docs/ARCHITECTURE.md`

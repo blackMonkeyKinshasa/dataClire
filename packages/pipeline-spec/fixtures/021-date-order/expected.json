@@ -1,0 +1,46 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "admission": "2024-01-01",
+      "sortie": "2024-01-05"
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "admission": "2024-01-10",
+      "sortie": "2024-01-10"
+    },
+    "flags": [
+      "date:sortie"
+    ],
+    "anomalies": [
+      "Sortie avant admission"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "admission": "2024-02-01",
+      "sortie": "2024-01-15"
+    },
+    "flags": [
+      "date:sortie"
+    ],
+    "anomalies": [
+      "Sortie avant admission"
+    ]
+  },
+  {
+    "_id": 4,
+    "values": {
+      "admission": "2024-03-01",
+      "sortie": null
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

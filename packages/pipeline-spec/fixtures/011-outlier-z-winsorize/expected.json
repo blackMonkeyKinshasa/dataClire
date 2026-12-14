@@ -1,0 +1,68 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "x": 10
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "x": 11
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "x": 12
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 4,
+    "values": {
+      "x": 13
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 5,
+    "values": {
+      "x": 12
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 6,
+    "values": {
+      "x": 11
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 7,
+    "values": {
+      "x": 10
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 8,
+    "values": {
+      "x": 14.5
+    },
+    "flags": [
+      "outlier:x"
+    ],
+    "anomalies": []
+  }
+]

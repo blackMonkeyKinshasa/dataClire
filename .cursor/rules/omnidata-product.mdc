@@ -12,7 +12,7 @@ Studio no-code/low-code de collecte et de nettoyage des données pour toutes les
 - Next.js 16 App Router, React 19, TypeScript, Tailwind v4
 - UI : composants locaux (`components/ui`), Lucide, Sonner, Recharts, CVA, Radix Slot
 - Données : PapaParse, SheetJS (`xlsx`), Zustand persist
-- Base (prévue) : Prisma + Postgres Supabase — **en pause** tant que le focus est local-first
+- Base : Supabase (Postgres + RLS) — migrations SQL `supabase/migrations/` seules sources du schéma (ADR 0006), client `supabase-js` ; pas de Prisma
 - Auth cloud : **désactivée** (`NEXT_PUBLIC_AUTH_ENABLED=false`). Sauvegarde locale Zustand (`dataclera-workbench`), pas de compte requis. Réactiver OTP via `NEXT_PUBLIC_AUTH_ENABLED=true` + clés Supabase
 - Offre SaaS : **en pause** (`NEXT_PUBLIC_SAAS_ENABLED=false`, `lib/saas/mode.ts`) — pas de limites, tous les langages, tarifs/abonnement masqués. Code conservé
 - Objectif phase actuelle : mettre en valeur les fonctionnalités (import, règles, EDA, rapport, export)

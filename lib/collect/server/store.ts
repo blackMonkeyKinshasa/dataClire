@@ -3,8 +3,8 @@
  *
  * `CollectStore` est l'interface ; `FileStore` la met en œuvre sur le disque pour la
  * phase locale (un ordinateur du superviseur, les téléphones sur le même Wi-Fi).
- * Le passage à Supabase remplacera cette classe par une autre qui suit la même
- * interface (voir supabase/collect.sql) : les routes API ne changent pas.
+ * Elle reste le mode « données sensibles / sans internet ». Le mode Supabase (ADR 0010)
+ * ne passe pas par ces routes : les téléphones parlent directement à Supabase.
  *
  * Protections contre la perte de données :
  * - écritures atomiques (fichier temporaire + fsync + renommage) : un arrêt brutal

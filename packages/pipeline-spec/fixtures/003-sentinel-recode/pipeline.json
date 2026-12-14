@@ -1,0 +1,30 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "age",
+      "label": "age",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "sentinel",
+      "targetVar": "age",
+      "action": "recode_missing",
+      "params": {
+        "values": [
+          -99,
+          999
+        ]
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "z": -2.5
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "z": 1
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "z": 7
+    },
+    "flags": [
+      "range:z"
+    ],
+    "anomalies": [
+      "Plage z: z=7"
+    ]
+  }
+]

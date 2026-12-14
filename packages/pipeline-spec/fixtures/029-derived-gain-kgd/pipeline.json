@@ -1,0 +1,48 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "id",
+      "label": "id",
+      "type": "id",
+      "role": "ID",
+      "missingValues": []
+    },
+    {
+      "name": "semaine",
+      "label": "semaine",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "date",
+      "label": "date",
+      "type": "date",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "poids",
+      "label": "poids",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [],
+  "derived": [
+    {
+      "id": "d1",
+      "name": "gain_dates",
+      "label": "g/kg/j",
+      "kind": "gain_kgd",
+      "sourceVar": "poids",
+      "sourceVar2": "date",
+      "idVar": "id",
+      "orderVar": "semaine",
+      "scale": 7
+    }
+  ],
+  "patches": []
+}

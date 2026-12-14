@@ -1,0 +1,36 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "consent": 1,
+      "reponse": "oui-ish"
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "consent": 0,
+      "reponse": null
+    },
+    "flags": [
+      "equals:consent",
+      "equals:reponse"
+    ],
+    "anomalies": [
+      "Consentement refusé"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "consent": null,
+      "reponse": null
+    },
+    "flags": [
+      "equals:reponse"
+    ],
+    "anomalies": []
+  }
+]

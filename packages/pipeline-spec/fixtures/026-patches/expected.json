@@ -1,0 +1,35 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "code": "Z1",
+      "poids": 10
+    },
+    "flags": [
+      "patch:code"
+    ],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "code": "X2",
+      "poids": 21.5
+    },
+    "flags": [
+      "patch:poids"
+    ],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "code": "X3",
+      "poids": null
+    },
+    "flags": [
+      "patch:poids"
+    ],
+    "anomalies": []
+  }
+]

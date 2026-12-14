@@ -1,0 +1,36 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "admission",
+      "label": "admission",
+      "type": "date",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "sortie",
+      "label": "sortie",
+      "type": "date",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Sortie avant admission",
+      "kind": "date_order",
+      "targetVar": "sortie",
+      "action": "flag",
+      "params": {
+        "variable2": "admission",
+        "op": "gte",
+        "offsetDays": 1
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

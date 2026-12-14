@@ -62,3 +62,6 @@ graphify-out/
 
 # Pile Supabase locale sans Docker (scripts/supabase-native)
 .supabase-native/
+
+# données locales (jamais versionnées : peuvent contenir des données personnelles)
+/tmp/

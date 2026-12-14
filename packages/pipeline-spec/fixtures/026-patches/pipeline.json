@@ -1,0 +1,51 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "code",
+      "label": "code",
+      "type": "id",
+      "role": "ID",
+      "missingValues": []
+    },
+    {
+      "name": "poids",
+      "label": "poids",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [],
+  "derived": [],
+  "patches": [
+    {
+      "id": "p1",
+      "matchVar": "code",
+      "matchValue": "X1",
+      "setVar": "code",
+      "setValue": "Y1"
+    },
+    {
+      "id": "p2",
+      "matchVar": "code",
+      "matchValue": "Y1",
+      "setVar": "code",
+      "setValue": "Z1"
+    },
+    {
+      "id": "p3",
+      "matchVar": "_id",
+      "matchValue": "2",
+      "setVar": "poids",
+      "setValue": "21,5"
+    },
+    {
+      "id": "p4",
+      "matchVar": "code",
+      "matchValue": "X3",
+      "setVar": "poids",
+      "setValue": "NA"
+    }
+  ]
+}

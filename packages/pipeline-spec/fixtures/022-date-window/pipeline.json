@@ -1,0 +1,36 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "inclusion",
+      "label": "inclusion",
+      "type": "date",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "visite",
+      "label": "visite",
+      "type": "date",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Fenêtre de visite",
+      "kind": "date_window",
+      "targetVar": "visite",
+      "action": "flag",
+      "params": {
+        "variable2": "inclusion",
+        "minDays": 0,
+        "maxDays": 30
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

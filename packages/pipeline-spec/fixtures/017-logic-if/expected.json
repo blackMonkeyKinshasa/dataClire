@@ -1,0 +1,46 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "sexe": "M",
+      "enceinte": null
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "sexe": "M",
+      "enceinte": true
+    },
+    "flags": [
+      "logic:sexe"
+    ],
+    "anomalies": [
+      "Homme enceinte"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "sexe": "F",
+      "enceinte": true
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 4,
+    "values": {
+      "sexe": "M",
+      "enceinte": false
+    },
+    "flags": [
+      "logic:sexe"
+    ],
+    "anomalies": [
+      "Homme enceinte"
+    ]
+  }
+]

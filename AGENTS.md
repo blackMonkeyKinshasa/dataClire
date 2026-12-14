@@ -17,7 +17,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Produit : DataClira
 - Phase actuelle : local-first sans compte (`NEXT_PUBLIC_AUTH_ENABLED=false`), offre SaaS en pause (`NEXT_PUBLIC_SAAS_ENABLED=false`)
 - Domaine : toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) ; la malnutrition infantile (6–59 mois, OMS 2006 / CMAM) est un type de recherche parmi d'autres, avec ses moteurs dédiés
-- Base cloud (prévue) : Prisma + Supabase (`docs/PRISMA.md`)
+- Base cloud : Supabase (Postgres + RLS), migrations dans `supabase/migrations/` (`docs/SUPABASE.md`, schéma : `docs/DATABASE.md`). Pas d'ORM.
 - Règles détaillées : `.cursor/rules/omnidata-product.mdc` (toujours) et `.cursor/rules/ui-ux-anti-ia.mdc` (fichiers UI)
 
 Le bloc Next.js ci-dessus est réécrit par `next dev` — ne pas le supprimer. Ajouter le reste **en dessous**.

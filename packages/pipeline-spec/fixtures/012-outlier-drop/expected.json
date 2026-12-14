@@ -1,0 +1,34 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "x": 1
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "x": 2
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "x": 3
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 4,
+    "values": {
+      "x": 4
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

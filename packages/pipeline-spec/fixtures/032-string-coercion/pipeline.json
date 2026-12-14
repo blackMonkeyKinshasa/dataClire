@@ -1,0 +1,45 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "code",
+      "label": "code",
+      "type": "text",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "flag",
+      "label": "flag",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "flag vaut null",
+      "kind": "equals",
+      "targetVar": "flag",
+      "action": "flag",
+      "params": {
+        "equals": "null"
+      },
+      "active": true
+    },
+    {
+      "id": "r2",
+      "name": "code vaut 7",
+      "kind": "equals",
+      "targetVar": "code",
+      "action": "flag",
+      "params": {
+        "equals": 7
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

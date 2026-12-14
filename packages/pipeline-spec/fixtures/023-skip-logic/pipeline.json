@@ -1,0 +1,36 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "fume",
+      "label": "fume",
+      "type": "categorical",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "nb_cigarettes",
+      "label": "nb_cigarettes",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "skip_logic",
+      "targetVar": "nb_cigarettes",
+      "action": "recode_missing",
+      "params": {
+        "ifVar": "fume",
+        "ifOp": "eq",
+        "ifValue": false
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

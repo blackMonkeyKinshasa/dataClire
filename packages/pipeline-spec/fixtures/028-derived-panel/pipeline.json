@@ -1,0 +1,67 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "id",
+      "label": "id",
+      "type": "id",
+      "role": "ID",
+      "missingValues": []
+    },
+    {
+      "name": "visite",
+      "label": "visite",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "poids",
+      "label": "poids",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [],
+  "derived": [
+    {
+      "id": "d1",
+      "name": "delta",
+      "label": "Δ",
+      "kind": "lag_delta",
+      "sourceVar": "poids",
+      "idVar": "id",
+      "orderVar": "visite",
+      "scale": 1000
+    },
+    {
+      "id": "d2",
+      "name": "pct",
+      "label": "%",
+      "kind": "lag_pct",
+      "sourceVar": "poids",
+      "idVar": "id",
+      "orderVar": "visite"
+    },
+    {
+      "id": "d3",
+      "name": "poids_adm",
+      "label": "Admission",
+      "kind": "first_by_id",
+      "sourceVar": "poids",
+      "idVar": "id",
+      "orderVar": "visite"
+    },
+    {
+      "id": "d4",
+      "name": "poids_sortie",
+      "label": "Sortie",
+      "kind": "last_by_id",
+      "sourceVar": "poids",
+      "idVar": "id",
+      "orderVar": "visite"
+    }
+  ],
+  "patches": []
+}

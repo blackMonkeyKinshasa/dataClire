@@ -1,0 +1,28 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "z",
+      "label": "z",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Plage z",
+      "kind": "range",
+      "targetVar": "z",
+      "action": "flag",
+      "params": {
+        "min": null,
+        "max": 5
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

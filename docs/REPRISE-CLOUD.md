@@ -28,6 +28,7 @@ public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas)
 | #6 | Préparation de la reprise dans le cloud (skills, `.mcp.example.json`, ce document). |
 | #7 | Grille de données en vrai tableau ARIA, bulles survolables (WCAG 1.4.13). |
 | `eed71c8` | Finitions de la revue design / accessibilité : barres de défilement, `color-scheme`, thème, FAQ, blocs repliables (`hidden="until-found"`), cibles tactiles de 44 px, `toSorted()`, `AbortSignal.timeout()`. |
+| 15/12 (3) | Fusion de `feat/p1-multi-tenant` : ADR 0001-0009, CI GitHub (lint, types, tests, build, pgTAP, Rust), spécification du langage d'opérations et 32 cas de conformité, retrait de Prisma et des anciens fichiers SQL. |
 | 15/12 (2) | **ADR 0012** « Comptes et choix cloud / local » : connexion par code e-mail ou Google (agents de terrain : code d'accès), téléphone facultatif, choix cloud ou local à chaque projet (envoi de la version RAW, ouverture sur un autre appareil), écrans `/app/organisation` (propriétaires) et `/admin` (équipe DataClira, TOTP), bandeau d'incident, remontée des erreurs du navigateur, sonde `/api/health`, santé et purge planifiées. 235 tests pgTAP ; parcours Playwright `e2e/cloud-local-stack.spec.ts` (8 étapes) contre un Supabase local. |
 | 15/12 | **ADR 0011** « Supervision » : espace équipe DataClira (santé, erreurs, tâches, organisations ; agrégats seulement, double authentification) et tableau de bord des propriétaires (quotas, activité, collecte, alertes). Migration `20261215090000_monitoring.sql`, 221 tests pgTAP réussis au total. |
 | 14/12 | **ADR 0010** « Collecte multi-tenant » (`docs/adr/0010-collecte-multi-tenant.md`) et **schéma complet de la base** (`docs/DATABASE.md`) : 6 migrations dans `supabase/migrations/`, 178 tests pgTAP réussis. |
@@ -52,8 +53,8 @@ Reste facultatif de la revue : glissé au doigt du tiroir mobile (scroll-snap, g
   (`supabase start && supabase test db`).
 - Le projet Supabase de production (`clera_prod`) est **vide** : rien n'a été appliqué.
   Ne rien pousser avant la validation CTO des ADR 0007 et 0010.
-- Les anciens fichiers `supabase/schema.sql`, `connexions.sql`, `organisations.sql`,
-  `collect.sql` (et `supabase/tests/run.sh`) restent pour l'instant mais sont obsolètes.
+- Les anciens fichiers SQL (`schema.sql`, `connexions.sql`, `organisations.sql`,
+  `collect.sql`, `supabase/tests/run.sh`) et Prisma sont retirés (ADR 0006).
 
 ## Prochain chantier : collecte multi-tenant sur Supabase
 
@@ -71,9 +72,9 @@ Décisions prises (14/12/2026) :
 
 Étapes suivantes :
 
-1. Rebase de `feat/p1-multi-tenant` sur `main` (elle supprime Prisma, `public.users` et
-   les anciens fichiers SQL ; garder les migrations de `main`, qui contiennent ses
-   corrections) ; CI pgTAP verte.
+1. ~~Intégrer `feat/p1-multi-tenant`~~ : fusionnée dans `main` le 15/12 (ADR 0001-0009,
+   CI, spécification du pipeline v1 + `cmam_status` / `formula`, retrait de Prisma).
+   Migrations de `main` gardées. CI : CLI Supabase 2.122.1 (la 2.20.12 refuse Postgres 17).
 2. Client Supabase de collecte (`lib/collect/client/`) : interface de transport commune
    (HTTP local / Supabase), `signInAnonymously` + `claim_field_access`, envoi par
    `receive_submissions`, versions gardées dans IndexedDB.

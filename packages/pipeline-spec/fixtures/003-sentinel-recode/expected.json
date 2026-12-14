@@ -1,0 +1,38 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "age": 12
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "age": null
+    },
+    "flags": [
+      "sentinel:age"
+    ],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "age": null
+    },
+    "flags": [
+      "sentinel:age"
+    ],
+    "anomalies": []
+  },
+  {
+    "_id": 4,
+    "values": {
+      "age": 40
+    },
+    "flags": [],
+    "anomalies": []
+  }
+]

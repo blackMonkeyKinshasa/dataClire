@@ -1,0 +1,86 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "x": 1
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "x": 2
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "x": 3
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 4,
+    "values": {
+      "x": 4
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 5,
+    "values": {
+      "x": 5
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 6,
+    "values": {
+      "x": 6
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 7,
+    "values": {
+      "x": 7
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 8,
+    "values": {
+      "x": 8
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 9,
+    "values": {
+      "x": 9
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 10,
+    "values": {
+      "x": 100
+    },
+    "flags": [
+      "outlier:x"
+    ],
+    "anomalies": [
+      "Outlier IQR sur x"
+    ]
+  }
+]

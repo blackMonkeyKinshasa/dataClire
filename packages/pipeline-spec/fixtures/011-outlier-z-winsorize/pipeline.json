@@ -1,0 +1,27 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "x",
+      "label": "x",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "outlier_z",
+      "targetVar": "x",
+      "action": "winsorize",
+      "params": {
+        "z": 2
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

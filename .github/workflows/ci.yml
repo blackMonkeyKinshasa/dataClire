@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web — lint, types, tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Valeurs publiques du mode local-first : aucun secret en CI.
+      NEXT_PUBLIC_AUTH_ENABLED: "false"
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      # Moteur, schéma du langage d'opérations et cas de conformité.
+      - run: npm test
+      - run: npm run build
+
+  db:
+    name: Base — migrations et tests RLS (pgTAP)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1
+      # Postgres + Auth + Storage suffisent : les migrations utilisent auth.users et storage.objects.
+      - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta
+      - run: supabase test db
+      # Les migrations doivent aussi se rejouer depuis zéro.
+      - run: supabase db reset
+      - run: supabase stop --no-backup
+        if: always()
+
+  engine-rs:
+    name: Noyaux Rust/WASM — tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine-rs/target
+          key: cargo-${{ hashFiles('engine-rs/Cargo.lock') }}
+      - run: cargo test --release --manifest-path engine-rs/Cargo.toml
+
+  audit:
+    name: Dépendances — audit (informatif)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Informatif tant que l'état initial n'est pas assaini (voir docs/SECURITY.md §5).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high

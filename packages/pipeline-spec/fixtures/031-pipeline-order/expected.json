@@ -1,0 +1,47 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "id": "A",
+      "age": null,
+      "classe": null
+    },
+    "flags": [
+      "missing:age",
+      "required:age"
+    ],
+    "anomalies": [
+      "Âge requis: age manquant"
+    ]
+  },
+  {
+    "_id": 2,
+    "values": {
+      "id": "B",
+      "age": null,
+      "classe": null
+    },
+    "flags": [
+      "patch:age",
+      "missing:age",
+      "required:age"
+    ],
+    "anomalies": [
+      "Âge requis: age manquant"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "id": "C",
+      "age": 200,
+      "classe": 2
+    },
+    "flags": [
+      "range:age"
+    ],
+    "anomalies": [
+      "Âge: age=200"
+    ]
+  }
+]

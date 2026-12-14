@@ -1,8 +1,8 @@
 import type { PersistStorage, StorageValue } from "zustand/middleware";
-import { LEGACY_PERSIST_KEY } from "@/lib/brand";
+import { LEGACY_PERSIST_KEY, PERSIST_DB_NAME } from "@/lib/brand";
 import { isColumnarTable, type ColumnarTable } from "@/lib/engine/table";
 
-const DB_NAME = "dataclera-persist";
+const DB_NAME = PERSIST_DB_NAME;
 const STORE_NAME = "kv";
 /** Tables colonnaires par projet (clonage structuré natif : tableaux typés, pas de JSON). */
 const TABLE_STORE = "tables";

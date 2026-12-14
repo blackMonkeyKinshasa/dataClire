@@ -1,0 +1,37 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "sexe",
+      "label": "sexe",
+      "type": "categorical",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "enceinte",
+      "label": "enceinte",
+      "type": "binary",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Homme enceinte",
+      "kind": "logic_if",
+      "targetVar": "sexe",
+      "action": "flag",
+      "params": {
+        "ifOp": "eq",
+        "ifValue": "M",
+        "thenVar": "enceinte",
+        "thenOp": "not_missing"
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

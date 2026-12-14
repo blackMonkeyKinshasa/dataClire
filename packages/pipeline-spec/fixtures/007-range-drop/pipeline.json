@@ -1,0 +1,28 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "v",
+      "label": "v",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "range",
+      "targetVar": "v",
+      "action": "drop",
+      "params": {
+        "min": 0,
+        "max": 10
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

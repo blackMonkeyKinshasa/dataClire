@@ -1,6 +1,6 @@
 /**
  * Rôles d'une organisation (phase cloud, Supabase) et ce que chacun peut faire.
- * Les mêmes règles sont appliquées par la base (RLS, supabase/organisations.sql) ;
+ * Les mêmes règles sont appliquées par la base (RLS, supabase/migrations/20261203090100_tenancy.sql) ;
  * ce module sert à l'interface : afficher ou cacher les boutons, refuser un export.
  *
  * - investigateur : accès total (données, formulaires, équipe, exports).

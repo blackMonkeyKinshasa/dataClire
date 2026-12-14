@@ -1,0 +1,46 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "crp": "<0.5"
+    },
+    "flags": [
+      "lod:crp"
+    ],
+    "anomalies": [
+      "Sous LOD"
+    ]
+  },
+  {
+    "_id": 2,
+    "values": {
+      "crp": 0.2
+    },
+    "flags": [
+      "lod:crp"
+    ],
+    "anomalies": [
+      "Sous LOD"
+    ]
+  },
+  {
+    "_id": 3,
+    "values": {
+      "crp": 3
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 4,
+    "values": {
+      "crp": "≤1"
+    },
+    "flags": [
+      "lod:crp"
+    ],
+    "anomalies": [
+      "Sous LOD"
+    ]
+  }
+]

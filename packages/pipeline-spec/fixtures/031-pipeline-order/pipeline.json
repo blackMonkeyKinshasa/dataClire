@@ -1,0 +1,74 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "id",
+      "label": "id",
+      "type": "id",
+      "role": "ID",
+      "missingValues": []
+    },
+    {
+      "name": "age",
+      "label": "age",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": [
+        -99
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "Âge",
+      "kind": "range",
+      "targetVar": "age",
+      "action": "flag",
+      "params": {
+        "min": 0,
+        "max": 120
+      },
+      "active": true
+    },
+    {
+      "id": "r2",
+      "name": "r2",
+      "kind": "required",
+      "targetVar": "age",
+      "action": "drop",
+      "params": {},
+      "active": false
+    },
+    {
+      "id": "r3",
+      "name": "Âge requis",
+      "kind": "required",
+      "targetVar": "age",
+      "action": "flag",
+      "params": {},
+      "active": true
+    }
+  ],
+  "derived": [
+    {
+      "id": "d1",
+      "name": "classe",
+      "label": "Classe",
+      "kind": "cut_bin",
+      "sourceVar": "age",
+      "cuts": [
+        18
+      ]
+    }
+  ],
+  "patches": [
+    {
+      "id": "p1",
+      "matchVar": "id",
+      "matchValue": "B",
+      "setVar": "age",
+      "setValue": "-99"
+    }
+  ]
+}

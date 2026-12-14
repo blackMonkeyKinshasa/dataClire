@@ -1,0 +1,27 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "x",
+      "label": "x",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "outlier_iqr",
+      "targetVar": "x",
+      "action": "flag",
+      "params": {
+        "k": 1.5
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

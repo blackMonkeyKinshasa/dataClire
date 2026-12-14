@@ -1,0 +1,49 @@
+{
+  "dsl_version": "1.0.0",
+  "codebook": [
+    {
+      "name": "a",
+      "label": "a",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    },
+    {
+      "name": "b",
+      "label": "b",
+      "type": "numeric",
+      "role": "Other",
+      "missingValues": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "name": "r1",
+      "kind": "diff_range",
+      "targetVar": "a",
+      "action": "flag",
+      "params": {
+        "variable2": "b",
+        "min": 0,
+        "max": 10
+      },
+      "active": true
+    },
+    {
+      "id": "r2",
+      "name": "b ≥ a",
+      "kind": "diff_range",
+      "targetVar": "b",
+      "action": "flag",
+      "params": {
+        "variable2": "a",
+        "min": 0,
+        "max": null
+      },
+      "active": true
+    }
+  ],
+  "derived": [],
+  "patches": []
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "_id": 1,
+    "values": {
+      "sexe": "M",
+      "age_mois": 12,
+      "poids": 9.6,
+      "taille": 75.7,
+      "pb": 140,
+      "haz": -0.02,
+      "waz": -0.04,
+      "whz": -0.06,
+      "bmiz": -0.03,
+      "acaz": -0.58
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 2,
+    "values": {
+      "sexe": "F",
+      "age_mois": 24,
+      "poids": 11.5,
+      "taille": 86.4,
+      "pb": 150,
+      "haz": 0.21,
+      "waz": 0.01,
+      "whz": -0.24,
+      "bmiz": -0.22,
+      "acaz": 0.1
+    },
+    "flags": [],
+    "anomalies": []
+  },
+  {
+    "_id": 3,
+    "values": {
+      "sexe": "M",
+      "age_mois": 18,
+      "poids": 5,
+      "taille": 80,
+      "pb": 90,
+      "haz": -0.84,
+      "waz": -6.05,
+      "whz": -7.87,
+      "bmiz": -8.37,
+      "acaz": -5.93
+    },
+    "flags": [
+      "who:whz"
+    ],
+    "anomalies": [
+      "WHZ (poids-taille) hors plage OMS (-7.87)"
+    ]
+  }
+]
