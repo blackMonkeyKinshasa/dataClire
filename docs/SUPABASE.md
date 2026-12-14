@@ -21,7 +21,7 @@ dehors de votre machine) à mettre dans `.env.local` pour tester l'authentificat
 ```env
 NEXT_PUBLIC_AUTH_ENABLED=true
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<clé anon affichée par supabase start>
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<clé « Publishable » affichée par supabase start>
 ```
 
 Les e-mails (codes OTP) ne partent pas réellement : ils sont visibles dans la boîte de test locale

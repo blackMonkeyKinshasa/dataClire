@@ -128,8 +128,8 @@ fichier versionné). Noms seulement, valeurs dans le tableau de bord Supabase :
 
 | Variable | Usage |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | serveur uniquement, jamais exposée au navigateur |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | client Supabase |
+| `SUPABASE_SECRET_KEY` (`sb_secret_…`) | serveur uniquement, jamais exposée au navigateur |
 | `DATABASE_URL`, `DIRECT_URL` | Postgres (seulement tant que Prisma reste sur `main`) |
 | `CREDENTIALS_ENCRYPTION_KEY` | chiffrement des identifiants Kobo / ODK |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF` | CLI Supabase (`supabase link`) |
