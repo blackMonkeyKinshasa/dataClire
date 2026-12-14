@@ -89,8 +89,10 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   await expect(phone.getByText("Envoyées et confirmées (1)")).toBeVisible();
 
   // Renvoi : aucun doublon.
+  // (L'envoi automatique au retour du réseau a pu passer avant le premier clic : la
+  // notification peut alors être affichée deux fois.)
   await phone.getByRole("button", { name: "Envoyer" }).click();
-  await expect(phone.getByText("Tout est à jour.")).toBeVisible();
+  await expect(phone.getByText("Tout est à jour.").last()).toBeVisible();
 
   // 5. Le superviseur reçoit la fiche et l'importe dans un projet.
   await page.getByRole("link", { name: new RegExp(title) }).click();

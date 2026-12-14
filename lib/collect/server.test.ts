@@ -90,6 +90,23 @@ describe("collecte : serveur local", () => {
     assert.deepEqual((await service.receiveSubmissions(found!, [outgoing(other.id, { child_id: "Z", age_mois: 10 })])).map((ack) => ack.reason), ["not_assigned"]);
   });
 
+  it("nouvel enquêteur sans liste : toutes les enquêtes non fermées lui sont attribuées", async () => {
+    const service = await import("@/lib/collect/server/service");
+    const ouverte = await service.createSurvey({ title: "Ouverte", draft: form });
+    await service.publishSurvey(ouverte.id);
+    const brouillon = await service.createSurvey({ title: "Brouillon", draft: form });
+    const fermee = await service.createSurvey({ title: "Fermée", draft: form });
+    await service.publishSurvey(fermee.id);
+    await service.updateSurvey(fermee.id, { status: "closed" });
+
+    const { enumerator } = await service.createEnumerator({ name: "Ibrahim" });
+    assert.ok(enumerator.surveyIds.includes(ouverte.id));
+    assert.ok(enumerator.surveyIds.includes(brouillon.id));
+    assert.ok(!enumerator.surveyIds.includes(fermee.id));
+    // Liste explicite (même vide) : respectée telle quelle.
+    assert.deepEqual((await service.createEnumerator({ name: "Sans enquête", surveyIds: [] })).enumerator.surveyIds, []);
+  });
+
   it("jetons : signés, invalidés quand l'accès est retiré ou le code renouvelé", async () => {
     const service = await import("@/lib/collect/server/service");
     const auth = await import("@/lib/collect/server/auth");

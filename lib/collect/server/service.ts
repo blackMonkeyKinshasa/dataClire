@@ -222,7 +222,11 @@ export async function listEnumerators() {
   return (await getCollectStore().listEnumerators()).map(publicEnumerator);
 }
 
-/** Crée un enquêteur ; le code d'accès est renvoyé UNE fois (jamais stocké en clair). */
+/**
+ * Crée un enquêteur ; le code d'accès est renvoyé UNE fois (jamais stocké en clair).
+ * Sans `surveyIds`, il reçoit toutes les enquêtes non fermées (brouillons compris : elles
+ * apparaîtront sur son téléphone dès leur publication).
+ */
 export async function createEnumerator(input: { name: string; phone?: string; surveyIds?: string[] }) {
   if (!input.name.trim()) throw new CollectError("missing_name");
   const store = getCollectStore();
@@ -233,7 +237,7 @@ export async function createEnumerator(input: { name: string; phone?: string; su
     id: shortId("enq"),
     name: input.name.trim().slice(0, 120),
     phone: input.phone?.trim().slice(0, 40) || undefined,
-    surveyIds: await validSurveyIds(input.surveyIds ?? []),
+    surveyIds: input.surveyIds ? await validSurveyIds(input.surveyIds) : await openSurveyIds(),
     active: true,
     createdAt: now(),
     codeHint: normaliseCode(code).slice(-2),
@@ -242,6 +246,10 @@ export async function createEnumerator(input: { name: string; phone?: string; su
   };
   await store.saveEnumerators([...list, record]);
   return { enumerator: publicEnumerator(record), code };
+}
+
+async function openSurveyIds() {
+  return (await getCollectStore().listSurveys()).filter((survey) => survey.status !== "closed").map((survey) => survey.id);
 }
 
 async function validSurveyIds(ids: string[]) {
