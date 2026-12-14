@@ -61,3 +61,31 @@ test("fenêtres : <dialog> natif, focus sur l'action sûre, Échap, focus rendu 
   await expect(edit).toBeFocused();
   await expect(page.getByText("Fenêtres modifié")).toHaveCount(0);
 });
+
+test("matrice : vrai tableau pour les lecteurs d'écran, zone focusable, focus rendu après correction", async ({ page }) => {
+  const csv = ["child_id,age_mois,sexe,poids_kg,taille_cm,pb_mm", "E1,24,F,11.2,84,140", "E2,30,M,12.4,778,138", "E3,36,F,13.1,92,142"].join("\n");
+  await page.goto("/app/onboarding");
+  await page.locator("#name").fill("Grille accessible");
+  await page.locator("#research-type").selectOption("nutrition");
+  await page.locator("#file").setInputFiles({ name: "matrice.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
+  await page.waitForURL(/\/app\/projects\/[^/]+$/, { timeout: 60_000 });
+  await page.getByRole("button", { name: /^Matrice/ }).click();
+
+  const region = page.getByRole("region", { name: "Données du projet" });
+  await region.focus();
+  await expect(region).toBeFocused();
+  const table = region.getByRole("table", { name: "Lignes du jeu de données" });
+  await expect(table).toHaveAttribute("aria-rowcount", "4");
+  await expect(table.getByRole("columnheader", { name: "taille_cm" })).toBeVisible();
+  await expect(table.getByRole("rowheader").first()).toBeVisible();
+
+  // Correction d'une valeur implausible : champ nommé, Échap rend le focus à la cellule.
+  const cell = table.getByRole("button", { name: "778", exact: true });
+  await cell.click();
+  const field = page.getByRole("textbox", { name: /Corriger · ligne #\d+ · taille_cm/ });
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(field).toBeHidden();
+  await expect(cell).toBeFocused();
+});

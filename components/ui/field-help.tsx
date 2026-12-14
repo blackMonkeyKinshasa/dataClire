@@ -29,6 +29,25 @@ export function FieldHelp({ text, label, className, side = "top" }: FieldHelpPro
   const rootRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLSpanElement>(null);
   const panelId = useId();
+  // Délai de grâce : la souris doit pouvoir passer du bouton à la bulle sans qu'elle se
+  // ferme (WCAG 1.4.13, contenu survolable).
+  const hideTimer = useRef<number | null>(null);
+  function keepOpen() {
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    hideTimer.current = null;
+    setOpen(true);
+  }
+  function closeSoon() {
+    if (pinned) return;
+    if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setOpen(false), 200);
+  }
+  useEffect(
+    () => () => {
+      if (hideTimer.current !== null) window.clearTimeout(hideTimer.current);
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
     // Fermé : l'infobulle n'est pas rendue (`open && coords`). À la réouverture,
@@ -89,10 +108,8 @@ export function FieldHelp({ text, label, className, side = "top" }: FieldHelpPro
               left: coords.left,
               transform: side === "top" ? "translate(-50%, -100%)" : "translate(-50%, 0)",
             }}
-            onMouseEnter={() => setOpen(true)}
-            onMouseLeave={() => {
-              if (!pinned) setOpen(false);
-            }}
+            onMouseEnter={keepOpen}
+            onMouseLeave={closeSoon}
           >
             {text}
           </span>,
@@ -104,7 +121,8 @@ export function FieldHelp({ text, label, className, side = "top" }: FieldHelpPro
     <span ref={rootRef} className={cn("relative inline-flex align-middle", className)}>
       <button
         type="button"
-        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-cyan-400"
+        // 24 px à l'écran ; au doigt, zone de 44 px par un pseudo-élément (pas de décalage).
+        className="relative inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors after:absolute after:content-[''] pointer-coarse:after:-inset-2.5 hover:bg-muted hover:text-cyan-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-cyan-400"
         aria-label={label}
         aria-expanded={open}
         aria-controls={panelId}
@@ -117,11 +135,9 @@ export function FieldHelp({ text, label, className, side = "top" }: FieldHelpPro
             return next;
           });
         }}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => {
-          if (!pinned) setOpen(false);
-        }}
-        onFocus={() => setOpen(true)}
+        onMouseEnter={keepOpen}
+        onMouseLeave={closeSoon}
+        onFocus={keepOpen}
         onBlur={() => {
           if (!pinned) setOpen(false);
         }}
@@ -153,7 +169,7 @@ export function LabelWithHelp({
       <label htmlFor={htmlFor} className="text-xs font-semibold text-muted-foreground">
         {children}
       </label>
-      <FieldHelp text={help} label={helpLabel ?? `Aide : ${String(children)}`} />
+      <FieldHelp text={help} label={helpLabel ?? tr(`Aide : ${String(children)}`, `Help: ${String(children)}`)} />
     </span>
   );
 }
@@ -172,7 +188,7 @@ export function HeadingWithHelp({
   return (
     <Tag className={cn("flex items-center gap-1.5 text-sm font-bold", className)}>
       <span>{children}</span>
-      <FieldHelp text={help} label={`Aide : ${String(children)}`} />
+      <FieldHelp text={help} label={tr(`Aide : ${String(children)}`, `Help: ${String(children)}`)} />
     </Tag>
   );
 }

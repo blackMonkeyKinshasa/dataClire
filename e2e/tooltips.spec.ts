@@ -23,6 +23,15 @@ test("les boutons d'action affichent une bulle explicative au survol", async ({ 
   await expect(tooltip).toHaveText(/document Word \(\.docx\)/);
   await expect(tooltip).toBeInViewport();
 
+  // WCAG 1.4.13 : la souris peut se poser sur la bulle pour la lire ; Échap la ferme.
+  const box = await tooltip.boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2, { steps: 4 });
+  await expect(tooltip).toHaveText(/document Word/);
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+  await word.hover();
+  await expect(tooltip).toHaveText(/document Word/);
+
   // La bulle disparaît quand la souris s'éloigne.
   await page.mouse.move(2, 2);
   await expect(tooltip).toHaveCount(0);
