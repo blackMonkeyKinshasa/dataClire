@@ -144,6 +144,8 @@ sign_in_sign_ups = 30
 token_verifications = 30
 
 # Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
+# DataClira : hCaptcha en production (clé de site : NEXT_PUBLIC_HCAPTCHA_SITE_KEY).
+# Laissé désactivé en local : le formulaire n'envoie pas de jeton sans clé de site.
 # [auth.captcha]
 # enabled = true
 # provider = "hcaptcha"

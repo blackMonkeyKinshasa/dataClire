@@ -1,6 +1,7 @@
 import os from "os";
 import path from "path";
 import type { NextConfig } from "next";
+import { HCAPTCHA_ORIGINS } from "./lib/auth/captcha";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -25,8 +26,10 @@ function supabaseOrigins() {
  *   de next-themes ; `'unsafe-eval'` uniquement en développement (HMR).
  */
 function contentSecurityPolicy() {
-  const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"];
-  const connectSrc = ["'self'", ...supabaseOrigins()];
+  // hCaptcha (connexion par code e-mail) : seulement si une clé de site est configurée.
+  const captcha = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim() ? HCAPTCHA_ORIGINS : [];
+  const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...captcha];
+  const connectSrc = ["'self'", ...supabaseOrigins(), ...captcha];
   if (isDev) {
     scriptSrc.push("'unsafe-eval'", "https://va.vercel-scripts.com");
     connectSrc.push("ws:", "wss:");
@@ -34,10 +37,11 @@ function contentSecurityPolicy() {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": scriptSrc,
-    "style-src": ["'self'", "'unsafe-inline'"],
+    "style-src": ["'self'", "'unsafe-inline'", ...captcha],
     "img-src": ["'self'", "blob:", "data:"],
     "font-src": ["'self'", "data:"],
     "connect-src": connectSrc,
+    "frame-src": ["'self'", ...captcha],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],

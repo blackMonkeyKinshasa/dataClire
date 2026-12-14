@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,10 +10,12 @@ import { MISSING_SUPABASE_ENV, authErrorMessage } from "@/lib/auth/errors";
 import { applyAuthUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { tr } from "@/lib/i18n";
 import { isValidPhone } from "@/lib/auth/phone";
+import { captchaSiteKey, isCaptchaCancelled } from "@/lib/auth/captcha";
+import { getLocale, tr } from "@/lib/i18n";
 
 const RESEND_SECONDS = 60;
+const SITE_KEY = captchaSiteKey();
 
 type OtpFormProps = {
   mode: "login" | "signup";
@@ -29,6 +32,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
   const [step, setStep] = useState<"email" | "code">("email");
   const [pending, setPending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const captcha = useRef<HCaptcha>(null);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -42,10 +46,29 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
       return false;
     }
 
+    // Jeton à usage unique : un nouveau pour chaque envoi (premier envoi comme renvoi).
+    // Mode invisible : le défi ne s'affiche que si hCaptcha a un doute.
+    let captchaToken: string | undefined;
+    if (SITE_KEY) {
+      try {
+        captchaToken = (await captcha.current?.execute({ async: true }))?.response;
+      } catch (reason) {
+        if (!isCaptchaCancelled(reason)) {
+          toast.error(tr("Vérification anti-robot impossible. Rechargez la page et réessayez.", "Bot check failed. Reload the page and try again."));
+        }
+        return false;
+      }
+      if (!captchaToken) {
+        toast.error(tr("Vérification anti-robot pas encore prête. Réessayez dans un instant.", "Bot check not ready yet. Try again in a moment."));
+        return false;
+      }
+    }
+
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: {
+        captchaToken,
         shouldCreateUser: mode === "signup",
         data:
           mode === "signup"
@@ -58,6 +81,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
             : undefined,
       },
     });
+    captcha.current?.resetCaptcha();
 
     if (error) {
       toast.error(
@@ -135,6 +159,23 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
     }
   }
 
+  const captchaWidget = SITE_KEY ? (
+    <>
+      <HCaptcha ref={captcha} sitekey={SITE_KEY} size="invisible" languageOverride={getLocale()} />
+      <p className="text-xs text-muted-foreground">
+        {tr("Protégé par hCaptcha : sa ", "Protected by hCaptcha: its ")}
+        <a className="underline underline-offset-2" href="https://www.hcaptcha.com/privacy" target="_blank" rel="noreferrer">
+          {tr("politique de confidentialité", "Privacy Policy")}
+        </a>
+        {tr(" et ses ", " and ")}
+        <a className="underline underline-offset-2" href="https://www.hcaptcha.com/terms" target="_blank" rel="noreferrer">
+          {tr("conditions d’utilisation", "Terms of Service")}
+        </a>
+        {tr(" s’appliquent.", " apply.")}
+      </p>
+    </>
+  ) : null;
+
   if (step === "code") {
     return (
       <form className="space-y-4" onSubmit={onCodeSubmit}>
@@ -194,6 +235,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
             {tr("Changer d’email", "Change email")}
           </button>
         </div>
+        {captchaWidget}
       </form>
     );
   }
@@ -256,6 +298,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
       <Button type="submit" className="min-h-11 w-full" variant="accent" disabled={pending}>
         {pending ? tr("Envoi du code…", "Sending the code…") : submitLabel}
       </Button>
+      {captchaWidget}
     </form>
   );
 }

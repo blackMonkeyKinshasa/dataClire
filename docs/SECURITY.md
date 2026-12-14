@@ -39,6 +39,9 @@
 - Vercel : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, URL de l'API ;
   en **production seulement**, variables « sensibles » `SUPABASE_SECRET_KEY` et `CRON_SECRET`,
   lues par la seule route `/api/health` (décision du 14/12/2026).
+- hCaptcha : clé de site publique `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` (Vercel) ; la clé
+  secrète n'existe que dans Supabase (Attack Protection), qui vérifie le jeton. La CSP
+  n'autorise `hcaptcha.com` que si la clé de site est définie.
 - Workers : `SUPABASE_SECRET_KEY`, `CREDENTIALS_ENCRYPTION_KEY`, clés LLM — dans le
   gestionnaire de secrets de l'hébergeur ; rotation au moins annuelle et à chaque départ.
 - Chiffrement des identifiants Kobo/ODK : AES-256-GCM, clé versionnée (`key_id` dans le

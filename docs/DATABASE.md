@@ -208,7 +208,9 @@ est appelée toutes les 5 minutes par GitHub Actions (`.github/workflows/health.
 de dépôt `CRON_SECRET`, même valeur que dans Vercel).
 
 Reste à régler dans le tableau de bord (non couvert par les migrations) : connexions anonymes
-(`enable_anonymous_sign_ins`) et captcha (Turnstile ou hCaptcha) pour la collecte, double
+(`enable_anonymous_sign_ins`) et captcha **hCaptcha** (Authentication → Attack Protection, clé
+secrète ; clé de site dans Vercel : `NEXT_PUBLIC_HCAPTCHA_SITE_KEY`, déjà lue par le formulaire
+de code e-mail, et par la connexion anonyme de la collecte quand elle sera codée), double
 authentification TOTP, modèle d'e-mail « code », Google si voulu (ADR 0012). Côté Supabase : désactiver
 les anciennes clés JWT `anon` / `service_role` (Settings → API Keys) une fois la production
 vérifiée.
