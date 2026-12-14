@@ -60,7 +60,8 @@ Supabase, il faut décider comment on se connecte et où vivent les projets. Dem
 
 - `/api/health` (Bearer `CRON_SECRET`) sonde Auth, l'API et le stockage, écrit
   `health_checks`, et appelle `record_db_health()` (base, tâches, collecte).
-  À appeler toutes les 5 minutes (Vercel Cron — offre Pro — ou une sonde externe).
+  À appeler toutes les 5 minutes : GitHub Actions (`.github/workflows/health.yml`) tant que
+  Vercel est sur l'offre Hobby ; Vercel Cron possible avec l'offre Pro.
 - Si `pg_cron` est disponible (Supabase), la migration planifie aussi
   `record_db_health()` toutes les 5 minutes et `purge_monitoring()` chaque nuit (3 h 17).
 
