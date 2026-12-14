@@ -9,7 +9,7 @@ import { LabelWithHelp } from "@/components/ui/field-help";
 import { Input, Textarea } from "@/components/ui/input";
 import { HELP } from "@/lib/help/copy";
 import { tr } from "@/lib/i18n";
-import { DEFAULT_RESEARCH_TYPE, RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
+import { projectResearchType, RESEARCH_TYPES, researchTypeMeta } from "@/lib/engine/research-types";
 import { editProjectDetails, useAppStore } from "@/lib/store/app-store";
 import type { Project, ResearchType } from "@/types";
 
@@ -36,7 +36,7 @@ export function EditProjectButton({ project, size = "sm" }: { project: Project; 
 
 function ProjectSettingsDialog({ project, onClose }: { project: Project; onClose: () => void }) {
   const updateProject = useAppStore((state) => state.updateProject);
-  const currentType = project.researchType ?? DEFAULT_RESEARCH_TYPE;
+  const currentType = projectResearchType(project.researchType);
   const [name, setName] = useState(project.name);
   const [researchType, setResearchType] = useState<ResearchType>(currentType);
   const [discipline, setDiscipline] = useState(project.discipline);

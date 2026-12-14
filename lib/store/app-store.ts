@@ -9,7 +9,7 @@ import { inferCodebookFromTable } from "@/lib/engine/infer";
 import { joinTables, type JoinOptions } from "@/lib/engine/join";
 import { formulaColumns, parseFormula } from "@/lib/engine/formula";
 import { changeSetFor, checkUndo, recordAuditChanges, revertChangeSet } from "@/lib/store/audit-history";
-import { DEFAULT_RESEARCH_TYPE, researchTypeMeta, usesChildNutritionDefaults } from "@/lib/engine/research-types";
+import { DEFAULT_RESEARCH_TYPE, projectResearchType, researchTypeMeta, usesChildNutritionDefaults } from "@/lib/engine/research-types";
 import { buildEngine, engineById, type EngineMapping } from "@/lib/engine/engines";
 import { codebookForDerived, derivedOutputNames } from "@/lib/engine/panel";
 import { suggestImputations } from "@/lib/engine/impute";
@@ -877,7 +877,7 @@ export function patchDerived(project: Project, derived: DerivedVariable[]) {
 export function mergeDataset(project: Project, other: ColumnarTable, source: string, options: JoinOptions) {
   const { table, preview } = joinTables(project.raw, other, options);
   const derivedNames = new Set((project.derived ?? []).flatMap(derivedOutputNames));
-  const childDefaults = usesChildNutritionDefaults(project.researchType ?? DEFAULT_RESEARCH_TYPE);
+  const childDefaults = usesChildNutritionDefaults(projectResearchType(project.researchType));
   const addedTable = { ...table, names: preview.added };
   const addedVars = preview.added.length ? inferCodebookFromTable(addedTable, { childRanges: childDefaults }) : [];
   const base = project.codebook.filter((variable) => !derivedNames.has(variable.name));
@@ -937,7 +937,7 @@ export function combineProjectColumns(project: Project, sources: string[], name:
   if (sources.length < 2) throw new Error(tr("Choisissez au moins deux colonnes.", "Choose at least two columns."));
   const stats = combinePreview(project.raw, sources);
   const raw = combineColumns(project.raw, sources, target);
-  const childDefaults = usesChildNutritionDefaults(project.researchType ?? DEFAULT_RESEARCH_TYPE);
+  const childDefaults = usesChildNutritionDefaults(projectResearchType(project.researchType));
   const [inferred] = inferCodebookFromTable({ ...raw, names: [target] }, { childRanges: childDefaults });
   const sourceLabel = project.codebook.find((variable) => variable.name === sources[0])?.label;
   const added = {
@@ -1037,7 +1037,7 @@ export function editProjectDetails(project: Project, details: ProjectDetails): P
   const name = details.name.trim() || project.name;
   const discipline = details.discipline.trim();
   const description = details.description.trim();
-  const currentType = project.researchType ?? DEFAULT_RESEARCH_TYPE;
+  const currentType = projectResearchType(project.researchType);
   let next: Project = project;
   if (name !== project.name) {
     next = log({ ...next, name }, tr("Projet renommé", "Project renamed"), `${project.name} → ${name}`);

@@ -49,7 +49,9 @@ test("import dépistage → moteurs nutrition → règles → export du tableau 
 
   // 1. Import : valeurs par défaut orientées nutrition infantile.
   await page.goto("/app/onboarding");
-  await expect(page.locator("#research-type")).toHaveValue("nutrition");
+  // Type neutre par défaut ; ce fichier est un dépistage : on choisit la malnutrition.
+  await expect(page.locator("#research-type")).toHaveValue("autre");
+  await page.locator("#research-type").selectOption("nutrition");
   await expect(page.locator("#discipline")).toHaveValue("Nutrition infantile");
   await page.locator("#name").fill("E2E — dépistage");
   await page.locator("#file").setInputFiles(SAMPLE);

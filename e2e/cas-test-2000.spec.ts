@@ -30,6 +30,7 @@ test("cas d'exemple 2000 enfants : du fichier brut au rapport et à la base prop
   // Étape 1 — Importer le fichier brut.
   await page.goto("/app/onboarding");
   await page.locator("#name").fill("Cas test 2000");
+  await page.locator("#research-type").selectOption("nutrition");
   await page.locator("#file").setInputFiles(path.join(DIR, "depistage_2000_brut.csv"));
   await expect(page.getByText("depistage_2000_brut.csv")).toBeVisible();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();

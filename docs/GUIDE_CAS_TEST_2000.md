@@ -67,7 +67,7 @@ Téléchargez-les depuis la page **Nouveau projet** (lien « Pour s’entraîner
 **Où :** menu de gauche → **Nouveau projet**.
 
 1. **Nom du projet :** `Cas test 2000`.
-2. **Type de recherche :** laissez « Malnutrition infantile (6–59 mois) ».
+2. **Type de recherche :** choisissez « Malnutrition infantile (6–59 mois) » (le type proposé par défaut est « Autre type de données »).
 3. **Fichier de données :** choisissez `depistage_2000_brut.csv`.
 4. Cliquez **Créer et ouvrir le workbench**.
 

@@ -34,7 +34,9 @@ test("noms longs : « … » puis nom complet au survol, majuscules correctes", 
   const pct = page.getByText("100 % complétude").first();
   expect((await pct.boundingBox())!.height).toBeLessThan(24);
 
-  // Survol : le nom complet apparaît par-dessus, au même endroit.
+  // Survol : le nom complet apparaît par-dessus, au même endroit
+  // (nom centré à l'écran : au bord, la bulle est décalée pour rester visible).
+  await name.evaluate((node) => node.scrollIntoView({ block: "center" }));
   await name.hover();
   const tip = page.getByRole("tooltip");
   await expect(tip).toHaveText(new RegExp(`^${LONG} \\(Informations Générales`));

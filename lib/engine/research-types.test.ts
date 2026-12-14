@@ -4,6 +4,7 @@ import { RULE_ENGINES } from "@/lib/engine/engines";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
 import {
   DEFAULT_RESEARCH_TYPE,
+  projectResearchType,
   RESEARCH_TYPES,
   researchTypeMeta,
   usesChildNutritionDefaults,
@@ -12,10 +13,13 @@ import { createSampleProject } from "@/lib/sample-data";
 import { editProjectDetails, setResearchType } from "@/lib/store/app-store";
 
 describe("type de recherche", () => {
-  it("malnutrition par défaut, en tête de liste", () => {
-    assert.equal(DEFAULT_RESEARCH_TYPE, "nutrition");
-    assert.equal(RESEARCH_TYPES[0].id, "nutrition");
+  it("type neutre pour un nouveau projet ; malnutrition pour un ancien projet sans type", () => {
+    assert.equal(DEFAULT_RESEARCH_TYPE, "autre");
+    assert.equal(usesChildNutritionDefaults(DEFAULT_RESEARCH_TYPE), false);
+    // Projets créés avant l'enregistrement du type : ils restaient en malnutrition.
+    assert.equal(projectResearchType(undefined), "nutrition");
     assert.equal(researchTypeMeta(undefined).id, "nutrition");
+    assert.equal(usesChildNutritionDefaults(undefined), true);
   });
 
   it("chaque type recommande des moteurs qui existent, au moins un", () => {

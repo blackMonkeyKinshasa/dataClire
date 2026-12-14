@@ -102,11 +102,11 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
   },
   onboarding: {
     researchType:
-      "The kind of study you are running.\nDataClira then prepares the right checks and highlights the useful engines. Default: malnutrition in children aged 6 to 59 months.",
+      "The kind of study you are running.\nDataClira then prepares the right checks and highlights the useful engines. Default: “Other kind of data” (general checks); pick your field for suited checks.",
     name: "Your project name. It appears in the project list and on exported files.",
     discipline: "The field of the study, in a few words. Only used to sort your projects.",
     description:
-      "The aim of the study in one sentence. It is reused in the report.\nExample: “MUAC screening of children aged 6–59 months, Kasongo district, March 2026”.",
+      "The aim of the study in one sentence. It is reused in the report.\nExample: “Household vaccination coverage survey, Kasongo district, March 2026”.",
     file: "Your data file: CSV or Excel, one row per child.\nUseful columns: age in months, sex, weight (kg), height (cm), MUAC (mm), oedema.\nWithout a file, an example with 16 children is loaded so you can try.",
   },
   connectors: {

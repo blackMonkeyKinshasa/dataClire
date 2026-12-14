@@ -18,7 +18,18 @@ export interface ResearchTypeMeta {
   recommended: RuleEngineId[];
 }
 
-export const DEFAULT_RESEARCH_TYPE: ResearchType = "nutrition";
+/** Type proposé à la création d'un projet : neutre, DataClira sert à toute recherche. */
+export const DEFAULT_RESEARCH_TYPE: ResearchType = "autre";
+
+/**
+ * Type d'un projet créé avant l'enregistrement du type de recherche : c'était
+ * alors toujours la malnutrition infantile. Ces projets gardent leur comportement.
+ */
+export const LEGACY_RESEARCH_TYPE: ResearchType = "nutrition";
+
+export function projectResearchType(id: ResearchType | undefined): ResearchType {
+  return id ?? LEGACY_RESEARCH_TYPE;
+}
 
 export const RESEARCH_TYPES: ResearchTypeMeta[] = [
   {
@@ -98,5 +109,5 @@ export function isResearchType(value: unknown): value is ResearchType {
 
 /** Plages « enfant 6–59 mois » et moteurs appliqués d'office : nutrition seulement. */
 export function usesChildNutritionDefaults(id: ResearchType | undefined) {
-  return (id ?? DEFAULT_RESEARCH_TYPE) === "nutrition";
+  return projectResearchType(id) === "nutrition";
 }

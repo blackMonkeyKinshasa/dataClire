@@ -18,6 +18,7 @@ test("types d'anomalies : exclure, annuler, mettre en manquant", async ({ page }
   test.setTimeout(120_000);
   await page.goto("/app/onboarding");
   await page.locator("#name").fill("Anomalies");
+  await page.locator("#research-type").selectOption("nutrition");
   await page.locator("#file").setInputFiles({ name: "anomalies.csv", mimeType: "text/csv", buffer: Buffer.from(CSV) });
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\/[^/]+$/, { timeout: 60_000 });

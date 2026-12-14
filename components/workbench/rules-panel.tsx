@@ -11,7 +11,7 @@ import { HELP, RULE_KIND_HELP } from "@/lib/help/copy";
 import { buildEngine, ENGINE_SLOTS, normalizeSearch, RULE_ENGINES, searchEngines, type EngineMapping } from "@/lib/engine/engines";
 import { guessPanelVars } from "@/lib/engine/panel";
 import { sampleRows } from "@/lib/engine/table";
-import { DEFAULT_RESEARCH_TYPE, researchTypeMeta } from "@/lib/engine/research-types";
+import { projectResearchType, researchTypeMeta } from "@/lib/engine/research-types";
 import { applyRuleEngine, patchRules, setResearchType, setRuleAction } from "@/lib/store/app-store";
 import type { Project, ResearchType, RuleAction, RuleEngineId } from "@/types";
 import { RULE_ACTION_LABEL, RULE_KIND_LABEL } from "@/components/workbench/rules/shared";
@@ -67,7 +67,7 @@ export function RulesPanel({
   }
 
   function changeResearchType(type: ResearchType) {
-    if (type === (project.researchType ?? DEFAULT_RESEARCH_TYPE)) return;
+    if (type === projectResearchType(project.researchType)) return;
     onChange(setResearchType(project, type));
     toast.success(`Moteurs recommandés pour : ${researchTypeMeta(type).label}`);
   }

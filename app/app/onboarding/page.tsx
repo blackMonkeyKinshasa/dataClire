@@ -48,7 +48,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const createProject = useAppStore((state) => state.createProject);
   const plan = useAppStore((state) => state.subscription.plan);
-  const [name, setName] = useState(() => tr("Dépistage nutritionnel", "Nutrition screening"));
+  const [name, setName] = useState(() => tr("Mon projet de recherche", "My research project"));
   const [researchType, setResearchType] = useState<ResearchType>(DEFAULT_RESEARCH_TYPE);
   const [discipline, setDiscipline] = useState(researchTypeMeta(DEFAULT_RESEARCH_TYPE).discipline);
   const research = researchTypeMeta(researchType);
@@ -100,10 +100,13 @@ export default function OnboardingPage() {
     try {
       if (!file) {
         const sample = createSampleProject();
+        // Le projet démo contient des mesures d'enfants : sans type choisi, il prend
+        // le type « malnutrition infantile » pour que ses contrôles et calculs aient un sens.
+        const demoType = researchType === DEFAULT_RESEARCH_TYPE ? "nutrition" : researchType;
         const result = createProject({
           name,
-          discipline,
-          researchType,
+          discipline: demoType !== researchType && !discipline ? researchTypeMeta(demoType).discipline : discipline,
+          researchType: demoType,
           description: description || sample.description,
           // Dictionnaire, règles et moteurs nutrition : inférés comme pour un vrai fichier.
           table: sample.raw,
@@ -268,8 +271,8 @@ export default function OnboardingPage() {
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {tr(
-            "Déposez un fichier CSV ou Excel (KoboToolbox, ODK, SMART, registre CMAM), connectez KoboToolbox ou ODK Central, ou démarrez avec le jeu d'exemple. DataClira reconnaît les colonnes et prépare les contrôles adaptés à votre type de recherche.",
-            "Drop a CSV or Excel file (KoboToolbox, ODK, SMART, CMAM register), connect KoboToolbox or ODK Central, or start with the sample data. DataClira recognises the columns and prepares the checks that fit your type of research.",
+            "Déposez un fichier CSV ou Excel (export de questionnaire, registre, résultats de laboratoire…), connectez KoboToolbox ou ODK Central, ou démarrez avec le jeu d'exemple. DataClira reconnaît les colonnes et prépare les contrôles adaptés à votre type de recherche.",
+            "Drop a CSV or Excel file (questionnaire export, register, laboratory results…), connect KoboToolbox or ODK Central, or start with the sample data. DataClira recognises the columns and prepares the checks that fit your type of research.",
           )}
         </p>
       </div>
@@ -371,7 +374,7 @@ export default function OnboardingPage() {
               id="discipline"
               value={discipline}
               onChange={(e) => setDiscipline(e.target.value)}
-              placeholder={tr("Nutrition infantile, santé publique...", "Child nutrition, public health...")}
+              placeholder={tr("Santé publique, épidémiologie, agronomie...", "Public health, epidemiology, agronomy...")}
               disabled={busy}
             />
           </div>
@@ -383,7 +386,7 @@ export default function OnboardingPage() {
               id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={tr("Dépistage MUAC et z-scores OMS, enfants de 6 à 59 mois...", "MUAC screening and WHO z-scores, children aged 6 to 59 months...")}
+              placeholder={tr("Couverture vaccinale des ménages, district de Kasongo, mars 2026...", "Household vaccination coverage, Kasongo district, March 2026...")}
               disabled={busy}
             />
           </div>
@@ -456,8 +459,8 @@ export default function OnboardingPage() {
               ) : (
                 <p className="text-muted-foreground">
                   {tr(
-                    `Sans fichier, le projet démo (dépistage nutritionnel, enfants de 6 à 59 mois) est utilisé. ${isSaasEnabled() ? "Limite du plan" : "Limite"} : ${formatNumber(effectiveLimits(plan).rows)} lignes.`,
-                    `Without a file, the demo project (nutrition screening, children aged 6 to 59 months) is used. ${isSaasEnabled() ? "Plan limit" : "Limit"}: ${formatNumber(effectiveLimits(plan).rows)} rows.`,
+                    `Sans fichier, le projet démo est utilisé : un dépistage de malnutrition (enfants de 6 à 59 mois), ouvert avec le type « Malnutrition infantile » si vous n'en choisissez pas d'autre. ${isSaasEnabled() ? "Limite du plan" : "Limite"} : ${formatNumber(effectiveLimits(plan).rows)} lignes.`,
+                    `Without a file, the demo project is used: a malnutrition screening (children aged 6 to 59 months), opened with the “Child malnutrition” type unless you pick another. ${isSaasEnabled() ? "Plan limit" : "Limit"}: ${formatNumber(effectiveLimits(plan).rows)} rows.`,
                   )}
                 </p>
               )}

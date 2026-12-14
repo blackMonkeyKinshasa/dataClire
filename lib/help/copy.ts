@@ -117,10 +117,10 @@ export const HELP_FR = {
   },
   onboarding: {
     researchType:
-      "Le type d’étude que vous menez.\nDataClira prépare alors les bons contrôles et met en avant les moteurs utiles. Par défaut : malnutrition des enfants de 6 à 59 mois.",
+      "Le type d’étude que vous menez.\nDataClira prépare alors les bons contrôles et met en avant les moteurs utiles. Par défaut : « Autre type de données » (contrôles généraux) ; choisissez votre domaine pour des contrôles adaptés.",
     name: "Le nom de votre projet. Il apparaît dans la liste des projets et sur les fichiers exportés.",
     discipline: "Le domaine de l’étude, en quelques mots. Sert seulement à classer vos projets.",
-    description: "L’objectif de l’étude en une phrase. Il sera repris dans le rapport.\nExemple : « Dépistage PB des enfants de 6 à 59 mois, district de Kasongo, mars 2026 ».",
+    description: "L’objectif de l’étude en une phrase. Il sera repris dans le rapport.\nExemple : « Enquête de couverture vaccinale des ménages, district de Kasongo, mars 2026 ».",
     file: "Votre fichier de données : CSV ou Excel, une ligne par enfant.\nColonnes utiles : âge en mois, sexe, poids (kg), taille (cm), PB (mm), œdèmes.\nSans fichier, un exemple de 16 enfants est chargé pour essayer.",
   },
   connectors: {
