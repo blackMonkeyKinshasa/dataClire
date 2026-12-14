@@ -87,9 +87,16 @@ erDiagram
 | `organization_invitations` | `email`, `role`, `expires_at`, `accepted_at`, `revoked_at` | Sans jeton : l'invité prouve son e-mail par OTP. |
 | `audit_logs` | `org_id`, `actor_id`, `action`, `entity`, `entity_id`, `payload`, `at` | Ajout seul (trigger), lu par les admins. |
 
-Stockage (`20261203090200_storage.sql`) : bucket privé `datasets`, chemins
-`org/{org_id}/projects/{project_id}/datasets/{dataset_id}/…` ; lecture viewer + accès au
-projet, dépôt researcher, suppression admin, jamais de réécriture.
+Stockage : quatre buckets **privés** (lecture par URL signée), jamais de réécriture
+(pas de politique UPDATE), suppression réservée aux admins. Types de fichiers et tailles
+contrôlés par l'API Storage, chemins par la RLS.
+
+| Bucket | Chemin | Taille max | Lecture | Dépôt |
+| --- | --- | --- | --- | --- |
+| `datasets` (`20261203090200_storage.sql`) | `org/{org}/projects/{p}/datasets/{d}/…` | 300 Mio | viewer + accès au projet | researcher |
+| `exports` (`20261215110000_storage_buckets.sql`) | `org/{org}/projects/{p}/exports/{fichier}` | 100 Mio | viewer + accès au projet | analyst |
+| `collect-media` (idem) | `org/{org}/projects/{p}/surveys/{s}/{fiche}/{fichier}` | 20 Mio (images, sons, PDF) | analyst (comme les fiches) | enquêteur attribué (enquête ouverte) ou researcher ; pas le lien public |
+| `org-assets` (idem) | `org/{org}/branding/{fichier}` | 2 Mio (PNG, JPEG, WebP ; pas de SVG) | membres | admin |
 
 ### 3.2 Collecte terrain — `20261214090000_field_collection.sql` (ADR 0010)
 
