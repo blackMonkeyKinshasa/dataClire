@@ -19,8 +19,8 @@ La structure Supabase est prête dans `supabase/collect.sql` (voir plus bas).
 npm run dev
 ```
 
-1. Ouvrir `http://localhost:3000/app/collect`, créer l'organisation (mot de passe de 10
-   caractères au moins), une enquête, des questions, puis « Publier la version 1 ».
+1. Ouvrir `http://localhost:3000/app/collect`, créer l'organisation avec le code
+   d'installation affiché dans le terminal (mot de passe de 10 caractères au moins), une enquête, des questions, puis « Publier la version 1 ».
 2. Ajouter un enquêteur : noter le code d'accès (affiché une seule fois).
 3. Ouvrir `http://localhost:3000/collect` dans une autre fenêtre (ou en mode « téléphone »
    des outils de développement), saisir le code, remplir une fiche.
@@ -82,13 +82,24 @@ Sur le serveur :
   `SameSite=Strict`, 12 h) ; enquêteur : code d'accès de 12 caractères stocké seulement
   sous forme d'empreinte HMAC, jeton signé de 30 jours, révocable (« Retirer l'accès »,
   « Nouveau code ») ; 8 essais ratés par quart d'heure au plus ; contrôle d'origine sur
-  toutes les écritures.
+  toutes les écritures ;
+- première configuration protégée par un **code d'installation** : sans lui, la première
+  personne qui ouvre `/app/collect` (par exemple sur le même Wi-Fi) deviendrait
+  superviseur. Le code est affiché dans le terminal du serveur (ligne « Code
+  d'installation : … ») ou fixé par `COLLECT_SETUP_CODE` ; il ne sert plus ensuite ;
+- limite des essais : l'adresse du client n'est lue dans `x-forwarded-for` que derrière
+  un proxy de confiance (`DATACLIRA_TRUST_PROXY=1`, Vercel reconnu automatiquement).
+  Sinon tous les clients partagent un compteur (32 échecs par quart d'heure) : la limite
+  ne peut plus être contournée en inventant une adresse.
 
 Variables d'environnement facultatives :
 
 - `COLLECT_DATA_DIR` : dossier des données (défaut `.collect-data/`) ;
 - `COLLECT_SECRET` : clé de signature des sessions (sinon générée dans
-  `.collect-data/secret.key`, droits 600).
+  `.collect-data/secret.key`, droits 600) ;
+- `COLLECT_SETUP_CODE` : code d'installation (sinon tiré au hasard dans
+  `.collect-data/setup-code` et affiché dans le terminal) ;
+- `DATACLIRA_TRUST_PROXY` : `1` derrière un proxy qui ajoute l'adresse du client.
 
 ## Passage à Supabase
 

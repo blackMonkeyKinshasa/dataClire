@@ -7,6 +7,8 @@
 import { devices, expect, test } from "@playwright/test";
 
 const PASSWORD = "mot-de-passe-de-test";
+/** Fixé par playwright.config.ts (COLLECT_SETUP_CODE). */
+const SETUP_CODE = "E2E-SETUP-CODE";
 
 test("superviseur → enquêteur hors ligne → synchronisation → import", async ({ page, browser, baseURL }) => {
   test.setTimeout(180_000);
@@ -19,6 +21,7 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   const login = page.getByLabel("Mot de passe superviseur", { exact: true });
   await expect(setup.or(login)).toBeVisible();
   if (await setup.isVisible()) {
+    await page.getByLabel("Code d'installation").fill(SETUP_CODE);
     await setup.fill("ONG Test");
     await page.getByLabel("Votre nom (superviseur)").fill("Superviseur");
     await page.getByLabel("Mot de passe superviseur (10 caractères au moins)").fill(PASSWORD);

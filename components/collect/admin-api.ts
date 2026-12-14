@@ -33,6 +33,11 @@ export function apiErrorMessage(error: unknown): string {
     wrong_password: () => tr("Mot de passe incorrect.", "Wrong password."),
     too_many_attempts: () => tr("Trop d'essais. Réessayez dans 15 minutes.", "Too many attempts. Try again in 15 minutes."),
     weak_password: () => tr("Mot de passe trop court (10 caractères au moins).", "Password too short (at least 10 characters)."),
+    wrong_setup_code: () =>
+      tr(
+        "Code d'installation incorrect. Il est affiché dans le terminal du serveur DataClira.",
+        "Wrong setup code. It is shown in the DataClira server terminal.",
+      ),
     already_configured: () => tr("L'organisation est déjà configurée.", "The organisation is already set up."),
     missing_name: () => tr("Le nom est obligatoire.", "The name is required."),
     missing_title: () => tr("Le titre est obligatoire.", "The title is required."),

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { ConnectorError, fetchSubmissions, listForms, type ConnectorCredentials } from "@/lib/connectors/server";
+import { clientKey, RateLimiter } from "@/lib/server/rate-limit";
 
 /**
  * Relais KoboToolbox / ODK Central, sans stockage ni journalisation.
@@ -17,22 +18,28 @@ function text(value: unknown, max = 2000) {
   return typeof value === "string" ? value.slice(0, max) : "";
 }
 
+/** 60 appels au relais par adresse et par 10 minutes (240 pour le compteur partagé). */
+const relayLimiter = new RateLimiter(60, 10 * 60 * 1000);
+
 export async function POST(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
   if (provider !== "kobo" && provider !== "odk") return fail("not_found", 404);
 
-  // Appel réservé aux pages de DataClira (pas de relais ouvert pour d'autres sites).
+  // Appel réservé aux pages de DataClira : un navigateur envoie toujours `Origin` sur
+  // un POST. Sans lui, ce n'est pas une page de l'application → refusé. (Un client
+  // hors navigateur peut inventer l'en-tête : la limite de débit ci-dessous et le
+  // contrôle des adresses restent alors la protection.)
   const origin = request.headers.get("origin");
-  if (origin) {
-    let originHost = "";
-    try {
-      originHost = new URL(origin).host;
-    } catch {
-      return fail("forbidden", 403);
-    }
-    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
-    if (originHost !== host) return fail("forbidden", 403);
+  if (!origin) return fail("forbidden", 403);
+  let originHost = "";
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    return fail("forbidden", 403);
   }
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
+  if (originHost !== host) return fail("forbidden", 403);
+  if (!relayLimiter.consume(clientKey(request, "connector"))) return fail("too_many_requests", 429);
   if (!request.headers.get("content-type")?.includes("application/json")) return fail("bad_request", 415);
 
   let body: Record<string, unknown>;

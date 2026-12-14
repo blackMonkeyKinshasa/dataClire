@@ -31,6 +31,7 @@ export default defineConfig({
     // Collecte terrain : un dossier vide à chaque lancement (le test crée l'organisation).
     env: {
       DATACLIRA_CONNECTOR_ALLOW_PRIVATE: "1",
+      COLLECT_SETUP_CODE: "E2E-SETUP-CODE",
       COLLECT_DATA_DIR: process.env.COLLECT_DATA_DIR ?? path.join(os.tmpdir(), `dataclira-collect-e2e-${process.pid}`),
     },
     timeout: 300_000,
