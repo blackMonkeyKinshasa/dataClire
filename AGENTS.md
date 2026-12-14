@@ -25,6 +25,6 @@ Le bloc Next.js ci-dessus est réécrit par `next dev` — ne pas le supprimer. 
 ## Façon de travailler
 
 - Répondre en français. Le dépôt GitHub est **public** : aucun secret dans un fichier versionné (`.env*`, `.mcp.json`, `supabase/.temp/` sont ignorés).
-- Une branche depuis `main` par lot, pull request **vers `main`**, fusion en squash après tests (unitaires, types, lint, Playwright des écrans touchés).
+- Pour l'instant : commits poussés **directement sur `main`**, après tests (unitaires, types, lint, Playwright des écrans touchés). Les pull requests (une branche par lot, fusion en squash) reprendront plus tard.
 - Code d'interface : skill `modern-web-guidance` d'abord. Supabase / Postgres : skills `supabase` et `supabase-postgres-best-practices` (toutes dans `.claude/skills/`).
 - État du projet, travail en cours et prochain chantier : `docs/REPRISE-CLOUD.md`.

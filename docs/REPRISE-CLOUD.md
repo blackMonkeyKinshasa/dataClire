@@ -7,8 +7,9 @@ public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas)
 ## Façon de travailler
 
 - Répondre en français.
-- Une branche depuis `main` à jour par lot de travail, puis une pull request **vers
-  `main`** (pas de branche `dev`), fusion en squash.
+- **Pour l'instant (décision du 14/12/2026)** : pas de pull request, les mises à jour
+  partent directement sur `main` après les tests. Le système « une branche par lot +
+  pull request vers `main`, fusion en squash » reprendra plus tard.
 - Avant de fusionner : `npm test`, `npx tsc --noEmit`, `npx eslint`, et les tests
   Playwright des écrans touchés (la suite complète pour un changement transversal).
 - Pour tout code d'interface (HTML, CSS, JS côté client) : passer d'abord par la skill
