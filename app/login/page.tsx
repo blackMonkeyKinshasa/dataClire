@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { LocalContinue } from "@/components/auth/local-continue";
 import { OtpForm } from "@/components/auth/otp-form";
 import { GoogleButton } from "@/components/auth/google-button";
+import { LegalLinks } from "@/components/legal/legal-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Card } from "@/components/ui/card";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
@@ -57,6 +58,7 @@ export default function LoginPage() {
               </p>
             </>
           )}
+          <LegalLinks />
         </Card>
       </div>
     </div>

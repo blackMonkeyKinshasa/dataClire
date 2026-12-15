@@ -58,9 +58,11 @@ export function MarketingFooter() {
           © {new Date().getFullYear()} DataClira —{" "}
           {tr("science ouverte, données maîtrisées.", "open science, data under your control.")}
         </p>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
           {isSaasEnabled() && <Link href="/pricing">{tr("Tarifs", "Pricing")}</Link>}
           <Link href="/app">{tr("Studio local", "Local studio")}</Link>
+          <Link href="/confidentialite">{tr("Confidentialité", "Privacy")}</Link>
+          <Link href="/conditions">{tr("Conditions", "Terms")}</Link>
           <span>{tr("Sauvegarde navigateur · Open Science", "Saved in your browser · Open Science")}</span>
         </div>
       </div>
