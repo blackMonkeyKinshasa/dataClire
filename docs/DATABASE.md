@@ -147,6 +147,12 @@ contrôlés par l'API Storage, chemins par la RLS.
 | `health_checks` | `component`, `status` (`ok` / `degraded` / `down`), `latency_ms` | Écrits par `/api/health` (auth, api, storage) et `record_db_health()` (database, jobs, collect), toutes les 5 min. |
 | `platform_incidents` | `title`, `severity`, `status`, `components`, `public_message`, `internal_notes` | Message public en bandeau ; notes internes réservées à l'équipe. |
 
+### 3.6 Publications — `20261216090000_publications.sql` (ADR 0013)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `publications` | `org_id`, `publisher`, `title`, `summary`, `authors`, `visibility` (`internal` / `public`), `access` (`read` / `read_download`), `status` (`draft` / `published` / `withdrawn`), `codebook`, `completeness`, `column_completeness`, `row_count`, `column_count`, `storage_path` | Publiques lisibles sans compte ; internes par les membres (viewer et plus). Statut et complétude écrits par le serveur (`/api/publications/{id}/publish`) ; public seulement si `completeness >= 90` (contrainte). Fichier dans le bucket privé `publications`, jamais lu directement par un lecteur. |
+
 Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 (`NEXT_PUBLIC_SAAS_ENABLED=false`) ; `organizations.plan` et `quota_*` suffisent.
 
@@ -164,6 +170,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Supervision du propriétaire | `org_overview`, `org_activity`, `org_member_activity`, `org_field_monitoring`, `org_recent_errors`, `org_alerts`, `org_limits` | admin de l'organisation |
 | Supervision de la plateforme | `platform_overview`, `platform_org_stats`, `platform_job_stats`, `platform_error_summary`, `platform_timeseries` | équipe DataClira `observer` (aal2) |
 | Équipe DataClira | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
+| Publications | `withdraw_publication` (auteur ou admin), `can_read_publication` | connecté / visiteur |
 | Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
 | Tâches planifiées | `record_db_health`, `purge_monitoring` (pg_cron si présent, sinon planificateur externe) | service_role |
 
@@ -179,6 +186,9 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Supprimer enquête, dataset, projet ; gérer membres et connexions | ✓ | ✓ | — | — | — | — |
 | Tableau de bord de supervision de l'organisation | ✓ | ✓ | — | — | — | — |
 | Facturation, suppression de l'organisation, politique IA | ✓ | — | — | — | — | — |
+| Publier (interne, ou public à 90 % de cellules remplies) | ✓ | ✓ | ✓ | — | — | — |
+| Lire les publications internes de l'organisation | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| Retirer la publication d'un autre membre | ✓ | ✓ | — | — | — | — |
 | Remplir une enquête attribuée (sans rien relire) | — | — | ✓ | — | — | ✓ |
 
 Projets `restricted` : chaque ligne ci-dessus exige en plus `can_read_project()`.

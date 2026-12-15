@@ -18,5 +18,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0007](0007-modele-multi-tenant-et-versions.md) | Organisations + versions de datasets, données hors PostgreSQL | Accepté |
 | [0008](0008-ia-proposition-uniquement.md) | L'IA propose des opérations, ne les exécute jamais | Proposé |
 | [0009](0009-place-de-rust.md) | Rust : noyaux WASM aujourd'hui, plugins Polars partagés au cas par cas | Accepté |
+| [0013](0013-publications.md) | Publications : instantané nettoyé, 90 % pour le public, lecture sans rien garder | Proposé |
 
 Modèle : [template.md](template.md).

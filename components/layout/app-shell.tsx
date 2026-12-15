@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  BookOpenText,
   Building2,
   UserRound,
   X,
@@ -67,6 +68,7 @@ function navLinks() {
     { href: "/app", label: tr("Projets", "Projects"), icon: FolderKanban },
     { href: "/app/onboarding", label: tr("Nouveau projet", "New project"), icon: Plus },
     { href: "/app/collect", label: tr("Collecte terrain", "Field collection"), icon: ClipboardList },
+    { href: "/publications", label: "Publications", icon: BookOpenText },
     { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
     { href: "/app/organisation", label: tr("Supervision", "Monitoring"), icon: Building2, cloud: true },
     { href: "/app/faq", label: tr("FAQ · Comment faire", "FAQ · How do I"), icon: LifeBuoy },
@@ -227,7 +229,7 @@ function SidebarContent({
 
       <nav aria-label={tr("Menu principal", "Main menu")} className="space-y-0.5">
         {navLinks().map((link) => {
-          const active = pathname === link.href || (link.href === "/app/collect" && pathname.startsWith("/app/collect/"));
+          const active = pathname === link.href || ((link.href === "/app/collect" || link.href === "/publications") && pathname.startsWith(`${link.href}/`));
           return (
             <Link
               key={link.href}

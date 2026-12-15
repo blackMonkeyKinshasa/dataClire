@@ -1,0 +1,262 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { BookOpenText, Download, Eye, Globe2, Lock, Users } from "lucide-react";
+import { toast } from "sonner";
+import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
+import { Button } from "@/components/ui/button";
+import { Badge, Card } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { isCloudAuthEnabled } from "@/lib/auth/mode";
+import { loadCloudContext } from "@/lib/cloud/projects";
+import { formatNumber, tr } from "@/lib/i18n";
+import {
+  listMyPublications,
+  listPublications,
+  withdrawPublication,
+  type PublicationSummary,
+} from "@/lib/publications/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { formatDateTime } from "@/lib/utils";
+
+type Tab = "public" | "internal" | "mine";
+
+export function PublicationsShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-background">
+      <MarketingHeader />
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">{children}</main>
+      <MarketingFooter />
+    </div>
+  );
+}
+
+export function PublicationBadges({ publication }: { publication: PublicationSummary }) {
+  return (
+    <>
+      {publication.visibility === "public" ? (
+        <Badge tone="emerald">
+          <Globe2 className="mr-1 inline size-3" aria-hidden />
+          {tr("Grand public", "Public")}
+        </Badge>
+      ) : (
+        <Badge tone="indigo">
+          <Users className="mr-1 inline size-3" aria-hidden />
+          {tr("Interne", "Internal")}
+        </Badge>
+      )}
+      {publication.access === "read_download" ? (
+        <Badge tone="cyan">
+          <Download className="mr-1 inline size-3" aria-hidden />
+          {tr("Lecture et téléchargement", "Read and download")}
+        </Badge>
+      ) : (
+        <Badge tone="slate">
+          <Eye className="mr-1 inline size-3" aria-hidden />
+          {tr("Lecture seule", "Read only")}
+        </Badge>
+      )}
+    </>
+  );
+}
+
+async function fetchAll() {
+  try {
+    const context = isCloudAuthEnabled() ? await loadCloudContext().catch(() => null) : null;
+    const [all, own] = await Promise.all([listPublications(), context ? listMyPublications(context.userId) : Promise.resolve([])]);
+    return { all, own, failed: false, member: context ? { userId: context.userId } : null };
+  } catch {
+    return { all: [] as PublicationSummary[], own: [] as PublicationSummary[], failed: true, member: null };
+  }
+}
+
+export function PublicationsList() {
+  const cloud = isSupabaseConfigured();
+  const [tab, setTab] = useState<Tab>("public");
+  const [items, setItems] = useState<PublicationSummary[] | null>(null);
+  const [mine, setMine] = useState<PublicationSummary[]>([]);
+  const [member, setMember] = useState<{ userId: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [confirmDialog, confirm] = useConfirm();
+
+  const apply = useCallback((result: Awaited<ReturnType<typeof fetchAll>>) => {
+    setMember(result.member);
+    setItems(result.all);
+    setMine(result.own);
+    setFailed(result.failed);
+  }, []);
+
+  useEffect(() => {
+    if (cloud) void fetchAll().then(apply);
+  }, [cloud, apply]);
+
+  async function withdraw(publication: PublicationSummary) {
+    const ok = await confirm({
+      title: tr("Retirer la publication ?", "Withdraw the publication?"),
+      body: tr(
+        `« ${publication.title} » ne sera plus visible par personne. Ce retrait est définitif.`,
+        `“${publication.title}” will no longer be visible to anyone. This cannot be undone.`,
+      ),
+      confirmLabel: tr("Retirer", "Withdraw"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await withdrawPublication(publication.id);
+      toast.success(tr("Publication retirée.", "Publication withdrawn."));
+      apply(await fetchAll());
+    } catch {
+      toast.error(tr("Retrait impossible.", "Could not withdraw."));
+    }
+  }
+
+  const publicItems = (items ?? []).filter((item) => item.visibility === "public");
+  const internalItems = (items ?? []).filter((item) => item.visibility === "internal");
+  const tabs: { id: Tab; label: string; count: number }[] = [
+    { id: "public", label: tr("Grand public", "Public"), count: publicItems.length },
+    ...(member
+      ? [
+          { id: "internal" as const, label: tr("Mes équipes", "My teams"), count: internalItems.length },
+          { id: "mine" as const, label: tr("Mes publications", "My publications"), count: mine.length },
+        ]
+      : []),
+  ];
+  const shown = tab === "public" ? publicItems : tab === "internal" ? internalItems : mine;
+
+  return (
+    <PublicationsShell>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight">Publications</h1>
+          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+            {tr(
+              "Bases de recherche nettoyées, publiées par les membres de DataClira. Consultation en lecture seule : rien n'est enregistré sur votre appareil, sauf si l'auteur autorise le téléchargement.",
+              "Cleaned research datasets published by DataClira members. Read-only viewing: nothing is saved on your device unless the author allows downloading.",
+            )}
+          </p>
+        </div>
+        {member && (
+          <Button asChild size="sm" variant="outline" tip={tr("Ouvrez un projet puis « Publier »", "Open a project, then “Publish”")}>
+            <Link href="/app">{tr("Publier depuis un projet", "Publish from a project")}</Link>
+          </Button>
+        )}
+      </div>
+
+      {!cloud ? (
+        <Card className="mt-8 p-6 text-sm text-muted-foreground">
+          {tr("Les publications ne sont pas disponibles sur cette installation (mode local seul).", "Publications are not available on this installation (local-only mode).")}
+        </Card>
+      ) : (
+        <>
+          {tabs.length > 1 && (
+            <div role="group" aria-label={tr("Catégories de publications", "Publication categories")} className="mt-8 flex flex-wrap gap-2">
+              {tabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={tab === item.id}
+                  aria-controls="pub-panel"
+                  onClick={() => setTab(item.id)}
+                  className={
+                    tab === item.id
+                      ? "min-h-10 rounded-xl bg-cyan-600 px-3 text-sm font-semibold text-white dark:bg-cyan-500 dark:text-slate-950"
+                      : "min-h-10 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }
+                >
+                  {item.label} <span className="font-mono text-xs">({item.count})</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <section id="pub-panel" aria-label={tabs.find((item) => item.id === tab)?.label} aria-busy={items === null} className="mt-6">
+            {items === null ? (
+              <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
+            ) : failed ? (
+              <Card className="p-6 text-sm">{tr("Impossible de charger les publications. Réessayez plus tard.", "Could not load publications. Try again later.")}</Card>
+            ) : shown.length === 0 ? (
+              <Card className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
+                <BookOpenText className="size-5 shrink-0" aria-hidden />
+                {tab === "mine"
+                  ? tr("Vous n'avez encore rien publié. Ouvrez un projet nettoyé et choisissez « Publier ».", "You haven't published anything yet. Open a cleaned project and choose “Publish”.")
+                  : tr("Aucune publication pour l'instant.", "No publications yet.")}
+              </Card>
+            ) : (
+              <ul className="grid gap-4 md:grid-cols-2">
+                {shown.map((publication) => (
+                  <li key={publication.id}>
+                    <PublicationCard
+                      publication={publication}
+                      onWithdraw={
+                        tab === "mine" && publication.status === "published" ? () => void withdraw(publication) : undefined
+                      }
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+      {confirmDialog}
+    </PublicationsShell>
+  );
+}
+
+function PublicationCard({ publication, onWithdraw }: { publication: PublicationSummary; onWithdraw?: () => void }) {
+  const live = publication.status === "published";
+  return (
+    <Card className="flex h-full flex-col gap-3 p-5">
+      <div className="flex flex-wrap gap-1.5">
+        {live ? (
+          <PublicationBadges publication={publication} />
+        ) : (
+          <Badge tone="rose">
+            <Lock className="mr-1 inline size-3" aria-hidden />
+            {tr("Retirée", "Withdrawn")}
+          </Badge>
+        )}
+        {publication.discipline && <Badge>{publication.discipline}</Badge>}
+      </div>
+      <div className="min-w-0">
+        <h2 className="text-lg font-bold leading-snug">
+          {live ? (
+            <Link href={`/publications/${publication.id}`} className="hover:underline">
+              {publication.title}
+            </Link>
+          ) : (
+            publication.title
+          )}
+        </h2>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {publication.publisher}
+          {publication.authors && ` · ${publication.authors}`}
+          {publication.published_at && ` · ${formatDateTime(publication.published_at)}`}
+        </p>
+      </div>
+      {publication.summary && <p className="line-clamp-3 text-sm text-foreground/90">{publication.summary}</p>}
+      <dl className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <div>
+          <dt className="inline">{tr("Lignes", "Rows")} : </dt>
+          <dd className="inline font-mono">{formatNumber(publication.row_count ?? 0)}</dd>
+        </div>
+        <div>
+          <dt className="inline">{tr("Variables", "Variables")} : </dt>
+          <dd className="inline font-mono">{publication.column_count ?? 0}</dd>
+        </div>
+        <div>
+          <dt className="inline">{tr("Complétude", "Completeness")} : </dt>
+          <dd className="inline font-mono">{publication.completeness ?? 0} %</dd>
+        </div>
+      </dl>
+      {onWithdraw && (
+        <div>
+          <Button type="button" size="sm" variant="outline" onClick={onWithdraw} tip={tr("Retirer définitivement cette publication", "Permanently withdraw this publication")}>
+            {tr("Retirer", "Withdraw")}
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}

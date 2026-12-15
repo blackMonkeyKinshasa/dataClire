@@ -16,6 +16,7 @@ import { RulesPanel } from "@/components/workbench/rules-panel";
 import { ScriptPanel } from "@/components/workbench/script-panel";
 import { SyncCard, useRemoteAutoSync } from "@/components/workbench/sync-card";
 import { EditProjectButton } from "@/components/workbench/project-settings";
+import { PublishButton } from "@/components/publications/publish-button";
 import { researchTypeMeta } from "@/lib/engine/research-types";
 import { Badge } from "@/components/ui/card";
 import { FieldHelp } from "@/components/ui/field-help";
@@ -89,6 +90,7 @@ export function Workbench({ projectId }: { projectId: string }) {
               Guide
             </Button>
           )}
+          <PublishButton project={project} />
           <PipelineIndicator projectId={project.id} />
         </div>
       </div>

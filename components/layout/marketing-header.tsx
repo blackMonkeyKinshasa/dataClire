@@ -17,7 +17,7 @@ export function MarketingHeader() {
         <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className="min-w-0 shrink">
           <Logo />
         </Link>
-        <nav className="hidden items-center gap-6 text-sm text-muted-foreground md:flex">
+        <nav aria-label={tr("Navigation principale", "Main navigation")} className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
           <Link href="/#modules" className="hover:text-foreground">
             Modules
           </Link>
@@ -29,6 +29,15 @@ export function MarketingHeader() {
               {tr("Tarifs", "Pricing")}
             </Link>
           )}
+          <Link href="/publications" className="hover:text-foreground">
+            Publications
+          </Link>
+          <Link href="/confidentialite" className="hover:text-foreground">
+            {tr("Confidentialité", "Privacy")}
+          </Link>
+          <Link href="/conditions" className="hover:text-foreground">
+            {tr("Conditions", "Terms")}
+          </Link>
         </nav>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <LanguageSwitch />
@@ -61,6 +70,7 @@ export function MarketingFooter() {
         <div className="flex flex-wrap gap-x-4 gap-y-2">
           {isSaasEnabled() && <Link href="/pricing">{tr("Tarifs", "Pricing")}</Link>}
           <Link href="/app">{tr("Studio local", "Local studio")}</Link>
+          <Link href="/publications">Publications</Link>
           <Link href="/confidentialite">{tr("Confidentialité", "Privacy")}</Link>
           <Link href="/conditions">{tr("Conditions", "Terms")}</Link>
           <span>{tr("Sauvegarde navigateur · Open Science", "Saved in your browser · Open Science")}</span>
