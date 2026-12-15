@@ -1,14 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured, supabasePublicEnv } from "@/lib/supabase/env";
 import { tr } from "@/lib/i18n";
 
-/** Google est proposé si le fournisseur est configuré côté Supabase (voir supabase/config.toml). */
-export function isGoogleAuthEnabled() {
-  return process.env.NEXT_PUBLIC_AUTH_GOOGLE_ENABLED === "true";
+let googleCheck: Promise<boolean> | null = null;
+
+/**
+ * Google est proposé dès que le fournisseur est activé dans Supabase
+ * (Authentication → Sign In / Providers → Google) : la réponse publique de
+ * `/auth/v1/settings` fait foi, sans variable à régler ni redéploiement.
+ */
+export function googleProviderEnabled(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return Promise.resolve(false);
+  googleCheck ??= (async () => {
+    try {
+      const { url, publishableKey } = supabasePublicEnv();
+      const response = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: publishableKey } });
+      if (!response.ok) return false;
+      const settings = (await response.json()) as { external?: { google?: boolean } };
+      return settings.external?.google === true;
+    } catch {
+      return false;
+    }
+  })();
+  return googleCheck;
 }
 
 /**
@@ -16,8 +35,28 @@ export function isGoogleAuthEnabled() {
  * Les agents de terrain n'ont pas de compte : ils utilisent leur code d'accès (/collect).
  */
 export function GoogleButton() {
+  const [available, setAvailable] = useState(false);
   const [pending, setPending] = useState(false);
-  if (!isGoogleAuthEnabled()) return null;
+
+  useEffect(() => {
+    let active = true;
+    void googleProviderEnabled().then((enabled) => {
+      if (active) setAvailable(enabled);
+    });
+    // Retour d'un échec OAuth (/auth/callback → /login?error=oauth).
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("error") === "oauth") {
+      toast.error(tr("La connexion Google n’a pas abouti. Réessayez ou utilisez le code par email.", "Google sign-in did not complete. Try again or use the email code."));
+      params.delete("error");
+      const query = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!available) return null;
 
   async function start() {
     setPending(true);

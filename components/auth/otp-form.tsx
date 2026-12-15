@@ -161,7 +161,7 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
 
   const captchaWidget = SITE_KEY ? (
     <>
-      <HCaptcha ref={captcha} sitekey={SITE_KEY} size="invisible" languageOverride={getLocale()} />
+      <HCaptcha ref={captcha} sitekey={SITE_KEY} size="invisible" sentry={false} languageOverride={getLocale()} />
       <p className="text-xs text-muted-foreground">
         {tr("Protégé par hCaptcha : sa ", "Protected by hCaptcha: its ")}
         <a className="underline underline-offset-2" href="https://www.hcaptcha.com/privacy" target="_blank" rel="noreferrer">

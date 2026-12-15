@@ -22,9 +22,10 @@ Supabase, il faut décider comment on se connecte et où vivent les projets. Dem
 
 - **Code à 6 chiffres par e-mail** (OTP Supabase, modèle `supabase/templates/confirmation.html`).
   Aucun mot de passe n'existe.
-- **Google** (OAuth, retour sur `/auth/callback`), affiché si
-  `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED=true` et le fournisseur configuré dans Supabase
-  (`[auth.external.google]`, identifiants seulement par variables d'environnement).
+- **Google** (OAuth, retour sur `/auth/callback`), affiché dès que le fournisseur est
+  activé dans Supabase : le bouton lit `/auth/v1/settings` (public), sans variable à
+  régler (15/12/2026 ; remplace `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED`). En local :
+  `[auth.external.google]`, identifiants seulement par variables d'environnement.
 - **Agents de terrain** : ni e-mail ni Google. Ils gardent le **code d'accès** de l'ADR 0010
   (session anonyme). La page de connexion renvoie vers `/collect`.
 - **Double authentification TOTP** activée côté Supabase ; exigée seulement pour la console
