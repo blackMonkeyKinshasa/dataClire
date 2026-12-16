@@ -71,7 +71,12 @@ Supabase, ou un tunnel https pendant les essais).
   l'écouter (politique sur `realtime.messages`), et l'écran relit avec ses droits. La
   relecture périodique reste en secours (toutes les 60 s quand le canal est ouvert).
   Les partitions quotidiennes de `realtime.messages` sont créées par le service Realtime
-  lui-même ; une panne de Realtime ne bloque jamais l'écriture d'une fiche.
+  lui-même (le rôle `postgres` ne peut pas les créer), à sa première connexion à la base
+  puis chaque jour. Sur un projet neuf, tant qu'aucun client ne s'est connecté, il n'y en
+  a pas et `realtime.send` échoue sans bruit (simple avertissement) : un appel à l'API
+  HTTP `POST /realtime/v1/api/broadcast` avec `"private": true` suffit à les faire créer
+  (fait en production le 16/12). Une panne de Realtime ne bloque jamais l'écriture d'une
+  fiche.
 
 ## Sécurité et absence de perte
 
