@@ -8,8 +8,14 @@ DataClira contient son propre système de collecte, sur le modèle de KoboToolbo
 - **Enquêteur** (`/collect`) : application web installable (PWA) sur téléphone. Saisie
   une question par écran, hors ligne, envoi automatique au retour du réseau.
 
-Phase actuelle : **serveur local** (fichiers dans `.collect-data/`, jamais versionné).
-La structure Supabase est prête dans `supabase/collect.sql` (voir plus bas).
+Deux modes, mêmes écrans :
+
+- **Compte cloud** (connexion par e-mail ou Google) : tout passe par Supabase. Le
+  chercheur choisit ou crée un projet de recherche ; aucun serveur local ni mot de passe
+  superviseur. Les téléphones envoient depuis n'importe quel réseau (voir « Passage à
+  Supabase »).
+- **Sans compte cloud** : **serveur local** (fichiers dans `.collect-data/`, jamais
+  versionné), téléphones sur le même Wi-Fi.
 
 ## Tester en local
 
@@ -116,6 +122,13 @@ Décision : [ADR 0010](adr/0010-collecte-multi-tenant.md). Schéma :
 | attribution | `survey_assignments` |
 | fiche | `submissions` (`id` = UUID du téléphone, `checksum`, `seq`, `status`) |
 | — | lien public optionnel (`set_survey_public_access`, `submit_public`) |
+
+En place depuis le 16/12 : écran chercheur `lib/collect/cloud/admin.ts` (sert les mêmes
+chemins que `/api/collect/admin/*`), téléphone `lib/collect/client/cloud.ts`. Une session
+de téléphone créée avant (serveur local) reste en mode local jusqu'à la déconnexion ; les
+nouvelles connexions vont sur Supabase dès que les comptes sont activés. Prérequis en
+production : connexions anonymes activées dans Supabase (Authentication → Sign In /
+Providers), et de préférence le CAPTCHA (`NEXT_PUBLIC_HCAPTCHA_SITE_KEY`).
 
 Les téléphones appellent Supabase directement (`receive_submissions(lot)`), sans passer
 par Vercel. La base recalcule l'empreinte SHA-256, reconnaît les doublons et répond un

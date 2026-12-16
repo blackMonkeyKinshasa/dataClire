@@ -36,7 +36,12 @@ export interface LocalRecord {
 }
 
 export interface Session {
+  /** Jeton du serveur local ; vide en mode cloud (session Supabase gardée à part). */
   token: string;
+  /** « cloud » : Supabase ; absent : serveur local (sessions créées avant le cloud comprises). */
+  mode?: "cloud";
+  /** Projet de recherche (mode cloud), pour l'affichage. */
+  project?: string;
   enumerator: { id: string; name: string };
   signedInAt: string;
 }

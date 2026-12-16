@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { Smartphone } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { useCollectMode } from "@/components/collect/collect-api";
 import { tr } from "@/lib/i18n";
 
 const noop = () => () => undefined;
@@ -10,7 +11,8 @@ const noop = () => () => undefined;
 /** Adresse à ouvrir sur le téléphone des enquêteurs. */
 export function FieldLinkCard() {
   const origin = useSyncExternalStore(noop, () => window.location.origin, () => "");
-  const local = /localhost|127\.0\.0\.1/.test(origin);
+  const cloud = useCollectMode() === "cloud";
+  const local = !cloud && /localhost|127\.0\.0\.1/.test(origin);
   return (
     <Card className="space-y-2 p-5 text-sm">
       <h2 className="flex items-center gap-2 text-base font-bold">
@@ -27,6 +29,14 @@ export function FieldLinkCard() {
           "Then “Add to home screen”: it installs like an app (PWA) and works without network. The enumerator signs in with their access code.",
         )}
       </p>
+      {cloud && (
+        <p className="text-muted-foreground">
+          {tr(
+            "Les fiches arrivent directement sur le cloud du projet, depuis n'importe quel réseau (données mobiles ou Wi-Fi).",
+            "Records go straight to the project's cloud, from any network (mobile data or Wi-Fi).",
+          )}
+        </p>
+      )}
       {local && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs">
           {tr(

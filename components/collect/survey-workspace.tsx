@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { adminApi, apiErrorMessage } from "@/components/collect/admin-api";
+import { apiErrorMessage } from "@/components/collect/admin-api";
+import { useAdminApi } from "@/components/collect/collect-api";
 import { FormEditor, problemMessage } from "@/components/collect/form-editor";
 import { statusLabel, statusTone } from "@/components/collect/surveys-card";
 import { SubmissionsPanel } from "@/components/collect/submissions-panel";
@@ -20,6 +21,7 @@ import { cn, formatDateTime } from "@/lib/utils";
 type Tab = "form" | "data";
 
 export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
+  const adminApi = useAdminApi();
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [draft, setDraft] = useState<SurveyForm | null>(null);
   const [saving, setSaving] = useState<"idle" | "pending" | "saving" | "error">("idle");
@@ -37,7 +39,7 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
     } catch (error) {
       toast.error(apiErrorMessage(error));
     }
-  }, [surveyId]);
+  }, [adminApi, surveyId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -63,7 +65,7 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
       toast.error(apiErrorMessage(error));
       return false;
     }
-  }, [surveyId]);
+  }, [adminApi, surveyId]);
 
   // Avertit avant de quitter la page si une modification n'est pas encore enregistrée.
   useEffect(() => {

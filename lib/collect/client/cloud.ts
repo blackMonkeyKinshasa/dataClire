@@ -1,0 +1,117 @@
+/**
+ * Application enquêteur, mode cloud (ADR 0010) : le téléphone parle directement à
+ * Supabase. Session anonyme propre au téléphone, liée à l'enquêteur par son code
+ * d'accès (`claim_field_access`). Ni la base ni l'enquêteur ne voient autre chose que
+ * les questionnaires attribués ; l'envoi passe par `receive_submissions`, qui recalcule
+ * l'empreinte de chaque fiche.
+ *
+ * Session séparée de celle du site (clé de stockage distincte) : un chercheur qui
+ * teste l'application sur son ordinateur ne perd pas sa propre connexion.
+ */
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
+import { submissionElement } from "@/lib/collect/cloud/payload";
+import type { SurveyForm } from "@/lib/collect/form";
+import type { AssignedForm, OutgoingSubmission, SubmissionAck, SurveyStatus } from "@/lib/collect/types";
+import { isCloudAuthEnabled } from "@/lib/auth/mode";
+import { supabasePublicEnv } from "@/lib/supabase/env";
+
+const STORAGE_KEY = "dataclira-field-auth";
+
+/** Les nouvelles connexions passent par Supabase quand le site a des comptes cloud. */
+export function fieldCloudEnabled() {
+  return isCloudAuthEnabled();
+}
+
+let client: SupabaseClient | null = null;
+
+export function fieldClient(): SupabaseClient {
+  if (client) return client;
+  const { url, publishableKey } = supabasePublicEnv();
+  client = createSupabaseClient(url, publishableKey, {
+    auth: { storageKey: STORAGE_KEY, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  });
+  return client;
+}
+
+/** Erreur réseau / session : messages compris par l'écran du téléphone. */
+export class FieldCloudError extends Error {}
+
+function failure(error: { message?: string; code?: string; status?: number } | null): never {
+  const message = error?.message ?? "";
+  if (error?.code === "54000") throw new FieldCloudError("too_many_attempts");
+  if (error?.status === 429) throw new FieldCloudError("too_many_attempts");
+  if (/captcha/i.test(message)) throw new FieldCloudError("captcha");
+  if (/anonymous/i.test(message)) throw new FieldCloudError("anonymous_disabled");
+  if (/fetch|network|Load failed/i.test(message) || !error?.code) throw new FieldCloudError("network");
+  throw new FieldCloudError(error.code ?? "network");
+}
+
+export async function cloudSignIn(code: string, captchaToken?: string) {
+  const supabase = fieldClient();
+  const { data: current } = await supabase.auth.getSession();
+  if (!current.session) {
+    const { error } = await supabase.auth.signInAnonymously({ options: { captchaToken } });
+    if (error) failure(error);
+  }
+  const { data, error } = await supabase.rpc("claim_field_access", { p_code: code.trim().toUpperCase() });
+  if (error) failure(error);
+  const row = (data as Array<{ agent_id: string; display_name: string; project_name: string }> | null)?.[0];
+  if (!row) throw new FieldCloudError("wrong_code");
+  return { id: row.agent_id, name: row.display_name, project: row.project_name };
+}
+
+/** Faux si la session ne correspond plus à un enquêteur actif (code renouvelé, accès retiré). */
+export async function cloudSessionValid(agentId: string) {
+  const { data, error } = await fieldClient().rpc("current_field_agent");
+  if (error) failure(error);
+  return data === agentId;
+}
+
+/** Questionnaires attribués ; les définitions déjà sur le téléphone ne sont pas relues. */
+export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]> {
+  const supabase = fieldClient();
+  const { data, error } = await supabase.rpc("field_assigned_surveys");
+  if (error) failure(error);
+  type Row = { survey_id: string; title: string; description: string; status: SurveyStatus; latest_version: number | null };
+  const rows = ((data ?? []) as Row[]).filter((row) => row.latest_version);
+  const known = new Map(cached.map((form) => [`${form.surveyId}@${form.version}`, form]));
+  const missing = rows.filter((row) => !known.has(`${row.survey_id}@${row.latest_version}`));
+  const fetched = new Map<string, { definition: SurveyForm; published_at: string }>();
+  for (const row of missing) {
+    const version = await supabase
+      .from("survey_versions")
+      .select("definition, published_at")
+      .eq("survey_id", row.survey_id)
+      .eq("version", row.latest_version!)
+      .single<{ definition: SurveyForm; published_at: string }>();
+    if (version.error) failure(version.error);
+    fetched.set(`${row.survey_id}@${row.latest_version}`, version.data);
+  }
+  return rows.map((row) => {
+    const key = `${row.survey_id}@${row.latest_version}`;
+    const old = known.get(key);
+    const fresh = fetched.get(key);
+    return {
+      surveyId: row.survey_id,
+      title: row.title,
+      description: row.description,
+      version: row.latest_version!,
+      publishedAt: fresh?.published_at ?? old?.publishedAt ?? "",
+      form: fresh?.definition ?? old!.form,
+      status: row.status,
+    };
+  });
+}
+
+export async function cloudSend(batch: OutgoingSubmission[]): Promise<SubmissionAck[]> {
+  const { data, error } = await fieldClient().rpc("receive_submissions", {
+    p_batch: batch.map((item) => submissionElement(item, item.checksum)),
+  });
+  if (error) failure(error);
+  return (data ?? []) as SubmissionAck[];
+}
+
+export async function cloudSignOut() {
+  // Session anonyme : on l'oublie localement (les fiches restent sur le téléphone).
+  await fieldClient().auth.signOut({ scope: "local" }).catch(() => undefined);
+}

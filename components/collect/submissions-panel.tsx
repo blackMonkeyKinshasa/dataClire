@@ -6,7 +6,8 @@ import { AlertTriangle, DatabaseZap, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
-import { adminApi, apiErrorMessage } from "@/components/collect/admin-api";
+import { apiErrorMessage } from "@/components/collect/admin-api";
+import { useAdminApi } from "@/components/collect/collect-api";
 import { formCodebook, mergedQuestions, submissionsTable } from "@/lib/collect/to-project";
 import type { Submission, Survey } from "@/lib/collect/types";
 import { formatNumber, tr } from "@/lib/i18n";
@@ -24,6 +25,7 @@ const PREVIEW_ROWS = 50;
 
 /** Fiches reçues : suivi par enquêteur, aperçu, et import dans un projet DataClira. */
 export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
+  const adminApi = useAdminApi();
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(false);
   const createProject = useAppStore((state) => state.createProject);
@@ -38,7 +40,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [surveyId]);
+  }, [adminApi, surveyId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

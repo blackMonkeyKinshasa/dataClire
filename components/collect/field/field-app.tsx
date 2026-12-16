@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import HCaptcha from "@hcaptcha/react-hcaptcha";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -39,8 +40,10 @@ import {
   type Session,
 } from "@/lib/collect/client/db";
 import { exportBackup, signIn, syncNow, type SyncOutcome } from "@/lib/collect/client/sync";
+import { cloudSignOut, fieldCloudEnabled } from "@/lib/collect/client/cloud";
+import { captchaSiteKey, isCaptchaCancelled } from "@/lib/auth/captcha";
 import type { AssignedForm } from "@/lib/collect/types";
-import { tr } from "@/lib/i18n";
+import { getLocale, tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -72,6 +75,13 @@ function errorText(code: string) {
     conflict: () => tr("Une autre version de cette fiche existe déjà sur le serveur.", "Another version of this record already exists on the server."),
     not_assigned: () => tr("Cette enquête ne vous est plus attribuée : prévenez le superviseur.", "This survey is no longer assigned to you: tell your supervisor."),
     unknown_survey: () => tr("Enquête inconnue du serveur.", "Survey unknown to the server."),
+    captcha: () => tr("Vérification anti-robot refusée. Réessayez.", "Bot check failed. Try again."),
+    anonymous_disabled: () =>
+      tr(
+        "Connexion des téléphones désactivée sur le serveur : prévenez le responsable de l'étude.",
+        "Phone sign-in is disabled on the server: tell the study lead.",
+      ),
+    not_published: () => tr("Questionnaire pas encore publié.", "Questionnaire not published yet."),
   };
   return (messages[code] ?? (() => tr(`Erreur : ${code}`, `Error: ${code}`)))();
 }
@@ -239,6 +249,7 @@ export function FieldApp() {
       confirmLabel: tr("Se déconnecter", "Sign out"),
     });
     if (!ok) return;
+    if (session?.mode === "cloud") await cloudSignOut();
     await saveSession(null);
     await reload();
   }
@@ -288,6 +299,7 @@ export function FieldApp() {
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm">
           {tr("Enquêteur :", "Enumerator:")} <span className="font-semibold">{session.enumerator.name}</span>
+          {session.project && <span className="text-muted-foreground"> · {session.project}</span>}
         </p>
         <span className={cn("inline-flex items-center gap-1 text-xs font-semibold", online ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
           {online ? <Wifi className="size-4" aria-hidden /> : <CloudOff className="size-4" aria-hidden />}
@@ -466,7 +478,12 @@ function RecordList({
   );
 }
 
+const CAPTCHA_KEY = captchaSiteKey();
+
 function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendingOnPhone: number }) {
+  const captcha = useRef<HCaptcha>(null);
+  // Mode cloud : la première connexion ouvre une session anonyme, protégée par hCaptcha s'il est réglé.
+  const withCaptcha = Boolean(CAPTCHA_KEY) && fieldCloudEnabled();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -476,13 +493,23 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
     setBusy(true);
     setError(null);
     try {
-      await signIn(code);
+      let captchaToken: string | undefined;
+      if (withCaptcha) {
+        try {
+          captchaToken = (await captcha.current?.execute({ async: true }))?.response;
+        } catch (reason) {
+          if (!isCaptchaCancelled(reason)) setError(errorText("captcha"));
+          return;
+        }
+      }
+      await signIn(code, captchaToken);
       await requestPersistentStorage();
       await onDone();
     } catch (problem) {
       const message = problem instanceof Error ? problem.message : "network";
       setError(errorText(message.startsWith("http_") || message.includes("fetch") ? "network" : message));
     } finally {
+      captcha.current?.resetCaptcha();
       setBusy(false);
     }
   }
@@ -525,6 +552,7 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
             {busy ? <Loader2 className="size-5 animate-spin" /> : <KeyRound className="size-5" />}
             {tr("Se connecter", "Sign in")}
           </Button>
+          {withCaptcha && <HCaptcha ref={captcha} sitekey={CAPTCHA_KEY!} size="invisible" sentry={false} languageOverride={getLocale()} />}
         </form>
       </Card>
       {pendingOnPhone > 0 && (

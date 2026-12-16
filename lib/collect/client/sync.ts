@@ -1,5 +1,5 @@
 /**
- * Synchronisation téléphone ↔ serveur.
+ * Synchronisation téléphone ↔ serveur (serveur local, ou Supabase en mode cloud).
  *
  * - Envoi par lots de 20 ; une fiche ne passe à « envoyée » qu'après l'accusé de
  *   réception du serveur (écrit sur son disque). Coupure en plein envoi = on renvoie,
@@ -20,6 +20,7 @@ import {
   type Session,
 } from "@/lib/collect/client/db";
 import type { AssignedForm, OutgoingSubmission, SubmissionAck } from "@/lib/collect/types";
+import { cloudForms, cloudSend, cloudSessionValid, cloudSignIn, fieldCloudEnabled } from "@/lib/collect/client/cloud";
 
 export type SyncOutcome =
   | { state: "offline" }
@@ -47,7 +48,19 @@ async function call<T>(session: Session, path: string, init: RequestInit = {}): 
   return data;
 }
 
-export async function signIn(code: string): Promise<Session> {
+export async function signIn(code: string, captchaToken?: string): Promise<Session> {
+  if (fieldCloudEnabled()) {
+    const agent = await cloudSignIn(code, captchaToken);
+    const session: Session = {
+      token: "",
+      mode: "cloud",
+      project: agent.project,
+      enumerator: { id: agent.id, name: agent.name },
+      signedInAt: new Date().toISOString(),
+    };
+    await saveSession(session);
+    return session;
+  }
   const response = await fetch("/api/collect/field/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -63,7 +76,14 @@ export async function signIn(code: string): Promise<Session> {
 
 export async function refreshForms(session: Session): Promise<{ forms: AssignedForm[]; updated: boolean }> {
   const before = await currentForms();
-  const { forms } = await call<{ forms: AssignedForm[] }>(session, "forms");
+  let forms: AssignedForm[];
+  if (session.mode === "cloud") {
+    // Code renouvelé ou accès retiré : la session ne mène plus à l'enquêteur.
+    if (!(await cloudSessionValid(session.enumerator.id))) throw new SessionExpired();
+    forms = await cloudForms(before);
+  } else {
+    ({ forms } = await call<{ forms: AssignedForm[] }>(session, "forms"));
+  }
   await saveForms(forms);
   const signature = (list: AssignedForm[]) => list.map((form) => `${form.surveyId}@${form.version}:${form.status}`).toSorted().join("|");
   return { forms, updated: signature(before) !== signature(forms) };
@@ -115,11 +135,15 @@ async function doSync(): Promise<SyncOutcome> {
       const batch = queue.slice(start, start + BATCH);
       let acks: SubmissionAck[];
       try {
-        ({ acks } = await call<{ acks: SubmissionAck[] }>(session, "submissions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ submissions: batch.map(toOutgoing) }),
-        }));
+        if (session.mode === "cloud") {
+          acks = await cloudSend(batch.map(toOutgoing));
+        } else {
+          ({ acks } = await call<{ acks: SubmissionAck[] }>(session, "submissions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ submissions: batch.map(toOutgoing) }),
+          }));
+        }
       } catch (error) {
         if (error instanceof SessionExpired) throw error;
         // Coupure réseau : on note l'essai, la fiche reste « prête » et repartira.

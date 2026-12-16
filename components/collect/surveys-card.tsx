@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
-import { adminApi, apiErrorMessage } from "@/components/collect/admin-api";
+import { apiErrorMessage } from "@/components/collect/admin-api";
+import { useAdminApi } from "@/components/collect/collect-api";
 import { formatNumber, tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 import type { Survey, SurveyStatus } from "@/lib/collect/types";
@@ -39,6 +40,7 @@ export function statusTone(status: SurveyStatus) {
 }
 
 export function useSurveys() {
+  const adminApi = useAdminApi();
   const [surveys, setSurveys] = useState<SurveySummary[] | null>(null);
   const reload = useCallback(async () => {
     try {
@@ -46,7 +48,7 @@ export function useSurveys() {
     } catch (error) {
       toast.error(apiErrorMessage(error));
     }
-  }, []);
+  }, [adminApi]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
@@ -55,6 +57,7 @@ export function useSurveys() {
 }
 
 export function SurveysCard() {
+  const adminApi = useAdminApi();
   const [surveys] = useSurveys();
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);

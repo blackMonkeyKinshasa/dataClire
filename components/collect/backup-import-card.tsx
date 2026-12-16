@@ -5,7 +5,8 @@ import { HardDriveUpload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { adminApi, ApiError, apiErrorMessage } from "@/components/collect/admin-api";
+import { ApiError, apiErrorMessage } from "@/components/collect/admin-api";
+import { useAdminApi } from "@/components/collect/collect-api";
 import { tr } from "@/lib/i18n";
 
 type ImportResult = {
@@ -23,6 +24,7 @@ type ImportResult = {
  * sont reconnues et ne sont pas comptées deux fois.
  */
 export function BackupImportCard({ onImported }: { onImported?: () => void }) {
+  const adminApi = useAdminApi();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);

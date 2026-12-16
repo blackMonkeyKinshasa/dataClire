@@ -1,13 +1,31 @@
 "use client";
 
 import { SupervisorGate, SignOutButton } from "@/components/collect/supervisor-gate";
+import { ChangeProjectButton, CloudCollectGate } from "@/components/collect/cloud-collect-gate";
 import { SurveysCard } from "@/components/collect/surveys-card";
 import { EnumeratorsCard } from "@/components/collect/enumerators-card";
 import { FieldLinkCard } from "@/components/collect/field-link-card";
 import { BackupImportCard } from "@/components/collect/backup-import-card";
+import { hasCloudAccount } from "@/lib/auth/account";
 import { tr } from "@/lib/i18n";
+import { useAppStore } from "@/lib/store/app-store";
+
+function Workspace() {
+  return (
+    <>
+      <SurveysCard />
+      <EnumeratorsCard />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <FieldLinkCard />
+        <BackupImportCard />
+      </div>
+    </>
+  );
+}
 
 export default function CollectPage() {
+  // Compte cloud : tout passe par Supabase. Sinon : serveur local (Wi-Fi, sans internet).
+  const cloud = useAppStore((state) => hasCloudAccount(state.user));
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
@@ -22,25 +40,37 @@ export default function CollectPage() {
           )}
         </p>
       </div>
-      <SupervisorGate>
-        {(org, signOut) => (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <p className="text-muted-foreground">
-                {org.name}
-                {org.supervisorName ? ` · ${org.supervisorName}` : ""}
-              </p>
-              <SignOutButton onSignOut={signOut} />
+      {cloud ? (
+        <CloudCollectGate>
+          {(project, changeProject) => (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <p className="text-muted-foreground">
+                  {tr("Projet :", "Project:")} <span className="font-semibold text-foreground">{project.name}</span>
+                  {project.orgName ? ` · ${project.orgName}` : ""}
+                </p>
+                <ChangeProjectButton onClick={changeProject} />
+              </div>
+              <Workspace />
             </div>
-            <SurveysCard />
-            <EnumeratorsCard />
-            <div className="grid gap-6 lg:grid-cols-2">
-              <FieldLinkCard />
-              <BackupImportCard />
+          )}
+        </CloudCollectGate>
+      ) : (
+        <SupervisorGate>
+          {(org, signOut) => (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <p className="text-muted-foreground">
+                  {org.name}
+                  {org.supervisorName ? ` · ${org.supervisorName}` : ""}
+                </p>
+                <SignOutButton onSignOut={signOut} />
+              </div>
+              <Workspace />
             </div>
-          </div>
-        )}
-      </SupervisorGate>
+          )}
+        </SupervisorGate>
+      )}
     </div>
   );
 }

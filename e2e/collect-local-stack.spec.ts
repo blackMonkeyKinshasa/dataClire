@@ -1,0 +1,141 @@
+/**
+ * Collecte terrain en mode cloud, contre un Supabase local (scripts/supabase-native/start.sh) :
+ * le chercheur connecté crée un projet de collecte, le questionnaire et un enquêteur
+ * (sans serveur local ni mot de passe superviseur) ; le téléphone se connecte avec le
+ * code (session anonyme), saisit hors ligne, envoie à Supabase ; le chercheur reçoit la
+ * fiche, retire l'accès, et réimporte la sauvegarde du téléphone sans doublon.
+ *
+ * Ignoré par défaut. Lancer avec l'application configurée sur le Supabase local :
+ *   E2E_SUPABASE_LOCAL=1 E2E_PORT=3000 npx playwright test e2e/collect-local-stack.spec.ts --trace off
+ */
+import { execFileSync } from "node:child_process";
+import { devices, expect, test } from "@playwright/test";
+
+const DB = process.env.E2E_DB_URL ?? "postgresql://postgres@127.0.0.1:54322/postgres";
+const MAILPIT = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:54324";
+
+test.skip(!process.env.E2E_SUPABASE_LOCAL, "Supabase local requis (E2E_SUPABASE_LOCAL=1)");
+
+function sql(query: string) {
+  return execFileSync("psql", [DB, "-Atc", query], { encoding: "utf8" }).trim();
+}
+
+async function emailCode(to: string) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const list = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`).then((r) => r.json());
+    const id = list.messages?.[0]?.ID;
+    if (id) {
+      const message = await fetch(`${MAILPIT}/api/v1/message/${id}`).then((r) => r.json());
+      const code = /\b(\d{6})\b/.exec(`${message.Text} ${message.HTML}`)?.[1];
+      if (code) return code;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`Aucun code reçu pour ${to}`);
+}
+
+test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans Supabase", async ({ page, browser, baseURL }) => {
+  test.setTimeout(240_000);
+  const run = Date.now();
+  const email = `collecte.${run}@example.org`;
+  const projectName = `Collecte ${run}`;
+  const title = `Dépistage ${run.toString(36)}`;
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // 1. Compte chercheur (code e-mail + fiche de bienvenue).
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Recevoir un code" }).click();
+  await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
+  await page.getByRole("button", { name: "Valider le code" }).click();
+  await page.waitForURL(/\/bienvenue/);
+  await page.getByLabel("Nom complet").fill("Chercheuse Collecte");
+  await page.getByLabel("Pays").selectOption("CD");
+  await page.getByRole("button", { name: "Enregistrer et ouvrir le studio" }).click();
+  await page.waitForURL(/\/app$/);
+
+  // 2. Collecte : pas de mot de passe superviseur, on crée le projet de collecte.
+  await page.goto("/app/collect");
+  await expect(page.getByLabel("Mot de passe superviseur", { exact: true })).toHaveCount(0);
+  await page.getByLabel("Nom du projet").fill(projectName);
+  await page.getByRole("button", { name: "Créer le projet" }).click();
+  await expect(page.getByText(`Projet : ${projectName}`)).toBeVisible();
+
+  // 3. Enquête et questionnaire, publiés dans Supabase.
+  await page.getByLabel("Nouvelle enquête").fill(title);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.waitForURL(/\/app\/collect\/[0-9a-f-]{36}$/);
+  await page.locator("#add-question-type").selectOption("text");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  await page.getByTestId("question-row").nth(0).getByLabel("Texte de la question").fill("Identifiant de l'enfant");
+  await page.locator("#add-question-type").selectOption("integer");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  const age = page.getByTestId("question-row").nth(1);
+  await age.getByLabel("Texte de la question").fill("Âge en mois");
+  await age.getByLabel("Minimum").fill("6");
+  await age.getByLabel("Maximum").fill("59");
+  await expect(page.getByText("Brouillon enregistré")).toBeVisible();
+  await page.getByRole("button", { name: "Publier la version 1" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier", exact: true }).click();
+  await expect(page.getByText("Le questionnaire publié est à jour.")).toBeVisible();
+  expect(sql(`select s.status || '|' || count(v.*) from public.surveys s join public.survey_versions v on v.survey_id = s.id
+              where s.title = '${title}' group by s.status`)).toBe("open|1");
+
+  // 4. Enquêteur : code montré une fois, enquête attribuée d'office.
+  await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
+  await page.getByLabel("Nom de l'enquêteur").fill("Awa");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const code = (await page.getByTestId("enumerator-code").locator(".font-mono").first().innerText()).trim();
+  expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  expect(sql(`select count(*) from public.survey_assignments a join public.surveys s on s.id = a.survey_id where s.title = '${title}'`)).toBe("1");
+
+  // 5. Téléphone : connexion par code (session anonyme), saisie hors ligne, envoi.
+  const phoneContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
+  const phone = await phoneContext.newPage();
+  await phone.goto("/collect");
+  await phone.getByLabel("Votre code d'accès").fill("AAAA-BBBB-CCCC");
+  await phone.getByRole("button", { name: "Se connecter" }).click();
+  await expect(phone.getByText("Code d'accès incorrect ou désactivé.")).toBeVisible();
+  await phone.getByLabel("Votre code d'accès").fill(code.toLowerCase());
+  await phone.getByRole("button", { name: "Se connecter" }).click();
+  await expect(phone.getByText(title)).toBeVisible();
+  await expect(phone.getByText(projectName)).toBeVisible();
+
+  await phoneContext.setOffline(true);
+  await expect(phone.getByText("Hors ligne")).toBeVisible();
+  await phone.getByRole("button", { name: `Nouvelle fiche : ${title}` }).click();
+  await phone.getByLabel("Identifiant de l'enfant").fill("ENF-001");
+  await phone.getByRole("button", { name: "Suivante" }).click();
+  await phone.getByLabel("Âge en mois").fill("24");
+  await phone.getByRole("button", { name: "Suivante" }).click();
+  await phone.getByRole("button", { name: "Terminer la fiche" }).click();
+  await expect(phone.getByText("1 fiche(s) en attente d'envoi")).toBeVisible();
+  await phoneContext.setOffline(false);
+  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await expect(phone.getByText("Envoyées et confirmées (1)")).toBeVisible();
+  expect(sql(`select sub.status || '|' || sub.source || '|' || (sub.answers->>'age_en_mois') from public.submissions sub
+              join public.surveys s on s.id = sub.survey_id where s.title = '${title}'`)).toMatch(/^received\|agent\|/);
+
+  // 6. Le chercheur voit la fiche.
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await page.getByRole("tab", { name: /Données reçues/ }).click();
+  await expect(page.getByTestId("submission-count")).toHaveText("1");
+
+  // 7. Sauvegarde du téléphone réimportée : reconnue, aucun doublon.
+  const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarde (fichier)" }).click()]);
+  const backupPath = await download.path();
+  await page.goto("/app/collect");
+  await expect(page.getByText(`Projet : ${projectName}`)).toBeVisible();
+  await page.getByLabel("Fichier de sauvegarde").setInputFiles(backupPath);
+  await expect(page.getByTestId("backup-result")).toContainText("0 nouvelle(s) fiche(s) · 1 déjà reçue(s)");
+
+  // 8. Accès retiré : le téléphone est déconnecté à la synchronisation suivante, la fiche reste.
+  const awa = page.getByRole("listitem").filter({ hasText: "Awa" });
+  await awa.getByRole("button", { name: "Retirer l'accès" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Retirer l'accès" }).click();
+  await expect(awa.getByText("Accès retiré")).toBeVisible();
+  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await expect(phone.getByLabel("Votre code d'accès")).toBeVisible();
+
+  await phoneContext.close();
+});

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { adminApi, apiErrorMessage } from "@/components/collect/admin-api";
+import { apiErrorMessage } from "@/components/collect/admin-api";
+import { useAdminApi } from "@/components/collect/collect-api";
 import { useSurveys } from "@/components/collect/surveys-card";
 import { tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
@@ -16,6 +17,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 /** Gestion des enquêteurs : création, code d'accès (montré une fois), enquêtes attribuées, accès. */
 export function EnumeratorsCard() {
+  const adminApi = useAdminApi();
   const [list, setList] = useState<EnumeratorInfo[] | null>(null);
   const [surveys] = useSurveys();
   const [name, setName] = useState("");
@@ -30,7 +32,7 @@ export function EnumeratorsCard() {
     } catch (error) {
       toast.error(apiErrorMessage(error));
     }
-  }, []);
+  }, [adminApi]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();

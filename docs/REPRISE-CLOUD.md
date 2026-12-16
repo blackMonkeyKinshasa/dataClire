@@ -28,6 +28,7 @@ public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas)
 | #6 | Préparation de la reprise dans le cloud (skills, `.mcp.example.json`, ce document). |
 | #7 | Grille de données en vrai tableau ARIA, bulles survolables (WCAG 1.4.13). |
 | `eed71c8` | Finitions de la revue design / accessibilité : barres de défilement, `color-scheme`, thème, FAQ, blocs repliables (`hidden="until-found"`), cibles tactiles de 44 px, `toSorted()`, `AbortSignal.timeout()`. |
+| 16/12 (3) | **Collecte terrain sur Supabase** (comptes cloud) : `/app/collect` ne demande plus ni code d'installation ni mot de passe superviseur ; le chercheur choisit ou crée un projet de recherche, puis enquêtes, questionnaire, publication, enquêteurs (code montré une fois, attributions), fiches reçues et import de sauvegarde passent par Supabase (RLS + fonctions de l'ADR 0010). Mêmes écrans qu'en local : `lib/collect/cloud/admin.ts` sert les chemins de l'API locale, choisi par `components/collect/collect-api.tsx`. Téléphone (`/collect`) : code → session anonyme séparée (`dataclira-field-auth`, hCaptcha si réglé) + `claim_field_access`, questionnaires par `field_assigned_surveys` / `survey_versions`, envoi par `receive_submissions` (texte canonique haché). Sans compte : serveur local inchangé. Parcours `e2e/collect-local-stack.spec.ts`. |
 | 16/12 (2) | **Une seule page de connexion** (`/login`, `/signup` y redirige) : email + code ou Google, compte créé à la validation. Après connexion, `profiles.onboarded_at` est lu par l'id : nouveau compte → `/bienvenue` (nom, institution, discipline, téléphone, pays / province / ville pré-remplis côté serveur depuis l'IP, `complete_profile`). Garde dans le studio, retour Google compris. Illustrations SVG maison (`components/brand/illustrations.tsx`), états vides animés (`components/ui/empty-state.tsx`, immobiles si mouvement réduit). Migration `20261216100000_profile_completion.sql` (en production le 16/12), 16 tests pgTAP. |
 | 16/12 | Essai sans compte (comptes activés) : **un projet** en plus du projet démo, collecte terrain et supervision réservées aux comptes, projets de l'essai conservés après l'inscription (`lib/auth/account.ts`). Nom / avatar du menu → page Compte ; page Compte sans le bloc logo, pays choisi dans une liste (code ISO, `lib/countries.ts`). Parcours `e2e/trial-local-stack.spec.ts`. |
 | 15/12 (4) | **ADR 0013** « Publications » : bouton « Publier » dans l'atelier (interne ou grand public, lecture seule ou lecture et téléchargement), règle des 90 % de cellules remplies recalculée par le serveur, pages `/publications` et `/publications/[id]` (lignes paginées sans cache, rien gardé sur l'appareil), retrait. Liens Publications / Confidentialité / Conditions dans l'en-tête. Migration `20261216090000_publications.sql` (en production le 16/12), 30 tests pgTAP, parcours `e2e/publications-local-stack.spec.ts` (6 étapes). |
@@ -78,10 +79,11 @@ Décisions prises (14/12/2026) :
 1. ~~Intégrer `feat/p1-multi-tenant`~~ : fusionnée dans `main` le 15/12 (ADR 0001-0009,
    CI, spécification du pipeline v1 + `cmam_status` / `formula`, retrait de Prisma).
    Migrations de `main` gardées. CI : CLI Supabase 2.122.1 (la 2.20.12 refuse Postgres 17).
-2. Client Supabase de collecte (`lib/collect/client/`) : interface de transport commune
-   (HTTP local / Supabase), `signInAnonymously` + `claim_field_access`, envoi par
-   `receive_submissions`, versions gardées dans IndexedDB.
-3. Écran chercheur : enquêtes, équipe de terrain et lien public via supabase-js (RLS).
+2. ~~Client Supabase de collecte~~ : fait le 16/12 (`lib/collect/client/cloud.ts`).
+3. ~~Écran chercheur~~ : fait le 16/12 (`lib/collect/cloud/admin.ts`). Reste : réglage du
+   lien public à l'écran (`set_survey_public_access`), superviseurs de terrain.
+   Limite connue : une fiche réimportée depuis une sauvegarde arrive sans enquêteur
+   (`source = member`), `receive_submissions` ne permettant pas de l'attribuer.
 4. Import incrémental (`submissions.seq`, `survey_imports`) avec contrôle refait.
 5. Page publique `/r/{token}` (captcha Turnstile).
 6. ~~Supervision (ADR 0011)~~ : fait (`/admin`, `/app/organisation`, `/api/health`,

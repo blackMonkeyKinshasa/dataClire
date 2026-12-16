@@ -1,0 +1,423 @@
+"use client";
+
+/**
+ * Espace chercheur de la collecte, version cloud (ADR 0010) : mêmes requêtes que
+ * l'API du serveur local (`/api/collect/admin/*`), servies directement par Supabase.
+ * Les droits sont ceux de la base (RLS + fonctions `security definer`) : chercheur
+ * et plus sur le projet choisi. Aucun mot de passe superviseur ni code d'installation.
+ *
+ * Les écrans appellent `api(chemin, { method, body })` sans savoir quel mode tourne
+ * (voir `components/collect/collect-api.tsx`).
+ */
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import { ApiError } from "@/components/collect/admin-api";
+import { submissionElement } from "@/lib/collect/cloud/payload";
+import { checkForm, formSignature, UUID_RE, type SurveyForm } from "@/lib/collect/form";
+import type { EnumeratorInfo, OutgoingSubmission, Submission, Survey, SurveyStatus } from "@/lib/collect/types";
+import { createClient } from "@/lib/supabase/client";
+import { tr } from "@/lib/i18n";
+
+export type AdminInit = { method?: string; body?: unknown };
+
+type VersionRow = { version: number; definition?: SurveyForm; signature: string; published_at: string };
+type SurveyRow = {
+  id: string;
+  org_id: string;
+  title: string;
+  description: string;
+  status: SurveyStatus;
+  draft: SurveyForm;
+  created_at: string;
+  updated_at: string;
+  survey_versions: VersionRow[];
+};
+type AgentRow = {
+  id: string;
+  display_name: string;
+  phone: string | null;
+  code_hint: string | null;
+  revoked_at: string | null;
+  last_seen_at: string | null;
+  created_at: string;
+  survey_assignments: { survey_id: string }[];
+};
+
+const SURVEY_FULL = "id, org_id, title, description, status, draft, created_at, updated_at, survey_versions(version, definition, signature, published_at)";
+const AGENT_COLUMNS = "id, display_name, phone, code_hint, revoked_at, last_seen_at, created_at, survey_assignments(survey_id)";
+const PAGE = 1000;
+const MAX_BATCH = 50;
+
+/** Identifiant d'enquêteur des fiches sans enquêteur (import de sauvegarde, lien public). */
+export const MEMBER_SOURCE = "_member";
+export const PUBLIC_SOURCE = "_public";
+
+/** Erreur Supabase → code compris par `apiErrorMessage`. */
+export function toApiError(error: PostgrestError | Error | { message?: string; code?: string } | null): ApiError {
+  const code = (error as { code?: string } | null)?.code ?? "";
+  const message = error?.message ?? "";
+  if (/fetch|network|Failed to fetch|Load failed/i.test(message) && !code) return new ApiError("network", 0);
+  if (code === "PGRST301" || code === "401" || /JWT/i.test(message)) return new ApiError("unauthorized", 401);
+  if (code === "P0002" || code === "PGRST116") return new ApiError("not_found", 404);
+  if (code === "42501") return new ApiError("forbidden", 403);
+  if (code === "22023") {
+    if (/ferm/i.test(message)) return new ApiError("survey_closed", 409);
+    if (/vide/i.test(message)) return new ApiError("form_invalid", 422, [{ kind: "empty" }]);
+    if (/publier une version|brouillon/i.test(message)) return new ApiError("not_published", 409);
+    if (/Attribution/i.test(message)) return new ApiError("not_assignable", 409);
+  }
+  if (code === "23514" || code === "22001") return new ApiError("too_large", 413);
+  return new ApiError(code || "network", 500, message);
+}
+
+function check<T>(result: { data: T | null; error: PostgrestError | null }): T {
+  if (result.error) throw toApiError(result.error);
+  return result.data as T;
+}
+
+const byVersion = (a: { version: number }, b: { version: number }) => a.version - b.version;
+
+export function surveyFromRow(row: SurveyRow): Survey {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    status: row.status,
+    draft: row.draft?.questions ? row.draft : { questions: [] },
+    versions: [...row.survey_versions].sort(byVersion).map((version) => ({
+      version: version.version,
+      publishedAt: version.published_at,
+      form: version.definition ?? { questions: [] },
+    })),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function enumeratorFromRow(row: AgentRow): EnumeratorInfo {
+  return {
+    id: row.id,
+    name: row.display_name,
+    phone: row.phone ?? undefined,
+    surveyIds: row.survey_assignments.map((item) => item.survey_id),
+    active: !row.revoked_at,
+    createdAt: row.created_at,
+    codeHint: row.code_hint ?? "",
+    lastSeenAt: row.last_seen_at ?? undefined,
+  };
+}
+
+/** Le brouillon diffère-t-il de la dernière version publiée ? (signature enregistrée à la publication) */
+export function draftDiffers(draft: SurveyForm, versions: Pick<VersionRow, "version" | "signature">[]) {
+  const latest = versions.toSorted(byVersion).at(-1);
+  return !latest || latest.signature !== formSignature(draft);
+}
+
+export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
+  const supabase = client ?? createClient();
+
+  async function survey(id: string): Promise<Survey> {
+    const row = check(
+      await supabase.from("surveys").select(SURVEY_FULL).eq("id", id).eq("project_id", projectId).maybeSingle<SurveyRow>(),
+    );
+    if (!row) throw new ApiError("not_found", 404);
+    return surveyFromRow(row);
+  }
+
+  async function projectOrg(): Promise<string> {
+    const row = check(await supabase.from("research_projects").select("org_id").eq("id", projectId).maybeSingle<{ org_id: string }>());
+    if (!row) throw new ApiError("not_found", 404);
+    return row.org_id;
+  }
+
+  async function listSurveys() {
+    type Row = Omit<SurveyRow, "survey_versions"> & {
+      survey_versions: Pick<VersionRow, "version" | "signature">[];
+      submissions: { count: number }[];
+    };
+    const rows = check(
+      await supabase
+        .from("surveys")
+        .select("id, org_id, title, description, status, draft, created_at, updated_at, survey_versions(version, signature), submissions(count)")
+        .eq("project_id", projectId)
+        .order("updated_at", { ascending: false })
+        .returns<Row[]>(),
+    );
+    return {
+      surveys: rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        description: row.description,
+        status: row.status,
+        version: row.survey_versions.reduce((max, item) => Math.max(max, item.version), 0),
+        questions: row.draft?.questions?.length ?? 0,
+        submissions: row.submissions[0]?.count ?? 0,
+        updatedAt: row.updated_at,
+        hasDraftChanges: draftDiffers(row.draft ?? { questions: [] }, row.survey_versions),
+      })),
+    };
+  }
+
+  async function createSurvey(body: { title?: string; description?: string }) {
+    const title = (body.title ?? "").trim().slice(0, 200);
+    if (!title) throw new ApiError("missing_title", 400);
+    const org = await projectOrg();
+    const id = crypto.randomUUID();
+    check(
+      await supabase.from("surveys").insert({
+        id,
+        org_id: org,
+        project_id: projectId,
+        title,
+        description: (body.description ?? "").slice(0, 2000),
+        draft: { questions: [] },
+      }),
+    );
+    return { survey: await survey(id) };
+  }
+
+  async function updateSurvey(id: string, patch: { title?: string; description?: string; draft?: SurveyForm; status?: SurveyStatus }) {
+    const changes: Record<string, unknown> = {};
+    if (typeof patch.title === "string") {
+      if (!patch.title.trim()) throw new ApiError("missing_title", 400);
+      changes.title = patch.title.trim().slice(0, 200);
+    }
+    if (typeof patch.description === "string") changes.description = patch.description.slice(0, 2000);
+    if (patch.draft !== undefined) {
+      if (!Array.isArray(patch.draft?.questions) || patch.draft.questions.length > 500) throw new ApiError("bad_form", 400);
+      changes.draft = patch.draft;
+    }
+    if (patch.status) {
+      if (!["draft", "open", "closed"].includes(patch.status)) throw new ApiError("bad_status", 400);
+      changes.status = patch.status;
+    }
+    if (Object.keys(changes).length) {
+      const updated = check(await supabase.from("surveys").update(changes).eq("id", id).eq("project_id", projectId).select("id"));
+      if (!updated.length) throw new ApiError("not_found", 404);
+    }
+    return { survey: await survey(id) };
+  }
+
+  async function publish(id: string) {
+    const current = await survey(id);
+    const problems = checkForm(current.draft);
+    if (problems.length) throw new ApiError("form_invalid", 422, problems);
+    const latest = current.versions.at(-1);
+    if (latest && formSignature(latest.form) === formSignature(current.draft)) throw new ApiError("nothing_to_publish", 409);
+    check(
+      await supabase.rpc("publish_survey_version", {
+        p_survey: id,
+        p_definition: current.draft,
+        p_signature: formSignature(current.draft),
+      }),
+    );
+    // Une enquête déjà publiée puis remise « en collecte » garde son statut ; une
+    // première publication l'ouvre (fait par la fonction).
+    return { survey: await survey(id), problems: [] };
+  }
+
+  async function agentNames() {
+    const rows = check(
+      await supabase.from("field_agents").select("id, display_name").eq("project_id", projectId).returns<{ id: string; display_name: string }[]>(),
+    );
+    return Object.fromEntries(rows.map((row) => [row.id, row.display_name]));
+  }
+
+  async function surveyData(id: string) {
+    type Row = {
+      id: string;
+      survey_id: string;
+      version: number;
+      agent_id: string | null;
+      source: "agent" | "member" | "public";
+      answers: Submission["answers"];
+      started_at: string | null;
+      completed_at: string | null;
+      received_at: string;
+      checksum: string;
+      status: "received" | "review";
+      server_issues: Array<{ question: string; issue: string }>;
+    };
+    const [loaded, names] = await Promise.all([survey(id), agentNames()]);
+    const rows: Row[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const page = check(
+        await supabase
+          .from("submissions")
+          .select("id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues")
+          .eq("survey_id", id)
+          .order("seq", { ascending: true })
+          .range(from, from + PAGE - 1)
+          .returns<Row[]>(),
+      );
+      rows.push(...page);
+      if (page.length < PAGE) break;
+    }
+    const submissions: Submission[] = rows.map((row) => ({
+      id: row.id,
+      surveyId: row.survey_id,
+      version: row.version,
+      enumeratorId: row.agent_id ?? (row.source === "public" ? PUBLIC_SOURCE : MEMBER_SOURCE),
+      answers: row.answers,
+      startedAt: row.started_at ?? "",
+      completedAt: row.completed_at ?? "",
+      receivedAt: row.received_at,
+      checksum: row.checksum,
+      status: row.status === "review" ? "review" : "ok",
+      ...(row.server_issues?.length ? { issues: row.server_issues } : {}),
+    }));
+    return {
+      survey: loaded,
+      submissions,
+      enumerators: {
+        ...names,
+        [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"),
+        [PUBLIC_SOURCE]: tr("Lien public", "Public link"),
+      },
+    };
+  }
+
+  async function enumerator(id: string) {
+    const row = check(
+      await supabase.from("field_agents").select(AGENT_COLUMNS).eq("id", id).eq("project_id", projectId).maybeSingle<AgentRow>(),
+    );
+    if (!row) throw new ApiError("not_found", 404);
+    return enumeratorFromRow(row);
+  }
+
+  async function listEnumerators() {
+    const rows = check(
+      await supabase
+        .from("field_agents")
+        .select(AGENT_COLUMNS)
+        .eq("project_id", projectId)
+        .eq("role", "enumerator")
+        .order("created_at", { ascending: true })
+        .returns<AgentRow[]>(),
+    );
+    return { enumerators: rows.map(enumeratorFromRow) };
+  }
+
+  /** Attribue / retire des enquêtes : seulement des enquêtes du projet. */
+  async function setAssignments(agentId: string, wanted: string[], current: string[]) {
+    const { surveys } = await listSurveys();
+    const known = new Set(surveys.map((item) => item.id));
+    const target = new Set(wanted.filter((id) => known.has(id)));
+    const add = [...target].filter((id) => !current.includes(id));
+    const remove = current.filter((id) => !target.has(id));
+    if (add.length) {
+      const org = await projectOrg();
+      check(await supabase.from("survey_assignments").insert(add.map((survey_id) => ({ org_id: org, survey_id, agent_id: agentId }))));
+    }
+    if (remove.length) check(await supabase.from("survey_assignments").delete().eq("agent_id", agentId).in("survey_id", remove));
+  }
+
+  async function createEnumerator(body: { name?: string; phone?: string; surveyIds?: string[] }) {
+    const name = (body.name ?? "").trim().slice(0, 120);
+    if (!name) throw new ApiError("missing_name", 400);
+    const created = check(
+      await supabase
+        .rpc("create_field_agent", { p_project: projectId, p_display_name: name, p_phone: body.phone?.trim().slice(0, 40) || null })
+        .single<{ agent_id: string; access_code: string }>(),
+    );
+    // Sans liste : toutes les enquêtes non fermées du projet (comme le serveur local).
+    const wanted = body.surveyIds ?? (await listSurveys()).surveys.filter((item) => item.status !== "closed").map((item) => item.id);
+    if (wanted.length) await setAssignments(created.agent_id, wanted, []);
+    return { enumerator: await enumerator(created.agent_id), code: created.access_code };
+  }
+
+  async function updateEnumerator(id: string, patch: { name?: string; phone?: string; surveyIds?: string[]; active?: boolean; newCode?: boolean }) {
+    const before = await enumerator(id);
+    let code: string | undefined;
+    const changes: Record<string, unknown> = {};
+    if (typeof patch.name === "string" && patch.name.trim()) changes.display_name = patch.name.trim().slice(0, 120);
+    if (typeof patch.phone === "string") changes.phone = patch.phone.trim().slice(0, 40) || null;
+    if (Object.keys(changes).length) check(await supabase.from("field_agents").update(changes).eq("id", id));
+    if (patch.active === false && before.active) {
+      check(await supabase.rpc("revoke_field_agent", { p_agent: id }));
+    }
+    // Rendre l'accès = nouveau code (l'ancien a été effacé au retrait, par sécurité).
+    if (patch.newCode || (patch.active === true && !before.active)) {
+      code = check(await supabase.rpc("renew_field_agent_code", { p_agent: id })) as unknown as string;
+    }
+    if (Array.isArray(patch.surveyIds)) await setAssignments(id, patch.surveyIds, before.surveyIds);
+    return { enumerator: await enumerator(id), code };
+  }
+
+  /**
+   * Import d'une sauvegarde de téléphone : mêmes contrôles qu'un envoi (empreinte
+   * vérifiée par la base). Les fiches déjà reçues sont reconnues ici, avant l'envoi.
+   */
+  async function importBackup(backup: unknown) {
+    const data = backup as { kind?: unknown; enumerator?: { id?: unknown; name?: unknown } | null; records?: unknown };
+    if (!data || data.kind !== "dataclira-collect-backup" || !Array.isArray(data.records)) throw new ApiError("bad_backup", 400);
+    const enumeratorId = typeof data.enumerator?.id === "string" ? data.enumerator.id : "";
+    if (!UUID_RE.test(enumeratorId)) throw new ApiError("unknown_enumerator", 404);
+    const agent = check(
+      await supabase.from("field_agents").select("id, display_name").eq("id", enumeratorId).eq("project_id", projectId).maybeSingle<{ id: string; display_name: string }>(),
+    );
+    if (!agent) throw new ApiError("unknown_enumerator", 404);
+
+    type BackupRecord = OutgoingSubmission & { status?: string; enumeratorId?: string };
+    const records = (data.records as BackupRecord[]).filter((record) => record && typeof record === "object");
+    const own = records.filter((record) => !record.enumeratorId || record.enumeratorId === agent.id);
+    const finished = own.filter((record) => record.status !== "draft" && typeof record.checksum === "string" && UUID_RE.test(record.id ?? ""));
+    const result = { enumerator: agent.display_name, stored: 0, duplicate: 0, review: 0, rejected: [] as Array<{ id: string; reason: string }>, drafts: own.length - finished.length };
+
+    // Déjà reçues (le plus souvent par le téléphone lui-même) : même empreinte = doublon.
+    const known = new Map<string, string>();
+    for (let start = 0; start < finished.length; start += 100) {
+      const ids = finished.slice(start, start + 100).map((record) => record.id);
+      const rows = check(await supabase.from("submissions").select("id, checksum").in("id", ids).returns<{ id: string; checksum: string }[]>());
+      for (const row of rows) known.set(row.id, row.checksum);
+    }
+    const fresh: BackupRecord[] = [];
+    for (const record of finished) {
+      const existing = known.get(record.id);
+      if (existing === undefined) fresh.push(record);
+      else if (existing === record.checksum) result.duplicate += 1;
+      else result.rejected.push({ id: record.id, reason: "conflict" });
+    }
+    for (let start = 0; start < fresh.length; start += MAX_BATCH) {
+      const batch = fresh.slice(start, start + MAX_BATCH).map((record) => submissionElement(record, record.checksum));
+      const acks = check(await supabase.rpc("receive_submissions", { p_batch: batch })) as Array<{ id: string; status: string; reason?: string }>;
+      for (const ack of acks) {
+        if (ack.status === "rejected") result.rejected.push({ id: ack.id, reason: ack.reason ?? "rejected" });
+        else if (ack.status === "stored" || ack.status === "duplicate" || ack.status === "review") result[ack.status] += 1;
+      }
+    }
+    return result;
+  }
+
+  /** Même contrat que `adminApi` (serveur local). */
+  return async function call<T>(path: string, init: AdminInit = {}): Promise<T> {
+    const method = (init.method ?? (init.body ? "POST" : "GET")).toUpperCase();
+    const body = (init.body ?? {}) as Record<string, never>;
+    const parts = path.split("/").filter(Boolean);
+    let result: unknown;
+    try {
+      if (parts[0] === "surveys" && parts.length === 1) {
+        result = method === "GET" ? await listSurveys() : await createSurvey(body);
+      } else if (parts[0] === "surveys" && parts.length === 2) {
+        result = method === "GET" ? { survey: await survey(parts[1]) } : await updateSurvey(parts[1], body);
+      } else if (parts[0] === "surveys" && parts[2] === "publish") {
+        result = await publish(parts[1]);
+      } else if (parts[0] === "surveys" && parts[2] === "submissions") {
+        result = await surveyData(parts[1]);
+      } else if (parts[0] === "enumerators" && parts.length === 1) {
+        result = method === "GET" ? await listEnumerators() : await createEnumerator(body);
+      } else if (parts[0] === "enumerators" && parts.length === 2) {
+        result = await updateEnumerator(parts[1], body);
+      } else if (parts[0] === "backup") {
+        result = await importBackup(init.body);
+      } else {
+        throw new ApiError("not_found", 404);
+      }
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw toApiError(error as Error);
+    }
+    return result as T;
+  };
+}
+
+export type CloudAdmin = ReturnType<typeof createCloudAdmin>;

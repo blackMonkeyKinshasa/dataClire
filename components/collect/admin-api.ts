@@ -1,4 +1,7 @@
-/** Appels de l'espace superviseur vers /api/collect/admin/* (cookie de session). */
+/**
+ * Appels de l'espace superviseur vers le serveur local /api/collect/admin/* (cookie de
+ * session). Le mode cloud sert les mêmes chemins depuis Supabase (lib/collect/cloud/admin.ts).
+ */
 import { tr } from "@/lib/i18n";
 
 export class ApiError extends Error {
@@ -46,6 +49,10 @@ export function apiErrorMessage(error: unknown): string {
     not_published: () => tr("Publiez d'abord le questionnaire.", "Publish the questionnaire first."),
     forbidden: () => tr("Requête refusée.", "Request refused."),
     too_large: () => tr("Questionnaire trop volumineux.", "Questionnaire too large."),
+    not_found: () => tr("Élément introuvable (supprimé, ou pas dans ce projet).", "Not found (deleted, or not in this project)."),
+    survey_closed: () => tr("Enquête fermée : remettez-la « en collecte » avant de publier.", "Survey closed: set it back to “collecting” before publishing."),
+    not_assignable: () => tr("Seul un enquêteur actif peut recevoir une enquête.", "Only an active enumerator can be given a survey."),
+    bad_form: () => tr("Questionnaire illisible.", "Unreadable questionnaire."),
   };
   return (messages[code] ?? (() => tr(`Erreur : ${code}`, `Error: ${code}`)))();
 }
