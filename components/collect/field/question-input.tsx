@@ -7,8 +7,10 @@ import type { Answer, GeoPoint, Question } from "@/lib/collect/form";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+// box-border + min-w-0/max-w-full : un champ ne dépasse jamais la largeur de l'écran
+// (Safari iOS donne aux textarea et champs date une largeur propre qui élargissait la page).
 const inputClass =
-  "h-14 w-full rounded-lg border border-input bg-background px-4 text-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "box-border block h-14 w-full min-w-0 max-w-full rounded-lg border border-input bg-background px-4 text-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Saisie d'une réponse, pensée pour le doigt (grandes cibles, clavier adapté). */
 export function QuestionInput({
@@ -32,7 +34,7 @@ export function QuestionInput({
           id={id}
           aria-describedby={describedBy}
           aria-required={question.required || undefined}
-          className={cn(inputClass, "h-auto min-h-28 py-3")}
+          className={cn(inputClass, "h-auto min-h-28 resize-y py-3")}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
         />
@@ -63,7 +65,7 @@ export function QuestionInput({
           aria-describedby={describedBy}
           aria-required={question.required || undefined}
           // iOS Safari donne au champ date une largeur propre qui déborde de l'écran.
-          className={cn(inputClass, "block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left")}
+          className={cn(inputClass, "appearance-none text-left [&::-webkit-date-and-time-value]:text-left")}
           type="date"
           min={typeof question.min === "string" ? question.min : undefined}
           max={typeof question.max === "string" ? question.max : undefined}

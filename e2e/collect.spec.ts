@@ -72,7 +72,11 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   await expect(phone.getByText("Hors ligne")).toBeVisible();
   await phone.getByRole("button", { name: `Nouvelle fiche : ${title}` }).click();
   await phone.getByLabel("Identifiant de l'enfant").fill("ENF-001");
+  // Aucun champ ne dépasse la largeur de l'écran (la page ne défile pas de côté).
+  const noSideScroll = () => phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(await noSideScroll()).toBe(true);
   await phone.getByRole("button", { name: "Suivante" }).click();
+  expect(await noSideScroll()).toBe(true);
   // Contraintes affichées en badges au-dessus de la question.
   await expect(phone.getByRole("list", { name: "Contraintes de la question" })).toContainText("Entre 6 et 59");
   await expect(phone.getByRole("list", { name: "Contraintes de la question" })).toContainText("Nombre entier");

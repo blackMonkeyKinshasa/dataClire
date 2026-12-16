@@ -128,7 +128,7 @@ export function RecordFiller({
   const progress = answerable.length ? Math.round((answered / answerable.length) * 100) : 0;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip">
       <div className="sticky top-0 z-10 space-y-2 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
         <div className="flex items-center gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onExit} aria-label={tr("Retour à l'accueil", "Back to home")}>
@@ -178,7 +178,7 @@ export function RecordFiller({
           })}
         </ol>
       ) : atSummary ? (
-        <div className="flex-1 space-y-4 p-4">
+        <div className="min-w-0 flex-1 space-y-4 p-4">
           <h2 className="text-xl font-bold">{readOnly ? tr("Fiche envoyée", "Record sent") : tr("Fin de la fiche", "End of the record")}</h2>
           <p className="text-sm text-muted-foreground">
             {readOnly
@@ -209,7 +209,7 @@ export function RecordFiller({
           </dl>
         </div>
       ) : question ? (
-        <div className="flex-1 space-y-4 p-4">
+        <div className="min-w-0 flex-1 space-y-4 p-4">
           <p className="text-xs font-semibold text-muted-foreground">
             {tr(`Question ${position + 1} sur ${visible.length}`, `Question ${position + 1} of ${visible.length}`)}
           </p>
@@ -222,7 +222,7 @@ export function RecordFiller({
               {question.hint}
             </p>
           )}
-          <fieldset disabled={readOnly} className="min-w-0">
+          <fieldset disabled={readOnly} className="w-full min-w-0">
             <QuestionInput
               question={question}
               value={record.answers[question.name]}
