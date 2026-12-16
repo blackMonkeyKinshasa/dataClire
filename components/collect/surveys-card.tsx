@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ClipboardList, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { Badge, Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
+import { useLiveReload } from "@/components/collect/use-live-reload";
 import { formatNumber, tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 import type { Survey, SurveyStatus } from "@/lib/collect/types";
@@ -39,26 +40,53 @@ export function statusTone(status: SurveyStatus) {
   return status === "open" ? "emerald" : status === "closed" ? "slate" : "amber";
 }
 
-export function useSurveys() {
+/** Nouvelles fiches depuis la lecture précédente (par enquête), pour prévenir le chercheur. */
+export function newSubmissions(before: SurveySummary[] | null, after: SurveySummary[]) {
+  if (!before) return [];
+  const previous = new Map(before.map((survey) => [survey.id, survey.submissions]));
+  return after
+    .map((survey) => ({ title: survey.title, count: survey.submissions - (previous.get(survey.id) ?? 0) }))
+    .filter((item) => item.count > 0);
+}
+
+/**
+ * Liste des enquêtes. `live` : relue toutes les quelques secondes (fiches qui arrivent,
+ * changements faits ailleurs) et annonce les nouvelles fiches.
+ */
+export function useSurveys({ live = false }: { live?: boolean } = {}) {
   const adminApi = useAdminApi();
   const [surveys, setSurveys] = useState<SurveySummary[] | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      setSurveys((await adminApi<{ surveys: SurveySummary[] }>("surveys")).surveys);
-    } catch (error) {
-      toast.error(apiErrorMessage(error));
-    }
-  }, [adminApi]);
+  const current = useRef<SurveySummary[] | null>(null);
+  const load = useCallback(
+    async (quiet: boolean) => {
+      try {
+        const next = (await adminApi<{ surveys: SurveySummary[] }>("surveys")).surveys;
+        if (quiet) {
+          for (const item of newSubmissions(current.current, next)) {
+            toast.info(tr(`${item.count} nouvelle(s) fiche(s) : ${item.title}`, `${item.count} new record(s): ${item.title}`));
+          }
+        }
+        current.current = next;
+        setSurveys(next);
+      } catch (error) {
+        // En relecture automatique, une coupure passagère ne mérite pas d'alerte.
+        if (!quiet) toast.error(apiErrorMessage(error));
+      }
+    },
+    [adminApi],
+  );
+  const reload = useCallback(() => load(false), [load]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();
   }, [reload]);
+  useLiveReload(() => load(true), live);
   return [surveys, reload] as const;
 }
 
 export function SurveysCard() {
   const adminApi = useAdminApi();
-  const [surveys] = useSurveys();
+  const [surveys] = useSurveys({ live: true });
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -80,6 +108,7 @@ export function SurveysCard() {
       <h2 className="flex items-center gap-2 text-base font-bold">
         <ClipboardList className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
         {tr("Enquêtes", "Surveys")}
+        <LiveBadge />
       </h2>
       <form onSubmit={create} className="flex flex-wrap items-end gap-2">
         <div className="min-w-56 flex-1">
@@ -128,5 +157,18 @@ export function SurveysCard() {
         </ul>
       )}
     </Card>
+  );
+}
+
+/** Indique que l'écran se met à jour seul (fiches reçues, changements faits ailleurs). */
+export function LiveBadge() {
+  return (
+    <span
+      className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+      title={tr("Mise à jour automatique, sans recharger la page", "Updates automatically, no reload needed")}
+    >
+      <span className="size-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden />
+      {tr("En direct", "Live")}
+    </span>
   );
 }

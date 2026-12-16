@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, DatabaseZap, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
+import { useLiveReload } from "@/components/collect/use-live-reload";
+import { LiveBadge } from "@/components/collect/surveys-card";
 import { formCodebook, mergedQuestions, submissionsTable } from "@/lib/collect/to-project";
 import type { Submission, Survey } from "@/lib/collect/types";
 import { formatNumber, tr } from "@/lib/i18n";
@@ -31,16 +33,27 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   const createProject = useAppStore((state) => state.createProject);
   const router = useRouter();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await adminApi<Data>(`surveys/${surveyId}/submissions`));
-    } catch (error) {
-      toast.error(apiErrorMessage(error));
-    } finally {
-      setLoading(false);
-    }
-  }, [adminApi, surveyId]);
+  const count = useRef<number | null>(null);
+  const fetchData = useCallback(
+    async (quiet: boolean) => {
+      if (!quiet) setLoading(true);
+      try {
+        const next = await adminApi<Data>(`surveys/${surveyId}/submissions`);
+        const added = count.current === null ? 0 : next.submissions.length - count.current;
+        if (quiet && added > 0) toast.info(tr(`${added} nouvelle(s) fiche(s) reçue(s).`, `${added} new record(s) received.`));
+        count.current = next.submissions.length;
+        setData(next);
+      } catch (error) {
+        if (!quiet) toast.error(apiErrorMessage(error));
+      } finally {
+        if (!quiet) setLoading(false);
+      }
+    },
+    [adminApi, surveyId],
+  );
+  const load = useCallback(() => fetchData(false), [fetchData]);
+  // Fiches qui arrivent pendant que la page est ouverte : ajoutées sans recharger.
+  useLiveReload(() => fetchData(true));
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -112,7 +125,8 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
             </span>
           )}
         </p>
-        <span className="ml-auto flex flex-wrap gap-2">
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <LiveBadge />
           <Button type="button" variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
             <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
             {tr("Actualiser", "Refresh")}

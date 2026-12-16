@@ -183,8 +183,8 @@ export function RecordFiller({
             {readOnly
               ? tr("Cette fiche a été reçue par le serveur. Elle ne peut plus être modifiée.", "This record was received by the server. It can no longer be changed.")
               : tr(
-                  "Vérifiez les réponses avec « Questions » si besoin, puis terminez. La fiche partira dès qu'il y a du réseau ; elle reste sur le téléphone jusqu'à la confirmation du serveur.",
-                  "Check answers with “Questions” if needed, then finish. The record will be sent as soon as there is network; it stays on the phone until the server confirms.",
+                  "Vérifiez les réponses avec « Questions » si besoin, puis terminez. La fiche ne part que lorsque vous appuyez sur « Envoyer » : vous pouvez encore la rouvrir et la corriger. Elle reste sur le téléphone jusqu'à la confirmation du serveur.",
+                  "Check answers with “Questions” if needed, then finish. The record is only sent when you tap “Send”: you can still reopen and fix it. It stays on the phone until the server confirms.",
                 )}
           </p>
           <dl className="divide-y divide-border rounded-lg border border-border text-sm">

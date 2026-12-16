@@ -1,6 +1,9 @@
 /**
  * Synchronisation téléphone ↔ serveur (serveur local, ou Supabase en mode cloud).
  *
+ * - Les fiches ne partent QUE sur demande de l'enquêteur (bouton « Envoyer ») : il peut
+ *   relire et corriger une fiche terminée avant. Les synchronisations automatiques ne
+ *   font que recevoir les questionnaires à jour (et vérifier que l'accès est valide).
  * - Envoi par lots de 20 ; une fiche ne passe à « envoyée » qu'après l'accusé de
  *   réception du serveur (écrit sur son disque). Coupure en plein envoi = on renvoie,
  *   le serveur reconnaît la fiche (même identifiant, même empreinte) : aucun doublon.
@@ -115,7 +118,7 @@ function toOutgoing(record: LocalRecord): OutgoingSubmission {
   };
 }
 
-async function doSync(): Promise<SyncOutcome> {
+async function doSync(send: boolean): Promise<SyncOutcome> {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return { state: "offline" };
   const session = await getSession();
   if (!session) return { state: "signed_out" };
@@ -126,7 +129,7 @@ async function doSync(): Promise<SyncOutcome> {
   try {
     formsUpdated = (await refreshForms(session)).updated;
     // Fiches à envoyer : terminées (et refus temporaires) de CET enquêteur.
-    const queue = (await allRecords()).filter(
+    const queue = !send ? [] : (await allRecords()).filter(
       (record) =>
         record.enumeratorId === session.enumerator.id &&
         (record.status === "ready" || (record.status === "rejected" && record.lastError === "network")),
@@ -180,23 +183,28 @@ async function doSync(): Promise<SyncOutcome> {
 }
 
 let queued: Promise<SyncOutcome> | null = null;
+let queuedSend = false;
 
 /**
  * Une synchronisation à la fois. Demandée pendant qu'une autre tourne, elle est
  * relancée juste après : celle en cours a pu démarrer avant une connexion ou une
  * fiche terminée, son résultat ne suffit pas.
  */
-export function syncNow(): Promise<SyncOutcome> {
+export function syncNow({ send = false }: { send?: boolean } = {}): Promise<SyncOutcome> {
   if (!running) {
-    running = doSync().finally(() => (running = null));
+    running = doSync(send).finally(() => (running = null));
     return running;
   }
+  // Un envoi demandé pendant une simple mise à jour attend son tour et envoie bien.
+  if (send) queuedSend = true;
   if (!queued) {
     queued = running
       .catch(() => undefined)
       .then(() => {
         queued = null;
-        return syncNow();
+        const wantSend = queuedSend;
+        queuedSend = false;
+        return syncNow({ send: wantSend });
       });
   }
   return queued;

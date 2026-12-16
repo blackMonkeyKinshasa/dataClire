@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
+import { useLiveReload } from "@/components/collect/use-live-reload";
 import { useSurveys } from "@/components/collect/surveys-card";
 import { tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
@@ -26,13 +27,19 @@ export function EnumeratorsCard() {
   const [shownCode, setShownCode] = useState<{ name: string; code: string } | null>(null);
   const [confirmDialog, confirm] = useConfirm();
 
-  const reload = useCallback(async () => {
-    try {
-      setList((await adminApi<{ enumerators: EnumeratorInfo[] }>("enumerators")).enumerators);
-    } catch (error) {
-      toast.error(apiErrorMessage(error));
-    }
-  }, [adminApi]);
+  const load = useCallback(
+    async (quiet: boolean) => {
+      try {
+        setList((await adminApi<{ enumerators: EnumeratorInfo[] }>("enumerators")).enumerators);
+      } catch (error) {
+        if (!quiet) toast.error(apiErrorMessage(error));
+      }
+    },
+    [adminApi],
+  );
+  const reload = useCallback(() => load(false), [load]);
+  // Dernière connexion des enquêteurs, accès changés ailleurs : à jour sans recharger.
+  useLiveReload(() => load(true));
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void reload();

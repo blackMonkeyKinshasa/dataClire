@@ -119,7 +119,8 @@ export function FieldApp() {
   const sync = useCallback(
     async (manual = false) => {
       setSyncing(true);
-      const outcome = await syncNow();
+      // Seul le bouton « Envoyer » (manual) envoie les fiches ; le reste met à jour les questionnaires.
+      const outcome = await syncNow({ send: manual });
       setSyncing(false);
       // Sans session, l'écran de connexion s'affiche : rien à noter.
       if (outcome.state !== "signed_out") setLastSync({ at: new Date().toISOString(), outcome });
@@ -131,7 +132,7 @@ export function FieldApp() {
             ? tr(`${outcome.sent} fiche(s) envoyée(s) et confirmée(s).`, `${outcome.sent} record(s) sent and confirmed.`)
             : tr("Tout est à jour.", "Everything is up to date."),
         );
-      } else if (outcome.state === "offline") toast.warning(tr("Pas de réseau : les fiches partiront plus tard.", "No network: records will be sent later."));
+      } else if (outcome.state === "offline") toast.warning(tr("Pas de réseau : réessayez « Envoyer » plus tard. Les fiches restent sur le téléphone.", "No network: tap “Send” again later. Records stay on the phone."));
       else if (outcome.state === "error") toast.error(errorText(outcome.message));
     },
     [reload],
@@ -143,7 +144,7 @@ export function FieldApp() {
     void reload().then(() => sync());
   }, [reload, sync]);
 
-  // Envoi automatique : retour du réseau, retour sur l'application, et toutes les minutes.
+  // Questionnaires à jour (rien n'est envoyé) : retour du réseau, retour sur l'application, et toutes les minutes.
   useEffect(() => {
     const onOnline = () => void sync();
     const onVisible = () => {
@@ -242,8 +243,8 @@ export function FieldApp() {
       title: tr("Se déconnecter ?", "Sign out?"),
       body: unsent
         ? tr(
-            `${unsent} fiche(s) ne sont pas encore envoyées : elles RESTENT sur le téléphone et partiront quand vous vous reconnecterez avec votre code.`,
-            `${unsent} record(s) are not sent yet: they STAY on the phone and will be sent when you sign in again with your code.`,
+            `${unsent} fiche(s) ne sont pas encore envoyées : elles RESTENT sur le téléphone ; vous pourrez les envoyer après vous être reconnecté avec votre code.`,
+            `${unsent} record(s) are not sent yet: they STAY on the phone; you can send them after signing in again with your code.`,
           )
         : tr("Vous devrez saisir votre code d'accès pour revenir.", "You will need your access code to come back."),
       confirmLabel: tr("Se déconnecter", "Sign out"),
@@ -281,7 +282,7 @@ export function FieldApp() {
         onExit={exitFiller}
         onFinished={() => {
           setScreen({ kind: "home" });
-          toast.success(tr("Fiche terminée. Envoi dès qu'il y a du réseau.", "Record finished. Sent as soon as there is network."));
+          toast.success(tr("Fiche terminée. Relisez-la si besoin, puis appuyez sur « Envoyer ».", "Record finished. Review it if needed, then tap “Send”."));
           void sync();
         }}
       />
@@ -311,9 +312,14 @@ export function FieldApp() {
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 text-sm">
             {ready.length ? (
-              <p className="font-semibold text-amber-700 dark:text-amber-400">
-                {tr(`${ready.length} fiche(s) en attente d'envoi`, `${ready.length} record(s) waiting to be sent`)}
-              </p>
+              <>
+                <p className="font-semibold text-amber-700 dark:text-amber-400">
+                  {tr(`${ready.length} fiche(s) en attente d'envoi`, `${ready.length} record(s) waiting to be sent`)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {tr("Rien ne part sans votre accord : relisez ou corrigez, puis « Envoyer ».", "Nothing leaves without you: review or fix, then “Send”.")}
+                </p>
+              </>
             ) : (
               <p className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="size-4" aria-hidden />
@@ -384,7 +390,14 @@ export function FieldApp() {
       <RecordList title={tr("Brouillons", "Drafts")} records={drafts} forms={forms} onOpen={openRecord} onDiscard={async (record) => {
         if (await discardEmptyDraft(record.id)) await reload();
       }} />
-      <RecordList title={tr("Prêtes à envoyer", "Ready to send")} records={ready} forms={forms} onOpen={openRecord} tone="amber" />
+      <RecordList
+        title={tr("Prêtes à envoyer", "Ready to send")}
+        records={ready}
+        forms={forms}
+        onOpen={openRecord}
+        tone="amber"
+        renderNote={() => tr("Toucher pour relire ou corriger avant l'envoi", "Tap to review or fix before sending")}
+      />
       <RecordList title={tr("Envoyées et confirmées", "Sent and confirmed")} records={sent.slice(0, 30)} total={sent.length} forms={forms} onOpen={openRecord} tone="emerald" />
 
       <Card className="space-y-2 p-4 text-sm">
@@ -558,8 +571,8 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
       {pendingOnPhone > 0 && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
           {tr(
-            `${pendingOnPhone} fiche(s) non envoyée(s) sont gardées sur ce téléphone. Elles partiront après la connexion de leur enquêteur.`,
-            `${pendingOnPhone} unsent record(s) are kept on this phone. They will be sent after their enumerator signs in.`,
+            `${pendingOnPhone} fiche(s) non envoyée(s) sont gardées sur ce téléphone. Leur enquêteur pourra les envoyer après sa connexion.`,
+            `${pendingOnPhone} unsent record(s) are kept on this phone. Their enumerator can send them after signing in.`,
           )}
         </p>
       )}

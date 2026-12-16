@@ -3,7 +3,7 @@
  * le chercheur connecté crée un projet de collecte (dans l'organisation saisie à l'inscription), le questionnaire et un enquêteur
  * (sans serveur local ni mot de passe superviseur) ; le téléphone se connecte avec le
  * code (session anonyme), saisit hors ligne, envoie à Supabase ; le chercheur reçoit la
- * fiche, retire l'accès, et réimporte la sauvegarde du téléphone sans doublon.
+ * fiche sans recharger la page (l'enquêteur envoie lui-même), retire l'accès, et réimporte la sauvegarde du téléphone sans doublon.
  *
  * Ignoré par défaut. Lancer avec l'application configurée sur le Supabase local :
  *   E2E_SUPABASE_LOCAL=1 E2E_PORT=3000 npx playwright test e2e/collect-local-stack.spec.ts --trace off
@@ -117,16 +117,36 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await phone.getByRole("button", { name: "Suivante" }).click();
   await phone.getByRole("button", { name: "Terminer la fiche" }).click();
   await expect(phone.getByText("1 fiche(s) en attente d'envoi")).toBeVisible();
-  await phoneContext.setOffline(false);
-  await phone.getByRole("button", { name: "Envoyer" }).click();
-  await expect(phone.getByText("Envoyées et confirmées (1)")).toBeVisible();
-  expect(sql(`select sub.status || '|' || sub.source || '|' || (sub.answers->>'age_en_mois') from public.submissions sub
-              join public.surveys s on s.id = sub.survey_id where s.title = '${title}'`)).toMatch(/^received\|agent\|/);
 
-  // 6. Le chercheur voit la fiche.
+  // Retour du réseau : rien ne part tout seul, l'enquêteur peut encore relire et corriger.
+  await phoneContext.setOffline(false);
+  await expect(phone.getByText("En ligne")).toBeVisible();
+  await phone.waitForTimeout(3_000);
+  await expect(phone.getByText("1 fiche(s) en attente d'envoi")).toBeVisible();
+  const received = () => sql(`select count(*) from public.submissions sub join public.surveys s on s.id = sub.survey_id where s.title = '${title}'`);
+  expect(received()).toBe("0");
+  await phone.getByRole("button", { name: /ENF-001/ }).click();
+  await phone.getByRole("button", { name: "Questions" }).click();
+  await phone.getByRole("button", { name: /Âge en mois/ }).click();
+  await phone.getByLabel("Âge en mois").fill("25");
+  await phone.getByRole("button", { name: "Suivante" }).click();
+  await phone.getByRole("button", { name: "Terminer la fiche" }).click();
+  await expect(phone.getByText("1 fiche(s) en attente d'envoi")).toBeVisible();
+  expect(received()).toBe("0");
+
+  // 6. Le chercheur a la page des fiches ouverte : la fiche y arrive sans recharger.
   await page.getByRole("link", { name: new RegExp(title) }).click();
   await page.getByRole("tab", { name: /Données reçues/ }).click();
-  await expect(page.getByTestId("submission-count")).toHaveText("1");
+  await expect(page.getByTestId("submission-count")).toHaveText("0");
+
+  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await expect(phone.getByText("Envoyées et confirmées (1)")).toBeVisible();
+  // La correction faite avant l'envoi est celle reçue (24 → 25).
+  expect(sql(`select sub.status || '|' || sub.source || '|' || (select string_agg(value, ',' order by key) from jsonb_each_text(sub.answers))
+              from public.submissions sub join public.surveys s on s.id = sub.survey_id where s.title = '${title}'`)).toBe("received|agent|25,ENF-001");
+
+  await expect(page.getByTestId("submission-count")).toHaveText("1", { timeout: 20_000 });
+  await expect(page.getByText("1 nouvelle(s) fiche(s) reçue(s).")).toBeVisible();
 
   // 7. Sauvegarde du téléphone réimportée : reconnue, aucun doublon.
   const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarde (fichier)" }).click()]);

@@ -54,6 +54,17 @@ Limites du test en `http` sur le réseau local (règles des navigateurs, pas de 
 Tout fonctionne dès que l'application est servie en `https` (déploiement Vercel /
 Supabase, ou un tunnel https pendant les essais).
 
+## Envoi et suivi en direct
+
+- **Le téléphone n'envoie rien tout seul.** Une fiche terminée reste « prête à envoyer » :
+  l'enquêteur peut la rouvrir, relire ou corriger les erreurs signalées par le contrôle,
+  puis appuie sur « Envoyer ». Les mises à jour automatiques (retour du réseau, retour
+  sur l'application, chaque minute) ne font que recevoir les questionnaires à jour.
+- **L'écran du chercheur se met à jour seul** (pastille « En direct ») : liste des
+  enquêtes et nombre de fiches, enquêteurs (dernière connexion), fiches reçues. Relecture
+  toutes les 8 s tant que l'onglet est affiché, aussitôt au retour sur l'onglet ; rien en
+  arrière-plan. Une notification annonce les nouvelles fiches.
+
 ## Sécurité et absence de perte
 
 Sur le téléphone :
