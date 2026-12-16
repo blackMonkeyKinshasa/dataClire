@@ -13,7 +13,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/components/collect/admin-api";
 import { submissionElement } from "@/lib/collect/cloud/payload";
 import { checkForm, formSignature, UUID_RE, type SurveyForm } from "@/lib/collect/form";
-import type { EnumeratorInfo, OutgoingSubmission, Submission, Survey, SurveyStatus } from "@/lib/collect/types";
+import type { EnumeratorInfo, OutgoingSubmission, Submission, SubmissionQuery, Survey, SurveyStatus } from "@/lib/collect/types";
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 
@@ -60,6 +60,9 @@ export function toApiError(error: PostgrestError | Error | { message?: string; c
   if (code === "P0002" || code === "PGRST116") return new ApiError("not_found", 404);
   if (code === "42501") return new ApiError("forbidden", 403);
   if (code === "22023") {
+    // Fonctions des demandes de correction : « code: explication ».
+    const tagged = /^(no_agent|no_field|unknown_field|no_message|query_exists|bad_state|not_assignable|bad_action):/.exec(message);
+    if (tagged) return new ApiError(tagged[1], 409);
     if (/ferm/i.test(message)) return new ApiError("survey_closed", 409);
     if (/vide/i.test(message)) return new ApiError("form_invalid", 422, [{ kind: "empty" }]);
     if (/publier une version|brouillon/i.test(message)) return new ApiError("not_published", 409);
@@ -268,12 +271,76 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     return {
       survey: loaded,
       submissions,
+      queries: await surveyQueries(id),
       enumerators: {
         ...names,
         [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"),
         [PUBLIC_SOURCE]: tr("Lien public", "Public link"),
       },
     };
+  }
+
+  /** Demandes de correction de l'enquête ; `undefined` si la base ne les connaît pas encore. */
+  async function surveyQueries(id: string): Promise<SubmissionQuery[] | undefined> {
+    type Row = {
+      id: string;
+      submission_id: string;
+      fields: string[];
+      message: string;
+      agent_id: string | null;
+      status: SubmissionQuery["status"];
+      corrections: SubmissionQuery["corrections"];
+      response_note: string;
+      answered_by: string | null;
+      answered_at: string | null;
+      created_at: string;
+      updated_at: string;
+      resolved_at: string | null;
+    };
+    const result = await supabase
+      .from("submission_queries")
+      .select("id, submission_id, fields, message, agent_id, status, corrections, response_note, answered_by, answered_at, created_at, updated_at, resolved_at")
+      .eq("survey_id", id)
+      .order("created_at", { ascending: true })
+      .returns<Row[]>();
+    if (result.error && (result.error.code === "PGRST205" || result.error.code === "42P01")) return undefined;
+    return check(result).map((row) => ({
+      id: row.id,
+      submissionId: row.submission_id,
+      fields: row.fields,
+      message: row.message,
+      agentId: row.agent_id,
+      status: row.status,
+      corrections: row.corrections,
+      responseNote: row.response_note,
+      answeredBy: row.answered_by,
+      answeredAt: row.answered_at,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      resolvedAt: row.resolved_at,
+    }));
+  }
+
+  async function createQuery(body: { submissionId?: string; fields?: string[]; message?: string; agentId?: string | null }) {
+    const result = await supabase.rpc("create_submission_query", {
+      p_submission: body.submissionId,
+      p_fields: body.fields ?? [],
+      p_message: body.message ?? "",
+      p_agent: body.agentId || null,
+    });
+    if (result.error?.code === "PGRST202") throw new ApiError("queries_unavailable", 501);
+    return { id: check(result) as string };
+  }
+
+  async function updateQuery(id: string, body: { action?: string; agentId?: string | null; message?: string | null }) {
+    const result = await supabase.rpc("update_submission_query", {
+      p_query: id,
+      p_action: body.action ?? "",
+      p_agent: body.agentId || null,
+      p_message: body.message || null,
+    });
+    if (result.error?.code === "PGRST202") throw new ApiError("queries_unavailable", 501);
+    return { status: check(result) as string };
   }
 
   async function enumerator(id: string) {
@@ -407,6 +474,10 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         result = method === "GET" ? await listEnumerators() : await createEnumerator(body);
       } else if (parts[0] === "enumerators" && parts.length === 2) {
         result = await updateEnumerator(parts[1], body);
+      } else if (parts[0] === "queries" && parts.length === 1) {
+        result = await createQuery(body);
+      } else if (parts[0] === "queries" && parts.length === 2) {
+        result = await updateQuery(parts[1], body);
       } else if (parts[0] === "backup") {
         result = await importBackup(init.body);
       } else {

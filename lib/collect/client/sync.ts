@@ -13,23 +13,45 @@
  */
 import { submissionChecksum } from "@/lib/collect/form";
 import {
+  allQueries,
   allRecords,
   currentForms,
+  deleteQueries,
+  putQuery,
   getSession,
   putRecord,
   saveForms,
   saveSession,
+  type LocalQuery,
   type LocalRecord,
   type Session,
 } from "@/lib/collect/client/db";
 import type { AssignedForm, OutgoingSubmission, SubmissionAck } from "@/lib/collect/types";
-import { cloudForms, cloudSend, cloudSessionValid, cloudSignIn, fieldCloudEnabled } from "@/lib/collect/client/cloud";
+import {
+  cloudAnswerQuery,
+  cloudForms,
+  cloudQueries,
+  cloudSend,
+  cloudSessionValid,
+  cloudSignIn,
+  fieldCloudEnabled,
+} from "@/lib/collect/client/cloud";
 
 export type SyncOutcome =
   | { state: "offline" }
   | { state: "signed_out" }
   | { state: "error"; message: string }
-  | { state: "done"; sent: number; review: number; rejected: number; pending: number; formsUpdated: boolean };
+  | {
+      state: "done";
+      sent: number;
+      review: number;
+      rejected: number;
+      pending: number;
+      formsUpdated: boolean;
+      /** Corrections envoyées, et nouvelles demandes de correction reçues. */
+      corrected: number;
+      newQueries: number;
+    };
 
 const BATCH = 20;
 let running: Promise<SyncOutcome> | null = null;
@@ -126,6 +148,8 @@ async function doSync(send: boolean): Promise<SyncOutcome> {
   let sent = 0;
   let review = 0;
   let rejected = 0;
+  let corrected = 0;
+  let newQueries = 0;
   try {
     formsUpdated = (await refreshForms(session)).updated;
     // Fiches à envoyer : terminées (et refus temporaires) de CET enquêteur.
@@ -167,6 +191,10 @@ async function doSync(send: boolean): Promise<SyncOutcome> {
         }
       }
     }
+    if (session.mode === "cloud") {
+      if (send) corrected = await sendCorrections(session);
+      newQueries = await refreshQueries(session);
+    }
   } catch (error) {
     if (error instanceof SessionExpired) {
       await saveSession(null);
@@ -179,7 +207,56 @@ async function doSync(send: boolean): Promise<SyncOutcome> {
     return { state: "error", message: network ? "network" : message };
   }
   const pending = (await allRecords()).filter((record) => record.status === "ready").length;
-  return { state: "done", sent, review, rejected, pending, formsUpdated };
+  return { state: "done", sent, review, rejected, pending, formsUpdated, corrected, newQueries };
+}
+
+/** Corrections terminées de cet enquêteur : envoyées une par une, oubliées une fois reçues. */
+async function sendCorrections(session: Session) {
+  const ready = (await allQueries()).filter((query) => query.enumeratorId === session.enumerator.id && query.status === "ready");
+  let done = 0;
+  for (const query of ready) {
+    try {
+      const result = await cloudAnswerQuery(query.id, query.corrections, query.note);
+      await deleteQueries([query.id]);
+      if (result === "answered") done += 1;
+    } catch (error) {
+      await putQuery({ ...query, lastError: error instanceof Error ? error.message : "network" });
+      throw error;
+    }
+  }
+  return done;
+}
+
+/**
+ * Demandes du serveur fusionnées avec le téléphone : une correction en cours est gardée ;
+ * une demande redemandée ou modifiée repart « à traiter » ; une demande annulée ou
+ * confiée à un autre disparaît (sauf correction prête, que le serveur ignorera).
+ */
+async function refreshQueries(session: Session) {
+  const server = await cloudQueries();
+  const local = await allQueries();
+  const mine = new Map(local.filter((query) => query.enumeratorId === session.enumerator.id).map((query) => [query.id, query]));
+  const now = new Date().toISOString();
+  let added = 0;
+  for (const item of server) {
+    const known = mine.get(item.id);
+    mine.delete(item.id);
+    const changed = known && known.requestedAt !== item.requestedAt;
+    if (!known) added += 1;
+    const next: LocalQuery = {
+      ...item,
+      enumeratorId: session.enumerator.id,
+      status: known && !changed ? known.status : "todo",
+      corrections: known && !changed ? known.corrections : {},
+      note: known && !changed ? known.note : "",
+      updatedAt: known && !changed ? known.updatedAt : now,
+      lastError: undefined,
+    };
+    await putQuery(next);
+  }
+  const gone = Array.from(mine.values()).filter((query) => query.status !== "ready").map((query) => query.id);
+  if (gone.length) await deleteQueries(gone);
+  return added;
 }
 
 let queued: Promise<SyncOutcome> | null = null;
@@ -215,6 +292,7 @@ export async function exportBackup(): Promise<Blob> {
   const session = await getSession();
   const records = await allRecords();
   const forms = await currentForms();
+  const queries = await allQueries().catch(() => []);
   const backup = {
     kind: "dataclira-collect-backup",
     version: 1,
@@ -222,6 +300,7 @@ export async function exportBackup(): Promise<Blob> {
     enumerator: session?.enumerator ?? null,
     forms: forms.map((form) => ({ surveyId: form.surveyId, version: form.version, title: form.title })),
     records,
+    queries,
   };
   return new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
 }

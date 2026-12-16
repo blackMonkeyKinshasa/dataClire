@@ -110,6 +110,7 @@ contrôlés par l'API Storage, chemins par la RLS.
 | `survey_assignments` | `survey_id`, `agent_id` | Enquêteur actif du même projet (trigger). |
 | `field_supervisions` | `supervisor_id`, `enumerator_id` | Même projet (trigger). |
 | `submissions` | `id` (UUID du téléphone), `seq`, `survey_id`, `version`, `source` (`agent` / `member` / `public`), `agent_id`, `checksum`, `payload`, `answers`, `status` (`received` / `review`), `server_issues`, `client_issues` | Jamais modifiée. `client_issues` indicatif, ne fixe pas le statut. |
+| `submission_queries` (`20261216120000_submission_queries.sql`) | `submission_id`, `fields` (questions signalées), `message`, `agent_id` (qui corrige), `status` (`open` / `answered` / `accepted` / `cancelled`), `corrections`, `response_note`, `answered_by` | Demandes de correction. Une seule en cours par fiche. Lues par analyst et plus ; écrites par fonctions seulement. La fiche ne change pas : les corrections validées s'appliquent par-dessus (`submission_current_answers`, import dans un projet). |
 
 ### 3.3 Données et traitements — `20261214090100_datasets.sql` (ADR 0004, 0005, 0007)
 
@@ -170,6 +171,8 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Organisation | `create_team_organization`, `invite_member`, `revoke_invitation`, `accept_invitation`, `change_member_role`, `remove_member`, `set_ai_policy` | voir `tenancy.sql` |
 | Collecte (chercheur) | `publish_survey_version`, `set_survey_public_access`, `create_field_agent`, `renew_field_agent_code`, `revoke_field_agent` | researcher |
 | Collecte (téléphone) | `claim_field_access`, `field_assigned_surveys`, `field_progress`, `receive_submissions` | session liée par code |
+| Corrections (chercheur) | `create_submission_query` (analyst ; choisir un autre enquêteur : researcher), `update_submission_query` (`reassign`, `accept`, `reopen`, `cancel` : researcher ; son auteur peut annuler) | analyst / researcher |
+| Corrections (téléphone) | `field_open_queries`, `answer_submission_query` | session liée par code |
 | Lien public | `public_survey`, `submit_public` | session anonyme (captcha) |
 | Données | `freeze_version`, `review_transformation` | researcher |
 | Tâches | `enqueue_job` (analyst ; researcher pour `ingest`, `execute`, `sync`, `ai`), `cancel_job` | analyst |

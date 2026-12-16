@@ -95,6 +95,11 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   const code = (await page.getByTestId("enumerator-code").locator(".font-mono").first().innerText()).trim();
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   expect(sql(`select count(*) from public.survey_assignments a join public.surveys s on s.id = a.survey_id where s.title = '${title}'`)).toBe("1");
+  // Deuxième enquêtrice, qui reprendra une correction si Awa est indisponible.
+  await page.getByLabel("Nom de l'enquêteur").fill("Bintou");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByTestId("enumerator-code")).toContainText("Code d'accès de Bintou");
+  const codeBintou = (await page.getByTestId("enumerator-code").locator(".font-mono").first().innerText()).trim();
 
   // 5. Téléphone : connexion par code (session anonyme), saisie hors ligne, envoi.
   const phoneContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
@@ -147,6 +152,74 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
 
   await expect(page.getByTestId("submission-count")).toHaveText("1", { timeout: 20_000 });
   await expect(page.getByText("1 nouvelle(s) fiche(s) reçue(s).")).toBeVisible();
+
+  // 6b. Valeur douteuse : le chercheur la signale, Awa la corrige sur son téléphone, il valide.
+  const flagDialog = page.getByRole("dialog");
+  await page.getByRole("button", { name: /^Signaler la fiche du/ }).click();
+  await flagDialog.getByRole("checkbox", { name: /Âge en mois/ }).check();
+  await flagDialog.getByLabel("Message pour l'enquêteur").fill("25 mois ? Vérifier avec le carnet.");
+  await flagDialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  const queryItem = page.getByTestId("query-item");
+  await expect(queryItem).toContainText("Correction demandée");
+  await expect(queryItem).toContainText("Chez Awa");
+
+  await phone.reload();
+  await expect(phone.getByRole("button", { name: "Corrections demandées (1)" })).toBeVisible();
+  await phone.getByTestId("query-list").getByRole("button").first().click();
+  await expect(phone.getByTestId("query-message")).toHaveText("25 mois ? Vérifier avec le carnet.");
+  await expect(phone.getByText("Valeur enregistrée : 25")).toBeVisible();
+  await phone.getByLabel("Âge en mois").fill("26");
+  await phone.getByRole("button", { name: "Enregistrer la correction" }).click();
+  await expect(phone.getByText("1 correction(s) à envoyer")).toBeVisible();
+  expect(sql(`select q.status from public.submission_queries q join public.surveys s on s.id = q.survey_id where s.title = '${title}'`)).toBe("open");
+  await phone.getByRole("button", { name: "Envoyer", exact: true }).click();
+  await expect(phone.getByText("1 correction(s) envoyée(s).")).toBeVisible();
+  await expect(phone.getByRole("button", { name: /Corrections demandées/ })).toHaveCount(0);
+
+  // La réponse arrive chez le chercheur sans recharger ; il valide.
+  await expect(queryItem).toContainText("Corrigée, à valider", { timeout: 20_000 });
+  await expect(queryItem).toContainText("25 → 26");
+  await page.getByRole("button", { name: "Valider la correction" }).click();
+  await expect(page.getByTestId("queries-card")).toContainText("0 en cours · 1 validée(s)");
+  await expect(page.getByRole("cell", { name: "26", exact: true })).toBeVisible();
+  // La fiche reçue ne change jamais : la correction validée s'applique par-dessus.
+  expect(sql(`select sub.status || '|' || sub.source || '|' || (select string_agg(value, ',' order by key) from jsonb_each_text(sub.answers))
+              from public.submissions sub join public.surveys s on s.id = sub.survey_id where s.title = '${title}'`)).toBe("received|agent|25,ENF-001");
+  expect(sql(`select q.status || '|' || (select string_agg(value, ',') from jsonb_each_text(q.corrections))
+              from public.submission_queries q join public.surveys s on s.id = q.survey_id where s.title = '${title}'`)).toBe("accepted|26");
+
+  // 6c. Nouvelle demande, puis confiée à Bintou (Awa indisponible) : c'est elle qui corrige.
+  await page.getByRole("button", { name: /^Signaler la fiche du/ }).click();
+  await flagDialog.getByRole("checkbox", { name: /Identifiant de l'enfant/ }).check();
+  await flagDialog.getByLabel("Message pour l'enquêteur").fill("Identifiant illisible sur le carnet.");
+  await flagDialog.getByRole("button", { name: "Envoyer la demande" }).click();
+  await expect(queryItem).toContainText("Chez Awa");
+  await page.getByRole("button", { name: "Confier à un autre enquêteur" }).click();
+  await expect(page.getByLabel("Confier à")).toHaveValue(/.+/);
+  await page.getByRole("button", { name: "Confier", exact: true }).click();
+  await expect(queryItem).toContainText("Chez Bintou");
+
+  const bintouContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
+  const bintou = await bintouContext.newPage();
+  await bintou.goto("/collect");
+  await bintou.getByLabel("Votre code d'accès").fill(codeBintou);
+  await bintou.getByRole("button", { name: "Se connecter" }).click();
+  await expect(bintou.getByTestId("query-list")).toContainText("saisie par Awa");
+  await bintou.getByTestId("query-list").getByRole("button").first().click();
+  await bintou.getByLabel("Identifiant de l'enfant").fill("ENF-002");
+  await bintou.getByLabel("Note pour le superviseur").fill("Vérifié avec la mère.");
+  await bintou.getByRole("button", { name: "Enregistrer la correction" }).click();
+  await bintou.getByRole("button", { name: "Envoyer", exact: true }).click();
+  await expect(bintou.getByText("1 correction(s) envoyée(s).")).toBeVisible();
+  await expect(queryItem).toContainText("Corrigée, à valider", { timeout: 20_000 });
+  await expect(queryItem).toContainText("Vérifié avec la mère.");
+  expect(sql(`select a.display_name from public.submission_queries q join public.field_agents a on a.id = q.answered_by
+              join public.surveys s on s.id = q.survey_id where s.title = '${title}' and q.status = 'answered'`)).toBe("Bintou");
+  await bintouContext.close();
+  // Awa ne voit plus la demande confiée à Bintou.
+  await phone.reload();
+  await expect(phone.getByText("Aucune fiche en attente")).toBeVisible();
+  await expect(phone.getByRole("button", { name: /Corrections demandées/ })).toHaveCount(0);
 
   // 7. Sauvegarde du téléphone réimportée : reconnue, aucun doublon.
   const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarder", exact: true }).click()]);

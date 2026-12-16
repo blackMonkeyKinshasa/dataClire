@@ -26,10 +26,12 @@ import { LogoMark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RecordFiller } from "@/components/collect/field/record-filler";
+import { CorrectionFiller } from "@/components/collect/field/correction-filler";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { FieldHelp } from "@/components/ui/field-help";
 import { newSubmissionId } from "@/lib/collect/form";
 import {
+  allQueries,
   allRecords,
   currentForms,
   deleteSentRecords,
@@ -40,6 +42,7 @@ import {
   putRecord,
   requestPersistentStorage,
   saveSession,
+  type LocalQuery,
   type LocalRecord,
   type Session,
 } from "@/lib/collect/client/db";
@@ -51,7 +54,10 @@ import { getLocale, tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 
-type Screen = { kind: "home" } | { kind: "fill"; form: AssignedForm; record: LocalRecord };
+type Screen =
+  | { kind: "home" }
+  | { kind: "fill"; form: AssignedForm; record: LocalRecord }
+  | { kind: "correct"; query: LocalQuery };
 
 const AUTO_SYNC_MS = 60_000;
 
@@ -95,6 +101,7 @@ export function FieldApp() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [forms, setForms] = useState<AssignedForm[]>([]);
   const [records, setRecords] = useState<LocalRecord[]>([]);
+  const [queries, setQueries] = useState<LocalQuery[]>([]);
   const [screen, setScreen] = useState<Screen>({ kind: "home" });
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState<{ at: string; outcome: SyncOutcome } | null>(null);
@@ -104,10 +111,11 @@ export function FieldApp() {
 
   const reload = useCallback(async () => {
     try {
-      const [nextSession, nextForms, nextRecords] = await Promise.all([getSession(), currentForms(), allRecords()]);
+      const [nextSession, nextForms, nextRecords, nextQueries] = await Promise.all([getSession(), currentForms(), allRecords(), allQueries()]);
       setSession(nextSession);
       setForms(nextForms);
       setRecords(nextRecords);
+      setQueries(nextQueries);
       setStorageError(null);
     } catch {
       setSession(null);
@@ -129,13 +137,16 @@ export function FieldApp() {
       // Sans session, l'écran de connexion s'affiche : rien à noter.
       if (outcome.state !== "signed_out") setLastSync({ at: new Date().toISOString(), outcome });
       await reload();
+      if (outcome.state === "done" && outcome.newQueries > 0) {
+        toast.warning(tr(`${outcome.newQueries} nouvelle(s) demande(s) de correction.`, `${outcome.newQueries} new correction request(s).`));
+      }
       if (!manual) return;
       if (outcome.state === "done") {
-        toast.success(
-          outcome.sent
-            ? tr(`${outcome.sent} fiche(s) envoyée(s) et confirmée(s).`, `${outcome.sent} record(s) sent and confirmed.`)
-            : tr("Tout est à jour.", "Everything is up to date."),
-        );
+        const parts = [
+          outcome.sent ? tr(`${outcome.sent} fiche(s) envoyée(s) et confirmée(s)`, `${outcome.sent} record(s) sent and confirmed`) : "",
+          outcome.corrected ? tr(`${outcome.corrected} correction(s) envoyée(s)`, `${outcome.corrected} correction(s) sent`) : "",
+        ].filter(Boolean);
+        toast.success(parts.length ? `${parts.join(" · ")}.` : tr("Tout est à jour.", "Everything is up to date."));
       } else if (outcome.state === "offline") toast.warning(tr("Pas de réseau : réessayez « Envoyer » plus tard. Les fiches restent sur le téléphone.", "No network: tap “Send” again later. Records stay on the phone."));
       else if (outcome.state === "error") toast.error(errorText(outcome.message));
     },
@@ -170,11 +181,11 @@ export function FieldApp() {
   const pending = records.filter((record) => record.status !== "sent");
   useEffect(() => {
     function beforeUnload(event: BeforeUnloadEvent) {
-      if (records.some((record) => record.status === "ready")) event.preventDefault();
+      if (records.some((record) => record.status === "ready") || queries.some((query) => query.status === "ready")) event.preventDefault();
     }
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [records]);
+  }, [records, queries]);
 
   const exitFiller = useCallback(() => {
     setScreen({ kind: "home" });
@@ -242,7 +253,9 @@ export function FieldApp() {
   }
 
   async function signOut() {
-    const unsent = records.filter((record) => record.status !== "sent" && record.enumeratorId === session?.enumerator.id).length;
+    const unsent =
+      records.filter((record) => record.status !== "sent" && record.enumeratorId === session?.enumerator.id).length +
+      queries.filter((query) => query.status === "ready" && query.enumeratorId === session?.enumerator.id).length;
     const ok = await confirm({
       title: tr("Se déconnecter ?", "Sign out?"),
       body: unsent
@@ -293,7 +306,23 @@ export function FieldApp() {
     );
   }
 
+  if (screen.kind === "correct") {
+    return (
+      <CorrectionFiller
+        initial={screen.query}
+        onExit={exitFiller}
+        onSaved={() => {
+          setScreen({ kind: "home" });
+          toast.success(tr("Correction enregistrée. Appuyez sur « Envoyer » pour la transmettre.", "Correction saved. Tap “Send” to transmit it."));
+          void reload();
+        }}
+      />
+    );
+  }
+
   const mine = records.filter((record) => record.enumeratorId === session.enumerator.id);
+  const myQueries = queries.filter((query) => query.enumeratorId === session.enumerator.id);
+  const readyQueries = myQueries.filter((query) => query.status === "ready");
   const drafts = mine.filter((record) => record.status === "draft");
   const ready = mine.filter((record) => record.status === "ready");
   const rejected = mine.filter((record) => record.status === "rejected");
@@ -316,10 +345,15 @@ export function FieldApp() {
       <Card className="space-y-3 p-4" data-testid="sync-card">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 text-sm">
-            {ready.length ? (
+            {ready.length || readyQueries.length ? (
               <>
                 <p className="flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
-                  {tr(`${ready.length} fiche(s) en attente d'envoi`, `${ready.length} record(s) waiting to be sent`)}
+                  {[
+                    ready.length ? tr(`${ready.length} fiche(s) en attente d'envoi`, `${ready.length} record(s) waiting to be sent`) : "",
+                    readyQueries.length ? tr(`${readyQueries.length} correction(s) à envoyer`, `${readyQueries.length} correction(s) to send`) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   <FieldHelp
                     side="bottom"
                     label={tr("Aide : envoi des fiches", "Help: sending records")}
@@ -356,6 +390,31 @@ export function FieldApp() {
           </Button>
         </div>
       </Card>
+
+      {myQueries.length > 0 && (
+        <PhoneSection id="queries" title={tr("Corrections demandées", "Corrections requested")} count={myQueries.length}>
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-amber-500/40 bg-card" data-testid="query-list">
+            {myQueries.map((query) => (
+              <li key={query.id}>
+                <button type="button" onClick={() => setScreen({ kind: "correct", query })} className="block min-h-14 w-full px-4 py-2.5 text-left">
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold">{query.message}</span>
+                    {query.status === "ready" ? (
+                      <Badge tone="emerald">{tr("Prête à envoyer", "Ready to send")}</Badge>
+                    ) : (
+                      <Badge tone="amber">{tr("À corriger", "To correct")}</Badge>
+                    )}
+                  </span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {query.surveyTitle} · {tr(`${query.fields.length} question(s) à revoir`, `${query.fields.length} question(s) to review`)}
+                    {query.enteredBy && query.enteredBy !== session.enumerator.name ? ` · ${tr("saisie par", "entered by")} ${query.enteredBy}` : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </PhoneSection>
+      )}
 
       <PhoneSection id="forms" title={tr("Questionnaires", "Questionnaires")} count={forms.length}>
         {forms.length === 0 ? (

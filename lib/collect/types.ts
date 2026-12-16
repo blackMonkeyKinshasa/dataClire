@@ -50,6 +50,29 @@ export interface Submission {
   issues?: Array<{ question: string; issue: string }>;
 }
 
+export type QueryStatus = "open" | "answered" | "accepted" | "cancelled";
+
+/**
+ * Demande de correction d'une fiche (mode cloud). La fiche reçue ne change jamais :
+ * les corrections validées (« accepted ») s'appliquent par-dessus.
+ */
+export interface SubmissionQuery {
+  id: string;
+  submissionId: string;
+  fields: string[];
+  message: string;
+  /** Enquêteur chargé de la correction. */
+  agentId: string | null;
+  status: QueryStatus;
+  corrections: Answers;
+  responseNote: string;
+  answeredBy: string | null;
+  answeredAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
+}
+
 /** Ce que l'application enquêteur reçoit : le questionnaire publié à jour. */
 export interface AssignedForm {
   surveyId: string;

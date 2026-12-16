@@ -2,25 +2,30 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, DatabaseZap, Loader2, RefreshCw } from "lucide-react";
+import { AlertTriangle, DatabaseZap, Flag, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { apiErrorMessage } from "@/components/collect/admin-api";
-import { useAdminApi } from "@/components/collect/collect-api";
+import { useAdminApi, useCollectMode } from "@/components/collect/collect-api";
+import { FlagSubmissionModal, QueriesCard, queryStatusBadge, useActiveEnumerators } from "@/components/collect/queries-card";
+import { activeQuery, correctedFields, effectiveAnswers, queriesBySubmission, withCorrections } from "@/lib/collect/queries";
+import { answerText } from "@/lib/collect/form";
 import { useLiveReload } from "@/components/collect/use-live-reload";
 import { LiveBadge } from "@/components/collect/surveys-card";
 import { formCodebook, mergedQuestions, submissionsTable } from "@/lib/collect/to-project";
-import type { Submission, Survey } from "@/lib/collect/types";
+import type { Submission, SubmissionQuery, Survey } from "@/lib/collect/types";
 import { formatNumber, tr } from "@/lib/i18n";
 import { useAppStore } from "@/lib/store/app-store";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 
 interface Data {
   survey: Survey;
   submissions: Submission[];
   enumerators: Record<string, string>;
+  /** Demandes de correction (mode cloud) ; absent : fonction indisponible. */
+  queries?: SubmissionQuery[];
 }
 
 const PREVIEW_ROWS = 50;
@@ -33,7 +38,10 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   const createProject = useAppStore((state) => state.createProject);
   const router = useRouter();
 
+  const mode = useCollectMode();
+  const [flagging, setFlagging] = useState<Submission | null>(null);
   const count = useRef<number | null>(null);
+  const answeredCount = useRef<number | null>(null);
   const fetchData = useCallback(
     async (quiet: boolean) => {
       if (!quiet) setLoading(true);
@@ -42,6 +50,11 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
         const added = count.current === null ? 0 : next.submissions.length - count.current;
         if (quiet && added > 0) toast.info(tr(`${added} nouvelle(s) fiche(s) reçue(s).`, `${added} new record(s) received.`));
         count.current = next.submissions.length;
+        const answered = (next.queries ?? []).filter((query) => query.status === "answered").length;
+        if (quiet && answeredCount.current !== null && answered > answeredCount.current) {
+          toast.info(tr("Une correction est arrivée : à valider.", "A correction came in: to validate."));
+        }
+        answeredCount.current = answered;
         setData(next);
       } catch (error) {
         if (!quiet) toast.error(apiErrorMessage(error));
@@ -61,6 +74,9 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   }, [load]);
 
   const questions = useMemo(() => (data ? mergedQuestions(data.survey.versions) : []), [data]);
+  const queriesOn = mode === "cloud" && data?.queries !== undefined;
+  const enumerators = useActiveEnumerators(queriesOn);
+  const queryMap = useMemo(() => queriesBySubmission(data?.queries ?? []), [data]);
   const byEnumerator = useMemo(() => {
     const counts = new Map<string, { name: string; ok: number; review: number; last: string }>();
     for (const submission of data?.submissions ?? []) {
@@ -80,7 +96,8 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
 
   function importIntoProject() {
     if (!data || !data.submissions.length) return;
-    const table = submissionsTable(questions, data.submissions, data.enumerators);
+    // Corrections validées appliquées ; les fiches reçues, elles, ne changent pas.
+    const table = submissionsTable(questions, withCorrections(data.submissions, data.queries ?? []), data.enumerators);
     const result = createProject({
       name: data.survey.title,
       discipline: tr("Collecte terrain", "Field collection"),
@@ -138,6 +155,31 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
         </span>
       </Card>
 
+      {queriesOn && (
+        <QueriesCard
+          queries={data.queries ?? []}
+          submissions={data.submissions}
+          questions={questions}
+          names={data.enumerators}
+          enumerators={enumerators}
+          onChanged={() => void fetchData(true)}
+        />
+      )}
+      {flagging && (
+        <FlagSubmissionModal
+          submission={flagging}
+          queries={queryMap.get(flagging.id) ?? []}
+          questions={questions}
+          names={data.enumerators}
+          enumerators={enumerators}
+          onClose={() => setFlagging(null)}
+          onDone={() => {
+            setFlagging(null);
+            void fetchData(true);
+          }}
+        />
+      )}
+
       {byEnumerator.length > 0 && (
         <Card className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -175,6 +217,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
                 <th className="px-3 py-2">{tr("Reçue", "Received")}</th>
                 <th className="px-3 py-2">{tr("Enquêteur", "Enumerator")}</th>
                 <th className="px-3 py-2">v</th>
+                {queriesOn && <th className="px-3 py-2">{tr("Contrôle", "Check")}</th>}
                 {questions.map((question) => (
                   <th key={question.name} className="px-3 py-2 font-mono">
                     {question.name}
@@ -183,7 +226,12 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
               </tr>
             </thead>
             <tbody>
-              {preview.map((submission) => (
+              {preview.map((submission) => {
+                const own = queryMap.get(submission.id);
+                const current = activeQuery(own);
+                const answers = own ? effectiveAnswers(submission.answers, own) : submission.answers;
+                const corrected = correctedFields(own);
+                return (
                 <tr key={submission.id} className="border-b border-border/60 align-top last:border-0">
                   <td className="whitespace-nowrap px-3 py-2">
                     {formatDateTime(submission.receivedAt)}
@@ -195,24 +243,35 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">{data.enumerators[submission.enumeratorId] ?? submission.enumeratorId}</td>
                   <td className="px-3 py-2 font-mono">{submission.version}</td>
+                  {queriesOn && (
+                    <td className="whitespace-nowrap px-3 py-1.5">
+                      {current ? (
+                        queryStatusBadge(current.status)
+                      ) : (
+                        <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => setFlagging(submission)} aria-label={`${tr("Signaler la fiche du", "Flag the record of")} ${formatDateTime(submission.receivedAt)}`}>
+                          <Flag className="size-3.5" />
+                          {tr("Signaler", "Flag")}
+                        </Button>
+                      )}
+                    </td>
+                  )}
                   {questions.map((question) => {
-                    const value = submission.answers[question.name];
-                    const text =
-                      value === null || value === undefined
-                        ? ""
-                        : Array.isArray(value)
-                          ? value.join(" ")
-                          : typeof value === "object"
-                            ? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`
-                            : String(value);
+                    const text = answerText(answers[question.name]);
+                    const flagged = current?.fields.includes(question.name);
+                    const fixed = corrected.has(question.name);
                     return (
-                      <td key={question.name} className="max-w-48 truncate px-3 py-2" title={text}>
+                      <td
+                        key={question.name}
+                        className={cn("max-w-48 truncate px-3 py-2", flagged && "bg-amber-500/10 font-semibold text-amber-800 dark:text-amber-300", fixed && !flagged && "text-emerald-700 dark:text-emerald-400")}
+                        title={fixed ? `${text} (${tr("corrigé, avant", "corrected, was")} : ${answerText(submission.answers[question.name]) || "—"})` : text}
+                      >
                         {text}
                       </td>
                     );
                   })}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </Card>

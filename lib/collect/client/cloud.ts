@@ -10,7 +10,7 @@
  */
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { submissionElement } from "@/lib/collect/cloud/payload";
-import type { SurveyForm } from "@/lib/collect/form";
+import type { Answers, Question, SurveyForm } from "@/lib/collect/form";
 import type { AssignedForm, OutgoingSubmission, SubmissionAck, SurveyStatus } from "@/lib/collect/types";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { supabasePublicEnv } from "@/lib/supabase/env";
@@ -114,4 +114,40 @@ export async function cloudSend(batch: OutgoingSubmission[]): Promise<Submission
 export async function cloudSignOut() {
   // Session anonyme : on l'oublie localement (les fiches restent sur le téléphone).
   await fieldClient().auth.signOut({ scope: "local" }).catch(() => undefined);
+}
+
+/** Demande de correction telle que la base l'envoie (field_open_queries). */
+export interface CloudQuery {
+  id: string;
+  submissionId: string;
+  surveyId: string;
+  surveyTitle: string;
+  version: number;
+  message: string;
+  fields: string[];
+  answers: Answers;
+  questions: Question[];
+  enteredBy: string | null;
+  completedAt: string | null;
+  requestedAt: string;
+}
+
+/** Fonction absente de la base (migration pas encore appliquée) : la fonction de correction est ignorée. */
+function missingFunction(error: { code?: string } | null) {
+  return error?.code === "PGRST202" || error?.code === "42883";
+}
+
+/** Demandes de correction adressées à l'enquêteur connecté. */
+export async function cloudQueries(): Promise<CloudQuery[]> {
+  const { data, error } = await fieldClient().rpc("field_open_queries");
+  if (missingFunction(error)) return [];
+  if (error) failure(error);
+  return (data ?? []) as CloudQuery[];
+}
+
+/** « answered » : reçue ; « closed » : la demande n'est plus pour lui (annulée, confiée à un autre). */
+export async function cloudAnswerQuery(id: string, corrections: Answers, note: string): Promise<"answered" | "closed"> {
+  const { data, error } = await fieldClient().rpc("answer_submission_query", { p_query: id, p_corrections: corrections, p_note: note });
+  if (error) failure(error);
+  return data === "answered" ? "answered" : "closed";
 }

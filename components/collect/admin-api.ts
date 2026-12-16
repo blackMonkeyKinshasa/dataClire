@@ -53,6 +53,13 @@ export function apiErrorMessage(error: unknown): string {
     survey_closed: () => tr("Enquête fermée : remettez-la « en collecte » avant de publier.", "Survey closed: set it back to “collecting” before publishing."),
     not_assignable: () => tr("Seul un enquêteur actif peut recevoir une enquête.", "Only an active enumerator can be given a survey."),
     bad_form: () => tr("Questionnaire illisible.", "Unreadable questionnaire."),
+    no_agent: () => tr("Cette fiche n'a pas d'enquêteur : choisissez qui doit la corriger.", "This record has no enumerator: choose who should correct it."),
+    no_field: () => tr("Cochez au moins une question à revoir.", "Tick at least one question to review."),
+    unknown_field: () => tr("Question inconnue du questionnaire.", "Question not in the questionnaire."),
+    no_message: () => tr("Expliquez à l'enquêteur ce qu'il faut vérifier.", "Tell the enumerator what to check."),
+    query_exists: () => tr("Une demande de correction est déjà en cours pour cette fiche.", "A correction request is already in progress for this record."),
+    bad_state: () => tr("Cette demande a changé entre-temps : actualisez.", "This request changed in the meantime: refresh."),
+    queries_unavailable: () => tr("Les demandes de correction ne sont pas encore disponibles sur ce serveur.", "Correction requests are not available on this server yet."),
   };
   return (messages[code] ?? (() => tr(`Erreur : ${code}`, `Error: ${code}`)))();
 }

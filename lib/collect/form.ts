@@ -396,3 +396,21 @@ export function newSubmissionId(): string {
 }
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Réponse en texte court, pour l'affichage (listes, aperçus, demandes de correction). */
+export function answerText(value: Answer | undefined, question?: Question): string {
+  if (value === null || value === undefined || value === "") return "";
+  if (Array.isArray(value)) {
+    return value.map((item) => question?.choices?.find((choice) => choice.value === item)?.label ?? item).join(", ");
+  }
+  if (typeof value === "object") return `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`;
+  const text = String(value);
+  if (question?.type === "select_one") return question.choices?.find((choice) => choice.value === text)?.label ?? text;
+  return question?.unit && (question.type === "integer" || question.type === "decimal") ? `${text} ${question.unit}` : text;
+}
+
+/** Même réponse (comparaison des corrections avec la valeur enregistrée ; 25 et "25" sont égaux). */
+export function sameAnswer(a: Answer | undefined, b: Answer | undefined): boolean {
+  const norm = (value: Answer | undefined) => (value === undefined || value === "" ? null : typeof value === "number" ? String(value) : value);
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+}

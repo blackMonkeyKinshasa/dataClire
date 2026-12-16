@@ -274,7 +274,7 @@ function formatBound(question: Question, value: number | string) {
 }
 
 /** Contraintes de la question, en badges au-dessus de l'intitulé (au lieu d'un astérisque). */
-function QuestionBadges({ question }: { question: Question }) {
+export function QuestionBadges({ question }: { question: Question }) {
   if (question.type === "note") return null;
   const min = question.min ?? null;
   const max = question.max ?? null;

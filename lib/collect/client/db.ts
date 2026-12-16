@@ -9,7 +9,7 @@
  * - le navigateur est prié de rendre le stockage « persistant » (pas de nettoyage
  *   automatique quand le téléphone manque de place).
  */
-import type { Answers } from "@/lib/collect/form";
+import type { Answers, Question } from "@/lib/collect/form";
 import type { AssignedForm } from "@/lib/collect/types";
 
 export type RecordStatus = "draft" | "ready" | "sent" | "rejected";
@@ -35,6 +35,35 @@ export interface LocalRecord {
   enumeratorId: string;
 }
 
+/**
+ * Demande de correction reçue du chercheur (mode cloud). « todo » : à traiter ;
+ * « ready » : corrigée sur le téléphone, part au prochain « Envoyer ».
+ */
+export interface LocalQuery {
+  id: string;
+  /** Enquêteur à qui la demande est adressée (un téléphone peut servir à plusieurs). */
+  enumeratorId: string;
+  submissionId: string;
+  surveyId: string;
+  surveyTitle: string;
+  version: number;
+  message: string;
+  fields: string[];
+  /** Réponses en vigueur de la fiche (corrections déjà validées comprises). */
+  answers: Answers;
+  questions: Question[];
+  enteredBy: string | null;
+  completedAt: string | null;
+  /** Date de la demande (change si le chercheur la redemande ou la confie à un autre). */
+  requestedAt: string;
+  status: "todo" | "ready";
+  /** Nouvelles valeurs saisies (questions signalées seulement). */
+  corrections: Answers;
+  note: string;
+  updatedAt: string;
+  lastError?: string;
+}
+
 export interface Session {
   /** Jeton du serveur local ; vide en mode cloud (session Supabase gardée à part). */
   token: string;
@@ -47,7 +76,7 @@ export interface Session {
 }
 
 const DB_NAME = "dataclira-collect";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -63,6 +92,8 @@ function open(): Promise<IDBDatabase> {
         const store = db.createObjectStore("records", { keyPath: "id" });
         store.createIndex("status", "status");
       }
+      // v2 : demandes de correction.
+      if (!db.objectStoreNames.contains("queries")) db.createObjectStore("queries", { keyPath: "id" });
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -141,6 +172,21 @@ export async function getRecord(id: string): Promise<LocalRecord | null> {
 export async function allRecords(): Promise<LocalRecord[]> {
   const records = ((await run("records", "readonly", (s) => s.getAll())) as LocalRecord[]) ?? [];
   return records.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+export async function allQueries(): Promise<LocalQuery[]> {
+  const queries = ((await run("queries", "readonly", (s) => s.getAll())) as LocalQuery[]) ?? [];
+  return queries.sort((a, b) => a.requestedAt.localeCompare(b.requestedAt));
+}
+
+export function putQuery(query: LocalQuery) {
+  return run("queries", "readwrite", (s) => s.put(query));
+}
+
+export function deleteQueries(ids: string[]) {
+  return run<unknown>("queries", "readwrite", (s) => {
+    for (const id of ids) s.delete(id);
+  });
 }
 
 /** Efface seulement des fiches confirmées par le serveur. */

@@ -78,6 +78,32 @@ Supabase, ou un tunnel https pendant les essais).
   (fait en production le 16/12). Une panne de Realtime ne bloque jamais l'écriture d'une
   fiche.
 
+## Demandes de correction (données aberrantes)
+
+En mode cloud, une valeur douteuse repérée dans les fiches reçues repart sur le terrain
+(migration `20261216120000_submission_queries.sql`) :
+
+1. **Signaler** (onglet « Données reçues », colonne « Contrôle ») : on coche les
+   questions à revoir, on écrit un message, et on choisit qui corrige. Par défaut,
+   l'enquêteur qui a saisi la fiche ; sinon un autre enquêteur actif du projet (s'il
+   est indisponible). Signaler : analyst et plus ; choisir un autre enquêteur, valider,
+   redemander, confier à un autre : researcher et plus. Une seule demande en cours par fiche.
+2. **Sur le téléphone**, la demande apparaît dans « Corrections demandées » à la
+   synchronisation suivante (ouverture, retour du réseau, chaque minute). L'enquêteur voit
+   le message, les questions signalées avec la valeur enregistrée, le reste de la fiche
+   en lecture, puis corrige ou confirme la valeur avec une note. Comme une fiche, la
+   correction est gardée sur le téléphone et ne part qu'avec « Envoyer ».
+3. **Le chercheur** voit la réponse arriver en direct (ancienne → nouvelle valeur, note)
+   et **valide**, **redemande** (nouveau message, éventuellement à un autre enquêteur),
+   ou **annule**. Une demande encore ouverte peut être **confiée à un autre enquêteur** :
+   elle disparaît du premier téléphone et apparaît sur celui du second, avec le nom de qui
+   a saisi la fiche.
+
+La fiche reçue n'est **jamais modifiée** : les corrections validées s'appliquent
+par-dessus, dans l'ordre de validation, dans l'aperçu (valeurs corrigées en vert) et à
+l'import dans un projet. L'historique des demandes reste dans `submission_queries`.
+Le serveur local (mode sans compte) n'a pas encore cette fonction.
+
 ## Sécurité et absence de perte
 
 Sur le téléphone :
