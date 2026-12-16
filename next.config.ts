@@ -33,6 +33,13 @@ function contentSecurityPolicy() {
   const google = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ? GOOGLE_GSI_ORIGINS : [];
   const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...captcha, ...google];
   const connectSrc = ["'self'", ...supabaseOrigins(), ...captcha, ...google];
+  // Barre d'outils Vercel (commentaires) : déploiements de prévisualisation seulement,
+  // origines données par la doc Vercel ; la production garde une politique stricte.
+  const vercelToolbar = process.env.VERCEL_ENV === "preview";
+  if (vercelToolbar) {
+    scriptSrc.push("https://vercel.live");
+    connectSrc.push("https://vercel.live", "wss://ws-us3.pusher.com");
+  }
   if (isDev) {
     scriptSrc.push("'unsafe-eval'", "https://va.vercel-scripts.com");
     connectSrc.push("ws:", "wss:");
@@ -40,11 +47,11 @@ function contentSecurityPolicy() {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": scriptSrc,
-    "style-src": ["'self'", "'unsafe-inline'", ...captcha, ...google],
-    "img-src": ["'self'", "blob:", "data:"],
-    "font-src": ["'self'", "data:"],
+    "style-src": ["'self'", "'unsafe-inline'", ...captcha, ...google, ...(vercelToolbar ? ["https://vercel.live"] : [])],
+    "img-src": ["'self'", "blob:", "data:", ...(vercelToolbar ? ["https://vercel.live", "https://vercel.com"] : [])],
+    "font-src": ["'self'", "data:", ...(vercelToolbar ? ["https://vercel.live", "https://assets.vercel.com"] : [])],
     "connect-src": connectSrc,
-    "frame-src": ["'self'", ...captcha, ...google],
+    "frame-src": ["'self'", ...captcha, ...google, ...(vercelToolbar ? ["https://vercel.live"] : [])],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
