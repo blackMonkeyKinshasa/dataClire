@@ -5,6 +5,7 @@ import HCaptcha from "@hcaptcha/react-hcaptcha";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   CloudOff,
   Download,
   FilePlus2,
@@ -24,6 +25,8 @@ import { BackBar } from "@/components/layout/back-bar";
 import { LogoMark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { RecordFiller } from "@/components/collect/field/record-filler";
+import { usePersistentOpen } from "@/components/ui/collapsible";
+import { FieldHelp } from "@/components/ui/field-help";
 import { newSubmissionId } from "@/lib/collect/form";
 import {
   allRecords,
@@ -313,11 +316,16 @@ export function FieldApp() {
           <div className="min-w-0 flex-1 text-sm">
             {ready.length ? (
               <>
-                <p className="font-semibold text-amber-700 dark:text-amber-400">
+                <p className="flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
                   {tr(`${ready.length} fiche(s) en attente d'envoi`, `${ready.length} record(s) waiting to be sent`)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {tr("Rien ne part sans votre accord : relisez ou corrigez, puis « Envoyer ».", "Nothing leaves without you: review or fix, then “Send”.")}
+                  <FieldHelp
+                    side="bottom"
+                    label={tr("Aide : envoi des fiches", "Help: sending records")}
+                    text={tr(
+                      "Rien ne part sans votre accord : touchez une fiche pour la relire ou la corriger, puis « Envoyer ». Elles restent sur le téléphone jusqu'à la confirmation du serveur.",
+                      "Nothing leaves without you: tap a record to review or fix it, then “Send”. Records stay on the phone until the server confirms.",
+                    )}
+                  />
                 </p>
               </>
             ) : (
@@ -347,8 +355,7 @@ export function FieldApp() {
         </div>
       </Card>
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">{tr("Questionnaires", "Questionnaires")}</h2>
+      <PhoneSection id="forms" title={tr("Questionnaires", "Questionnaires")} count={forms.length}>
         {forms.length === 0 ? (
           <Card className="px-4">
             <EmptyState
@@ -380,17 +387,18 @@ export function FieldApp() {
             </Card>
           ))
         )}
-      </section>
+      </PhoneSection>
 
-      <RecordList title={tr("Fiches refusées", "Rejected records")} records={rejected} forms={forms} onOpen={openRecord} tone="rose" renderNote={(record) => errorText(record.lastError ?? "rejected")} onRetry={async (record) => {
+      <RecordList id="rejected" title={tr("Fiches refusées", "Rejected records")} records={rejected} forms={forms} onOpen={openRecord} tone="rose" renderNote={(record) => errorText(record.lastError ?? "rejected")} onRetry={async (record) => {
         await putRecord({ ...record, status: "ready", lastError: undefined });
         await reload();
         void sync(true);
       }} />
-      <RecordList title={tr("Brouillons", "Drafts")} records={drafts} forms={forms} onOpen={openRecord} onDiscard={async (record) => {
+      <RecordList id="drafts" title={tr("Brouillons", "Drafts")} records={drafts} forms={forms} onOpen={openRecord} onDiscard={async (record) => {
         if (await discardEmptyDraft(record.id)) await reload();
       }} />
       <RecordList
+        id="ready"
         title={tr("Prêtes à envoyer", "Ready to send")}
         records={ready}
         forms={forms}
@@ -398,16 +406,19 @@ export function FieldApp() {
         tone="amber"
         renderNote={() => tr("Toucher pour relire ou corriger avant l'envoi", "Tap to review or fix before sending")}
       />
-      <RecordList title={tr("Envoyées et confirmées", "Sent and confirmed")} records={sent.slice(0, 30)} total={sent.length} forms={forms} onOpen={openRecord} tone="emerald" />
+      <RecordList id="sent" defaultOpen={false} title={tr("Envoyées et confirmées", "Sent and confirmed")} records={sent.slice(0, 30)} total={sent.length} forms={forms} onOpen={openRecord} tone="emerald" />
 
       <Card className="space-y-2 p-4 text-sm">
-        <h2 className="font-bold">{tr("Sécurité des données", "Data safety")}</h2>
-        <p className="text-muted-foreground">
-          {tr(
-            "Les fiches restent sur ce téléphone jusqu'à la confirmation du serveur. Si l'envoi est impossible longtemps, faites une sauvegarde et transmettez le fichier au superviseur.",
-            "Records stay on this phone until the server confirms. If sending is impossible for a long time, make a backup and give the file to your supervisor.",
-          )}
-        </p>
+        <h2 className="flex items-center gap-1 font-bold">
+          {tr("Sécurité des données", "Data safety")}
+          <FieldHelp
+            label={tr("Aide : sécurité des données", "Help: data safety")}
+            text={tr(
+              "Les fiches restent sur ce téléphone jusqu'à la confirmation du serveur. Si l'envoi est impossible longtemps, faites une sauvegarde et transmettez le fichier au superviseur.",
+              "Records stay on this phone until the server confirms. If sending is impossible for a long time, make a backup and give the file to your supervisor.",
+            )}
+          />
+        </h2>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => void backup()}>
             <Download className="size-4" />
@@ -428,7 +439,51 @@ export function FieldApp() {
   );
 }
 
+/**
+ * Section repliable de l'accueil (titre + nombre toujours visibles). Le choix est
+ * gardé sur le téléphone : une liste longue reste repliée.
+ */
+function PhoneSection({
+  id,
+  title,
+  count,
+  defaultOpen = true,
+  children,
+}: {
+  id: string;
+  title: string;
+  count: number;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = usePersistentOpen(`collect-phone:${id}`, defaultOpen);
+  const bodyId = `phone-section-${id}`;
+  return (
+    <section className="space-y-2">
+      <h2>
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-bold uppercase tracking-wider text-muted-foreground"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="min-w-0 flex-1 truncate">
+            {title} ({count})
+          </span>
+          <ChevronDown className={cn("size-4 shrink-0 motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
+        </button>
+      </h2>
+      <div id={bodyId} hidden={!open} className="space-y-2">
+        {children}
+      </div>
+    </section>
+  );
+}
+
 function RecordList({
+  id,
+  defaultOpen,
   title,
   records,
   total,
@@ -439,6 +494,8 @@ function RecordList({
   tone,
   renderNote,
 }: {
+  id: string;
+  defaultOpen?: boolean;
   title: string;
   records: LocalRecord[];
   total?: number;
@@ -452,10 +509,7 @@ function RecordList({
   const titles = useMemo(() => new Map(forms.map((form) => [form.surveyId, form.title])), [forms]);
   if (!records.length) return null;
   return (
-    <section className="space-y-2">
-      <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-        {title} ({total ?? records.length})
-      </h2>
+    <PhoneSection id={id} title={title} count={total ?? records.length} defaultOpen={defaultOpen}>
       <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
         {records.map((record) => {
           const preview = Object.values(record.answers)
@@ -487,7 +541,7 @@ function RecordList({
           );
         })}
       </ul>
-    </section>
+    </PhoneSection>
   );
 }
 

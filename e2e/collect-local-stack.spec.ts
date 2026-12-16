@@ -139,7 +139,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await page.getByRole("tab", { name: /Données reçues/ }).click();
   await expect(page.getByTestId("submission-count")).toHaveText("0");
 
-  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await phone.getByRole("button", { name: "Envoyer", exact: true }).click();
   await expect(phone.getByText("Envoyées et confirmées (1)")).toBeVisible();
   // La correction faite avant l'envoi est celle reçue (24 → 25).
   expect(sql(`select sub.status || '|' || sub.source || '|' || (select string_agg(value, ',' order by key) from jsonb_each_text(sub.answers))
@@ -161,7 +161,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await awa.getByRole("button", { name: "Retirer l'accès" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Retirer l'accès" }).click();
   await expect(awa.getByText("Accès retiré")).toBeVisible();
-  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await phone.getByRole("button", { name: "Envoyer", exact: true }).click();
   await expect(phone.getByLabel("Votre code d'accès")).toBeVisible();
 
   await phoneContext.close();

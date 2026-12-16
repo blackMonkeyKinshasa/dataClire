@@ -2,8 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { Smartphone } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { useCollectMode } from "@/components/collect/collect-api";
+import { CollapsibleCard } from "@/components/ui/collapsible";
 import { tr } from "@/lib/i18n";
 
 const noop = () => () => undefined;
@@ -14,11 +14,19 @@ export function FieldLinkCard() {
   const cloud = useCollectMode() === "cloud";
   const local = !cloud && /localhost|127\.0\.0\.1/.test(origin);
   return (
-    <Card className="space-y-2 p-5 text-sm">
-      <h2 className="flex items-center gap-2 text-base font-bold">
-        <Smartphone className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
-        {tr("Application des enquêteurs", "Enumerator app")}
-      </h2>
+    <CollapsibleCard
+      storageKey="collect:field-link"
+      name={tr("l'application des enquêteurs", "the enumerator app")}
+      defaultOpen={false}
+      title={
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <Smartphone className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+          {tr("Application des enquêteurs", "Enumerator app")}
+        </h2>
+      }
+      summary={origin ? <span className="font-mono">{origin}/collect</span> : null}
+      className="text-sm"
+    >
       <p>
         {tr("Sur le téléphone, ouvrir :", "On the phone, open:")}{" "}
         <span className="font-mono font-semibold">{origin ? `${origin}/collect` : "/collect"}</span>
@@ -45,6 +53,6 @@ export function FieldLinkCard() {
           )}
         </p>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }

@@ -1,16 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Copy, KeyRound, Loader2, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, ChevronDown, Copy, KeyRound, Loader2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Badge, Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
 import { useLiveReload } from "@/components/collect/use-live-reload";
 import { useSurveys } from "@/components/collect/surveys-card";
+import { CollapsibleCard } from "@/components/ui/collapsible";
 import { tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 import type { EnumeratorInfo } from "@/lib/collect/types";
@@ -114,11 +115,17 @@ export function EnumeratorsCard() {
   }
 
   return (
-    <Card className="space-y-4 p-5">
-      <h2 className="flex items-center gap-2 text-base font-bold">
-        <Users className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
-        {tr("Enquêteurs", "Enumerators")}
-      </h2>
+    <CollapsibleCard
+      storageKey="collect:enumerators"
+      name={tr("les enquêteurs", "the enumerators")}
+            title={
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <Users className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+          {tr("Enquêteurs", "Enumerators")}
+        </h2>
+      }
+      summary={list ? tr(`${list.filter((item) => item.active).length} actif(s) sur ${list.length}`, `${list.filter((item) => item.active).length} active of ${list.length}`) : null}
+    >
       <form onSubmit={create} className="grid gap-2 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
         <div>
           <Label htmlFor="enum-name">{tr("Nom de l'enquêteur", "Enumerator name")}</Label>
@@ -201,26 +208,35 @@ export function EnumeratorsCard() {
                 </span>
               </div>
               {surveys && surveys.length > 0 && (
-                <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
-                  <legend className="sr-only">{tr(`Enquêtes de ${enumerator.name}`, `${enumerator.name}'s surveys`)}</legend>
-                  {surveys.map((survey) => (
-                    <label key={survey.id} className="inline-flex min-h-9 items-center gap-2 text-xs">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-cyan-600"
-                        checked={enumerator.surveyIds.includes(survey.id)}
-                        onChange={() => toggleSurvey(enumerator, survey.id)}
-                      />
-                      {survey.title}
-                    </label>
-                  ))}
-                </fieldset>
+                <details className="group">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-xs font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
+                    <ChevronDown className="size-3.5 motion-safe:transition-transform group-open:rotate-180" aria-hidden />
+                    {tr(
+                      `Enquêtes attribuées : ${enumerator.surveyIds.length} sur ${surveys.length}`,
+                      `Assigned surveys: ${enumerator.surveyIds.length} of ${surveys.length}`,
+                    )}
+                  </summary>
+                  <fieldset className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                    <legend className="sr-only">{tr(`Enquêtes de ${enumerator.name}`, `${enumerator.name}'s surveys`)}</legend>
+                    {surveys.map((survey) => (
+                      <label key={survey.id} className="inline-flex min-h-9 items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-cyan-600"
+                          checked={enumerator.surveyIds.includes(survey.id)}
+                          onChange={() => toggleSurvey(enumerator, survey.id)}
+                        />
+                        {survey.title}
+                      </label>
+                    ))}
+                  </fieldset>
+                </details>
               )}
             </li>
           ))}
         </ul>
       )}
       {confirmDialog}
-    </Card>
+    </CollapsibleCard>
   );
 }

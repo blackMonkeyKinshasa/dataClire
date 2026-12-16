@@ -6,7 +6,8 @@ import { ClipboardList, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Badge, Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/card";
+import { CollapsibleCard } from "@/components/ui/collapsible";
 import { Input, Label } from "@/components/ui/input";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
@@ -104,12 +105,22 @@ export function SurveysCard() {
   }
 
   return (
-    <Card className="space-y-4 p-5">
-      <h2 className="flex items-center gap-2 text-base font-bold">
-        <ClipboardList className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
-        {tr("Enquêtes", "Surveys")}
-        <LiveBadge />
-      </h2>
+    <CollapsibleCard
+      storageKey="collect:surveys"
+      name={tr("les enquêtes", "the surveys")}
+            title={
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <ClipboardList className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+          {tr("Enquêtes", "Surveys")}
+        </h2>
+      }
+      summary={
+        <span className="inline-flex items-center gap-3">
+          {surveys ? tr(`${surveys.length} enquête(s)`, `${surveys.length} survey(s)`) : null}
+          <LiveBadge />
+        </span>
+      }
+    >
       <form onSubmit={create} className="flex flex-wrap items-end gap-2">
         <div className="min-w-56 flex-1">
           <Label htmlFor="new-survey">{tr("Nouvelle enquête", "New survey")}</Label>
@@ -156,7 +167,7 @@ export function SurveysCard() {
           ))}
         </ul>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }
 
@@ -164,7 +175,7 @@ export function SurveysCard() {
 export function LiveBadge() {
   return (
     <span
-      className="ml-auto inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
       title={tr("Mise à jour automatique, sans recharger la page", "Updates automatically, no reload needed")}
     >
       <span className="size-2 rounded-full bg-emerald-500 motion-safe:animate-pulse" aria-hidden />

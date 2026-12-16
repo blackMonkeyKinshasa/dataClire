@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import { HardDriveUpload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ApiError, apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
+import { CollapsibleCard } from "@/components/ui/collapsible";
 import { tr } from "@/lib/i18n";
 
 type ImportResult = {
@@ -59,11 +59,19 @@ export function BackupImportCard({ onImported }: { onImported?: () => void }) {
   }
 
   return (
-    <Card className="space-y-3 p-5 text-sm">
-      <h2 className="flex items-center gap-2 text-base font-bold">
-        <HardDriveUpload className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
-        {tr("Importer la sauvegarde d'un téléphone", "Import a phone backup")}
-      </h2>
+    <CollapsibleCard
+      storageKey="collect:backup"
+      name={tr("l'import de sauvegarde", "backup import")}
+      defaultOpen={false}
+      title={
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <HardDriveUpload className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+          {tr("Importer la sauvegarde d'un téléphone", "Import a phone backup")}
+        </h2>
+      }
+      summary={tr("Dernier recours si un téléphone ne peut pas envoyer", "Last resort when a phone cannot send")}
+      className="text-sm"
+    >
       <p className="text-muted-foreground">
         {tr(
           "Si un téléphone ne peut pas envoyer (pas de réseau, panne), l'enquêteur appuie sur « Sauvegarde (fichier) » et vous transmet le fichier. Les fiches déjà reçues ne sont pas doublées ; une fiche modifiée après coup est refusée.",
@@ -110,6 +118,6 @@ export function BackupImportCard({ onImported }: { onImported?: () => void }) {
           )}
         </div>
       )}
-    </Card>
+    </CollapsibleCard>
   );
 }

@@ -84,14 +84,14 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   // Rechargement hors ligne impossible sans https ; on vérifie plutôt que la fiche
   // survit à une nouvelle page une fois le réseau revenu, avant l'envoi automatique.
   await phoneContext.setOffline(false);
-  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await phone.getByRole("button", { name: "Envoyer", exact: true }).click();
   await expect(phone.getByText("Aucune fiche en attente")).toBeVisible();
   await expect(phone.getByText("Envoyées et confirmées (1)")).toBeVisible();
 
   // Renvoi : aucun doublon.
   // (L'envoi automatique au retour du réseau a pu passer avant le premier clic : la
   // notification peut alors être affichée deux fois.)
-  await phone.getByRole("button", { name: "Envoyer" }).click();
+  await phone.getByRole("button", { name: "Envoyer", exact: true }).click();
   await expect(phone.getByText("Tout est à jour.").last()).toBeVisible();
 
   // 5. Le superviseur reçoit la fiche et l'importe dans un projet.
