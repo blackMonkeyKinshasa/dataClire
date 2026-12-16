@@ -139,13 +139,14 @@ test("matrice de complétude : 8 variables au départ, repliable, choix gardé ;
   expect(svg).toContain("M19 15h11a17 17 0 0 1 0 34H19z");
 });
 
-test("logo téléchargeable depuis la page Profil", async ({ page }) => {
-  await page.goto("/app/account");
-  await expect(page.getByRole("heading", { name: "Logo DataClira" })).toBeVisible();
-  for (const name of ["Logo PNG (grand)", "Logo PNG (moyen)", "Logo SVG", "Logo + nom (fond clair)", "Logo + nom (fond sombre)"]) {
-    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name }).click()]);
-    expect(file.suggestedFilename()).toMatch(/^dataclira-logo/);
-    expect(await file.failure()).toBeNull();
-  }
-  await page.getByRole("heading", { name: "Logo DataClira" }).locator("..").screenshot({ path: "test-results/logo-profil.png" });
+test("page Compte : ouverte depuis le nom, pays choisi dans une liste, plus de logo", async ({ page }) => {
+  await page.goto("/app");
+  await page.getByRole("link", { name: /Chercheur local/ }).first().click();
+  await page.waitForURL(/\/app\/account$/);
+  await expect(page.getByRole("heading", { name: "Logo DataClira" })).toHaveCount(0);
+  const country = page.getByRole("combobox", { name: "Pays" });
+  await country.selectOption({ label: "Sénégal" });
+  await page.getByRole("button", { name: "Enregistrer le profil" }).click();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Pays" })).toHaveValue("SN");
 });

@@ -1,4 +1,6 @@
 "use client";
+import { toCountryCode } from "@/lib/countries";
+import { isOverTrialLimit, TRIAL_MAX_PROJECTS } from "@/lib/auth/account";
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
@@ -153,7 +155,7 @@ export const useAppStore = create<AppState>()(
             email: profile.email,
             fullName: profile.fullName || profile.email.split("@")[0],
             institution: profile.institution || "Laboratoire indépendant",
-            country: profile.country || "France",
+            country: toCountryCode(profile.country),
             discipline: profile.discipline || "Sciences sociales",
             createdAt: profile.createdAt || nowIso(),
           },
@@ -216,7 +218,17 @@ export const useAppStore = create<AppState>()(
         truncateToLimit,
         remote,
       }) => {
-        const { subscription, projects } = get();
+        const { subscription, projects, user } = get();
+        // Essai sans compte : un seul projet à soi (le projet démo ne compte pas).
+        if (isOverTrialLimit(user, projects)) {
+          return {
+            ok: false,
+            error: tr(
+              `L'essai sans compte est limité à ${TRIAL_MAX_PROJECTS} projet. Créez un compte gratuit pour continuer : votre projet est conservé.`,
+              `The no-account trial is limited to ${TRIAL_MAX_PROJECTS} project. Create a free account to continue: your project is kept.`,
+            ),
+          };
+        }
         const plan = { ...PLAN_LIMITS[subscription.plan], ...effectiveLimits(subscription.plan) };
         if (isOverProjectLimit(subscription.plan, projects.length)) {
           return {

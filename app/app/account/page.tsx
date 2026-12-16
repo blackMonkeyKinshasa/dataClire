@@ -3,29 +3,33 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { tipProps } from "@/components/ui/action-tip";
-import { Logo, LogoMark } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useAppStore } from "@/lib/store/app-store";
 import { downloadText } from "@/lib/utils";
 import { tr } from "@/lib/i18n";
+import { countryOptions, toCountryCode } from "@/lib/countries";
+import { LOCAL_TRIAL_EMAIL } from "@/lib/auth/account";
 import { AccountCloudSettings } from "@/components/cloud/account-cloud";
 
 export default function AccountPage() {
   const router = useRouter();
   const user = useAppStore((state) => state.user);
   const updateProfile = useAppStore((state) => state.updateProfile);
+  const signIn = useAppStore((state) => state.signIn);
   const deleteAccount = useAppStore((state) => state.deleteAccount);
   const projects = useAppStore((state) => state.projects);
   const [fullName, setFullName] = useState(user?.fullName ?? "");
   const [institution, setInstitution] = useState(user?.institution ?? "");
-  const [country, setCountry] = useState(user?.country ?? "");
+  // Ancienne saisie libre reprise si elle correspond à un pays connu.
+  const [country, setCountry] = useState(() => toCountryCode(user?.country));
 
   function onSubmit(event: FormEvent) {
     event.preventDefault();
-    updateProfile({ fullName, institution, country });
+    // Essai sans profil encore créé : on le crée sur cet appareil.
+    if (user) updateProfile({ fullName, institution, country });
+    else signIn({ email: LOCAL_TRIAL_EMAIL, fullName, institution, country });
     toast.success(tr("Profil mis à jour.", "Profile updated."));
   }
 
@@ -39,7 +43,7 @@ export default function AccountPage() {
         <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit}>
           <div className="md:col-span-2">
             <Label htmlFor="email">{tr("Identifiant local", "Local ID")}</Label>
-            <Input id="email" value={user?.email ?? "local@dataclira.demo"} disabled />
+            <Input id="email" value={user?.email ?? LOCAL_TRIAL_EMAIL} disabled />
           </div>
           <div>
             <Label htmlFor="fullName">{tr("Nom", "Name")}</Label>
@@ -51,7 +55,26 @@ export default function AccountPage() {
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="country">{tr("Pays", "Country")}</Label>
-            <Input id="country" value={country} onChange={(e) => setCountry(e.target.value)} />
+            <select
+              id="country"
+              name="country"
+              autoComplete="country"
+              className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+            >
+              <option value="">{tr("Non précisé", "Not specified")}</option>
+              {countryOptions().map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.name}
+                </option>
+              ))}
+            </select>
+            {user?.country && !toCountryCode(user.country) && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {tr(`Ancienne saisie : « ${user.country} ». Choisissez le pays dans la liste.`, `Previous entry: “${user.country}”. Pick the country from the list.`)}
+              </p>
+            )}
           </div>
           <div className="md:col-span-2">
             <Button tip={tr("Enregistrer votre nom et votre institution sur cet ordinateur", "Save your name and institution on this computer")} type="submit">{tr("Enregistrer le profil", "Save the profile")}</Button>
@@ -59,32 +82,6 @@ export default function AccountPage() {
         </form>
       </Card>
       <AccountCloudSettings />
-      <Card className="space-y-4 p-6">
-        <h2 className="font-bold">{tr("Logo DataClira", "DataClira logo")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {tr(
-            "Pour un rapport, une présentation ou une affiche. PNG : image prête à coller (fond transparent). SVG : nette à toutes les tailles, pour l'impression.",
-            "For a report, a slide deck or a poster. PNG: ready-to-paste image (transparent background). SVG: sharp at any size, for printing.",
-          )}
-        </p>
-        <div className="flex flex-wrap items-center gap-6">
-          <LogoMark className="size-16" />
-          <Logo />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {[
-            ["dataclira-logo-1024.png", tr("Logo PNG (grand)", "Logo PNG (large)"), tr("Image carrée de 1024 × 1024 pixels", "Square image, 1024 × 1024 pixels")],
-            ["dataclira-logo-512.png", tr("Logo PNG (moyen)", "Logo PNG (medium)"), tr("Image carrée de 512 × 512 pixels", "Square image, 512 × 512 pixels")],
-            ["dataclira-logo.svg", tr("Logo SVG", "Logo SVG"), tr("Format vectoriel : net à toutes les tailles", "Vector format: sharp at any size")],
-            ["dataclira-logo-nom-fond-clair.png", tr("Logo + nom (fond clair)", "Logo + name (light background)"), tr("Pour une page blanche (Word, PowerPoint)", "For a white page (Word, PowerPoint)")],
-            ["dataclira-logo-nom-fond-sombre.png", tr("Logo + nom (fond sombre)", "Logo + name (dark background)"), tr("Pour une diapositive ou une affiche foncée", "For a dark slide or poster")],
-          ].map(([file, label, tip]) => (
-            <a key={file} href={`/brand/${file}`} download={file} className={buttonVariants({ variant: "outline", size: "sm" })} {...tipProps(tip)}>
-              {label}
-            </a>
-          ))}
-        </div>
-      </Card>
       <Card className="space-y-4 p-6">
         <h2 className="font-bold">{tr("Portabilité et oubli", "Portability and erasure")}</h2>
         <p className="text-sm text-muted-foreground">

@@ -39,6 +39,7 @@ import { useWorkbenchNav } from "@/lib/store/workbench-nav";
 import { cn } from "@/lib/utils";
 import { tipProps } from "@/components/ui/action-tip";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
+import { isTrial } from "@/lib/auth/account";
 import { IncidentBanner } from "@/components/monitoring/incident-banner";
 import { ErrorReporter } from "@/components/monitoring/error-reporter";
 
@@ -63,17 +64,19 @@ function subscribeSidebar(onChange: () => void) {
   };
 }
 
-function navLinks() {
+function navLinks(trial: boolean) {
   return [
     { href: "/app", label: tr("Projets", "Projects"), icon: FolderKanban },
     { href: "/app/onboarding", label: tr("Nouveau projet", "New project"), icon: Plus },
-    { href: "/app/collect", label: tr("Collecte terrain", "Field collection"), icon: ClipboardList },
+    { href: "/app/collect", label: tr("Collecte terrain", "Field collection"), icon: ClipboardList, account: true },
     { href: "/publications", label: "Publications", icon: BookOpenText },
     { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
-    { href: "/app/organisation", label: tr("Supervision", "Monitoring"), icon: Building2, cloud: true },
+    { href: "/app/organisation", label: tr("Supervision", "Monitoring"), icon: Building2, cloud: true, account: true },
     { href: "/app/faq", label: tr("FAQ · Comment faire", "FAQ · How do I"), icon: LifeBuoy },
     { href: "/app/account", label: tr("Compte & RGPD", "Account & GDPR"), icon: UserRound },
-  ].filter((link) => (!link.saas || isSaasEnabled()) && (!link.cloud || isCloudAuthEnabled()));
+  ].filter(
+    (link) => (!link.saas || isSaasEnabled()) && (!link.cloud || isCloudAuthEnabled()) && (!link.account || !trial),
+  );
 }
 
 const itemClass = (active: boolean, collapsed: boolean) =>
@@ -228,7 +231,7 @@ function SidebarContent({
       </div>
 
       <nav aria-label={tr("Menu principal", "Main menu")} className="space-y-0.5">
-        {navLinks().map((link) => {
+        {navLinks(isTrial(user)).map((link) => {
           const active = pathname === link.href || ((link.href === "/app/collect" || link.href === "/publications") && pathname.startsWith(`${link.href}/`));
           return (
             <Link
@@ -259,25 +262,33 @@ function SidebarContent({
       )}
 
       <div className={cn("space-y-2 border-t border-border pt-3", collapsed && "flex flex-col items-center")}>
-        {!collapsed && (
-          <div className="flex items-center gap-2 px-2">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold" aria-hidden>
-              {userName.slice(0, 1).toUpperCase()}
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{userName}</p>
+        <Link
+          href="/app/account"
+          onClick={onNavigate}
+          aria-label={collapsed ? tr(`Compte de ${userName}`, `${userName}'s account`) : undefined}
+          {...tipProps(tr("Ouvrir la page Compte", "Open the Account page"))}
+          className={cn(
+            "flex min-h-11 items-center gap-2 rounded-lg px-2 py-1 hover:bg-muted",
+            collapsed && "justify-center px-0",
+            pathname === "/app/account" && "bg-muted",
+          )}
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold ring-1 ring-border" aria-hidden>
+            {userName.slice(0, 1).toUpperCase()}
+          </span>
+          {!collapsed && (
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{userName}</span>
               {isCloudAuthEnabled() ? (
-                <Badge tone="indigo" {...tipProps(tr("Compte connecté : chaque projet reste local ou part dans le cloud, au choix", "Signed in: each project stays local or goes to the cloud, your choice"))}>
-                  {tr("Local + cloud", "Local + cloud")}
+                <Badge tone={isTrial(user) ? "amber" : "indigo"}>
+                  {isTrial(user) ? tr("Essai sans compte", "No-account trial") : tr("Local + cloud", "Local + cloud")}
                 </Badge>
               ) : (
-                <Badge tone="cyan" {...tipProps(tr("Vos données restent sur cet ordinateur", "Your data stays on this computer"))}>
-                  {tr("Mode local", "Local mode")}
-                </Badge>
+                <Badge tone="cyan">{tr("Mode local", "Local mode")}</Badge>
               )}
-            </div>
-          </div>
-        )}
+            </span>
+          )}
+        </Link>
         <div className={cn("flex items-center gap-2 px-1", collapsed ? "flex-col" : "justify-between")}>
           <LanguageSwitch className={cn(collapsed && "flex-col")} />
           <div className={cn("flex items-center gap-1", collapsed && "flex-col")}>
