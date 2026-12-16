@@ -179,7 +179,10 @@ function GoogleIdentityButton({ clientId }: { clientId: string }) {
   return (
     <>
       <Script src={GOOGLE_GSI_SCRIPT} strategy="afterInteractive" onReady={() => void initialise()} />
-      <div ref={container} className="flex min-h-11 w-full justify-center" data-testid="google-signin" />
+      {/* L'iframe de Google est en thème clair : si son conteneur annonce un autre
+          color-scheme, le navigateur lui peint un fond opaque (rectangle blanc autour
+          du bouton arrondi). Même color-scheme → fond transparent. */}
+      <div ref={container} className="flex min-h-11 w-full justify-center [color-scheme:light]" data-testid="google-signin" />
       <Separator />
     </>
   );
