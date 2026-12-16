@@ -96,6 +96,14 @@ const nextConfig: NextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       {
+        // Bouton Google (mode fenêtre) : la fenêtre accounts.google.com doit pouvoir
+        // renvoyer le jeton à la page qui l'a ouverte. Avec « same-origin », le lien est
+        // coupé et la fenêtre reste blanche sur /gsi/transform. Valeur demandée par la doc
+        // Google, limitée à la page de connexion (la règle ci-dessus est remplacée ici).
+        source: "/login",
+        headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }],
+      },
+      {
         // Service worker de l'application enquêteur : toujours relu, jamais mis en cache HTTP.
         source: "/collect-sw.js",
         headers: [
