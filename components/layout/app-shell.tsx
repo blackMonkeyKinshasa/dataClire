@@ -10,6 +10,7 @@ import {
   FolderKanban,
   FolderOpen,
   LifeBuoy,
+  LogIn,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -262,6 +263,20 @@ function SidebarContent({
       )}
 
       <div className={cn("space-y-2 border-t border-border pt-3", collapsed && "flex flex-col items-center")}>
+        {isTrial(user) ? (
+          <Button
+            asChild
+            variant="accent"
+            size={collapsed ? "icon" : "sm"}
+            className={cn(!collapsed && "w-full")}
+            tip={tr("Connexion ou inscription : vos projets d'essai sont gardés", "Sign in or sign up: your trial projects are kept")}
+          >
+            <Link href="/login" onClick={onNavigate} aria-label={collapsed ? tr("Se connecter", "Sign in") : undefined}>
+              <LogIn className="size-4" aria-hidden />
+              {!collapsed && tr("Se connecter", "Sign in")}
+            </Link>
+          </Button>
+        ) : null}
         <Link
           href="/app/account"
           onClick={onNavigate}

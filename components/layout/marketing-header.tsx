@@ -3,13 +3,14 @@
 import { useEffect, useId, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { LogIn, Menu } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { tr } from "@/lib/i18n";
 import { isSaasEnabled } from "@/lib/saas/mode";
+import { isTrial } from "@/lib/auth/account";
 import { useAppStore } from "@/lib/store/app-store";
 
 function siteLinks() {
@@ -37,6 +38,8 @@ export function MarketingHeader() {
   const menu = useRef<HTMLUListElement>(null);
   usePopoverSupport();
   const links = siteLinks();
+  // Comptes activés et personne de connecté (ou essai local) : accès direct à /login.
+  const signIn = isTrial(user);
   const current = (href: string) => (href === pathname ? ("page" as const) : undefined);
   // Lien suivi dans le menu : on le referme (la navigation ne recharge pas la page).
   const close = () => {
@@ -63,6 +66,14 @@ export function MarketingHeader() {
           <Button asChild tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} variant="ghost" size="sm" className="hidden sm:inline-flex">
             <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
           </Button>
+          {signIn ? (
+            <Button asChild tip={tr("Connexion ou inscription, par code e-mail ou Google", "Sign in or sign up, by email code or Google")} variant="outline" size="sm">
+              <Link href="/login" aria-current={current("/login")}>
+                <LogIn className="size-4" aria-hidden />
+                <span className="max-sm:sr-only">{tr("Se connecter", "Sign in")}</span>
+              </Link>
+            </Button>
+          ) : null}
           <Button asChild tip={tr("Ouvrir la liste de vos projets", "Open your project list")} size="sm">
             <Link href="/app">
               <span className="sm:hidden">{user ? tr("Studio", "Studio") : tr("Essayer", "Try it")}</span>

@@ -46,6 +46,11 @@ test("sans compte : collecte terrain réservée aux comptes", async () => {
   await expect(menu.getByRole("link", { name: "Projets" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Collecte terrain" })).toHaveCount(0);
   await expect(page.getByText("Essai sans compte").first()).toBeVisible();
+  // Bouton « Se connecter » du menu, vers la page unique de connexion / inscription.
+  await expect(menu.getByRole("link", { name: "Se connecter" }).or(page.getByRole("link", { name: "Se connecter" })).first()).toHaveAttribute("href", "/login");
+  await page.goto("/");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/login");
+  await page.goto("/app");
   await page.goto("/app/collect");
   await expect(page.getByRole("heading", { name: "Collecte terrain : compte requis" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Créer un compte gratuit" })).toHaveAttribute("href", "/login");

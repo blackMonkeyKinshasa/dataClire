@@ -39,6 +39,10 @@
 - Vercel : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, URL de l'API ;
   en **production seulement**, variables « sensibles » `SUPABASE_SECRET_KEY` et `CRON_SECRET`,
   lues par la seule route `/api/health` (décision du 14/12/2026).
+- Google : bouton officiel (Google Identity Services, `signInWithIdToken` avec nonce
+  SHA-256) si `NEXT_PUBLIC_GOOGLE_CLIENT_ID` est défini (ID client public, type
+  « Application Web ») ; la CSP n'ouvre alors que `https://accounts.google.com/gsi/`.
+  Sans lui : redirection OAuth de Supabase. Laisser « Skip nonce check » désactivé.
 - hCaptcha : clé de site publique `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` (Vercel) ; la clé
   secrète n'existe que dans Supabase (Attack Protection), qui vérifie le jeton. La CSP
   n'autorise `hcaptcha.com` que si la clé de site est définie.

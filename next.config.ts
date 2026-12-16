@@ -2,6 +2,7 @@ import os from "os";
 import path from "path";
 import type { NextConfig } from "next";
 import { HCAPTCHA_ORIGINS } from "./lib/auth/captcha";
+import { GOOGLE_GSI_ORIGINS } from "./lib/auth/google";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -28,8 +29,10 @@ function supabaseOrigins() {
 function contentSecurityPolicy() {
   // hCaptcha (connexion par code e-mail) : seulement si une clé de site est configurée.
   const captcha = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim() ? HCAPTCHA_ORIGINS : [];
-  const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...captcha];
-  const connectSrc = ["'self'", ...supabaseOrigins(), ...captcha];
+  // Bouton Google officiel : seulement si un ID client est configuré.
+  const google = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ? GOOGLE_GSI_ORIGINS : [];
+  const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...captcha, ...google];
+  const connectSrc = ["'self'", ...supabaseOrigins(), ...captcha, ...google];
   if (isDev) {
     scriptSrc.push("'unsafe-eval'", "https://va.vercel-scripts.com");
     connectSrc.push("ws:", "wss:");
@@ -37,11 +40,11 @@ function contentSecurityPolicy() {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": scriptSrc,
-    "style-src": ["'self'", "'unsafe-inline'", ...captcha],
+    "style-src": ["'self'", "'unsafe-inline'", ...captcha, ...google],
     "img-src": ["'self'", "blob:", "data:"],
     "font-src": ["'self'", "data:"],
     "connect-src": connectSrc,
-    "frame-src": ["'self'", ...captcha],
+    "frame-src": ["'self'", ...captcha, ...google],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
