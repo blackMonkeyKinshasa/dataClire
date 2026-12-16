@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ListChecks, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/card";
 import {
   checkAnswer,
   checkSubmission,
@@ -134,7 +135,7 @@ export function RecordFiller({
             <ArrowLeft className="size-4" />
           </Button>
           <p className="min-w-0 flex-1 truncate text-sm font-semibold">{form.title}</p>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setShowList((value) => !value)} aria-expanded={showList}>
+          <Button type="button" variant="outline" size="sm" onClick={() => setShowList((value) => !value)} aria-expanded={showList}>
             <ListChecks className="size-4" />
             {tr("Questions", "Questions")}
           </Button>
@@ -212,11 +213,9 @@ export function RecordFiller({
           <p className="text-xs font-semibold text-muted-foreground">
             {tr(`Question ${position + 1} sur ${visible.length}`, `Question ${position + 1} of ${visible.length}`)}
           </p>
-          <h2 id={`field-${question.name}-label`} className="text-xl font-bold leading-snug">
-            <label htmlFor={`field-${question.name}`}>
-              {question.label}
-              {question.required && question.type !== "note" && <span className="text-rose-600"> *</span>}
-            </label>
+          <QuestionBadges question={question} />
+          <h2 id={`field-${question.name}-label`} className="text-lg font-semibold leading-snug">
+            <label htmlFor={`field-${question.name}`}>{question.label}</label>
           </h2>
           {question.hint && (
             <p id={`field-${question.name}-hint`} className="text-sm text-muted-foreground">
@@ -265,5 +264,41 @@ export function RecordFiller({
         </div>
       )}
     </div>
+  );
+}
+
+function formatBound(question: Question, value: number | string) {
+  if (question.type !== "date" || typeof value !== "string") return `${value}${question.unit ? ` ${question.unit}` : ""}`;
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(getLocale(), { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Contraintes de la question, en badges au-dessus de l'intitulé (au lieu d'un astérisque). */
+function QuestionBadges({ question }: { question: Question }) {
+  if (question.type === "note") return null;
+  const min = question.min ?? null;
+  const max = question.max ?? null;
+  const hasMin = min !== null && min !== "";
+  const hasMax = max !== null && max !== "";
+  const badges: { key: string; tone: "rose" | "cyan" | "slate"; text: string }[] = [];
+  if (question.required) badges.push({ key: "required", tone: "rose", text: tr("Obligatoire", "Required") });
+  if (hasMin && hasMax) {
+    badges.push({ key: "range", tone: "cyan", text: tr(`Entre ${formatBound(question, min)} et ${formatBound(question, max)}`, `Between ${formatBound(question, min)} and ${formatBound(question, max)}`) });
+  } else if (hasMin) {
+    badges.push({ key: "min", tone: "cyan", text: tr(`Minimum ${formatBound(question, min)}`, `Minimum ${formatBound(question, min)}`) });
+  } else if (hasMax) {
+    badges.push({ key: "max", tone: "cyan", text: tr(`Maximum ${formatBound(question, max)}`, `Maximum ${formatBound(question, max)}`) });
+  }
+  if (question.type === "integer") badges.push({ key: "integer", tone: "slate", text: tr("Nombre entier", "Whole number") });
+  if (question.type === "select_multiple") badges.push({ key: "multiple", tone: "slate", text: tr("Plusieurs réponses possibles", "Several answers allowed") });
+  if (!badges.length) return null;
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label={tr("Contraintes de la question", "Question constraints")}>
+      {badges.map((badge) => (
+        <li key={badge.key}>
+          <Badge tone={badge.tone}>{badge.text}</Badge>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -31,6 +31,7 @@ export function QuestionInput({
         <textarea
           id={id}
           aria-describedby={describedBy}
+          aria-required={question.required || undefined}
           className={cn(inputClass, "h-auto min-h-28 py-3")}
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
@@ -43,6 +44,7 @@ export function QuestionInput({
           <input
             id={id}
             aria-describedby={describedBy}
+            aria-required={question.required || undefined}
             className={inputClass}
             // type=text + inputMode : accepte la virgule décimale des claviers français.
             type="text"
@@ -59,7 +61,9 @@ export function QuestionInput({
         <input
           id={id}
           aria-describedby={describedBy}
-          className={inputClass}
+          aria-required={question.required || undefined}
+          // iOS Safari donne au champ date une largeur propre qui déborde de l'écran.
+          className={cn(inputClass, "block min-w-0 max-w-full appearance-none text-left [&::-webkit-date-and-time-value]:text-left")}
           type="date"
           min={typeof question.min === "string" ? question.min : undefined}
           max={typeof question.max === "string" ? question.max : undefined}
@@ -69,7 +73,7 @@ export function QuestionInput({
       );
     case "select_one":
       return (
-        <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={describedBy} className="space-y-2">
+        <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={describedBy} aria-required={question.required || undefined} className="space-y-2">
           {(question.choices ?? []).map((choice) => {
             const checked = value === choice.value;
             return (
