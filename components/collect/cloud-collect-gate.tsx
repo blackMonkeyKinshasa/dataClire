@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { CollectApiProvider } from "@/components/collect/collect-api";
 import { createCloudAdmin, toApiError } from "@/lib/collect/cloud/admin";
+import { listenCollectProject } from "@/lib/collect/cloud/live";
 import { NEW_ORG, orgSlug, sameName, suggestedOrg } from "@/lib/collect/cloud/orgs";
 import { canWriteTo, loadCloudContext, type CloudOrg } from "@/lib/cloud/projects";
 import { createClient } from "@/lib/supabase/client";
@@ -102,6 +103,13 @@ export function CloudCollectGate({
   }, [load]);
 
   const api = useMemo(() => (selected ? createCloudAdmin(selected) : null), [selected]);
+
+  // Temps réel : l'écran est prévenu de chaque changement du projet (fiches, enquêteurs…).
+  const projectReady = state.phase === "ready" && state.projects.some((item) => item.id === selected);
+  useEffect(() => {
+    if (!selected || !projectReady) return;
+    return listenCollectProject(selected);
+  }, [selected, projectReady]);
 
   function choose(id: string | null) {
     rememberProject(id);

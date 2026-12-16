@@ -64,6 +64,14 @@ Supabase, ou un tunnel https pendant les essais).
   enquêtes et nombre de fiches, enquêteurs (dernière connexion), fiches reçues. Relecture
   toutes les 8 s tant que l'onglet est affiché, aussitôt au retour sur l'onglet ; rien en
   arrière-plan. Une notification annonce les nouvelles fiches.
+- **En mode cloud, c'est instantané** : la base envoie un signal Supabase Realtime
+  (« Broadcast from the database », canal privé `collect:{projet}`, migration
+  `20261216110000_collect_live.sql`) à chaque fiche reçue, enquête ou enquêteur modifié.
+  Le signal ne contient aucune donnée ; seuls les membres qui voient le projet peuvent
+  l'écouter (politique sur `realtime.messages`), et l'écran relit avec ses droits. La
+  relecture périodique reste en secours (toutes les 60 s quand le canal est ouvert).
+  Les partitions quotidiennes de `realtime.messages` sont créées par le service Realtime
+  lui-même ; une panne de Realtime ne bloque jamais l'écriture d'une fiche.
 
 ## Sécurité et absence de perte
 
