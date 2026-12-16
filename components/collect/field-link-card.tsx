@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Smartphone } from "lucide-react";
+import { QrCode } from "@/components/ui/qr-code";
 import { useCollectMode } from "@/components/collect/collect-api";
 import { CollapsibleCard } from "@/components/ui/collapsible";
 import { tr } from "@/lib/i18n";
@@ -31,6 +32,20 @@ export function FieldLinkCard() {
         {tr("Sur le téléphone, ouvrir :", "On the phone, open:")}{" "}
         <span className="font-mono font-semibold">{origin ? `${origin}/collect` : "/collect"}</span>
       </p>
+      {origin && (
+        <figure className="flex flex-wrap items-center gap-4">
+          <QrCode
+            value={`${origin}/collect`}
+            label={tr(`QR code de l'adresse ${origin}/collect`, `QR code for ${origin}/collect`)}
+          />
+          <figcaption className="max-w-56 text-muted-foreground">
+            {tr(
+              "Ou scanner ce code avec l'appareil photo du téléphone : l'application s'ouvre directement.",
+              "Or scan this code with the phone's camera: the app opens directly.",
+            )}
+          </figcaption>
+        </figure>
+      )}
       <p className="text-muted-foreground">
         {tr(
           "Puis « Ajouter à l'écran d'accueil » : l'application s'installe comme une appli (PWA) et fonctionne sans réseau. L'enquêteur se connecte avec son code d'accès.",

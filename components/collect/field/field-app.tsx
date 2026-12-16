@@ -24,6 +24,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { BackBar } from "@/components/layout/back-bar";
 import { LogoMark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { RecordFiller } from "@/components/collect/field/record-filler";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { FieldHelp } from "@/components/ui/field-help";
@@ -300,6 +301,7 @@ export function FieldApp() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4">
+      <DisplayControls />
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm">
           {tr("Enquêteur :", "Enumerator:")} <span className="font-semibold">{session.enumerator.name}</span>
@@ -406,7 +408,22 @@ export function FieldApp() {
         tone="amber"
         renderNote={() => tr("Toucher pour relire ou corriger avant l'envoi", "Tap to review or fix before sending")}
       />
-      <RecordList id="sent" defaultOpen={false} title={tr("Envoyées et confirmées", "Sent and confirmed")} records={sent.slice(0, 30)} total={sent.length} forms={forms} onOpen={openRecord} tone="emerald" />
+      <RecordList
+        id="sent"
+        defaultOpen={false}
+        title={tr("Envoyées et confirmées", "Sent and confirmed")}
+        records={sent.slice(0, 30)}
+        total={sent.length}
+        forms={forms}
+        onOpen={openRecord}
+        tone="emerald"
+        footer={
+          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void clearSent()}>
+            <Trash2 className="size-4" />
+            {tr("Libérer la place : effacer ces copies du téléphone", "Free up space: erase these copies from the phone")}
+          </Button>
+        }
+      />
 
       <Card className="space-y-2 p-4 text-sm">
         <h2 className="flex items-center gap-1 font-bold">
@@ -424,10 +441,6 @@ export function FieldApp() {
             <Download className="size-4" />
             {tr("Sauvegarde (fichier)", "Backup (file)")}
           </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => void clearSent()} disabled={!sent.length}>
-            <Trash2 className="size-4" />
-            {tr("Effacer les fiches envoyées", "Erase sent records")}
-          </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()}>
             <LogOut className="size-4" />
             {tr("Se déconnecter", "Sign out")}
@@ -435,6 +448,16 @@ export function FieldApp() {
         </div>
       </Card>
       {confirmDialog}
+    </div>
+  );
+}
+
+/** Langue et thème, comme sur le reste du site (choix gardés sur le téléphone). */
+function DisplayControls() {
+  return (
+    <div className="flex items-center justify-end gap-1.5">
+      <LanguageSwitch />
+      <ThemeToggle />
     </div>
   );
 }
@@ -493,7 +516,9 @@ function RecordList({
   onRetry,
   tone,
   renderNote,
+  footer,
 }: {
+  footer?: React.ReactNode;
   id: string;
   defaultOpen?: boolean;
   title: string;
@@ -541,6 +566,7 @@ function RecordList({
           );
         })}
       </ul>
+      {footer}
     </PhoneSection>
   );
 }
@@ -583,7 +609,7 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
 
   return (
     <div className="mx-auto max-w-md space-y-4 p-4">
-      <BackBar controls={false} logo={false} />
+      <BackBar logo={false} />
       <div className="flex items-center gap-3 pt-2">
         <LogoMark className="size-12 rounded-xl" />
         <div>
@@ -630,9 +656,6 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
           )}
         </p>
       )}
-      <div className="flex justify-center">
-        <LanguageSwitch />
-      </div>
     </div>
   );
 }
