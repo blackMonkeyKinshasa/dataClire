@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@hcaptcha/react-hcaptcha": "^2.2.0",
+    "@oddbird/popover-polyfill": "^0.7.3",
     "@radix-ui/react-slot": "^1.2.4",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.0",

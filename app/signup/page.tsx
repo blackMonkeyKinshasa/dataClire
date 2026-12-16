@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
+import { BackBar } from "@/components/layout/back-bar";
 import { LocalContinue } from "@/components/auth/local-continue";
 import { OtpForm } from "@/components/auth/otp-form";
 import { GoogleButton } from "@/components/auth/google-button";
@@ -14,10 +14,11 @@ export default function SignupPage() {
   const cloudAuth = isCloudAuthEnabled();
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
+    <div className="flex min-h-screen flex-col p-4 sm:p-6">
+      <BackBar className="mx-auto w-full max-w-5xl" />
+      <div className="flex flex-1 items-center justify-center py-6">
       <Card className="w-full max-w-lg p-6">
-        <Logo />
-        <h1 className="mt-6 text-2xl font-black">
+        <h1 className="text-2xl font-black">
           {cloudAuth ? tr("Créer un espace chercheur", "Create a researcher space") : tr("Essayer DataClira sans compte", "Try DataClira without an account")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -55,6 +56,7 @@ export default function SignupPage() {
         )}
         <LegalLinks />
       </Card>
+      </div>
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { BackBar } from "@/components/layout/back-bar";
 import { LogoMark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { RecordFiller } from "@/components/collect/field/record-filler";
@@ -482,8 +483,9 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
   }
 
   return (
-    <div className="mx-auto max-w-md space-y-4 p-4 pt-10">
-      <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-md space-y-4 p-4">
+      <BackBar controls={false} logo={false} />
+      <div className="flex items-center gap-3 pt-2">
         <LogoMark className="size-12 rounded-xl" />
         <div>
           <h1 className="text-xl font-black">{tr("Collecte DataClira", "DataClira collection")}</h1>

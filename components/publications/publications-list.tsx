@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { BookOpenText, Download, Eye, Globe2, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
+import { AppShell } from "@/components/layout/app-shell";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
+import { useAppStore } from "@/lib/store/app-store";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -22,7 +24,13 @@ import { formatDateTime } from "@/lib/utils";
 
 type Tab = "public" | "internal" | "mine";
 
+/**
+ * Visiteur de passage : en-tête du site. Utilisateur de l'application (profil sur cet
+ * appareil) : même menu latéral que le reste du studio, pour ne pas le perdre en route.
+ */
 export function PublicationsShell({ children }: { children: React.ReactNode }) {
+  const inApp = useAppStore((state) => Boolean(state.user));
+  if (inApp) return <AppShell>{children}</AppShell>;
   return (
     <div className="min-h-screen bg-background">
       <MarketingHeader />

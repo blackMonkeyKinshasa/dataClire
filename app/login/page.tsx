@@ -6,7 +6,7 @@ import { LocalContinue } from "@/components/auth/local-continue";
 import { OtpForm } from "@/components/auth/otp-form";
 import { GoogleButton } from "@/components/auth/google-button";
 import { LegalLinks } from "@/components/legal/legal-links";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { BackBar } from "@/components/layout/back-bar";
 import { Card } from "@/components/ui/card";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { tr } from "@/lib/i18n";
@@ -27,11 +27,12 @@ export default function LoginPage() {
           </p>
         </div>
       </div>
-      <div className="flex items-center justify-center p-6">
+      <div className="flex flex-col p-4 sm:p-6">
+        <BackBar />
+        <div className="flex flex-1 items-center justify-center py-6">
         <Card className="w-full max-w-md p-6">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-xl font-black">{cloudAuth ? tr("Connexion", "Sign in") : tr("Accès local", "Local access")}</h2>
-            <ThemeToggle />
           </div>
           {cloudAuth ? (
             <>
@@ -60,6 +61,7 @@ export default function LoginPage() {
           )}
           <LegalLinks />
         </Card>
+        </div>
       </div>
     </div>
   );

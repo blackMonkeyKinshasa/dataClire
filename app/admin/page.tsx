@@ -5,6 +5,7 @@ import Link from "next/link";
 import { RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/brand/logo";
+import { BackButton } from "@/components/layout/back-bar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -58,7 +59,12 @@ export default function AdminPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <Logo />
+        <div className="flex min-w-0 items-center gap-1">
+          <BackButton fallback="/app" />
+          <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
+            <Logo />
+          </Link>
+        </div>
         <p className="flex items-center gap-2 text-sm font-semibold">
           <ShieldCheck className="size-4 text-emerald-700 dark:text-emerald-400" aria-hidden />
           {tr("Console plateforme", "Platform console")}

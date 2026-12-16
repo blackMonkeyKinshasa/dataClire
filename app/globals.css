@@ -287,3 +287,26 @@ select {
 :where(.overflow-x-auto, .overflow-auto) {
   position: relative;
 }
+
+/*
+ * Menu du site sur téléphone (components/layout/marketing-header.tsx) : popover natif
+ * (guide « navbar »), placé sous l'en-tête de 4 rem. Polyfill pour les navigateurs sans
+ * popover : la classe `.\:popover-open` remplace `:popover-open`.
+ */
+@layer components {
+  .site-menu {
+    position: fixed;
+    inset: auto;
+    inset-block-start: 4.5rem;
+    inset-inline-end: 1rem;
+    max-block-size: calc(100dvh - 6rem);
+    overflow: auto;
+    color: var(--foreground);
+  }
+}
+
+@supports not selector(:popover-open) {
+  [popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
