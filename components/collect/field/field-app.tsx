@@ -9,6 +9,7 @@ import {
   CloudOff,
   Download,
   FilePlus2,
+  FileText,
   KeyRound,
   Loader2,
   LogOut,
@@ -463,6 +464,7 @@ export function FieldApp() {
         title={tr("Prêtes à envoyer", "Ready to send")}
         records={ready}
         forms={forms}
+        grouped
         onOpen={openRecord}
         tone="amber"
         renderNote={() => tr("Toucher pour relire ou corriger avant l'envoi", "Tap to review or fix before sending")}
@@ -471,9 +473,9 @@ export function FieldApp() {
         id="sent"
         defaultOpen={false}
         title={tr("Envoyées et confirmées", "Sent and confirmed")}
-        records={sent.slice(0, 30)}
-        total={sent.length}
+        records={sent}
         forms={forms}
+        grouped
         onOpen={openRecord}
         tone="emerald"
         footer={
@@ -572,70 +574,135 @@ function PhoneSection({
   );
 }
 
-function RecordList({
-  id,
-  defaultOpen,
-  title,
-  records,
-  total,
-  forms,
-  onOpen,
-  onDiscard,
-  onRetry,
-  tone,
-  renderNote,
-  footer,
-}: {
-  footer?: React.ReactNode;
-  id: string;
-  defaultOpen?: boolean;
-  title: string;
-  records: LocalRecord[];
-  total?: number;
-  forms: AssignedForm[];
+type RecordRowOptions = {
   onOpen: (record: LocalRecord) => void;
   onDiscard?: (record: LocalRecord) => void;
   onRetry?: (record: LocalRecord) => void;
   tone?: "rose" | "amber" | "emerald";
   renderNote?: (record: LocalRecord) => string;
+};
+
+function RecordList({
+  id,
+  defaultOpen,
+  title,
+  records,
+  forms,
+  footer,
+  grouped = false,
+  ...row
+}: RecordRowOptions & {
+  footer?: React.ReactNode;
+  id: string;
+  defaultOpen?: boolean;
+  title: string;
+  records: LocalRecord[];
+  forms: AssignedForm[];
+  /** Une ligne par questionnaire (nombre de fiches) ; toucher la ligne affiche ses fiches. */
+  grouped?: boolean;
 }) {
   const titles = useMemo(() => new Map(forms.map((form) => [form.surveyId, form.title])), [forms]);
+  const groups = useMemo(() => {
+    const map = new Map<string, LocalRecord[]>();
+    for (const record of records) map.set(record.surveyId, [...(map.get(record.surveyId) ?? []), record]);
+    return Array.from(map.entries())
+      .map(([surveyId, items]) => ({ surveyId, title: titles.get(surveyId) ?? tr("Questionnaire retiré", "Removed questionnaire"), items }))
+      .toSorted((a, b) => a.title.localeCompare(b.title));
+  }, [records, titles]);
   if (!records.length) return null;
   return (
-    <PhoneSection id={id} title={title} count={total ?? records.length} defaultOpen={defaultOpen}>
-      <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-        {records.map((record) => {
-          const preview = Object.values(record.answers)
-            .filter((value) => typeof value === "string" || typeof value === "number")
-            .slice(0, 2)
-            .join(" · ");
-          return (
-            <li key={record.id} className="flex items-center gap-2 pr-2">
-              <button type="button" onClick={() => onOpen(record)} className="min-h-14 min-w-0 flex-1 px-4 py-2 text-left">
-                <span className="block truncate text-sm font-semibold">{preview || tr("(fiche vide)", "(empty record)")}</span>
-                <span className="block truncate text-xs text-muted-foreground">
-                  {titles.get(record.surveyId) ?? record.surveyId} · {formatDateTime(record.updatedAt)}
-                  {record.serverStatus === "review" ? ` · ${tr("à vérifier par le superviseur", "to be reviewed by supervisor")}` : ""}
-                </span>
-                {renderNote && <span className={cn("block text-xs", tone === "rose" && "text-rose-700 dark:text-rose-400")}>{renderNote(record)}</span>}
-              </button>
-              {onRetry && (
-                <Button type="button" variant="outline" size="sm" onClick={() => onRetry(record)}>
-                  <RefreshCw className="size-4" />
-                  {tr("Réessayer", "Retry")}
-                </Button>
-              )}
-              {onDiscard && !Object.keys(record.answers).length && (
-                <Button type="button" variant="ghost" size="sm" aria-label={tr("Abandonner ce brouillon vide", "Discard this empty draft")} onClick={() => onDiscard(record)}>
-                  <Trash2 className="size-4" />
-                </Button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+    <PhoneSection id={id} title={title} count={records.length} defaultOpen={defaultOpen}>
+      {grouped ? (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {groups.map((group) => (
+            <RecordGroup key={group.surveyId} sectionId={id} surveyId={group.surveyId} title={group.title} records={group.items} {...row} />
+          ))}
+        </ul>
+      ) : (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {records.map((record) => (
+            <RecordRow key={record.id} record={record} surveyTitle={titles.get(record.surveyId) ?? record.surveyId} {...row} />
+          ))}
+        </ul>
+      )}
       {footer}
     </PhoneSection>
+  );
+}
+
+const GROUP_LIMIT = 50;
+
+/** Un questionnaire et le nombre de ses fiches ; ouvert, la liste des fiches (choix gardé sur le téléphone). */
+function RecordGroup({
+  sectionId,
+  surveyId,
+  title,
+  records,
+  ...row
+}: RecordRowOptions & { sectionId: string; surveyId: string; title: string; records: LocalRecord[] }) {
+  const [open, setOpen] = usePersistentOpen(`collect-phone:${sectionId}:${surveyId}`, false);
+  const bodyId = `phone-group-${sectionId}-${surveyId}`;
+  const shown = records.slice(0, GROUP_LIMIT);
+  return (
+    <li>
+      <button
+        type="button"
+        className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left"
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={() => setOpen(!open)}
+      >
+        <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</span>
+        <Badge tone={row.tone === "emerald" ? "emerald" : row.tone === "rose" ? "rose" : "amber"} className="shrink-0">
+          {tr(`${records.length} fiche(s)`, `${records.length} record(s)`)}
+        </Badge>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
+      </button>
+      <div id={bodyId} hidden={!open} className="border-t border-border bg-muted/30">
+        <ul className="divide-y divide-border">
+          {shown.map((record) => (
+            <RecordRow key={record.id} record={record} {...row} />
+          ))}
+        </ul>
+        {records.length > shown.length && (
+          <p className="px-4 py-2 text-xs text-muted-foreground">
+            {tr(`… et ${records.length - shown.length} plus ancienne(s).`, `… and ${records.length - shown.length} older.`)}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, renderNote }: RecordRowOptions & { record: LocalRecord; surveyTitle?: string }) {
+  const preview = Object.values(record.answers)
+    .filter((value) => typeof value === "string" || typeof value === "number")
+    .slice(0, 2)
+    .join(" · ");
+  return (
+    <li className="flex items-center gap-2 pr-2">
+      <button type="button" onClick={() => onOpen(record)} className="min-h-14 min-w-0 flex-1 px-4 py-2 text-left">
+        <span className="block truncate text-sm font-semibold">{preview || tr("(fiche vide)", "(empty record)")}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {surveyTitle ? `${surveyTitle} · ` : ""}
+          {formatDateTime(record.updatedAt)}
+          {record.serverStatus === "review" ? ` · ${tr("à vérifier par le superviseur", "to be reviewed by supervisor")}` : ""}
+        </span>
+        {renderNote && <span className={cn("block text-xs", tone === "rose" && "text-rose-700 dark:text-rose-400")}>{renderNote(record)}</span>}
+      </button>
+      {onRetry && (
+        <Button type="button" variant="outline" size="sm" onClick={() => onRetry(record)}>
+          <RefreshCw className="size-4" />
+          {tr("Réessayer", "Retry")}
+        </Button>
+      )}
+      {onDiscard && !Object.keys(record.answers).length && (
+        <Button type="button" variant="ghost" size="sm" aria-label={tr("Abandonner ce brouillon vide", "Discard this empty draft")} onClick={() => onDiscard(record)}>
+          <Trash2 className="size-4" />
+        </Button>
+      )}
+    </li>
   );
 }
 

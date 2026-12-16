@@ -130,6 +130,11 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await expect(phone.getByText("1 fiche(s) en attente d'envoi")).toBeVisible();
   const received = () => sql(`select count(*) from public.submissions sub join public.surveys s on s.id = sub.survey_id where s.title = '${title}'`);
   expect(received()).toBe("0");
+  // Prêtes à envoyer : une ligne par questionnaire (nombre de fiches), ses fiches au toucher.
+  const readyGroup = phone.getByRole("button", { name: `${title} 1 fiche(s)` });
+  await expect(readyGroup).toHaveAttribute("aria-expanded", "false");
+  await expect(phone.getByRole("button", { name: /ENF-001/ })).toBeHidden();
+  await readyGroup.click();
   await phone.getByRole("button", { name: /ENF-001/ }).click();
   await phone.getByRole("button", { name: "Questions" }).click();
   await phone.getByRole("button", { name: /Âge en mois/ }).click();
