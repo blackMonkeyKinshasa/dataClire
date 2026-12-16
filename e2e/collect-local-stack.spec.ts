@@ -1,6 +1,6 @@
 /**
  * Collecte terrain en mode cloud, contre un Supabase local (scripts/supabase-native/start.sh) :
- * le chercheur connecté crée un projet de collecte, le questionnaire et un enquêteur
+ * le chercheur connecté crée un projet de collecte (dans l'organisation saisie à l'inscription), le questionnaire et un enquêteur
  * (sans serveur local ni mot de passe superviseur) ; le téléphone se connecte avec le
  * code (session anonyme), saisit hors ligne, envoie à Supabase ; le chercheur reçoit la
  * fiche, retire l'accès, et réimporte la sauvegarde du téléphone sans doublon.
@@ -40,6 +40,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   const email = `collecte.${run}@example.org`;
   const projectName = `Collecte ${run}`;
   const title = `Dépistage ${run.toString(36)}`;
+  const institution = `Labo Kinshasa ${run}`;
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // 1. Compte chercheur (code e-mail + fiche de bienvenue).
@@ -50,6 +51,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await page.getByRole("button", { name: "Valider le code" }).click();
   await page.waitForURL(/\/bienvenue/);
   await page.getByLabel("Nom complet").fill("Chercheuse Collecte");
+  await page.getByLabel("Institution / laboratoire").fill(institution);
   await page.getByLabel("Pays").selectOption("CD");
   await page.getByRole("button", { name: "Enregistrer et ouvrir le studio" }).click();
   await page.waitForURL(/\/app$/);
@@ -57,9 +59,14 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   // 2. Collecte : pas de mot de passe superviseur, on crée le projet de collecte.
   await page.goto("/app/collect");
   await expect(page.getByLabel("Mot de passe superviseur", { exact: true })).toHaveCount(0);
+  // Organisation proposée : celle saisie à l'inscription, créée avec le projet.
+  await expect(page.getByLabel("Organisation")).toHaveValue("__institution__");
+  await expect(page.getByLabel("Organisation").locator("option:checked")).toHaveText(`${institution} (nouvelle organisation)`);
   await page.getByLabel("Nom du projet").fill(projectName);
   await page.getByRole("button", { name: "Créer le projet" }).click();
-  await expect(page.getByText(`Projet : ${projectName}`)).toBeVisible();
+  await expect(page.getByText(`Projet : ${projectName} · ${institution}`)).toBeVisible();
+  expect(sql(`select o.kind || '|' || m.role from public.research_projects p join public.organizations o on o.id = p.org_id
+              join public.organization_members m on m.org_id = o.id where p.name = '${projectName}'`)).toBe("team|owner");
 
   // 3. Enquête et questionnaire, publiés dans Supabase.
   await page.getByLabel("Nouvelle enquête").fill(title);

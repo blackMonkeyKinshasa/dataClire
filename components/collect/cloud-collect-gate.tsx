@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { CollectApiProvider } from "@/components/collect/collect-api";
 import { createCloudAdmin, toApiError } from "@/lib/collect/cloud/admin";
+import { NEW_ORG, orgSlug, sameName, suggestedOrg } from "@/lib/collect/cloud/orgs";
 import { canWriteTo, loadCloudContext, type CloudOrg } from "@/lib/cloud/projects";
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
@@ -20,7 +21,7 @@ export type CollectProject = { id: string; name: string; orgId: string; orgName:
 type State =
   | { phase: "loading" }
   | { phase: "error"; message: string }
-  | { phase: "ready"; orgs: CloudOrg[]; projects: CollectProject[] };
+  | { phase: "ready"; orgs: CloudOrg[]; projects: CollectProject[]; institution: string };
 
 function rememberedProject() {
   try {
@@ -63,6 +64,7 @@ export function CloudCollectGate({
       if (!context) throw new Error("unauthorized");
       const orgs = context.orgs.filter(canWriteTo);
       const supabase = createClient();
+      const profile = await supabase.from("profiles").select("institution").eq("id", context.userId).maybeSingle<{ institution: string | null }>();
       const { data, error } = await supabase
         .from("research_projects")
         .select("id, name, org_id")
@@ -81,7 +83,7 @@ export function CloudCollectGate({
         if (survey.data) wanted = survey.data.project_id;
       }
       setSelected(projects.some((project) => project.id === wanted) ? wanted : projects.length === 1 ? projects[0].id : null);
-      setState({ phase: "ready", orgs, projects });
+      setState({ phase: "ready", orgs, projects, institution: profile.data?.institution?.trim() ?? "" });
     } catch (error) {
       setState({
         phase: "error",
@@ -129,6 +131,7 @@ export function CloudCollectGate({
     return (
       <ProjectPicker
         orgs={state.orgs}
+        institution={state.institution}
         projects={state.projects}
         onPick={choose}
         onCreated={async (id) => {
@@ -149,27 +152,39 @@ const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-backg
 
 function ProjectPicker({
   orgs,
+  institution,
   projects,
   onPick,
   onCreated,
 }: {
   orgs: CloudOrg[];
+  institution: string;
   projects: CollectProject[];
   onPick: (id: string) => void;
   onCreated: (id: string) => Promise<void>;
 }) {
   const [choice, setChoice] = useState(projects[0]?.id ?? "");
   const [name, setName] = useState("");
-  const [orgId, setOrgId] = useState(orgs[0]?.id ?? "");
+  const [orgId, setOrgId] = useState(() => suggestedOrg(orgs, institution));
+  const offerInstitution = Boolean(institution) && !orgs.some((org) => sameName(org.name, institution));
   const [busy, setBusy] = useState(false);
 
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     try {
-      const { data, error } = await createClient()
+      const supabase = createClient();
+      let target = orgId;
+      if (target === NEW_ORG) {
+        const created = await supabase.rpc("create_team_organization", { p_name: institution.slice(0, 200), p_slug: orgSlug(institution) });
+        if (created.error || !created.data) throw toApiError(created.error);
+        target = created.data as string;
+        // Si la création du projet échoue, un nouvel essai réutilise cette organisation.
+        setOrgId(target);
+      }
+      const { data, error } = await supabase
         .from("research_projects")
-        .insert({ org_id: orgId, name: name.trim().slice(0, 200), discipline: tr("Collecte terrain", "Field collection") })
+        .insert({ org_id: target, name: name.trim().slice(0, 200), discipline: tr("Collecte terrain", "Field collection") })
         .select("id")
         .single<{ id: string }>();
       if (error || !data) throw toApiError(error);
@@ -182,7 +197,7 @@ function ProjectPicker({
     }
   }
 
-  if (!orgs.length) {
+  if (!orgs.length && !offerInstitution) {
     return (
       <Card className="mx-auto max-w-lg space-y-2 p-6 text-sm">
         <p className="font-semibold">{tr("Aucune organisation où vous pouvez organiser une collecte.", "No organisation where you can run a data collection.")}</p>
@@ -249,16 +264,27 @@ function ProjectPicker({
             <Label htmlFor="collect-project-name">{tr("Nom du projet", "Project name")}</Label>
             <Input id="collect-project-name" required maxLength={200} value={name} onChange={(event) => setName(event.target.value)} />
           </div>
-          {orgs.length > 1 && (
+          {(orgs.length > 1 || offerInstitution) && (
             <div>
               <Label htmlFor="collect-project-org">{tr("Organisation", "Organisation")}</Label>
               <select id="collect-project-org" className={selectClass} value={orgId} onChange={(event) => setOrgId(event.target.value)}>
+                {offerInstitution && (
+                  <option value={NEW_ORG}>{tr(`${institution} (nouvelle organisation)`, `${institution} (new organisation)`)}</option>
+                )}
                 {orgs.map((org) => (
                   <option key={org.id} value={org.id}>
                     {org.name}
                   </option>
                 ))}
               </select>
+              {orgId === NEW_ORG && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {tr(
+                    "Proposée d'après votre inscription : elle sera créée, avec vous comme propriétaire, pour y inviter votre équipe.",
+                    "Suggested from your sign-up: it will be created, with you as owner, so you can invite your team.",
+                  )}
+                </p>
+              )}
             </div>
           )}
           <Button type="submit" variant={projects.length ? "outline" : "accent"} disabled={busy || !name.trim()}>

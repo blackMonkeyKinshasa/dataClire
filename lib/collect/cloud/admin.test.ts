@@ -46,3 +46,13 @@ test("erreurs Postgres → codes de l'interface", () => {
   assert.equal(toApiError({ code: "22023", message: "Publier une version avant d'ouvrir l'enquête" }).code, "not_published");
   assert.equal(toApiError({ message: "TypeError: Failed to fetch" }).code, "network");
 });
+
+test("organisation proposée : celle de l'inscription", async () => {
+  const { NEW_ORG, orgSlug, suggestedOrg } = await import("@/lib/collect/cloud/orgs");
+  const orgs = [{ id: "p", name: "Espace personnel" }, { id: "t", name: "INRB" }];
+  assert.equal(suggestedOrg(orgs, "inrb"), "t");
+  assert.equal(suggestedOrg(orgs, "Université de Kinshasa"), NEW_ORG);
+  assert.equal(suggestedOrg(orgs, ""), "p");
+  assert.match(orgSlug("Université de Kinshasa — Labo"), /^universite-de-kinshasa-labo-[0-9a-f]{6}$/);
+  assert.match(orgSlug("—"), /^org-[0-9a-f]{6}$/);
+});
