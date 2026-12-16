@@ -27,7 +27,7 @@ type GoogleIdentity = {
       }) => void;
       renderButton: (
         parent: HTMLElement,
-        options: { type: "standard"; theme: "outline"; size: "large"; shape: "pill"; text: "continue_with"; logo_alignment: "left"; width: number; locale: string },
+        options: { type: "standard"; theme: "outline" | "filled_black"; size: "large"; shape: "pill"; text: "continue_with"; logo_alignment: "left"; width: number; locale: string },
       ) => void;
     };
   };
@@ -65,14 +65,9 @@ export function googleProviderEnabled(): Promise<boolean> {
 
 /** Repli sans ID client Google : redirection OAuth de Supabase, puis /auth/callback. */
 function OAuthGoogleButton() {
-  const [available, setAvailable] = useState(false);
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    let active = true;
-    void googleProviderEnabled().then((enabled) => {
-      if (active) setAvailable(enabled);
-    });
     // Retour d'un échec OAuth (/auth/callback → /login?error=oauth).
     const params = new URLSearchParams(window.location.search);
     if (params.get("error") === "oauth") {
@@ -81,15 +76,16 @@ function OAuthGoogleButton() {
       const query = params.toString();
       window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
     }
-    return () => {
-      active = false;
-    };
   }, []);
-
-  if (!available) return null;
 
   async function start() {
     setPending(true);
+    // Toujours visible ; si Google n'est pas encore activé dans Supabase, on le dit clairement.
+    if (!(await googleProviderEnabled())) {
+      setPending(false);
+      toast.error(tr("La connexion Google n’est pas encore activée sur DataClira. Utilisez le code par email.", "Google sign-in is not enabled on DataClira yet. Use the email code."));
+      return;
+    }
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
@@ -104,8 +100,12 @@ function OAuthGoogleButton() {
   return (
     <>
       <Button type="button" variant="outline" className="min-h-11 w-full" disabled={pending} onClick={() => void start()}>
-        <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-          <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.9-5.5 3.9-3.3 0-6-2.7-6-6.1s2.7-6.1 6-6.1c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.3 14.6 2.3 12 2.3 6.7 2.3 2.4 6.6 2.4 11.9S6.7 21.5 12 21.5c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z" />
+        {/* « G » officiel de Google, quatre couleurs (charte Sign in with Google). */}
+        <svg viewBox="0 0 48 48" className="size-5" aria-hidden>
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
         </svg>
         {pending ? tr("Redirection…", "Redirecting…") : tr("Continuer avec Google", "Continue with Google")}
       </Button>
@@ -164,7 +164,8 @@ function GoogleIdentityButton({ clientId }: { clientId: string }) {
     });
     google.accounts.id.renderButton(parent, {
       type: "standard",
-      theme: "outline",
+      // Contraste avec la carte : bouton sombre sur thème clair, clair sur thème sombre.
+      theme: document.documentElement.classList.contains("dark") ? "outline" : "filled_black",
       size: "large",
       shape: "pill",
       text: "continue_with",

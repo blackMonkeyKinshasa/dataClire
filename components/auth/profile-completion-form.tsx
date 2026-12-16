@@ -41,7 +41,7 @@ export function WelcomeAsideText() {
   return (
     <div>
       <p className="text-3xl font-black">{tr("Encore une étape.", "One more step.")}</p>
-      <p className="mt-3 max-w-md text-slate-400">
+      <p className="mt-3 max-w-md text-muted-foreground">
         {tr(
           "Votre fiche permet à vos collègues de vous reconnaître dans une organisation, et d’attribuer vos publications.",
           "Your profile lets colleagues recognise you in an organisation, and credits your publications.",

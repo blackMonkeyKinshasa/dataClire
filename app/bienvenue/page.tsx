@@ -46,7 +46,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/bienvenu
 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
-      <aside className="hidden flex-col justify-between bg-slate-950 p-10 text-slate-100 lg:flex">
+      <aside className="theme-invert hidden flex-col justify-between bg-background p-10 text-foreground lg:flex">
         <Logo />
         <ProfileIllustration className="mx-auto w-full max-w-md" />
         <WelcomeAsideText />

@@ -17,12 +17,12 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-slate-950 p-10 text-slate-100 lg:flex">
+      <div className="theme-invert hidden flex-col justify-between bg-background p-10 text-foreground lg:flex">
         <Logo />
         <ResearchIllustration className="mx-auto w-full max-w-lg" />
         <div>
           <h1 className="text-3xl font-black">{tr("Du terrain à l’analyse, au même endroit.", "From the field to the analysis, in one place.")}</h1>
-          <p className="mt-3 max-w-md text-slate-400">
+          <p className="mt-3 max-w-md text-muted-foreground">
             {cloudAuth
               ? tr("Nouveau ou déjà inscrit : même porte d’entrée. Un code à 6 chiffres par email, aucun mot de passe à retenir.", "New or returning: same way in. A 6-digit code by email, no password to remember.")
               : tr("Mode démonstration : sauvegarde locale dans le navigateur, sans compte.", "Demo mode: saved locally in the browser, no account.")}
@@ -30,7 +30,7 @@ export default function LoginPage() {
         </div>
       </div>
       <div className="flex flex-col p-4 sm:p-6">
-        <BackBar />
+        <BackBar logo={false} />
         <div className="flex flex-1 items-center justify-center py-6">
         <Card className="w-full max-w-md p-6">
           <ResearchIllustration className="mx-auto mb-4 h-28 w-auto lg:hidden" />

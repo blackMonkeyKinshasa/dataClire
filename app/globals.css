@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
+/* Sombre dans une page sombre, sauf dans un `.theme-invert` ; et dans un `.theme-invert` d'une
+   page claire. next-themes pose `light` ou `dark` sur <html>. */
+@custom-variant dark (&:is(.dark *:not(.dark .theme-invert, .dark .theme-invert *), .light .theme-invert *));
 
-:root {
+:root,
+.dark .theme-invert {
   /* Thème du navigateur (champs, barres, fond initial) : suit le thème de l'application. */
   color-scheme: light;
   /* Mode clair adouci : fond gris-bleu, cartes cassées (pas de blanc pur qui éblouit). */
@@ -40,7 +43,8 @@
   --code: #0f172a;
 }
 
-.dark {
+.dark,
+.light .theme-invert {
   color-scheme: dark;
   --background: #020617;
   --foreground: #f1f5f9;
@@ -353,5 +357,95 @@ select {
   100% {
     translate: 0 -8px;
     opacity: 0;
+  }
+}
+
+/* Illustrations des pages de connexion et de profil : mouvement lent et discret,
+   seulement sans préférence « moins d'animations » ; sinon, image fixe complète. */
+.ill-float,
+.ill-pulse,
+.ill-bar,
+.ill-pin,
+.ill-ring {
+  transform-box: fill-box;
+}
+.ill-pulse,
+.ill-ring {
+  transform-origin: center;
+}
+.ill-bar {
+  transform-origin: bottom;
+}
+.ill-pin {
+  transform-origin: bottom;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ill-float {
+    animation: empty-float 5s ease-in-out infinite;
+  }
+  .ill-float-late {
+    animation-delay: -2.5s;
+  }
+  .ill-pulse {
+    animation: ill-pulse 2.8s ease-out infinite;
+  }
+  .ill-dash {
+    animation: ill-dash 1.6s linear infinite;
+  }
+  .ill-bar {
+    animation: ill-bar 3.2s ease-in-out infinite;
+  }
+  .ill-pin {
+    animation: ill-pin 2.4s ease-in-out infinite;
+  }
+  .ill-ring {
+    animation: ill-pulse 2.4s ease-out infinite;
+  }
+  .ill-sweep {
+    animation: ill-sweep 3.6s ease-in-out infinite;
+  }
+}
+@keyframes ill-pulse {
+  0% {
+    scale: 0.6;
+    opacity: 0.9;
+  }
+  100% {
+    scale: 1.8;
+    opacity: 0;
+  }
+}
+@keyframes ill-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+@keyframes ill-bar {
+  0%,
+  100% {
+    scale: 1 1;
+  }
+  50% {
+    scale: 1 0.7;
+  }
+}
+@keyframes ill-pin {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
+@keyframes ill-sweep {
+  0%,
+  100% {
+    translate: -18px 0;
+    rotate: -8deg;
+  }
+  50% {
+    translate: 18px 4px;
+    rotate: 8deg;
   }
 }

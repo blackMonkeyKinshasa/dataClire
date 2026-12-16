@@ -181,12 +181,27 @@ export function PublicationsList() {
 
           <section id="pub-panel" aria-label={tabs.find((item) => item.id === tab)?.label} aria-busy={items === null} className="mt-6">
             {items === null ? (
-              <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
+              <ul className="grid gap-4 md:grid-cols-2" aria-label={tr("Chargement des publications", "Loading publications")}>
+                {[0, 1].map((key) => (
+                  <li key={key} className="space-y-3 rounded-xl border border-border bg-card p-5">
+                    <span className="block h-5 w-2/3 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <span className="block h-3 w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                    <span className="block h-3 w-4/5 animate-pulse rounded bg-muted motion-reduce:animate-none" />
+                  </li>
+                ))}
+              </ul>
             ) : failed ? (
-              <Card className="p-6 text-sm">{tr("Impossible de charger les publications. Réessayez plus tard.", "Could not load publications. Try again later.")}</Card>
+              <Card className="px-6">
+                <EmptyState
+                  art="shelf"
+                  title={tr("Les publications ne sont pas disponibles pour le moment", "Publications are not available right now")}
+                  description={tr("Le service ne répond pas. Réessayez dans quelques minutes.", "The service is not responding. Try again in a few minutes.")}
+                />
+              </Card>
             ) : shown.length === 0 ? (
               <Card className="px-6">
                 <EmptyState
+                  art="shelf"
                   title={tab === "mine" ? tr("Vous n'avez encore rien publié", "You haven't published anything yet") : tr("Aucune publication pour l'instant", "No publications yet")}
                   description={
                     tab === "mine"
