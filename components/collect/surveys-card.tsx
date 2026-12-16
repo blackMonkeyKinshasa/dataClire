@@ -12,6 +12,7 @@ import { adminApi, apiErrorMessage } from "@/components/collect/admin-api";
 import { formatNumber, tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 import type { Survey, SurveyStatus } from "@/lib/collect/types";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export interface SurveySummary {
   id: string;
@@ -96,7 +97,7 @@ export function SurveysCard() {
       {!surveys ? (
         <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
       ) : surveys.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{tr("Aucune enquête pour l'instant.", "No survey yet.")}</p>
+        <EmptyState compact title={tr("Aucune enquête pour l'instant", "No survey yet")} description={tr("Créez-en une ci-dessus à partir d'un projet.", "Create one above from a project.")} />
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border">
           {surveys.map((survey) => (

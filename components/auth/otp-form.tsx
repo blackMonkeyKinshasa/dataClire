@@ -10,7 +10,7 @@ import { MISSING_SUPABASE_ENV, authErrorMessage } from "@/lib/auth/errors";
 import { applyAuthUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { isValidPhone } from "@/lib/auth/phone";
+import { needsOnboarding, onboardingUrl, safeNext } from "@/lib/auth/onboarding";
 import { captchaSiteKey, isCaptchaCancelled } from "@/lib/auth/captcha";
 import { getLocale, tr } from "@/lib/i18n";
 
@@ -18,15 +18,17 @@ const RESEND_SECONDS = 60;
 const SITE_KEY = captchaSiteKey();
 
 type OtpFormProps = {
-  mode: "login" | "signup";
   submitLabel: string;
+  /** Page interne où aller une fois connecté (fiche complète). */
+  next?: string;
 };
 
-export function OtpForm({ mode, submitLabel }: OtpFormProps) {
+/**
+ * Une seule porte d'entrée : connexion et inscription. Un email inconnu crée le compte ;
+ * le profil se complète ensuite sur /bienvenue (vérifié par l'id dans `profiles`).
+ */
+export function OtpForm({ submitLabel, next }: OtpFormProps) {
   const router = useRouter();
-  const [fullName, setFullName] = useState("");
-  const [institution, setInstitution] = useState("");
-  const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
@@ -69,28 +71,14 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
       email,
       options: {
         captchaToken,
-        shouldCreateUser: mode === "signup",
-        data:
-          mode === "signup"
-            ? {
-                full_name: fullName.trim(),
-                institution: institution.trim() || undefined,
-                // Facultatif ; la base ne le garde que s'il est au format international (+243…).
-                phone: phone.trim() || undefined,
-              }
-            : undefined,
+        shouldCreateUser: true,
       },
     });
     captcha.current?.resetCaptcha();
 
     if (error) {
       toast.error(
-        authErrorMessage(
-          error,
-          mode === "signup"
-            ? tr("Impossible d’envoyer le code. Réessayez dans une minute.", "Could not send the code. Try again in a minute.")
-            : tr("Impossible d’envoyer le code. Vérifiez l’email, ou créez un essai.", "Could not send the code. Check the email, or start a trial."),
-        ),
+        authErrorMessage(error, tr("Impossible d’envoyer le code. Vérifiez l’email et réessayez dans une minute.", "Could not send the code. Check the email and try again in a minute.")),
       );
       return false;
     }
@@ -104,14 +92,6 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
 
   async function onEmailSubmit(event: FormEvent) {
     event.preventDefault();
-    if (mode === "signup" && fullName.trim().length < 2) {
-      toast.error(tr("Indiquez votre nom complet.", "Enter your full name."));
-      return;
-    }
-    if (mode === "signup" && phone.trim() && !isValidPhone(phone)) {
-      toast.error(tr("Numéro au format international, par exemple +243 81 234 5678 — ou laissez vide.", "Use the international format, e.g. +243 81 234 5678 — or leave it empty."));
-      return;
-    }
     setPending(true);
     try {
       await sendCode();
@@ -147,12 +127,14 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
         return;
       }
       await applyAuthUser(data.user);
-      toast.success(
-        mode === "signup"
-          ? tr("Compte créé. Bienvenue dans le workbench.", "Account created. Welcome to the workbench.")
-          : tr("Session ouverte. Bienvenue dans le workbench.", "Signed in. Welcome to the workbench."),
-      );
-      router.push("/app");
+      const target = safeNext(next);
+      if (await needsOnboarding(supabase, data.user.id)) {
+        toast.success(tr("Connecté. Complétez votre profil pour commencer.", "Signed in. Complete your profile to get started."));
+        router.push(onboardingUrl(target));
+      } else {
+        toast.success(tr("Session ouverte. Bon retour !", "Signed in. Welcome back!"));
+        router.push(target);
+      }
       router.refresh();
     } finally {
       setPending(false);
@@ -242,54 +224,15 @@ export function OtpForm({ mode, submitLabel }: OtpFormProps) {
 
   return (
     <form className="space-y-4" onSubmit={onEmailSubmit}>
-      {mode === "signup" ? (
-        <>
-          <div>
-            <Label htmlFor="name">{tr("Nom complet", "Full name")}</Label>
-            <Input
-              id="name"
-              autoComplete="name"
-              required
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="institution">{tr("Institution / laboratoire", "Institution / laboratory")}</Label>
-            <Input
-              id="institution"
-              autoComplete="organization"
-              value={institution}
-              onChange={(event) => setInstitution(event.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="phone">
-              {tr("Téléphone", "Phone")}{" "}
-              <span className="font-normal text-muted-foreground">{tr("(facultatif)", "(optional)")}</span>
-            </Label>
-            <Input
-              id="phone"
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              placeholder="+243 81 234 5678"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              aria-describedby="phone-help"
-            />
-            <p id="phone-help" className="mt-1.5 text-xs text-muted-foreground">
-              {tr("Format international avec l’indicatif du pays. Sert uniquement à vous joindre au sujet de votre compte.", "International format with the country code. Only used to reach you about your account.")}
-            </p>
-          </div>
-        </>
-      ) : null}
       <div>
         <Label htmlFor="email">Email</Label>
         <Input
           id="email"
+          name="email"
           type="email"
-          autoComplete="email"
+          autoComplete="username"
+          spellCheck={false}
+          enterKeyHint="send"
           required
           value={email}
           onChange={(event) => setEmail(event.target.value)}

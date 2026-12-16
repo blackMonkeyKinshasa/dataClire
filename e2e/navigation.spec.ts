@@ -29,7 +29,7 @@ test("ordinateur : liens du site dans l'en-tête, pas de bouton Menu", async ({ 
   await expect(page.getByRole("button", { name: "Menu" })).toBeHidden();
 });
 
-for (const path of ["/login", "/signup", "/collect", "/admin"]) {
+for (const path of ["/login", "/collect", "/admin"]) {
   test(`${path} : bouton Retour`, async ({ page }) => {
     await page.goto("/");
     await page.goto(path, { referer: new URL("/", page.url()).href });

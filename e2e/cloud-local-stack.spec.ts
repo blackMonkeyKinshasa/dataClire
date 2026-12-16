@@ -61,17 +61,39 @@ test.afterAll(async () => {
   await page.close();
 });
 
-test("inscription par code e-mail, téléphone facultatif enregistré", async () => {
+test("une seule page : /signup mène à /login, /bienvenue exige une session", async () => {
   await page.goto("/signup");
+  await page.waitForURL(/\/login$/);
+  await expect(page.getByRole("heading", { name: "Connexion ou inscription" })).toBeVisible();
+  await page.goto("/bienvenue");
+  await page.waitForURL(/\/login$/);
+});
+
+test("nouveau compte : code e-mail, puis fiche /bienvenue (téléphone facultatif, localisation)", async () => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Recevoir un code" }).click();
+  await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
+  await page.getByRole("button", { name: "Valider le code" }).click();
+  await page.waitForURL(/\/bienvenue/);
+  expect(sql(`select coalesce(onboarded_at::text, 'null') from public.profiles where email = '${email}'`)).toBe("null");
+
+  // Le studio renvoie vers la fiche tant qu'elle n'est pas remplie.
+  await page.goto("/app");
+  await page.waitForURL(/\/bienvenue/);
+
   await page.getByLabel("Nom complet").fill("Amani Kabila");
   await page.getByLabel("Institution / laboratoire").fill("INRB");
   await page.getByLabel(/Téléphone/).fill("+243 81 234 5678");
-  await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Envoyer le code d’essai" }).click();
-  await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
-  await page.getByRole("button", { name: "Valider le code" }).click();
+  await page.getByLabel("Pays").selectOption("CD");
+  await page.getByLabel("Province / région").fill("Kinshasa");
+  await page.getByLabel("Ville").fill("Gombe");
+  await page.getByRole("button", { name: "Enregistrer et ouvrir le studio" }).click();
   await page.waitForURL(/\/app$/);
 
+  expect(sql(`select full_name || '|' || country || '|' || (onboarded_at is not null) from public.profiles where email = '${email}'`)).toBe("Amani Kabila|CD|true");
+  expect(sql(`select l.country || '|' || l.region || '|' || l.city || '|' || l.source from public.profile_locations l
+              join public.profiles p on p.id = l.user_id where p.email = '${email}'`)).toBe("CD|Kinshasa|Gombe|manual");
   expect(sql(`select phone from public.profiles where email = '${email}'`)).toBe("+243812345678");
   expect(sql(`select o.default_storage from public.organizations o join public.organization_members m on m.org_id = o.id
               join public.profiles p on p.id = m.user_id where p.email = '${email}'`)).toBe("local");

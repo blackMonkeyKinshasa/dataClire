@@ -42,6 +42,7 @@ import { exportBackup, signIn, syncNow, type SyncOutcome } from "@/lib/collect/c
 import type { AssignedForm } from "@/lib/collect/types";
 import { tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Screen = { kind: "home" } | { kind: "fill"; form: AssignedForm; record: LocalRecord };
 
@@ -331,11 +332,15 @@ export function FieldApp() {
       <section className="space-y-2">
         <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">{tr("Questionnaires", "Questionnaires")}</h2>
         {forms.length === 0 ? (
-          <Card className="p-4 text-sm text-muted-foreground">
-            {tr(
-              "Aucun questionnaire reçu. Connectez-vous au réseau et appuyez sur « Envoyer » ; sinon, demandez au superviseur de vous attribuer l'enquête.",
-              "No questionnaire received. Connect to the network and tap “Send”; otherwise ask your supervisor to assign you the survey.",
-            )}
+          <Card className="px-4">
+            <EmptyState
+              compact
+              title={tr("Aucun questionnaire reçu", "No questionnaire received")}
+              description={tr(
+                "Connectez-vous au réseau et appuyez sur « Envoyer » ; sinon, demandez au superviseur de vous attribuer l'enquête.",
+                "Connect to the network and tap “Send”; otherwise ask your supervisor to assign you the survey.",
+              )}
+            />
           </Card>
         ) : (
           forms.map((form) => (

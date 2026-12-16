@@ -310,3 +310,48 @@ select {
     display: none;
   }
 }
+
+/* États vides : animation discrète, seulement si l'utilisateur n'a pas demandé moins de mouvement.
+   L'état statique (dossier posé, points visibles) est la version par défaut. */
+.empty-float,
+.empty-shadow,
+.empty-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .empty-float {
+    animation: empty-float 4s ease-in-out infinite;
+  }
+  .empty-shadow {
+    animation: empty-shadow 4s ease-in-out infinite;
+  }
+  .empty-dot {
+    animation: empty-dot 3.6s ease-in-out infinite both;
+  }
+}
+@keyframes empty-float {
+  50% {
+    translate: 0 -5px;
+  }
+}
+@keyframes empty-shadow {
+  50% {
+    scale: 0.85 1;
+    opacity: 0.6;
+  }
+}
+@keyframes empty-dot {
+  0% {
+    translate: 0 26px;
+    opacity: 0;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -8px;
+    opacity: 0;
+  }
+}

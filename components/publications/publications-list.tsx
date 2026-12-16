@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpenText, Download, Eye, Globe2, Lock, Users } from "lucide-react";
+import { Download, Eye, Globe2, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/publications/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { formatDateTime } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
 
 type Tab = "public" | "internal" | "mine";
 
@@ -184,11 +185,15 @@ export function PublicationsList() {
             ) : failed ? (
               <Card className="p-6 text-sm">{tr("Impossible de charger les publications. Réessayez plus tard.", "Could not load publications. Try again later.")}</Card>
             ) : shown.length === 0 ? (
-              <Card className="flex items-center gap-3 p-6 text-sm text-muted-foreground">
-                <BookOpenText className="size-5 shrink-0" aria-hidden />
-                {tab === "mine"
-                  ? tr("Vous n'avez encore rien publié. Ouvrez un projet nettoyé et choisissez « Publier ».", "You haven't published anything yet. Open a cleaned project and choose “Publish”.")
-                  : tr("Aucune publication pour l'instant.", "No publications yet.")}
+              <Card className="px-6">
+                <EmptyState
+                  title={tab === "mine" ? tr("Vous n'avez encore rien publié", "You haven't published anything yet") : tr("Aucune publication pour l'instant", "No publications yet")}
+                  description={
+                    tab === "mine"
+                      ? tr("Ouvrez un projet nettoyé et choisissez « Publier ».", "Open a cleaned project and choose “Publish”.")
+                      : tr("Les travaux publiés par les chercheurs apparaîtront ici.", "Work published by researchers will show up here.")
+                  }
+                />
               </Card>
             ) : (
               <ul className="grid gap-4 md:grid-cols-2">

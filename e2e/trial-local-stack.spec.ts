@@ -48,7 +48,7 @@ test("sans compte : collecte terrain réservée aux comptes", async () => {
   await expect(page.getByText("Essai sans compte").first()).toBeVisible();
   await page.goto("/app/collect");
   await expect(page.getByRole("heading", { name: "Collecte terrain : compte requis" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Créer un compte gratuit" })).toHaveAttribute("href", "/signup");
+  await expect(page.getByRole("link", { name: "Créer un compte gratuit" })).toHaveAttribute("href", "/login");
 });
 
 test("sans compte : un seul projet en plus du projet démo", async () => {
@@ -64,13 +64,15 @@ test("sans compte : un seul projet en plus du projet démo", async () => {
 });
 
 test("après inscription : le projet d'essai est gardé, plus de limite, collecte ouverte", async () => {
-  await page.goto("/signup");
-  await page.getByLabel("Nom complet").fill("Essai Kalala");
-  await page.getByLabel("Institution / laboratoire").fill("UNIKIN");
+  await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Envoyer le code d’essai" }).click();
+  await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
+  await page.waitForURL(/\/bienvenue/);
+  await page.getByLabel("Nom complet").fill("Essai Kalala");
+  await page.getByLabel("Pays").selectOption("CD");
+  await page.getByRole("button", { name: "Enregistrer et ouvrir le studio" }).click();
   await page.waitForURL(/\/app$/);
 
   await expect(page.getByRole("listitem").filter({ hasText: TRIAL })).toBeVisible();

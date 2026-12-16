@@ -12,6 +12,7 @@ import type { Submission, Survey } from "@/lib/collect/types";
 import { formatNumber, tr } from "@/lib/i18n";
 import { useAppStore } from "@/lib/store/app-store";
 import { formatDateTime } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
 
 interface Data {
   survey: Survey;
@@ -200,9 +201,11 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
           </table>
         </Card>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {tr("Aucune fiche reçue pour l'instant. Elles apparaissent ici dès que les téléphones se synchronisent.", "No record received yet. They show up here as soon as phones sync.")}
-        </p>
+        <EmptyState
+          compact
+          title={tr("Aucune fiche reçue pour l'instant", "No record received yet")}
+          description={tr("Elles apparaissent ici dès que les téléphones se synchronisent.", "They show up here as soon as phones sync.")}
+        />
       )}
     </div>
   );

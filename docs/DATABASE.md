@@ -153,6 +153,13 @@ contrôlés par l'API Storage, chemins par la RLS.
 | --- | --- | --- |
 | `publications` | `org_id`, `publisher`, `title`, `summary`, `authors`, `visibility` (`internal` / `public`), `access` (`read` / `read_download`), `status` (`draft` / `published` / `withdrawn`), `codebook`, `completeness`, `column_completeness`, `row_count`, `column_count`, `storage_path` | Publiques lisibles sans compte ; internes par les membres (viewer et plus). Statut et complétude écrits par le serveur (`/api/publications/{id}/publish`) ; public seulement si `completeness >= 90` (contrainte). Fichier dans le bucket privé `publications`, jamais lu directement par un lecteur. |
 
+### 3.7 Fiche de première connexion — `20261216100000_profile_completion.sql`
+
+| Table / colonne | Colonnes clés | Notes |
+| --- | --- | --- |
+| `profiles.onboarded_at` | horodatage | Nul tant que la fiche n'est pas complétée. Pas de droit d'écriture direct : posé par `complete_profile`. Contrainte : non nul ⇒ nom ≥ 2 caractères et pays ISO. Lu après chaque connexion (OTP, Google) pour envoyer un nouveau compte vers `/bienvenue`. |
+| `profile_locations` | `user_id` (pk), `country` (ISO), `region`, `city`, `source` (`ip` / `manual`), `updated_at` | Visible et supprimable par l'utilisateur seul ; écrite par `complete_profile`. Pas d'adresse IP ni de coordonnées : pays et ville proposés depuis les en-têtes de l'hébergeur (`x-vercel-ip-country`, `x-vercel-ip-city`). |
+
 Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 (`NEXT_PUBLIC_SAAS_ENABLED=false`) ; `organizations.plan` et `quota_*` suffisent.
 
@@ -170,6 +177,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Supervision du propriétaire | `org_overview`, `org_activity`, `org_member_activity`, `org_field_monitoring`, `org_recent_errors`, `org_alerts`, `org_limits` | admin de l'organisation |
 | Supervision de la plateforme | `platform_overview`, `platform_org_stats`, `platform_job_stats`, `platform_error_summary`, `platform_timeseries` | équipe DataClira `observer` (aal2) |
 | Équipe DataClira | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
+| Profil | `complete_profile` (fiche + localisation, une transaction) | connecté, sur soi |
 | Publications | `withdraw_publication` (auteur ou admin), `can_read_publication` | connecté / visiteur |
 | Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
 | Tâches planifiées | `record_db_health`, `purge_monitoring` (pg_cron si présent, sinon planificateur externe) | service_role |

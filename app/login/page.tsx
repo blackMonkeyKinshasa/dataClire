@@ -7,6 +7,7 @@ import { OtpForm } from "@/components/auth/otp-form";
 import { GoogleButton } from "@/components/auth/google-button";
 import { LegalLinks } from "@/components/legal/legal-links";
 import { BackBar } from "@/components/layout/back-bar";
+import { ResearchIllustration } from "@/components/brand/illustrations";
 import { Card } from "@/components/ui/card";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { tr } from "@/lib/i18n";
@@ -18,11 +19,12 @@ export default function LoginPage() {
     <div className="grid min-h-screen lg:grid-cols-2">
       <div className="hidden flex-col justify-between bg-slate-950 p-10 text-slate-100 lg:flex">
         <Logo />
+        <ResearchIllustration className="mx-auto w-full max-w-lg" />
         <div>
-          <h1 className="text-3xl font-black">{tr("Explorez le pipeline de recherche.", "Explore the research pipeline.")}</h1>
+          <h1 className="text-3xl font-black">{tr("Du terrain à l’analyse, au même endroit.", "From the field to the analysis, in one place.")}</h1>
           <p className="mt-3 max-w-md text-slate-400">
             {cloudAuth
-              ? tr("Connexion par email et code à 6 chiffres. Aucun mot de passe à retenir.", "Sign in with email and a 6-digit code. No password to remember.")
+              ? tr("Nouveau ou déjà inscrit : même porte d’entrée. Un code à 6 chiffres par email, aucun mot de passe à retenir.", "New or returning: same way in. A 6-digit code by email, no password to remember.")
               : tr("Mode démonstration : sauvegarde locale dans le navigateur, sans compte.", "Demo mode: saved locally in the browser, no account.")}
           </p>
         </div>
@@ -31,20 +33,20 @@ export default function LoginPage() {
         <BackBar />
         <div className="flex flex-1 items-center justify-center py-6">
         <Card className="w-full max-w-md p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-xl font-black">{cloudAuth ? tr("Connexion", "Sign in") : tr("Accès local", "Local access")}</h2>
+          <ResearchIllustration className="mx-auto mb-4 h-28 w-auto lg:hidden" />
+          <div className="mb-6">
+            <h2 className="text-xl font-black">{cloudAuth ? tr("Connexion ou inscription", "Sign in or sign up") : tr("Accès local", "Local access")}</h2>
+            {cloudAuth ? (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {tr("Pas encore de compte ? Il est créé à la validation du code, gratuitement.", "No account yet? It is created, for free, when you confirm the code.")}
+              </p>
+            ) : null}
           </div>
           {cloudAuth ? (
             <>
               <GoogleButton />
-              <OtpForm mode="login" submitLabel={tr("Recevoir un code", "Get a code")} />
-              <p className="mt-4 text-center text-sm text-muted-foreground">
-                {tr("Pas de compte ?", "No account?")}{" "}
-                <Link href="/signup" className="text-cyan-500">
-                  {tr("Créer un essai", "Start a trial")}
-                </Link>
-              </p>
-              <p className="mt-2 text-center text-xs text-muted-foreground">
+              <OtpForm submitLabel={tr("Recevoir un code", "Get a code")} />
+              <p className="mt-4 text-center text-xs text-muted-foreground">
                 {tr("Agent de terrain ?", "Field agent?")}{" "}
                 <Link href="/collect" className="text-cyan-600 dark:text-cyan-400">
                   {tr("Entrez votre code d’accès", "Enter your access code")}

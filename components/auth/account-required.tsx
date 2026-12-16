@@ -25,7 +25,7 @@ export function AccountRequired({ title, body }: { title: string; body: string }
       </div>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="accent" tip={tr("Créer un compte gratuit avec votre e-mail", "Create a free account with your email")}>
-          <Link href="/signup">{tr("Créer un compte gratuit", "Create a free account")}</Link>
+          <Link href="/login">{tr("Créer un compte gratuit", "Create a free account")}</Link>
         </Button>
         <Button asChild variant="outline" tip={tr("Se connecter à un compte existant", "Sign in to an existing account")}>
           <Link href="/login">{tr("Se connecter", "Sign in")}</Link>

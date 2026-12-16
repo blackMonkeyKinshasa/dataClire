@@ -17,6 +17,7 @@ import { formatNumber, tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
 import { CloudOnlyProjects, SendToCloudButton, StorageBadge, useCloudContext } from "@/components/cloud/cloud-projects";
 import type { CloudContext } from "@/lib/cloud/projects";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export default function ProjectsPage() {
   const projects = useAppStore((state) => state.projects);
@@ -80,18 +81,19 @@ export default function ProjectsPage() {
       <StoragePanel refreshKey={projects.length} />
 
       {projects.length === 0 ? (
-        <Card className="p-8 text-center">
-          <FolderKanban className="mx-auto size-6 text-cyan-700 dark:text-cyan-400" aria-hidden />
-          <h2 className="mt-3 font-bold">{tr("Aucun projet pour l'instant", "No projects yet")}</h2>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-            {tr(
+        <Card className="px-6">
+          <EmptyState
+            title={tr("Aucun projet pour l'instant", "No projects yet")}
+            description={tr(
               "Importez un CSV ou un classeur Excel, ou connectez KoboToolbox / ODK : le dictionnaire et les contrôles de qualité sont préparés automatiquement.",
               "Import a CSV or an Excel workbook, or connect KoboToolbox / ODK: the dictionary and quality checks are prepared automatically.",
             )}
-          </p>
-          <LinkButton tip={tr("Créer votre premier projet à partir d'un fichier ou d'un serveur de collecte", "Create your first project from a file or a data-collection server")} href="/app/onboarding" className="mt-4">
-            {tr("Importer un jeu de données", "Import a dataset")}
-          </LinkButton>
+            action={
+              <LinkButton tip={tr("Créer votre premier projet à partir d'un fichier ou d'un serveur de collecte", "Create your first project from a file or a data-collection server")} href="/app/onboarding">
+                {tr("Importer un jeu de données", "Import a dataset")}
+              </LinkButton>
+            }
+          />
         </Card>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">

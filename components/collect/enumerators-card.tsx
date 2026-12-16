@@ -12,6 +12,7 @@ import { useSurveys } from "@/components/collect/surveys-card";
 import { tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 import type { EnumeratorInfo } from "@/lib/collect/types";
+import { EmptyState } from "@/components/ui/empty-state";
 
 /** Gestion des enquêteurs : création, code d'accès (montré une fois), enquêtes attribuées, accès. */
 export function EnumeratorsCard() {
@@ -158,7 +159,7 @@ export function EnumeratorsCard() {
       {!list ? (
         <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
       ) : list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{tr("Aucun enquêteur pour l'instant.", "No enumerator yet.")}</p>
+        <EmptyState compact title={tr("Aucun enquêteur pour l'instant", "No enumerator yet")} description={tr("Ajoutez un agent : il recevra un code d'accès pour son téléphone.", "Add an agent: they get an access code for their phone.")} />
       ) : (
         <ul className="space-y-2">
           {list.map((enumerator) => (

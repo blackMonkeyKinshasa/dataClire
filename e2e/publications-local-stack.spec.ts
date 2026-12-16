@@ -71,15 +71,23 @@ test.afterAll(async () => {
   await page.close();
 });
 
-test("inscription", async () => {
-  await page.goto("/signup");
-  await page.getByLabel("Nom complet").fill("Nadia Lukusa");
-  await page.getByLabel("Institution / laboratoire").fill("UNIKIN");
+test("inscription, localisation proposée d'après l'IP (en-têtes de l'hébergeur)", async () => {
+  // En production, Vercel ajoute ces en-têtes ; ici, on les simule.
+  await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "CD", "x-vercel-ip-city": "Kinshasa" });
+  await page.goto("/login");
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Envoyer le code d’essai" }).click();
+  await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
+  await page.waitForURL(/\/bienvenue/);
+  await expect(page.getByRole("note")).toContainText("Kinshasa");
+  await expect(page.getByLabel("Pays")).toHaveValue("CD");
+  await expect(page.getByLabel("Ville")).toHaveValue("Kinshasa");
+  await page.getByLabel("Nom complet").fill("Nadia Lukusa");
+  await page.getByLabel("Institution / laboratoire").fill("UNIKIN");
+  await page.getByRole("button", { name: "Enregistrer et ouvrir le studio" }).click();
   await page.waitForURL(/\/app$/);
+  await page.setExtraHTTPHeaders({});
 });
 
 test("sous 90 % : grand public indisponible, publication interne en lecture seule", async () => {
