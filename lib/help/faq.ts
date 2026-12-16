@@ -59,7 +59,7 @@ const SOURCES: FaqSource[] = [
         "Sur le téléphone, ouvrez l'adresse indiquée (…/collect), saisissez le code et ajoutez l'application à l'écran d'accueil.",
         "Les fiches se saisissent même sans réseau et partent toutes seules au retour du réseau. Dans l'enquête, onglet « Données reçues », puis « Importer dans un projet ».",
       ],
-      tip: "Une fiche reste sur le téléphone tant que le serveur n'a pas confirmé sa réception. En cas de panne, l'enquêteur fait « Sauvegarde (fichier) » et vous l'importez depuis « Collecte terrain ».",
+      tip: "Une fiche reste sur le téléphone tant que le serveur n'a pas confirmé sa réception. En cas de panne, l'enquêteur appuie sur « Sauvegarder » et vous l'importez depuis « Collecte terrain ».",
     },
     en: {
       q: "Collect data in the field with enumerators' phones",
@@ -70,7 +70,7 @@ const SOURCES: FaqSource[] = [
         "On the phone, open the address shown (…/collect), enter the code and add the app to the home screen.",
         "Records are entered even without network and are sent automatically when it comes back. In the survey, “Received data” tab, then “Import into a project”.",
       ],
-      tip: "A record stays on the phone until the server confirms it. If something fails, the enumerator taps “Backup (file)” and you import it from “Field collection”.",
+      tip: "A record stays on the phone until the server confirms it. If something fails, the enumerator taps “Back up” and you import it from “Field collection”.",
     },
   },
   {

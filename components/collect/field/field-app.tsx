@@ -307,7 +307,7 @@ export function FieldApp() {
           {tr("Enquêteur :", "Enumerator:")} <span className="font-semibold">{session.enumerator.name}</span>
           {session.project && <span className="text-muted-foreground"> · {session.project}</span>}
         </p>
-        <span className={cn("inline-flex items-center gap-1 text-xs font-semibold", online ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
+        <span className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-semibold", online ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
           {online ? <Wifi className="size-4" aria-hidden /> : <CloudOff className="size-4" aria-hidden />}
           {online ? tr("En ligne", "Online") : tr("Hors ligne", "Offline")}
         </span>
@@ -436,10 +436,11 @@ export function FieldApp() {
             )}
           />
         </h2>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => void backup()}>
+        {/* Sur une ligne ; l'un sous l'autre seulement si l'écran est trop étroit. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => void backup()} tip={tr("Enregistrer un fichier de sauvegarde des fiches", "Save a backup file of the records")}>
             <Download className="size-4" />
-            {tr("Sauvegarde (fichier)", "Backup (file)")}
+            {tr("Sauvegarder", "Back up")}
           </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => void signOut()}>
             <LogOut className="size-4" />
@@ -452,13 +453,21 @@ export function FieldApp() {
   );
 }
 
-/** Langue et thème, comme sur le reste du site (choix gardés sur le téléphone). */
+/** En-tête : logo, puis langue et thème comme sur le reste du site (choix gardés sur le téléphone). */
 function DisplayControls() {
   return (
-    <div className="flex items-center justify-end gap-1.5">
-      <LanguageSwitch />
-      <ThemeToggle />
-    </div>
+    <header className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <LogoMark className="rounded-[10px] shadow-lg shadow-cyan-500/20" />
+        <span className="truncate text-sm font-extrabold tracking-tight">
+          Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
+        </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <LanguageSwitch />
+        <ThemeToggle />
+      </div>
+    </header>
   );
 }
 

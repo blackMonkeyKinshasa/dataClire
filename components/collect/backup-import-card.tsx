@@ -74,8 +74,8 @@ export function BackupImportCard({ onImported }: { onImported?: () => void }) {
     >
       <p className="text-muted-foreground">
         {tr(
-          "Si un téléphone ne peut pas envoyer (pas de réseau, panne), l'enquêteur appuie sur « Sauvegarde (fichier) » et vous transmet le fichier. Les fiches déjà reçues ne sont pas doublées ; une fiche modifiée après coup est refusée.",
-          "If a phone cannot send (no network, failure), the enumerator taps “Backup (file)” and gives you the file. Records already received are not duplicated; a record changed afterwards is refused.",
+          "Si un téléphone ne peut pas envoyer (pas de réseau, panne), l'enquêteur appuie sur « Sauvegarder » et vous transmet le fichier. Les fiches déjà reçues ne sont pas doublées ; une fiche modifiée après coup est refusée.",
+          "If a phone cannot send (no network, failure), the enumerator taps “Back up” and gives you the file. Records already received are not duplicated; a record changed afterwards is refused.",
         )}
       </p>
       <input

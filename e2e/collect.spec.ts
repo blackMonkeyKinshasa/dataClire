@@ -104,7 +104,7 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   await expect(page.getByText("Collecte terrain").first()).toBeVisible();
 
   // 6. Sauvegarde du téléphone : réimportée par le superviseur, sans doublon.
-  const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarde (fichier)" }).click()]);
+  const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarder", exact: true }).click()]);
   const backupPath = await download.path();
   await page.goto("/app/collect");
   await page.getByLabel("Fichier de sauvegarde").setInputFiles(backupPath);

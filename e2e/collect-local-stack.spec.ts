@@ -149,7 +149,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await expect(page.getByText("1 nouvelle(s) fiche(s) reçue(s).")).toBeVisible();
 
   // 7. Sauvegarde du téléphone réimportée : reconnue, aucun doublon.
-  const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarde (fichier)" }).click()]);
+  const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarder", exact: true }).click()]);
   const backupPath = await download.path();
   await page.goto("/app/collect");
   await expect(page.getByText(`Projet : ${projectName}`)).toBeVisible();

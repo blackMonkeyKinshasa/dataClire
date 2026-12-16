@@ -95,7 +95,7 @@ Sur le téléphone :
 - chaque version de questionnaire reçue est gardée : un brouillon commencé sur la
   version 1 se termine sur la version 1, même si la version 2 est publiée entre-temps ;
 - se déconnecter ne supprime rien ; un téléphone peut servir à plusieurs enquêteurs ;
-- **Sauvegarde (fichier)** : export JSON complet, que le superviseur importe depuis
+- **Sauvegarder** (fichier) : export JSON complet, que le superviseur importe depuis
   « Collecte terrain » si un téléphone ne peut pas envoyer.
 
 Sur le serveur :
