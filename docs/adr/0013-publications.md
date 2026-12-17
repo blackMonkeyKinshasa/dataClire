@@ -89,6 +89,8 @@ Migration `20261217100000_publication_replies.sql`.
 - Affichage compact façon réseau social : avatar à initiales, durée relative
   (`Intl.RelativeTimeFormat`, date complète au survol), réponses en retrait, repliées dans
   un `<details>` au-delà de deux (« Voir les N réponses »).
+- Les sessions anonymes (enquêteurs de terrain) ne lisent ni n'écrivent de commentaires
+  (`20261217110000_publication_comments_no_anonymous.sql`).
 
 ## Alternatives écartées
 

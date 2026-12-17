@@ -1,4 +1,4 @@
--- Commentaires et réponses des publications (migrations 20261217090000 et 20261217100000, ADR 0013).
+-- Commentaires et réponses des publications (migrations 20261217090000, 20261217100000 et 20261217110000, ADR 0013).
 -- Acteurs : Alice (owner), Bob (researcher, auteur), Carol (viewer), Dave (extérieur), Eve (extérieur), visiteur.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -65,6 +65,13 @@ select throws_ok($$ insert into public.publication_comments (publication_id, bod
   '22023', null, 'débit limité : le 21e est refusé');
 select is((select author_name from public.publication_comments where author_id = 'e0000000-0000-4000-8000-000000000005' limit 1),
   'eve', 'sans nom : partie locale de l''adresse (profil)');
+
+-- Session anonyme (enquêteur de terrain) : ni écriture ni lecture.
+set local request.jwt.claims to '{"sub": "d0000000-0000-4000-8000-000000000004", "role": "authenticated", "is_anonymous": true}';
+select throws_ok($$ insert into public.publication_comments (publication_id, body) values
+  ('90000000-0000-4000-8000-000000000091', 'Depuis le téléphone') $$,
+  '42501', null, 'session anonyme : ne commente pas');
+select is((select count(*)::int from public.publication_comments), 0, 'session anonyme : ne lit pas les commentaires');
 
 -- ---------------------------------------------------------------- lire
 set local role anon;
