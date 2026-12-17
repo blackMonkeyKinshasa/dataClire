@@ -72,6 +72,24 @@ le rapport publié ». Migration `20261217090000_publication_reports.sql`.
   l'organisation (`can_moderate_publication`). Au plus 20 commentaires par auteur en
   10 minutes (`rate_limited`). Une publication retirée masque ses commentaires.
 
+### Suite du 17/12 : téléchargement réservé, droit de réponse
+
+Migration `20261217100000_publication_replies.sql`.
+
+- **Téléchargement réservé aux utilisateurs connectés** : `?download=1` répond 401
+  `sign_in_required` sans compte (les sessions anonymes d'enquêteurs ne comptent pas). Sans
+  compte, le rapport reste lisible dans la page (barre d'outils du lecteur PDF masquée) et
+  par « Ouvrir » ; un navigateur peut toujours enregistrer un PDF qu'il affiche : c'est un
+  frein, pas une protection.
+- **Droit de réponse** : `publication_comments.parent_id` (un seul niveau). Dans le fil d'un
+  commentaire répondent son auteur et l'auteur de la publication (ou un admin de
+  l'organisation) : une conversation, pas un forum (`can_reply_publication_comment`).
+  `from_publisher`, calculé par la base, affiche le badge « Auteur ». Supprimer un
+  commentaire supprime ses réponses.
+- Affichage compact façon réseau social : avatar à initiales, durée relative
+  (`Intl.RelativeTimeFormat`, date complète au survol), réponses en retrait, repliées dans
+  un `<details>` au-delà de deux (« Voir les N réponses »).
+
 ## Alternatives écartées
 
 - **Bucket public ou URL signée pour la lecture** : le fichier entier arriverait chez le

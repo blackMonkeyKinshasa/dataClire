@@ -61,6 +61,15 @@ export function storagePath(orgId: string, id: string) {
   return `org/${orgId}/publications/${id}/report.pdf`;
 }
 
+/** Utilisateur connecté avec un vrai compte (pas une session anonyme d'enquêteur), ou null. */
+export async function signedInUser() {
+  if (!isSupabaseConfigured()) return null;
+  const {
+    data: { user },
+  } = await (await createClient()).auth.getUser();
+  return user && !user.is_anonymous ? user : null;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function checkId(id: string) {
   if (!UUID.test(id)) throw new PublicationError("not_found", 404);

@@ -205,26 +205,32 @@ export type PublicationComment = {
   author_name: string;
   body: string;
   created_at: string;
+  /** Commentaire auquel on répond (null : commentaire de premier niveau). */
+  parent_id: string | null;
+  /** Écrit par l'auteur de la publication (badge « Auteur »), calculé par la base. */
+  from_publisher: boolean;
 };
+
+const COMMENT_COLUMNS = "id, publication_id, author_id, author_name, body, created_at, parent_id, from_publisher";
 
 export const MAX_COMMENT = 2000;
 
 export async function listComments(publicationId: string): Promise<PublicationComment[]> {
   const { data, error } = await createClient()
     .from("publication_comments")
-    .select("id, publication_id, author_id, author_name, body, created_at")
+    .select(COMMENT_COLUMNS)
     .eq("publication_id", publicationId)
     .order("created_at", { ascending: true })
-    .limit(500);
+    .limit(1000);
   if (error) throw error;
   return (data ?? []) as PublicationComment[];
 }
 
-export async function addComment(publicationId: string, body: string): Promise<PublicationComment> {
+export async function addComment(publicationId: string, body: string, parentId?: string): Promise<PublicationComment> {
   const { data, error } = await createClient()
     .from("publication_comments")
-    .insert({ publication_id: publicationId, body: body.trim().slice(0, MAX_COMMENT) })
-    .select("id, publication_id, author_id, author_name, body, created_at")
+    .insert({ publication_id: publicationId, body: body.trim().slice(0, MAX_COMMENT), ...(parentId ? { parent_id: parentId } : {}) })
+    .select(COMMENT_COLUMNS)
     .single();
   if (error) throw new PublishError(error.message.startsWith("rate_limited") ? "rate_limited" : "comment_failed");
   return data as PublicationComment;

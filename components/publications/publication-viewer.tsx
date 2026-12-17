@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, ExternalLink, MessageSquare, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, LogIn, MessageSquare, Reply, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PublicationBadges, PublicationsShell } from "@/components/publications/publications-list";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Badge, Card } from "@/components/ui/card";
 import { Label, Textarea } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { formatNumber, tr } from "@/lib/i18n";
+import { formatNumber, numberLocale, tr } from "@/lib/i18n";
 import {
   addComment,
   canModerate,
@@ -24,7 +24,7 @@ import {
 } from "@/lib/publications/client";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 
 /**
  * Lecteur d'une publication : le rapport final (PDF) dans la page, puis les commentaires
@@ -33,6 +33,7 @@ import { formatDateTime } from "@/lib/utils";
 export function PublicationViewer({ id }: { id: string }) {
   // Sans Supabase (mode local seul) : rien à afficher.
   const [publication, setPublication] = useState<PublicationDetail | null | undefined>(() => (isSupabaseConfigured() ? undefined : null));
+  const userId = useSignedInUser();
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -102,87 +103,172 @@ export function PublicationViewer({ id }: { id: string }) {
                 {tr("Ouvrir", "Open")}
               </a>
             </Button>
-            <Button asChild variant="accent" size="sm" tip={tr("Télécharger le rapport PDF", "Download the PDF report")}>
-              <a href={reportUrl(publication.id, true)} download>
-                <Download className="size-4" aria-hidden />
-                {tr("Télécharger (PDF)", "Download (PDF)")}
-              </a>
-            </Button>
+            {userId ? (
+              <Button asChild variant="accent" size="sm" tip={tr("Télécharger le rapport PDF", "Download the PDF report")}>
+                <a href={reportUrl(publication.id, true)} download>
+                  <Download className="size-4" aria-hidden />
+                  {tr("Télécharger (PDF)", "Download (PDF)")}
+                </a>
+              </Button>
+            ) : userId === null ? (
+              <Button asChild variant="accent" size="sm" tip={tr("Le téléchargement est réservé aux utilisateurs connectés", "Downloading is for signed-in users")}>
+                <Link href="/login">
+                  <LogIn className="size-4" aria-hidden />
+                  {tr("Se connecter pour télécharger", "Sign in to download")}
+                </Link>
+              </Button>
+            ) : null}
           </div>
         </div>
 
         {/* Les navigateurs de téléphone n'affichent pas toujours un PDF dans un cadre : « Ouvrir » reste là. */}
         <iframe
-          src={reportUrl(publication.id)}
+          // Sans compte : barre d'outils du lecteur PDF masquée (Chrome, Edge), pas de bouton d'enregistrement.
+          src={userId ? reportUrl(publication.id) : `${reportUrl(publication.id)}#toolbar=0&navpanes=0`}
           title={tr(`Rapport : ${publication.title}`, `Report: ${publication.title}`)}
           className="h-[80vh] w-full rounded-2xl border border-border bg-muted"
           data-testid="publication-report"
         />
         <p className="-mt-4 text-xs text-muted-foreground">
           {tr(
-            "Le rapport ne s'affiche pas (fréquent sur téléphone) ? Utilisez « Ouvrir » ou « Télécharger (PDF) ».",
-            "The report doesn't show (common on phones)? Use “Open” or “Download (PDF)”.",
+            "Le rapport ne s'affiche pas (fréquent sur téléphone) ? Utilisez « Ouvrir ».",
+            "The report doesn't show (common on phones)? Use “Open”.",
           )}
         </p>
 
-        <Comments publication={publication} />
+        <Comments publication={publication} userId={userId} />
       </article>
     </PublicationsShell>
   );
 }
 
-function Comments({ publication }: { publication: PublicationDetail }) {
+/** undefined : on ne sait pas encore ; null : pas connecté (ou session anonyme d'enquêteur). */
+function useSignedInUser() {
+  const [userId, setUserId] = useState<string | null | undefined>(() => (isSupabaseConfigured() ? undefined : null));
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    let cancelled = false;
+    void createClient()
+      .auth.getUser()
+      .then(({ data }) => {
+        if (!cancelled) setUserId(data.user && !data.user.is_anonymous ? data.user.id : null);
+      })
+      .catch(() => !cancelled && setUserId(null));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return userId;
+}
+
+/** « il y a 5 min », « hier »… ; date complète au survol. */
+function relativeTime(iso: string, now: number) {
+  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
+  const format = new Intl.RelativeTimeFormat(numberLocale(), { numeric: "auto", style: "short" });
+  const abs = Math.abs(seconds);
+  if (abs < 60) return format.format(0, "second");
+  if (abs < 3600) return format.format(Math.round(seconds / 60), "minute");
+  if (abs < 86400) return format.format(Math.round(seconds / 3600), "hour");
+  if (abs < 86400 * 30) return format.format(Math.round(seconds / 86400), "day");
+  return new Intl.DateTimeFormat(numberLocale(), { dateStyle: "medium" }).format(new Date(iso));
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts.at(-1)![0] : "")).toUpperCase() || "?";
+}
+
+const AVATAR_TONES = [
+  "bg-cyan-600 text-white",
+  "bg-indigo-600 text-white",
+  "bg-emerald-600 text-white",
+  "bg-amber-500 text-black",
+  "bg-rose-600 text-white",
+  "bg-violet-600 text-white",
+];
+
+function Avatar({ comment, small }: { comment: PublicationComment; small?: boolean }) {
+  let hash = 0;
+  for (const char of comment.author_id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full font-semibold",
+        small ? "size-7 text-[0.65rem]" : "size-9 text-xs",
+        AVATAR_TONES[hash % AVATAR_TONES.length],
+      )}
+    >
+      {initials(comment.author_name)}
+    </span>
+  );
+}
+
+type Thread = { root: PublicationComment; replies: PublicationComment[] };
+
+function Comments({ publication, userId }: { publication: PublicationDetail; userId: string | null | undefined }) {
   const ids = useId();
   const [dialog, confirm] = useConfirm();
-  // undefined : on ne sait pas encore ; null : pas connecté.
-  const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [moderator, setModerator] = useState(false);
   const [comments, setComments] = useState<PublicationComment[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      setComments(await listComments(publication.id));
-      setLoadError(false);
-    } catch {
-      setLoadError(true);
-    }
-  }, [publication.id]);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (!userId) return;
     let cancelled = false;
-    void createClient()
-      .auth.getUser()
-      .then(async ({ data }) => {
+    listComments(publication.id)
+      .then((list) => {
         if (cancelled) return;
-        const uid = data.user && !data.user.is_anonymous ? data.user.id : null;
-        setUserId(uid);
-        if (!uid) return;
-        void load();
-        const mod = await canModerate(publication.id).catch(() => false);
-        if (!cancelled) setModerator(mod);
-      });
+        setComments(list);
+        setNow(Date.now());
+        setLoadError(false);
+      })
+      .catch(() => !cancelled && setLoadError(true));
+    void canModerate(publication.id)
+      .catch(() => false)
+      .then((mod) => !cancelled && setModerator(mod));
     return () => {
       cancelled = true;
     };
-  }, [load, publication.id]);
+  }, [publication.id, userId]);
+
+  // Fils : commentaires de premier niveau, réponses dans l'ordre chronologique.
+  const threads = useMemo<Thread[]>(() => {
+    const replies = new Map<string, PublicationComment[]>();
+    const roots: PublicationComment[] = [];
+    for (const comment of comments ?? []) {
+      if (comment.parent_id) replies.set(comment.parent_id, [...(replies.get(comment.parent_id) ?? []), comment]);
+      else roots.push(comment);
+    }
+    return roots.map((root) => ({ root, replies: replies.get(root.id) ?? [] }));
+  }, [comments]);
+
+  async function post(body: string, parentId?: string) {
+    const added = await addComment(publication.id, body, parentId);
+    setComments((current) => [...(current ?? []), added]);
+    setNow(Date.now());
+  }
+
+  function failed(error: unknown) {
+    toast.error(
+      error instanceof PublishError && error.code === "rate_limited"
+        ? tr("Trop de messages en peu de temps. Réessayez dans quelques minutes.", "Too many messages in a short time. Try again in a few minutes.")
+        : tr("Message non envoyé. Vérifiez la connexion.", "Message not sent. Check the connection."),
+    );
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!draft.trim()) return;
     setPending(true);
     try {
-      const added = await addComment(publication.id, draft);
-      setComments((current) => [...(current ?? []), added]);
+      await post(draft);
       setDraft("");
     } catch (error) {
-      toast.error(
-        error instanceof PublishError && error.code === "rate_limited"
-          ? tr("Trop de commentaires en peu de temps. Réessayez dans quelques minutes.", "Too many comments in a short time. Try again in a few minutes.")
-          : tr("Commentaire non envoyé. Vérifiez la connexion.", "Comment not sent. Check the connection."),
-      );
+      failed(error);
     } finally {
       setPending(false);
     }
@@ -190,26 +276,30 @@ function Comments({ publication }: { publication: PublicationDetail }) {
 
   async function remove(comment: PublicationComment) {
     const ok = await confirm({
-      title: tr("Supprimer ce commentaire ?", "Delete this comment?"),
-      body: tr("Il disparaît pour tous les lecteurs.", "It disappears for all readers."),
+      title: comment.parent_id ? tr("Supprimer cette réponse ?", "Delete this reply?") : tr("Supprimer ce commentaire ?", "Delete this comment?"),
+      body: comment.parent_id
+        ? tr("Elle disparaît pour tous les lecteurs.", "It disappears for all readers.")
+        : tr("Il disparaît pour tous les lecteurs, avec ses réponses.", "It disappears for all readers, with its replies."),
       confirmLabel: tr("Supprimer", "Delete"),
       destructive: true,
     });
     if (!ok) return;
     try {
       await deleteComment(comment.id);
-      setComments((current) => (current ?? []).filter((item) => item.id !== comment.id));
+      setComments((current) => (current ?? []).filter((item) => item.id !== comment.id && item.parent_id !== comment.id));
     } catch {
       toast.error(tr("Suppression impossible.", "Could not delete."));
     }
   }
+
+  const count = threads.length;
 
   return (
     <section aria-labelledby={`${ids}-title`} className="max-w-3xl space-y-4" data-testid="publication-comments">
       <h2 id={`${ids}-title`} className="flex items-center gap-2 text-lg font-bold">
         <MessageSquare className="size-5" aria-hidden />
         {tr("Commentaires", "Comments")}
-        {comments && comments.length > 0 && <span className="font-mono text-sm font-normal text-muted-foreground">({comments.length})</span>}
+        {count > 0 && <span className="font-mono text-sm font-normal text-muted-foreground">({count})</span>}
       </h2>
 
       {userId === undefined ? (
@@ -223,46 +313,17 @@ function Comments({ publication }: { publication: PublicationDetail }) {
         </Card>
       ) : (
         <>
-          {loadError ? (
-            <p className="text-sm text-muted-foreground">{tr("Impossible de charger les commentaires.", "Could not load the comments.")}</p>
-          ) : !comments ? (
-            <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
-          ) : comments.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{tr("Aucun commentaire pour l'instant.", "No comments yet.")}</p>
-          ) : (
-            <ol className="space-y-3">
-              {comments.map((comment) => (
-                <li key={comment.id} className="rounded-2xl border border-border bg-card p-4" data-testid="publication-comment">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-sm">
-                      <span className="font-semibold">{comment.author_name}</span>
-                      <span className="text-muted-foreground"> · {formatDateTime(comment.created_at)}</span>
-                    </p>
-                    {(comment.author_id === userId || moderator) && (
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        aria-label={tr(`Supprimer le commentaire de ${comment.author_name}`, `Delete ${comment.author_name}'s comment`)}
-                        onClick={() => void remove(comment)}
-                      >
-                        <Trash2 className="size-4" aria-hidden />
-                      </Button>
-                    )}
-                  </div>
-                  <p className="mt-1 whitespace-pre-line break-words text-sm leading-relaxed">{comment.body}</p>
-                </li>
-              ))}
-            </ol>
-          )}
-
           <form onSubmit={submit} className="space-y-2">
-            <Label htmlFor={`${ids}-body`}>{tr("Votre commentaire", "Your comment")}</Label>
+            <Label htmlFor={`${ids}-body`} className="sr-only">
+              {tr("Votre commentaire", "Your comment")}
+            </Label>
             <Textarea
               id={`${ids}-body`}
               name="comment"
               required
+              rows={3}
               maxLength={MAX_COMMENT}
+              placeholder={tr("Votre commentaire sur ce rapport…", "Your comment on this report…")}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               aria-describedby={`${ids}-count`}
@@ -270,8 +331,8 @@ function Comments({ publication }: { publication: PublicationDetail }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p id={`${ids}-count`} className="text-xs text-muted-foreground">
                 {tr(
-                  `${draft.length} / ${MAX_COMMENT} caractères. Votre nom s'affiche avec le commentaire.`,
-                  `${draft.length} / ${MAX_COMMENT} characters. Your name is shown with the comment.`,
+                  `${draft.length} / ${MAX_COMMENT} · votre nom s'affiche avec le commentaire ; l'auteur du rapport peut vous répondre.`,
+                  `${draft.length} / ${MAX_COMMENT} · your name is shown with the comment; the report's author can reply.`,
                 )}
               </p>
               <Button type="submit" size="sm" variant="accent" disabled={pending || !draft.trim()}>
@@ -279,10 +340,200 @@ function Comments({ publication }: { publication: PublicationDetail }) {
               </Button>
             </div>
           </form>
+
+          {loadError ? (
+            <p className="text-sm text-muted-foreground">{tr("Impossible de charger les commentaires.", "Could not load the comments.")}</p>
+          ) : !comments ? (
+            <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
+          ) : count === 0 ? (
+            <p className="text-sm text-muted-foreground">{tr("Aucun commentaire pour l'instant.", "No comments yet.")}</p>
+          ) : (
+            <ol className="divide-y divide-border rounded-2xl border border-border bg-card">
+              {threads.map((thread) => (
+                <CommentThread
+                  key={thread.root.id}
+                  thread={thread}
+                  userId={userId}
+                  moderator={moderator}
+                  now={now}
+                  onReply={(body) => post(body, thread.root.id)}
+                  onFailed={failed}
+                  onRemove={remove}
+                />
+              ))}
+            </ol>
+          )}
         </>
       )}
       {dialog}
     </section>
+  );
+}
+
+function CommentThread({
+  thread,
+  userId,
+  moderator,
+  now,
+  onReply,
+  onFailed,
+  onRemove,
+}: {
+  thread: Thread;
+  userId: string;
+  moderator: boolean;
+  now: number;
+  onReply: (body: string) => Promise<void>;
+  onFailed: (error: unknown) => void;
+  onRemove: (comment: PublicationComment) => void;
+}) {
+  const ids = useId();
+  const { root, replies } = thread;
+  // Droit de réponse : l'auteur du commentaire et l'éditeur (auteur de la publication, admin).
+  const canReply = root.author_id === userId || moderator;
+  const [repliesOpen, setRepliesOpen] = useState(replies.length <= 2);
+  const [replying, setReplying] = useState(false);
+  const [reply, setReply] = useState("");
+  const [pending, setPending] = useState(false);
+  const replyRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (replying) replyRef.current?.focus();
+  }, [replying]);
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    if (!reply.trim()) return;
+    setPending(true);
+    try {
+      await onReply(reply);
+      setReply("");
+      setReplying(false);
+      setRepliesOpen(true);
+    } catch (error) {
+      onFailed(error);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <li className="p-4" data-testid="publication-comment">
+      <CommentBody comment={root} now={now} canDelete={root.author_id === userId || moderator} onRemove={onRemove}>
+        {canReply && !replying && (
+          <button
+            type="button"
+            className="inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => setReplying(true)}
+            aria-label={tr(`Répondre à ${root.author_name}`, `Reply to ${root.author_name}`)}
+          >
+            <Reply className="size-3.5" aria-hidden />
+            {tr("Répondre", "Reply")}
+          </button>
+        )}
+      </CommentBody>
+
+      {(replies.length > 0 || replying) && (
+        <div className="ml-[2.875rem] mt-2 border-l-2 border-border pl-3">
+          {replies.length > 0 && (
+            <details open={repliesOpen} onToggle={(e) => setRepliesOpen(e.currentTarget.open)} className="group">
+              <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-md px-1.5 text-xs font-semibold text-cyan-700 hover:bg-muted dark:text-cyan-400 [&::-webkit-details-marker]:hidden">
+                <span aria-hidden className="inline-block transition-transform group-open:rotate-90">›</span>
+                {repliesOpen
+                  ? tr("Masquer les réponses", "Hide replies")
+                  : tr(`Voir ${replies.length > 1 ? `les ${replies.length} réponses` : "la réponse"}`, `View ${replies.length > 1 ? `${replies.length} replies` : "1 reply"}`)}
+              </summary>
+              <ol className="mt-1 space-y-3" aria-label={tr(`Réponses à ${root.author_name}`, `Replies to ${root.author_name}`)}>
+                {replies.map((item) => (
+                  <li key={item.id} data-testid="publication-reply">
+                    <CommentBody comment={item} now={now} small canDelete={item.author_id === userId || moderator} onRemove={onRemove} />
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+          {replying && (
+            <form onSubmit={send} className="mt-2 space-y-2">
+              <Label htmlFor={`${ids}-reply`} className="sr-only">
+                {tr(`Réponse à ${root.author_name}`, `Reply to ${root.author_name}`)}
+              </Label>
+              <Textarea
+                ref={replyRef}
+                id={`${ids}-reply`}
+                name="reply"
+                rows={2}
+                required
+                maxLength={MAX_COMMENT}
+                placeholder={tr(`Répondre à ${root.author_name}…`, `Reply to ${root.author_name}…`)}
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setReplying(false);
+                }}
+              />
+              <div className="flex justify-end gap-2">
+                <Button type="button" size="sm" variant="ghost" onClick={() => setReplying(false)} disabled={pending}>
+                  {tr("Annuler", "Cancel")}
+                </Button>
+                <Button type="submit" size="sm" variant="accent" disabled={pending || !reply.trim()}>
+                  {pending ? tr("Envoi…", "Sending…") : tr("Envoyer la réponse", "Send reply")}
+                </Button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function CommentBody({
+  comment,
+  now,
+  small,
+  canDelete,
+  onRemove,
+  children,
+}: {
+  comment: PublicationComment;
+  now: number;
+  small?: boolean;
+  canDelete: boolean;
+  onRemove: (comment: PublicationComment) => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex gap-2.5">
+      <Avatar comment={comment} small={small} />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-1.5 text-sm leading-tight">
+          <span className="font-semibold">{comment.author_name}</span>
+          {comment.from_publisher && (
+            <Badge tone="cyan" className="px-1.5 py-0 text-[0.65rem]">
+              {tr("Auteur", "Author")}
+            </Badge>
+          )}
+          <span className="text-xs text-muted-foreground">
+            · <time dateTime={comment.created_at} title={formatDateTime(comment.created_at)}>{relativeTime(comment.created_at, now)}</time>
+          </span>
+        </p>
+        <p className={cn("mt-0.5 whitespace-pre-line break-words leading-relaxed", small ? "text-[0.8125rem]" : "text-sm")}>{comment.body}</p>
+        <div className="-ml-1.5 mt-0.5 flex items-center gap-1">
+          {children}
+          {canDelete && (
+            <button
+              type="button"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-rose-700 dark:hover:text-rose-400"
+              aria-label={tr(`Supprimer le message de ${comment.author_name}`, `Delete ${comment.author_name}'s message`)}
+              onClick={() => onRemove(comment)}
+            >
+              <Trash2 className="size-3.5" aria-hidden />
+              {tr("Supprimer", "Delete")}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 

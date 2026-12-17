@@ -1,7 +1,8 @@
 /**
  * Publications (ADR 0013) contre un Supabase local (scripts/supabase-native/start.sh) :
  * seul un rapport PDF est publié (jamais de tableau), règle des 90 % pour le grand
- * public, commentaires des utilisateurs connectés, visibilité sans compte, retrait.
+ * public, téléchargement réservé aux comptes, commentaires et droit de réponse de
+ * l'auteur, visibilité sans compte, retrait.
  *
  * Ignoré par défaut. Lancer avec l'application configurée sur le Supabase local :
  *   E2E_SUPABASE_LOCAL=1 E2E_PORT=3000 npx playwright test e2e/publications-local-stack.spec.ts --trace off
@@ -202,33 +203,91 @@ test("au-dessus de 90 % : publication publique, rapport téléchargeable", async
   expect(sql(`select completeness || '|' || row_count || '|' || column_count from public.publications where id = '${publicId}'`)).toBe("100.00|12|3");
 });
 
-test("utilisateur connecté : commente, puis supprime son commentaire", async () => {
+async function signUp(target: Page, address: string, name: string) {
+  await target.goto("/login");
+  await target.getByLabel("Email").fill(address);
+  await target.getByRole("button", { name: "Recevoir un code" }).click();
+  await target.getByLabel("Code à 6 chiffres").fill(await emailCode(address));
+  await target.getByRole("button", { name: "Valider le code" }).click();
+  await target.waitForURL(/\/bienvenue/);
+  await target.getByLabel("Nom complet").fill(name);
+  await target.getByLabel("Institution / laboratoire").fill("INRB");
+  await target.getByLabel("Pays").selectOption("CD");
+  await target.getByRole("button", { name: "Enregistrer et ouvrir le studio" }).click();
+  await target.waitForURL(/\/app$/);
+}
+
+test("commentaire d'un lecteur connecté, droit de réponse de l'auteur, conversation compacte", async ({ browser }) => {
+  // Un lecteur connecté (autre compte, hors de l'équipe) commente la publication publique.
+  const readerContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const reader = await readerContext.newPage();
+  await signUp(reader, `lecteur.${run}@example.org`, "Jean Mbala");
+  await reader.goto(`/publications/${publicId}`);
+  const readerComments = reader.getByTestId("publication-comments");
+  await expect(readerComments.getByText("Aucun commentaire pour l'instant.")).toBeVisible();
+  // Connecté : le téléchargement est permis.
+  await expect(reader.getByRole("link", { name: "Télécharger (PDF)" })).toBeVisible();
+  expect((await reader.request.get(`/api/publications/${publicId}/report?download=1`)).status()).toBe(200);
+  await readerComments.getByLabel("Votre commentaire").fill("Figure 2 : quelle est l'unité du poids ?");
+  await readerComments.getByRole("button", { name: "Publier le commentaire" }).click();
+  const thread = readerComments.getByTestId("publication-comment");
+  await expect(thread).toHaveCount(1);
+  await expect(thread).toContainText("Jean Mbala");
+  await expect(thread.getByText("Auteur", { exact: true })).toHaveCount(0);
+
+  // L'auteur de la publication répond : badge « Auteur ».
   await page.goto(`/publications/${publicId}`);
   const comments = page.getByTestId("publication-comments");
-  await expect(comments.getByText("Aucun commentaire pour l'instant.")).toBeVisible();
-  await comments.getByLabel("Votre commentaire").fill("Figure 2 : préciser l'unité du poids.");
-  await comments.getByRole("button", { name: "Publier le commentaire" }).click();
-  const item = comments.getByTestId("publication-comment");
-  await expect(item).toHaveCount(1);
-  await expect(item).toContainText("Nadia Lukusa");
-  await expect(item).toContainText("Figure 2 : préciser l'unité du poids.");
-  expect(sql(`select author_name || '|' || body from public.publication_comments where publication_id = '${publicId}'`)).toBe(
-    "Nadia Lukusa|Figure 2 : préciser l'unité du poids.",
+  const authorThread = comments.getByTestId("publication-comment");
+  await expect(authorThread).toContainText("Figure 2 : quelle est l'unité du poids ?");
+  await authorThread.getByRole("button", { name: "Répondre à Jean Mbala" }).click();
+  await authorThread.getByLabel("Réponse à Jean Mbala").fill("Le kilogramme, précisé dans la légende.");
+  await authorThread.getByRole("button", { name: "Envoyer la réponse" }).click();
+  const authorReply = authorThread.getByTestId("publication-reply");
+  await expect(authorReply).toHaveCount(1);
+  await expect(authorReply).toContainText("Nadia Lukusa");
+  await expect(authorReply.getByText("Auteur", { exact: true })).toBeVisible();
+
+  // Le lecteur poursuit la conversation dans le même fil.
+  await reader.reload();
+  await readerComments.getByRole("button", { name: "Répondre à Jean Mbala" }).click();
+  await readerComments.getByLabel("Réponse à Jean Mbala").fill("Merci !");
+  await readerComments.getByRole("button", { name: "Envoyer la réponse" }).click();
+  await expect(readerComments.getByTestId("publication-reply")).toHaveCount(2);
+  expect(sql(`select string_agg(author_name || ':' || from_publisher, ',' order by created_at)
+              from public.publication_comments where publication_id = '${publicId}' and parent_id is not null`)).toBe(
+    "Nadia Lukusa:true,Jean Mbala:false",
   );
 
-  // Rechargement : le commentaire est toujours là.
+  // L'auteur ajoute un troisième message : le fil se replie (« Voir les 3 réponses »).
   await page.reload();
-  await expect(comments.getByTestId("publication-comment")).toHaveCount(1);
+  await expect(authorThread.getByTestId("publication-reply")).toHaveCount(2);
+  await authorThread.getByRole("button", { name: "Répondre à Jean Mbala" }).click();
+  await authorThread.getByLabel("Réponse à Jean Mbala").fill("Avec plaisir.");
+  await authorThread.getByRole("button", { name: "Envoyer la réponse" }).click();
+  await expect(authorThread.getByTestId("publication-reply")).toHaveCount(3);
+  await reader.reload();
+  const summary = readerComments.getByText("Voir les 3 réponses");
+  await expect(summary).toBeVisible();
+  await expect(readerComments.getByTestId("publication-reply").first()).toBeHidden();
+  await summary.click();
+  await expect(readerComments.getByTestId("publication-reply")).toHaveCount(3);
+  await expect(readerComments.getByTestId("publication-reply").first()).toBeVisible();
 
-  // Un second, puis suppression du premier.
-  await comments.getByLabel("Votre commentaire").fill("Merci pour ce rapport.");
+  // Un autre lecteur ne peut pas répondre dans ce fil ; il commente à part.
+  await page.goto(`/publications/${publicId}`);
+  await comments.getByLabel("Votre commentaire").fill("Merci pour vos retours.");
   await comments.getByRole("button", { name: "Publier le commentaire" }).click();
   await expect(comments.getByTestId("publication-comment")).toHaveCount(2);
-  await comments.getByRole("button", { name: "Supprimer le commentaire de Nadia Lukusa" }).first().click();
+  await reader.reload();
+  await expect(readerComments.getByRole("button", { name: "Répondre à Nadia Lukusa" })).toHaveCount(0);
+
+  // L'auteur de la publication modère : supprimer le commentaire retire ses réponses.
+  await comments.getByRole("button", { name: "Supprimer le message de Jean Mbala" }).first().click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(comments.getByTestId("publication-comment")).toHaveCount(1);
-  await expect(comments).toContainText("Merci pour ce rapport.");
   expect(sql(`select count(*) from public.publication_comments where publication_id = '${publicId}'`)).toBe("1");
+  await readerContext.close();
 });
 
 test("sans compte : seulement le grand public, rapport lisible, commentaires réservés", async ({ browser }) => {
@@ -241,11 +300,17 @@ test("sans compte : seulement le grand public, rapport lisible, commentaires ré
   await anon.getByRole("link", { name: PUBLIC }).click();
   await expect(anon.getByTestId("publication-report")).toBeVisible();
   expect((await anon.request.get(`/api/publications/${publicId}/report`)).status()).toBe(200);
+  // Téléchargement réservé aux utilisateurs connectés.
+  await expect(anon.getByRole("link", { name: "Télécharger (PDF)" })).toHaveCount(0);
+  await expect(anon.getByRole("link", { name: "Se connecter pour télécharger" })).toHaveAttribute("href", "/login");
+  const refused = await anon.request.get(`/api/publications/${publicId}/report?download=1`);
+  expect(refused.status()).toBe(401);
+  expect(await refused.json()).toMatchObject({ error: "sign_in_required" });
   const comments = anon.getByTestId("publication-comments");
   await expect(comments).toContainText("Les commentaires sont réservés aux utilisateurs connectés.");
   await expect(comments.getByRole("link", { name: "Se connecter" })).toBeVisible();
   await expect(comments.getByLabel("Votre commentaire")).toHaveCount(0);
-  await expect(comments).not.toContainText("Merci pour ce rapport.");
+  await expect(comments).not.toContainText("Merci pour vos retours.");
 
   // Interne : introuvable pour un visiteur, et son rapport aussi.
   await anon.goto(`/publications/${internalId}`);

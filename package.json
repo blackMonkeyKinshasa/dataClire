@@ -22,7 +22,9 @@
     "db:types": "supabase gen types typescript --local --schema public > lib/supabase/database.types.ts",
     "db:native": "bash scripts/supabase-native/start.sh",
     "db:native:stop": "bash scripts/supabase-native/stop.sh",
-    "db:test:local": "bash scripts/pgtap-local/run.sh"
+    "db:test:local": "bash scripts/pgtap-local/run.sh",
+    "graph": "graphify update . && graphify cluster-only . --no-label",
+    "graph:obsidian": "npm run graph && graphify export obsidian --dir graphify-out/obsidian"
   },
   "dependencies": {
     "@hcaptcha/react-hcaptcha": "^2.2.0",
