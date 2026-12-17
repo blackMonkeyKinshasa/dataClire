@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Download, Eye, Globe2, Lock, Users } from "lucide-react";
+import { FileText, Globe2, Lock, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
@@ -55,17 +55,10 @@ export function PublicationBadges({ publication }: { publication: PublicationSum
           {tr("Interne", "Internal")}
         </Badge>
       )}
-      {publication.access === "read_download" ? (
-        <Badge tone="cyan">
-          <Download className="mr-1 inline size-3" aria-hidden />
-          {tr("Lecture et téléchargement", "Read and download")}
-        </Badge>
-      ) : (
-        <Badge tone="slate">
-          <Eye className="mr-1 inline size-3" aria-hidden />
-          {tr("Lecture seule", "Read only")}
-        </Badge>
-      )}
+      <Badge tone="cyan">
+        <FileText className="mr-1 inline size-3" aria-hidden />
+        {tr("Rapport PDF", "PDF report")}
+      </Badge>
     </>
   );
 }
@@ -140,8 +133,8 @@ export function PublicationsList() {
           <h1 className="text-3xl font-black tracking-tight">Publications</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             {tr(
-              "Bases de recherche nettoyées, publiées par les membres de DataClira. Consultation en lecture seule : rien n'est enregistré sur votre appareil, sauf si l'auteur autorise le téléchargement.",
-              "Cleaned research datasets published by DataClira members. Read-only viewing: nothing is saved on your device unless the author allows downloading.",
+              "Rapports de recherche finaux (PDF), publiés par les membres de DataClira. Les données brutes ne sont jamais publiées. Connectez-vous pour commenter un rapport.",
+              "Final research reports (PDF), published by DataClira members. Raw data is never published. Sign in to comment on a report.",
             )}
           </p>
         </div>
@@ -266,7 +259,7 @@ function PublicationCard({ publication, onWithdraw }: { publication: Publication
       {publication.summary && <p className="line-clamp-3 text-sm text-foreground/90">{publication.summary}</p>}
       <dl className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <div>
-          <dt className="inline">{tr("Lignes", "Rows")} : </dt>
+          <dt className="inline">{tr("Lignes analysées", "Rows analysed")} : </dt>
           <dd className="inline font-mono">{formatNumber(publication.row_count ?? 0)}</dd>
         </div>
         <div>

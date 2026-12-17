@@ -1,7 +1,7 @@
 /**
  * Publications (ADR 0013) contre un Supabase local (scripts/supabase-native/start.sh) :
- * publication interne en lecture seule, règle des 90 % pour le grand public,
- * publication publique avec téléchargement, visibilité sans compte, retrait.
+ * seul un rapport PDF est publié (jamais de tableau), règle des 90 % pour le grand
+ * public, commentaires des utilisateurs connectés, visibilité sans compte, retrait.
  *
  * Ignoré par défaut. Lancer avec l'application configurée sur le Supabase local :
  *   E2E_SUPABASE_LOCAL=1 E2E_PORT=3000 npx playwright test e2e/publications-local-stack.spec.ts --trace off
@@ -41,6 +41,11 @@ const email = `publiant.${run}@example.org`;
 const FULL = ["id,poids,taille", ...Array.from({ length: 12 }, (_, i) => `P${i + 1},${10 + i}.5,${80 + i}`)].join("\n");
 // 8 cellules vides sur 18 : 55,55 %.
 const GAPPY = ["id,poids,taille", "G1,10,", "G2,,", "G3,12,", "G4,,81", "G5,,", "G6,13,"].join("\n");
+// Rapport PDF minimal (une page blanche).
+const PDF = Buffer.from(
+  "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n" +
+    "3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
+);
 const INTERNAL = `Enquête interne ${run}`;
 const PUBLIC = `Données ouvertes ${run}`;
 let page: Page;
@@ -90,7 +95,14 @@ test("inscription, localisation proposée d'après l'IP (en-têtes de l'héberge
   await page.setExtraHTTPHeaders({});
 });
 
-test("sous 90 % : grand public indisponible, publication interne en lecture seule", async () => {
+async function publish(dialogTitle = "Publier ce travail") {
+  const dialog = page.getByRole("dialog", { name: dialogTitle });
+  await dialog.getByLabel("Rapport final (PDF)").setInputFiles({ name: "rapport.pdf", mimeType: "application/pdf", buffer: PDF });
+  await expect(dialog.getByText(/rapport\.pdf ·/)).toBeVisible();
+  return dialog;
+}
+
+test("seul un PDF est accepté ; sous 90 % : publication interne seulement", async () => {
   await newProject(INTERNAL, GAPPY);
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Publier ce travail" });
@@ -98,75 +110,128 @@ test("sous 90 % : grand public indisponible, publication interne en lecture seul
   await expect(dialog.getByRole("radio", { name: /Grand public/ })).toBeDisabled();
   await expect(dialog).toContainText("il faut au moins 90 %");
   await expect(dialog.getByRole("radio", { name: /Interne/ })).toBeChecked();
-  await expect(dialog.getByRole("radio", { name: /Lecture seule/ })).toBeChecked();
+  // Plus aucun choix d'accès aux données : rien d'autre que le rapport n'est publié.
+  await expect(dialog.getByRole("radio", { name: /Lecture seule/ })).toHaveCount(0);
+
+  // Un tableau déguisé en PDF est refusé avant l'envoi.
+  await dialog.getByLabel("Rapport final (PDF)").setInputFiles({ name: "donnees.pdf", mimeType: "application/pdf", buffer: Buffer.from(GAPPY) });
+  await expect(dialog.getByText(/Ce fichier n'est pas un PDF/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Publier", exact: true }).click();
+  await expect(dialog.getByText("Choisissez le rapport final au format PDF.")).toBeVisible();
+
+  await publish();
   await dialog.getByLabel("Auteurs").fill("N. Lukusa");
   await dialog.getByRole("button", { name: "Publier", exact: true }).click();
   await page.waitForURL(/\/publications\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   internalId = page.url().split("/").pop()!;
 
   await expect(page.getByRole("heading", { name: INTERNAL })).toBeVisible();
-  await expect(page.getByText(/Lecture seule : l'auteur n'a pas autorisé le téléchargement/)).toBeVisible();
-  await expect(page.getByRole("link", { name: /Télécharger/ })).toHaveCount(0);
-  const table = page.getByRole("region", { name: "Tableau des données" });
-  await expect(table.getByRole("row")).toHaveCount(7);
-  await expect(table).toContainText("G4");
-
-  // Calcul refait par le serveur, sur le fichier déposé.
-  expect(sql(`select status || '|' || visibility || '|' || access || '|' || completeness || '|' || row_count
-              from public.publications where id = '${internalId}'`)).toBe("published|internal|read|55.55|6");
+  await expect(page.getByTestId("publication-report")).toHaveAttribute("src", `/api/publications/${internalId}/report`);
+  await expect(page.getByRole("region", { name: "Tableau des données" })).toHaveCount(0);
+  expect(sql(`select status || '|' || visibility || '|' || completeness || '|' || row_count || '|' || (storage_path like '%/report.pdf')
+              from public.publications where id = '${internalId}'`)).toBe("published|internal|55.55|6|true");
   expect(sql(`select count(*) from public.audit_logs where entity_id = '${internalId}' and action = 'publication.published'`)).toBe("1");
 
-  // Lignes jamais mises en cache ; pas de téléchargement.
-  const rows = await page.request.get(`/api/publications/${internalId}/rows?offset=0&limit=2`);
-  expect(rows.status()).toBe(200);
-  expect(rows.headers()["cache-control"]).toContain("no-store");
-  expect((await rows.json()).rows).toHaveLength(2);
-  expect((await page.request.get(`/api/publications/${internalId}/download`)).status()).toBe(403);
+  // Le PDF, jamais mis en cache, affichable dans un cadre de la même origine seulement.
+  const report = await page.request.get(`/api/publications/${internalId}/report`);
+  expect(report.status()).toBe(200);
+  expect(report.headers()["content-type"]).toBe("application/pdf");
+  expect(report.headers()["cache-control"]).toContain("no-store");
+  expect(report.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
+  expect((await report.body()).subarray(0, 5).toString()).toBe("%PDF-");
+  const download = await page.request.get(`/api/publications/${internalId}/report?download=1`);
+  expect(download.headers()["content-disposition"]).toMatch(/^attachment; filename=".+\.pdf"$/);
+  // Les anciennes routes de données n'existent plus.
+  expect((await page.request.get(`/api/publications/${internalId}/rows`)).status()).toBe(404);
 });
 
-test("le serveur refuse le grand public sous 90 %, même en contournant l'écran", async () => {
+test("le serveur refuse ce qui n'est pas un PDF et le grand public sous 90 %", async () => {
   const owner = sql(`select id from public.profiles where email = '${email}'`);
   const org = sql(`select org_id from public.organization_members where user_id = '${owner}' limit 1`);
-  const draft = sql(`insert into public.publications (org_id, title, visibility, access, created_by)
-                     values ('${org}', 'Contournement ${run}', 'public', 'read', '${owner}') returning id`).split("\n")[0];
-  const path = `org/${org}/publications/${draft}/data.csv`;
-  // Dépôt direct du fichier (clé de service du Supabase local), comme le ferait un client modifié.
-  const upload = await fetch(`${SUPABASE_URL}/storage/v1/object/publications/${path}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${SECRET}`, apikey: SECRET, "Content-Type": "text/csv" },
-    body: GAPPY,
+  const origin = { Origin: new URL(page.url()).origin };
+  async function draftWith(body: Buffer | string, visibility: string) {
+    const draft = sql(`insert into public.publications (org_id, title, visibility, access, created_by)
+                       values ('${org}', 'Contournement ${run}', '${visibility}', 'read_download', '${owner}') returning id`).split("\n")[0];
+    const path = `org/${org}/publications/${draft}/report.pdf`;
+    // Dépôt direct du fichier (clé de service du Supabase local), comme le ferait un client modifié.
+    const upload = await fetch(`${SUPABASE_URL}/storage/v1/object/publications/${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${SECRET}`, apikey: SECRET, "Content-Type": "application/pdf" },
+      body: typeof body === "string" ? body : new Uint8Array(body),
+    });
+    expect(upload.ok).toBe(true);
+    return { draft, path };
+  }
+
+  // Un CSV renommé en PDF.
+  const csv = await draftWith(GAPPY, "internal");
+  let response = await page.request.post(`/api/publications/${csv.draft}/publish`, {
+    headers: origin,
+    data: { rows: 6, columns: 3, completeness: 100 },
   });
-  expect(upload.ok).toBe(true);
-  const response = await page.request.post(`/api/publications/${draft}/publish`, { headers: { Origin: new URL(page.url()).origin } });
+  expect(response.status()).toBe(422);
+  expect(await response.json()).toMatchObject({ error: "not_pdf" });
+  // Refus : ni brouillon ni fichier laissés derrière.
+  expect(sql(`select count(*) from public.publications where id = '${csv.draft}'`)).toBe("0");
+  expect(sql(`select count(*) from storage.objects where name = '${csv.path}'`)).toBe("0");
+
+  const low = await draftWith(PDF, "public");
+  response = await page.request.post(`/api/publications/${low.draft}/publish`, {
+    headers: origin,
+    data: { rows: 6, columns: 3, completeness: 55.55 },
+  });
   expect(response.status()).toBe(422);
   expect(await response.json()).toMatchObject({ error: "completeness_too_low", details: { completeness: 55.55, required: 90 } });
-  // Refus : ni brouillon ni fichier laissés derrière.
-  expect(sql(`select count(*) from public.publications where id = '${draft}'`)).toBe("0");
-  expect(sql(`select count(*) from storage.objects where name = '${path}'`)).toBe("0");
+  expect(sql(`select count(*) from public.publications where id = '${low.draft}'`)).toBe("0");
   // Sans en-tête Origin de l'application : refusé.
   expect((await page.request.post(`/api/publications/${internalId}/publish`)).status()).toBe(403);
 });
 
-test("au-dessus de 90 % : publication publique avec téléchargement", async () => {
+test("au-dessus de 90 % : publication publique, rapport téléchargeable", async () => {
   await newProject(PUBLIC, FULL);
   await page.getByRole("button", { name: "Publier", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Publier ce travail" });
+  const dialog = await publish();
   await expect(dialog).toContainText("100 %");
   await dialog.getByRole("radio", { name: /Grand public/ }).check();
-  await dialog.getByRole("radio", { name: /Lecture et téléchargement/ }).check();
   await dialog.getByLabel("Résumé").fill("Mesures anthropométriques de 12 participants.");
   await dialog.getByRole("button", { name: "Publier", exact: true }).click();
   await page.waitForURL(/\/publications\/[0-9a-f-]{36}$/, { timeout: 30_000 });
   publicId = page.url().split("/").pop()!;
 
-  const download = page.waitForEvent("download");
-  await page.getByRole("link", { name: /Télécharger/ }).click();
-  const file = await download;
-  expect(file.suggestedFilename()).toMatch(/\.csv$/);
+  await expect(page.getByRole("link", { name: "Télécharger (PDF)" })).toHaveAttribute("href", `/api/publications/${publicId}/report?download=1`);
   expect(sql(`select completeness || '|' || row_count || '|' || column_count from public.publications where id = '${publicId}'`)).toBe("100.00|12|3");
 });
 
-test("sans compte : seulement le grand public, lecture sans rien garder", async ({ browser }) => {
+test("utilisateur connecté : commente, puis supprime son commentaire", async () => {
+  await page.goto(`/publications/${publicId}`);
+  const comments = page.getByTestId("publication-comments");
+  await expect(comments.getByText("Aucun commentaire pour l'instant.")).toBeVisible();
+  await comments.getByLabel("Votre commentaire").fill("Figure 2 : préciser l'unité du poids.");
+  await comments.getByRole("button", { name: "Publier le commentaire" }).click();
+  const item = comments.getByTestId("publication-comment");
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText("Nadia Lukusa");
+  await expect(item).toContainText("Figure 2 : préciser l'unité du poids.");
+  expect(sql(`select author_name || '|' || body from public.publication_comments where publication_id = '${publicId}'`)).toBe(
+    "Nadia Lukusa|Figure 2 : préciser l'unité du poids.",
+  );
+
+  // Rechargement : le commentaire est toujours là.
+  await page.reload();
+  await expect(comments.getByTestId("publication-comment")).toHaveCount(1);
+
+  // Un second, puis suppression du premier.
+  await comments.getByLabel("Votre commentaire").fill("Merci pour ce rapport.");
+  await comments.getByRole("button", { name: "Publier le commentaire" }).click();
+  await expect(comments.getByTestId("publication-comment")).toHaveCount(2);
+  await comments.getByRole("button", { name: "Supprimer le commentaire de Nadia Lukusa" }).first().click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(comments.getByTestId("publication-comment")).toHaveCount(1);
+  await expect(comments).toContainText("Merci pour ce rapport.");
+  expect(sql(`select count(*) from public.publication_comments where publication_id = '${publicId}'`)).toBe("1");
+});
+
+test("sans compte : seulement le grand public, rapport lisible, commentaires réservés", async ({ browser }) => {
   const anon = await anonymousPage(browser);
   await anon.goto("/publications");
   await expect(anon.getByRole("link", { name: PUBLIC })).toBeVisible();
@@ -174,20 +239,18 @@ test("sans compte : seulement le grand public, lecture sans rien garder", async 
   await expect(anon.getByRole("button", { name: "Mes équipes" })).toHaveCount(0);
 
   await anon.getByRole("link", { name: PUBLIC }).click();
-  await expect(anon.getByRole("region", { name: "Tableau des données" }).getByRole("row")).toHaveCount(13);
-  const stored = await anon.evaluate(async () => ({
-    local: Object.keys(localStorage).filter((key) => /publication/i.test(key)),
-    session: sessionStorage.length,
-    databases: (await indexedDB.databases()).map((db) => db.name),
-  }));
-  expect(stored.local).toEqual([]);
-  expect(stored.databases.join(",")).not.toMatch(/publication/i);
+  await expect(anon.getByTestId("publication-report")).toBeVisible();
+  expect((await anon.request.get(`/api/publications/${publicId}/report`)).status()).toBe(200);
+  const comments = anon.getByTestId("publication-comments");
+  await expect(comments).toContainText("Les commentaires sont réservés aux utilisateurs connectés.");
+  await expect(comments.getByRole("link", { name: "Se connecter" })).toBeVisible();
+  await expect(comments.getByLabel("Votre commentaire")).toHaveCount(0);
+  await expect(comments).not.toContainText("Merci pour ce rapport.");
 
-  // Interne : introuvable pour un visiteur, et ses lignes aussi.
+  // Interne : introuvable pour un visiteur, et son rapport aussi.
   await anon.goto(`/publications/${internalId}`);
   await expect(anon.getByText(/Publication introuvable/)).toBeVisible();
-  expect((await anon.request.get(`/api/publications/${internalId}/rows`)).status()).toBe(404);
-  expect((await anon.request.get(`/api/publications/${internalId}/download`)).status()).toBe(404);
+  expect((await anon.request.get(`/api/publications/${internalId}/report`)).status()).toBe(404);
   await anon.context().close();
 });
 
@@ -197,6 +260,7 @@ test("l'auteur voit ses publications et retire la publique", async ({ browser })
   await expect(page.getByRole("link", { name: INTERNAL })).toBeVisible();
   await page.getByRole("button", { name: /Mes publications/ }).click();
   const card = page.getByRole("listitem").filter({ hasText: PUBLIC });
+  await expect(card.getByText("Rapport PDF")).toBeVisible();
   await card.getByRole("button", { name: "Retirer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Retirer" }).click();
   await expect(card.getByText("Retirée")).toBeVisible();
@@ -204,6 +268,6 @@ test("l'auteur voit ses publications et retire la publique", async ({ browser })
   const anon = await anonymousPage(browser);
   await anon.goto("/publications");
   await expect(anon.getByText(PUBLIC)).toHaveCount(0);
-  expect((await anon.request.get(`/api/publications/${publicId}/rows`)).status()).toBe(404);
+  expect((await anon.request.get(`/api/publications/${publicId}/report`)).status()).toBe(404);
   await anon.context().close();
 });

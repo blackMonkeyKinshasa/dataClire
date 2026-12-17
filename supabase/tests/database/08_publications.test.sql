@@ -1,4 +1,4 @@
--- Publications (migration 20261216090000, ADR 0013).
+-- Publications (migrations 20261216090000 et 20261217090000, ADR 0013).
 -- Acteurs : Alice (owner), Bob (researcher), Carol (viewer), Dave (extérieur), visiteur sans compte.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -40,10 +40,10 @@ select lives_ok($$ update public.publications set summary = 'Résumé' where id 
 
 -- Dépôt du fichier : chemin exact du brouillon de l'auteur seulement.
 select lives_ok($$ insert into storage.objects (bucket_id, name, owner) values ('publications',
-  'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000091/data.csv',
+  'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000091/report.pdf',
   'b0000000-0000-4000-8000-000000000002') $$, 'auteur : dépose le fichier de son brouillon');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values ('publications',
-  'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000091/autre.csv') $$,
+  'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000091/autre.pdf') $$,
   '42501', null, 'autre nom de fichier refusé');
 select is((select count(*)::int from storage.objects where bucket_id = 'publications'), 1,
   'auteur : voit seulement le fichier de son brouillon');
@@ -54,7 +54,7 @@ select throws_ok($$ insert into public.publications (org_id, title, visibility, 
   '42501', null, 'viewer : ne publie pas');
 select is((select count(*)::int from public.publications), 0, 'viewer : ne voit pas les brouillons des autres');
 select throws_ok($$ insert into storage.objects (bucket_id, name) values ('publications',
-  'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000092/data.csv') $$,
+  'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000092/report.pdf') $$,
   '42501', null, 'viewer : ne dépose pas le fichier d''un autre');
 select is((select count(*)::int from storage.objects where bucket_id = 'publications'), 0,
   'viewer : aucune lecture directe du fichier');
@@ -62,15 +62,21 @@ select is((select count(*)::int from storage.objects where bucket_id = 'publicat
 -- ---------------------------------------------------------------- publication (serveur)
 reset role;
 select lives_ok($$ update public.publications set status = 'published', published_at = now(), completeness = 96.5,
-  row_count = 120, column_count = 8, storage_path = 'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000091/data.csv'
+  row_count = 120, column_count = 8, storage_path = 'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000091/report.pdf'
   where id = '90000000-0000-4000-8000-000000000091' $$, 'serveur : publie au public à 96,5 %');
 select lives_ok($$ update public.publications set status = 'published', published_at = now(), completeness = 70,
-  row_count = 50, column_count = 4, storage_path = 'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000092/data.csv'
+  row_count = 50, column_count = 4, storage_path = 'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000092/report.pdf'
   where id = '90000000-0000-4000-8000-000000000092' $$, 'serveur : publie en interne à 70 % (pas de seuil)');
 select throws_ok($$ update public.publications set status = 'published', published_at = now(), completeness = 89.99,
-  storage_path = 'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000093/data.csv'
+  storage_path = 'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000093/report.pdf'
   where id = '90000000-0000-4000-8000-000000000093' $$,
   '23514', null, 'public sous 90 % : refusé par la base, même pour le serveur');
+select throws_ok($$ update public.publications set status = 'published', published_at = now(), completeness = 95,
+  storage_path = 'org/10000000-0000-4000-8000-000000000010/publications/90000000-0000-4000-8000-000000000093/data.csv'
+  where id = '90000000-0000-4000-8000-000000000093' $$,
+  '23514', null, 'tableau CSV : refusé, une publication est un rapport PDF');
+select is((select allowed_mime_types from storage.buckets where id = 'publications'), array['application/pdf'],
+  'bucket : PDF seulement');
 select throws_ok($$ update public.publications set visibility = 'public' where id = '90000000-0000-4000-8000-000000000092' $$,
   '23514', null, 'interne à 70 % : ne devient pas publique');
 select throws_ok($$ update public.publications set title = 'Autre titre' where id = '90000000-0000-4000-8000-000000000091' $$,

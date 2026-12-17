@@ -41,6 +41,37 @@ au grand public ; les membres d'une équipe voient aussi les publications intern
   seulement le fichier de son brouillon (l'API de stockage relit la ligne insérée).
 - Retrait : l'auteur ou un admin de l'organisation (`withdraw_publication`, journalisé).
 
+## Révision du 17/12/2026 : rapports PDF et commentaires
+
+Demande produit : « les publications ne doivent contenir que les rapports finaux (PDF) et
+non les tableaux CSV ou Excel, avec possibilité pour les utilisateurs connectés de commenter
+le rapport publié ». Migration `20261217090000_publication_reports.sql`.
+
+- Une publication porte **seulement le rapport final en PDF**
+  (`org/{org}/publications/{id}/report.pdf`, bucket limité à `application/pdf`, 20 Mo).
+  Aucune donnée ne quitte l'appareil : ni CSV, ni Excel, ni dictionnaire. Les publications
+  CSV existantes sont retirées (aucune en production à cette date) ; contrainte
+  `publications_pdf_only`.
+- Le PDF vient de l'onglet Rapport (« Imprimer / PDF » → « Enregistrer au format PDF ») ou
+  d'ailleurs ; il est choisi dans la fenêtre « Publier ». Le navigateur, puis le serveur
+  (`POST /api/publications/{id}/publish`) vérifient la signature `%PDF-` et la taille ;
+  un refus supprime brouillon et fichier.
+- **Règle des 90 %** gardée pour le grand public : la complétude de la base nettoyée est
+  mesurée par l'application au moment de publier et envoyée avec les nombres de lignes et
+  de variables. Le serveur ne voit plus les données : c'est une valeur **déclarée**, plus
+  recalculée (la contrainte de la base reste en place).
+- Plus de choix « lecture seule » : un PDF affiché peut toujours être enregistré par le
+  navigateur. `GET /api/publications/{id}/report` sert le PDF (`inline`, `?download=1` en
+  pièce jointe, `no-store`) après contrôle RLS ; il peut être affiché dans un cadre de la
+  même origine (`frame-ancestors 'self'`, `next.config.ts`). Les routes `rows` et
+  `download` sont supprimées.
+- **Commentaires** : table `publication_comments` (texte de 1 à 2 000 caractères, nom
+  d'auteur recopié du profil par la base). Lire et écrire : utilisateur connecté qui peut
+  lire la publication (`can_read_publication`) ; pas de lecture sans compte ; pas de
+  modification. Supprimer : son auteur, l'auteur de la publication ou un admin de
+  l'organisation (`can_moderate_publication`). Au plus 20 commentaires par auteur en
+  10 minutes (`rate_limited`). Une publication retirée masque ses commentaires.
+
 ## Alternatives écartées
 
 - **Bucket public ou URL signée pour la lecture** : le fichier entier arriverait chez le

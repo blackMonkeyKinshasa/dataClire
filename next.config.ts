@@ -104,6 +104,15 @@ const nextConfig: NextConfig = {
         headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }],
       },
       {
+        // Rapport PDF d'une publication : affiché dans un cadre de la page de lecture
+        // (même origine seulement). Le PDF n'exécute aucun script de l'application.
+        source: "/api/publications/:id/report",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'none'; form-action 'none'" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        ],
+      },
+      {
         // Service worker de l'application enquêteur : toujours relu, jamais mis en cache HTTP.
         source: "/collect-sw.js",
         headers: [

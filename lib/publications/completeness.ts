@@ -1,7 +1,7 @@
 /**
- * Complétude d'une publication : part des cellules remplies dans la base nettoyée.
- * Même calcul dans le navigateur (avant publication) et sur le serveur (qui fait foi,
- * sur le fichier déposé). Une cellule est vide si elle est absente, ne contient que des
+ * Complétude de la base nettoyée derrière un rapport publié : part des cellules remplies.
+ * Mesurée dans le navigateur au moment de publier (la base ne quitte pas l'appareil :
+ * seul le rapport PDF est envoyé). Une cellule est vide si elle est absente, ne contient que des
  * espaces, ou vaut un code manquant déclaré dans le dictionnaire (99, 999…).
  */
 

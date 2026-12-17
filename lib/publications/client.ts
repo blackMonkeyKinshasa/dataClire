@@ -1,22 +1,23 @@
 "use client";
 
 import { datasetColumns, rowsForExport } from "@/lib/engine/dataset-export";
-import { tableToCsvParts } from "@/lib/engine/parse";
 import { cellOf, getColumn } from "@/lib/engine/table";
 import type { CloudOrg } from "@/lib/cloud/projects";
 import {
   computeCompleteness,
   type CompletenessResult,
   type PublishedVariable,
+  PUBLIC_MIN_COMPLETENESS,
 } from "@/lib/publications/completeness";
 import { createClient } from "@/lib/supabase/client";
 import type { Project } from "@/types";
 
 /**
  * Publications côté navigateur (ADR 0013).
- * Publier = brouillon (RLS : researcher et plus) → dépôt du CSV de la base nettoyée →
- * `POST /api/publications/{id}/publish`, qui recalcule la complétude et décide.
- * Lire = pages de lignes demandées au serveur et gardées en mémoire seulement.
+ * Une publication = le rapport final en PDF (jamais de tableau CSV ou Excel).
+ * Publier = brouillon (RLS : researcher et plus) → dépôt du PDF →
+ * `POST /api/publications/{id}/publish`, qui vérifie le fichier et décide.
+ * Les utilisateurs connectés qui peuvent lire la publication la commentent.
  */
 
 export type PublicationVisibility = "internal" | "public";
@@ -41,16 +42,13 @@ export type PublicationSummary = {
   created_by?: string | null;
 };
 
-export type PublicationDetail = PublicationSummary & {
-  codebook: PublishedVariable[];
-  column_completeness: Record<string, number> | null;
-};
+export type PublicationDetail = PublicationSummary;
 
 const SUMMARY_COLUMNS =
   "id, org_id, publisher, title, summary, authors, discipline, visibility, access, status, row_count, column_count, completeness, published_at, created_at";
 
-/** Dictionnaire publié : seulement les colonnes de la base propre. */
-export function publishedCodebook(project: Project): PublishedVariable[] {
+/** Variables de la base propre (pour la complétude : codes manquants du dictionnaire). */
+function publishedCodebook(project: Project): PublishedVariable[] {
   const kept = new Set(datasetColumns(project));
   return project.codebook
     .filter((variable) => kept.has(variable.name))
@@ -88,11 +86,29 @@ export class PublishError extends Error {
   }
 }
 
+export const MAX_REPORT_BYTES = 20 * 1024 * 1024;
+
+/** Vérification avant envoi : un vrai PDF (signature « %PDF- »), 20 Mo au plus. */
+export async function checkReportFile(file: File): Promise<"ok" | "not_pdf" | "too_large" | "empty"> {
+  if (!file.size) return "empty";
+  if (file.size > MAX_REPORT_BYTES) return "too_large";
+  const head = new TextDecoder("latin1").decode(await file.slice(0, 1024).arrayBuffer());
+  return head.includes("%PDF-") ? "ok" : "not_pdf";
+}
+
 export async function publishProject(
   project: Project,
   org: CloudOrg,
-  form: { title: string; summary: string; authors: string; visibility: PublicationVisibility; access: PublicationAccess },
+  report: File,
+  form: { title: string; summary: string; authors: string; visibility: PublicationVisibility },
 ) {
+  const check = await checkReportFile(report);
+  if (check !== "ok") throw new PublishError(check === "empty" ? "not_pdf" : check);
+  const completeness = projectCompleteness(project);
+  if (form.visibility === "public" && completeness.overall < PUBLIC_MIN_COMPLETENESS) {
+    throw new PublishError("completeness_too_low", { completeness: completeness.overall, required: PUBLIC_MIN_COMPLETENESS });
+  }
+
   const supabase = createClient();
   const id = crypto.randomUUID();
   const { error } = await supabase.from("publications").insert({
@@ -103,24 +119,23 @@ export async function publishProject(
     authors: form.authors.slice(0, 500),
     discipline: project.discipline.slice(0, 100) || null,
     visibility: form.visibility,
-    access: form.access,
-    codebook: publishedCodebook(project),
+    access: "read_download",
   });
   if (error) throw new PublishError("insert_failed");
 
-  const csv = new Blob(
-    tableToCsvParts(project.clean.table, rowsForExport(project, "treated"), datasetColumns(project)),
-    { type: "text/csv" },
-  );
   const upload = await supabase.storage
     .from("publications")
-    .upload(`org/${org.id}/publications/${id}/data.csv`, csv, { contentType: "text/csv", upsert: false });
+    .upload(`org/${org.id}/publications/${id}/report.pdf`, report, { contentType: "application/pdf", upsert: false });
   if (upload.error) {
     await supabase.from("publications").delete().eq("id", id);
-    throw new PublishError(csv.size > 20 * 1024 * 1024 ? "too_large" : "upload_failed");
+    throw new PublishError("upload_failed");
   }
 
-  const response = await fetch(`/api/publications/${id}/publish`, { method: "POST" });
+  const response = await fetch(`/api/publications/${id}/publish`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rows: completeness.rows, columns: completeness.columns, completeness: completeness.overall }),
+  });
   const body = (await response.json().catch(() => ({}))) as {
     error?: string;
     details?: { completeness?: number; required?: number };
@@ -162,7 +177,7 @@ export async function getPublication(id: string): Promise<PublicationDetail | nu
   const supabase = createClient();
   const { data, error } = await supabase
     .from("publications")
-    .select(`${SUMMARY_COLUMNS}, codebook, column_completeness`)
+    .select(SUMMARY_COLUMNS)
     .eq("id", id)
     .eq("status", "published")
     .maybeSingle();
@@ -175,14 +190,53 @@ export async function withdrawPublication(id: string) {
   if (error) throw error;
 }
 
-export type RowsPage = { columns: string[]; total: number; offset: number; rows: string[][] };
+export function reportUrl(id: string, download = false) {
+  return `/api/publications/${id}/report${download ? "?download=1" : ""}`;
+}
 
-export async function fetchRows(id: string, offset: number, limit: number, signal?: AbortSignal): Promise<RowsPage> {
-  const response = await fetch(`/api/publications/${id}/rows?offset=${offset}&limit=${limit}`, {
-    cache: "no-store",
-    credentials: "same-origin",
-    signal,
-  });
-  if (!response.ok) throw new PublishError(response.status === 404 ? "not_found" : "rows_failed");
-  return (await response.json()) as RowsPage;
+// ---------------------------------------------------------------------------
+// Commentaires (utilisateurs connectés qui peuvent lire la publication)
+// ---------------------------------------------------------------------------
+
+export type PublicationComment = {
+  id: string;
+  publication_id: string;
+  author_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+};
+
+export const MAX_COMMENT = 2000;
+
+export async function listComments(publicationId: string): Promise<PublicationComment[]> {
+  const { data, error } = await createClient()
+    .from("publication_comments")
+    .select("id, publication_id, author_id, author_name, body, created_at")
+    .eq("publication_id", publicationId)
+    .order("created_at", { ascending: true })
+    .limit(500);
+  if (error) throw error;
+  return (data ?? []) as PublicationComment[];
+}
+
+export async function addComment(publicationId: string, body: string): Promise<PublicationComment> {
+  const { data, error } = await createClient()
+    .from("publication_comments")
+    .insert({ publication_id: publicationId, body: body.trim().slice(0, MAX_COMMENT) })
+    .select("id, publication_id, author_id, author_name, body, created_at")
+    .single();
+  if (error) throw new PublishError(error.message.startsWith("rate_limited") ? "rate_limited" : "comment_failed");
+  return data as PublicationComment;
+}
+
+export async function deleteComment(id: string) {
+  const { data, error } = await createClient().from("publication_comments").delete().eq("id", id).select("id");
+  if (error || !data?.length) throw new PublishError("comment_failed");
+}
+
+/** L'appelant peut-il retirer les commentaires des autres (auteur de la publication, admin) ? */
+export async function canModerate(publicationId: string) {
+  const { data } = await createClient().rpc("can_moderate_publication", { p_publication: publicationId });
+  return data === true;
 }

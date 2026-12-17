@@ -148,11 +148,12 @@ contrôlés par l'API Storage, chemins par la RLS.
 | `health_checks` | `component`, `status` (`ok` / `degraded` / `down`), `latency_ms` | Écrits par `/api/health` (auth, api, storage) et `record_db_health()` (database, jobs, collect), toutes les 5 min. |
 | `platform_incidents` | `title`, `severity`, `status`, `components`, `public_message`, `internal_notes` | Message public en bandeau ; notes internes réservées à l'équipe. |
 
-### 3.6 Publications — `20261216090000_publications.sql` (ADR 0013)
+### 3.6 Publications — `20261216090000_publications.sql`, `20261217090000_publication_reports.sql` (ADR 0013)
 
 | Table | Colonnes clés | Notes |
 | --- | --- | --- |
-| `publications` | `org_id`, `publisher`, `title`, `summary`, `authors`, `visibility` (`internal` / `public`), `access` (`read` / `read_download`), `status` (`draft` / `published` / `withdrawn`), `codebook`, `completeness`, `column_completeness`, `row_count`, `column_count`, `storage_path` | Publiques lisibles sans compte ; internes par les membres (viewer et plus). Statut et complétude écrits par le serveur (`/api/publications/{id}/publish`) ; public seulement si `completeness >= 90` (contrainte). Fichier dans le bucket privé `publications`, jamais lu directement par un lecteur. |
+| `publications` | `org_id`, `publisher`, `title`, `summary`, `authors`, `visibility` (`internal` / `public`), `access` (`read` / `read_download`), `status` (`draft` / `published` / `withdrawn`), `codebook`, `completeness`, `column_completeness`, `row_count`, `column_count`, `storage_path` | Publiques lisibles sans compte ; internes par les membres (viewer et plus). Statut et complétude écrits par le serveur (`/api/publications/{id}/publish`) ; public seulement si `completeness >= 90` (contrainte). Seul le rapport final PDF est publié (`…/report.pdf`, bucket limité à `application/pdf`, contrainte `publications_pdf_only`) ; `codebook` et `column_completeness` ne sont plus remplis. Fichier dans le bucket privé `publications`, jamais lu directement par un lecteur. |
+| `publication_comments` | `publication_id`, `author_id`, `author_name` (recopié du profil), `body` (1–2 000 car.), `created_at` | Lecture et écriture : connecté qui peut lire la publication ; suppression : son auteur, l'auteur de la publication ou un admin (`can_moderate_publication`) ; 20 par auteur en 10 min. |
 
 ### 3.7 Fiche de première connexion — `20261216100000_profile_completion.sql`
 
@@ -181,7 +182,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Supervision de la plateforme | `platform_overview`, `platform_org_stats`, `platform_job_stats`, `platform_error_summary`, `platform_timeseries` | équipe DataClira `observer` (aal2) |
 | Équipe DataClira | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
 | Profil | `complete_profile` (fiche + localisation, une transaction) | connecté, sur soi |
-| Publications | `withdraw_publication` (auteur ou admin), `can_read_publication` | connecté / visiteur |
+| Publications | `withdraw_publication` (auteur ou admin), `can_read_publication`, `can_moderate_publication` | connecté / visiteur |
 | Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
 | Tâches planifiées | `record_db_health`, `purge_monitoring` (pg_cron si présent, sinon planificateur externe) | service_role |
 

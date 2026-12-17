@@ -5,19 +5,12 @@
  * (ou anonyme) : si la politique RLS ne renvoie pas la ligne, on répond 404.
  * Seulement ensuite, le fichier du bucket privé est lu avec la clé de service.
  */
-import Papa from "papaparse";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import {
-  computeCompleteness,
-  missingByColumn,
-  PUBLIC_MIN_COMPLETENESS,
-  type PublishedVariable,
-} from "@/lib/publications/completeness";
+import { PUBLIC_MIN_COMPLETENESS } from "@/lib/publications/completeness";
 
 export const PUBLICATION_BUCKET = "publications";
-export const MAX_PAGE = 200;
 
 export class PublicationError extends Error {
   constructor(
@@ -65,7 +58,7 @@ export function requireCloud() {
 }
 
 export function storagePath(orgId: string, id: string) {
-  return `org/${orgId}/publications/${id}/data.csv`;
+  return `org/${orgId}/publications/${id}/report.pdf`;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -81,7 +74,6 @@ export type PublicationMeta = {
   visibility: "internal" | "public";
   access: "read" | "read_download";
   status: "draft" | "published" | "withdrawn";
-  codebook: PublishedVariable[];
   storage_path: string | null;
   published_at: string | null;
 };
@@ -95,7 +87,7 @@ export async function visiblePublication(id: string): Promise<PublicationMeta> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("publications")
-    .select("id, org_id, title, visibility, access, status, codebook, published_at")
+    .select("id, org_id, title, visibility, access, status, published_at")
     .eq("id", checkId(id))
     .eq("status", "published")
     .maybeSingle();
@@ -104,11 +96,7 @@ export async function visiblePublication(id: string): Promise<PublicationMeta> {
   return { ...(data as Omit<PublicationMeta, "storage_path">), storage_path: storagePath(data.org_id, data.id) };
 }
 
-export type ParsedPublication = { columns: string[]; rows: string[][]; bytes: number };
-
-/* Petit cache mémoire (par instance) des fichiers déjà lus : clé = id + date de publication. */
-const CACHE_LIMIT = 8;
-const cache = new Map<string, ParsedPublication>();
+export const MAX_REPORT_BYTES = 20 * 1024 * 1024;
 
 export async function downloadFile(path: string): Promise<Blob> {
   const { data, error } = await createServiceClient().storage.from(PUBLICATION_BUCKET).download(path);
@@ -116,40 +104,48 @@ export async function downloadFile(path: string): Promise<Blob> {
   return data;
 }
 
-export function parseCsv(text: string): ParsedPublication {
-  const parsed = Papa.parse<string[]>(text.replace(/^﻿/, ""), { skipEmptyLines: "greedy" });
-  const [header = [], ...rows] = parsed.data;
-  const columns = header.map((name) => String(name).trim());
-  if (!columns.length || columns.some((name) => !name)) throw new PublicationError("bad_file", 422);
-  if (new Set(columns).size !== columns.length) throw new PublicationError("bad_file", 422);
-  const width = columns.length;
-  const normalized = rows.map((row) => {
-    const out = new Array<string>(width);
-    for (let c = 0; c < width; c += 1) out[c] = row[c] ?? "";
-    return out;
-  });
-  return { columns, rows: normalized, bytes: text.length };
+/** Un vrai PDF : signature « %PDF- » dans le premier kilo-octet (norme ISO 32000). */
+export async function isPdf(file: Blob) {
+  const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  const text = String.fromCharCode(...head);
+  return text.includes("%PDF-");
 }
 
-export async function loadParsed(meta: PublicationMeta): Promise<ParsedPublication> {
-  const key = `${meta.id}:${meta.published_at}`;
-  const hit = cache.get(key);
-  if (hit) {
-    cache.delete(key);
-    cache.set(key, hit);
-    return hit;
-  }
-  const parsed = parseCsv(await (await downloadFile(meta.storage_path!)).text());
-  cache.set(key, parsed);
-  while (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-  return parsed;
+/** Nom de fichier lisible tiré du titre. */
+export function fileSlug(title: string) {
+  return (
+    title
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 60)
+      .toLowerCase() || "rapport"
+  );
+}
+
+/** Mesures de la base derrière le rapport, déclarées par l'application au moment de publier. */
+export type DeclaredDataset = { rows: number; columns: number; completeness: number };
+
+export function parseDeclared(body: unknown): DeclaredDataset {
+  const value = (body ?? {}) as Record<string, unknown>;
+  const int = (n: unknown) => (typeof n === "number" && Number.isInteger(n) && n >= 0 && n < 1e12 ? n : null);
+  const rows = int(value.rows);
+  const columns = int(value.columns);
+  const completeness =
+    typeof value.completeness === "number" && value.completeness >= 0 && value.completeness <= 100
+      ? Math.round(value.completeness * 100) / 100
+      : null;
+  if (rows === null || columns === null || completeness === null) throw new PublicationError("bad_request", 400);
+  return { rows, columns, completeness };
 }
 
 /**
- * Publication d'un brouillon : l'auteur seul (RLS), complétude recalculée sur le fichier
- * déposé, règle des 90 % pour le public, puis écriture par la clé de service.
+ * Publication d'un brouillon : l'auteur seul (RLS), rapport PDF vérifié (signature, taille),
+ * règle des 90 % pour le public (complétude de la base mesurée par l'application),
+ * puis écriture par la clé de service.
  */
-export async function publishDraft(id: string) {
+export async function publishDraft(id: string, declared: DeclaredDataset) {
   requireCloud();
   const supabase = await createClient();
   const {
@@ -159,7 +155,7 @@ export async function publishDraft(id: string) {
 
   const { data: draft, error } = await supabase
     .from("publications")
-    .select("id, org_id, visibility, status, codebook, created_by")
+    .select("id, org_id, visibility, status, created_by")
     .eq("id", checkId(id))
     .maybeSingle();
   if (error) throw error;
@@ -168,9 +164,9 @@ export async function publishDraft(id: string) {
 
   const path = storagePath(draft.org_id, draft.id);
   try {
-    return await finishPublish(supabase, draft, path);
+    return await finishPublish(supabase, draft, path, declared);
   } catch (error) {
-    // Refus (complétude, fichier illisible…) : on ne laisse ni fichier ni brouillon orphelin.
+    // Refus (complétude, fichier qui n'est pas un PDF…) : on ne laisse ni fichier ni brouillon orphelin.
     if (error instanceof PublicationError && error.status !== 409) {
       const service = createServiceClient();
       await service.storage.from(PUBLICATION_BUCKET).remove([path]);
@@ -180,34 +176,31 @@ export async function publishDraft(id: string) {
   }
 }
 
-type Draft = { id: string; org_id: string; visibility: string; codebook: unknown };
+type Draft = { id: string; org_id: string; visibility: string };
 
-async function finishPublish(supabase: Awaited<ReturnType<typeof createClient>>, draft: Draft, path: string) {
-  const parsed = parseCsv(await (await downloadFile(path)).text());
-  const codebook = (Array.isArray(draft.codebook) ? draft.codebook : []) as PublishedVariable[];
-  const result = computeCompleteness(
-    parsed.columns,
-    parsed.rows.length,
-    (r, c) => parsed.rows[r][c],
-    missingByColumn(codebook),
-  );
-  if (!result.rows) throw new PublicationError("empty_dataset", 422);
-  if (draft.visibility === "public" && result.overall < PUBLIC_MIN_COMPLETENESS) {
+async function finishPublish(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  draft: Draft,
+  path: string,
+  declared: DeclaredDataset,
+) {
+  const file = await downloadFile(path);
+  if (file.size > MAX_REPORT_BYTES) throw new PublicationError("too_large", 422);
+  if (!(await isPdf(file))) throw new PublicationError("not_pdf", 422);
+  if (draft.visibility === "public" && declared.completeness < PUBLIC_MIN_COMPLETENESS) {
     throw new PublicationError("completeness_too_low", 422, {
-      completeness: result.overall,
+      completeness: declared.completeness,
       required: PUBLIC_MIN_COMPLETENESS,
     });
   }
-
   const { data: published, error: updateError } = await createServiceClient()
     .from("publications")
     .update({
       status: "published",
       published_at: new Date().toISOString(),
-      completeness: result.overall,
-      column_completeness: result.byColumn,
-      row_count: result.rows,
-      column_count: result.columns,
+      completeness: declared.completeness,
+      row_count: declared.rows,
+      column_count: declared.columns,
       storage_path: path,
     })
     .eq("id", draft.id)
@@ -223,7 +216,7 @@ async function finishPublish(supabase: Awaited<ReturnType<typeof createClient>>,
     p_action: "publication.published",
     p_entity: "publication",
     p_entity_id: draft.id,
-    p_payload: { visibility: published.visibility, access: published.access, completeness: result.overall },
+    p_payload: { visibility: published.visibility, access: published.access, completeness: declared.completeness },
   });
   return published;
 }
