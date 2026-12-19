@@ -20,6 +20,8 @@ import { RULE_ACTION_LABEL } from "@/components/workbench/rules/shared";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { Lightbulb } from "lucide-react";
 import { blockInsights, insightsHeading } from "@/lib/engine/report-insights";
+import { basicChartIssues, completenessVariables, isAdvancedKind } from "@/lib/engine/report-advanced";
+import { AdvancedChartBlock, ChartIssues } from "@/components/workbench/report-advanced-charts";
 
 function CompletenessBar({
   label,
@@ -51,8 +53,8 @@ function CompletenessBar({
   );
 }
 
-export function CompletenessBlock({ project }: { project: Project }) {
-  const { summaries, leftover } = summarizeGroups(project, project.report?.groups);
+export function CompletenessBlock({ project, block }: { project: Project; block?: ReportBlock }) {
+  const { summaries, leftover } = summarizeGroups(block ? { ...project, codebook: completenessVariables(project, block) } : project, project.report?.groups);
   return (
     <div className="space-y-3">
       {summaries.length > 0 && (
@@ -277,10 +279,21 @@ export function InsightsBox({ project, block, onEdit }: { project: Project; bloc
 
 export function ReportBlockView({ project, block, onEditInsights }: { project: Project; block: ReportBlock; onEditInsights?: (lines: string[]) => void }) {
   if (block.kind === "kpis") return <KpiBlock project={project} block={block} />;
-  if (block.kind === "completeness") return <CompletenessBlock project={project} />;
-  if (block.kind === "histogram" || block.kind === "frequencies" || block.kind === "crosstab") {
+  if (isAdvancedKind(block.kind)) return <AdvancedChartBlock project={project} block={block} />;
+  if (block.kind === "completeness") {
     return (
       <>
+        <ChartIssues issues={basicChartIssues(project, block)} />
+        <CompletenessBlock project={project} block={block} />
+      </>
+    );
+  }
+  if (block.kind === "histogram" || block.kind === "frequencies" || block.kind === "crosstab") {
+    const issues = basicChartIssues(project, block);
+    if (issues.some((issue) => issue.level === "error")) return <ChartIssues issues={issues} />;
+    return (
+      <>
+        <ChartIssues issues={issues} />
         {block.kind === "histogram" && <HistogramBlock project={project} variable={block.variable} />}
         {block.kind === "frequencies" && <FrequenciesBlock project={project} variable={block.variable} />}
         {block.kind === "crosstab" && <CrosstabBlock project={project} variable={block.variable} variable2={block.variable2} />}

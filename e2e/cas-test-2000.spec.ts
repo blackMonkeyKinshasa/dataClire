@@ -98,8 +98,8 @@ test("cas d'exemple 2000 enfants : du fichier brut au rapport et à la base prop
   // Étape 10 — Rapport : statut par zone de santé, export Word.
   await tab(page, "Rédacteur").click();
   await page.getByRole("button", { name: "Ajouter Tableau croisé" }).click();
-  const rowSelects = page.getByLabel("Variable en ligne", { exact: true });
-  const colSelects = page.getByLabel("Variable en colonne", { exact: true });
+  const rowSelects = page.getByLabel("Lignes", { exact: true });
+  const colSelects = page.getByLabel("Colonnes", { exact: true });
   await rowSelects.last().selectOption("statut_nutri");
   await colSelects.last().selectOption("zone_sante");
   const word = await download(page, /^Word$/);

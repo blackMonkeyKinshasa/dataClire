@@ -50,19 +50,33 @@ import { tr } from "@/lib/i18n";
 import { tipProps } from "@/components/ui/action-tip";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { CollapseToggle, usePersistentOpen } from "@/components/ui/collapsible";
+import { ChartControls, chartGuideText } from "@/components/workbench/chart-controls";
+import { chartGuide } from "@/lib/engine/chart-guide";
+import { CHART_KINDS, isChartKind } from "@/lib/engine/report-advanced";
 
-function palette(): Array<{ kind: ReportBlockKind; label: string; hint: string }> {
+type PaletteItem = { kind: ReportBlockKind; label: string; hint: string };
+
+/** Blocs de texte et de tableaux. */
+function blockPalette(): PaletteItem[] {
   return [
     { kind: "heading", label: tr("Titre", "Heading"), hint: tr("Titre de section", "Section heading") },
     { kind: "text", label: tr("Paragraphe", "Paragraph"), hint: tr("Texte libre, rédigeable", "Free text you can write") },
     { kind: "kpis", label: tr("Indicateurs", "Indicators"), hint: tr("Chiffres clés au choix", "Key figures of your choice") },
-    { kind: "completeness", label: tr("Complétude", "Completeness"), hint: tr("Barres / groupes", "Bars / groups") },
-    { kind: "histogram", label: tr("Histogramme", "Histogram"), hint: tr("Distribution numérique", "Numeric distribution") },
-    { kind: "frequencies", label: tr("Fréquences", "Frequencies"), hint: tr("Camembert en barres", "Pie chart as bars") },
-    { kind: "crosstab", label: tr("Tableau croisé", "Cross table"), hint: tr("Deux facteurs", "Two factors") },
     { kind: "codebook", label: tr("Dictionnaire", "Dictionary"), hint: tr("Variables ou groupes", "Variables or groups") },
     { kind: "rules", label: tr("Pipeline", "Pipeline"), hint: tr("Règles appliquées", "Applied rules") },
   ];
+}
+
+/** Menu « Graphiques » : tous les graphiques, avec leur mode d'emploi. */
+function chartPalette(): PaletteItem[] {
+  return CHART_KINDS.map((kind) => {
+    const guide = chartGuide(kind)!;
+    return { kind, label: guide.label, hint: guide.hint };
+  });
+}
+
+function palette(): PaletteItem[] {
+  return [...blockPalette(), ...chartPalette()];
 }
 
 export function ReportBuilder({
@@ -87,6 +101,7 @@ export function ReportBuilder({
   const [editingGroups, setEditingGroups] = useState(false);
   const [editingKpis, setEditingKpis] = useState<string | null>(null);
   const [writerOpen, setWriterOpen] = usePersistentOpen("report-writer", false);
+  const [chartsOpen, setChartsOpen] = usePersistentOpen("report-charts-menu", true);
   const [variableFilter, setVariableFilter] = useState("");
 
   useEffect(() => {
@@ -293,10 +308,42 @@ export function ReportBuilder({
     if (kind) insert(kind, index);
   }
 
-  const factors = project.codebook.filter(
-    (variable) => variable.type === "categorical" || variable.type === "binary",
-  );
-  const numerics = project.codebook.filter((variable) => variable.type === "numeric");
+  function addButton(item: PaletteItem) {
+    return (
+      <Button key={item.kind} type="button" variant="outline" size="sm" tip={tr(`Ajouter « ${item.label} » à la fin du rapport`, `Add “${item.label}” at the end of the report`)} onClick={() => insert(item.kind)}>
+        <Plus className="size-4" />
+        {item.label}
+      </Button>
+    );
+  }
+
+  function paletteRow(item: PaletteItem, help?: string) {
+    return (
+      <div
+        key={item.kind}
+        draggable
+        onDragStart={(event) => onPaletteDrag(item.kind, event)}
+        className="flex min-h-11 cursor-grab items-center justify-between gap-1 rounded-xl border border-border bg-background px-3 py-2 text-xs active:cursor-grabbing"
+      >
+        <span className="min-w-0">
+          <span className="block font-semibold">{item.label}</span>
+          <span className="text-muted-foreground">{item.hint}</span>
+        </span>
+        <span className="flex shrink-0 items-center">
+          {help && <FieldHelp text={help} label={tr(`Utilisation et limites : ${item.label}`, `Use and limits: ${item.label}`)} />}
+          <button
+            type="button"
+            className="min-h-11 min-w-11 text-cyan-500"
+            aria-label={tr(`Ajouter ${item.label}`, `Add ${item.label}`)}
+            {...tipProps(tr("Ajouter ce bloc à la fin du rapport (vous pouvez aussi le glisser)", "Add this block at the end of the report (you can also drag it)"))}
+            onClick={() => insert(item.kind)}
+          >
+            <Plus className="mx-auto size-4" />
+          </button>
+        </span>
+      </div>
+    );
+  }
 
   function exportButtons(size: "default" | "sm" = "default") {
     return (
@@ -345,29 +392,25 @@ export function ReportBuilder({
           <p className="mt-1 text-[11px] text-muted-foreground">
             {tr("Glissez un graphique ou un paragraphe dans le rapport, ou utilisez Ajouter.", "Drag a chart or a paragraph into the report, or use Add.")}
           </p>
-          <div className="mt-3 space-y-2">
-            {palette().map((item) => (
-              <div
-                key={item.kind}
-                draggable
-                onDragStart={(event) => onPaletteDrag(item.kind, event)}
-                className="flex min-h-11 cursor-grab items-center justify-between rounded-xl border border-border bg-background px-3 py-2 text-xs active:cursor-grabbing"
-              >
-                <span>
-                  <span className="block font-semibold">{item.label}</span>
-                  <span className="text-muted-foreground">{item.hint}</span>
-                </span>
-                <button
-                  type="button"
-                  className="min-h-11 min-w-11 text-cyan-500"
-                  aria-label={tr(`Ajouter ${item.label}`, `Add ${item.label}`)}
-                  {...tipProps(tr("Ajouter ce bloc à la fin du rapport (vous pouvez aussi le glisser)", "Add this block at the end of the report (you can also drag it)"))} onClick={() => insert(item.kind)}
-                >
-                  <Plus className="mx-auto size-4" />
-                </button>
+          <div className="mt-3 space-y-2">{blockPalette().map((item) => paletteRow(item))}</div>
+          <section className="mt-4 border-t border-border pt-3" aria-labelledby="report-charts-heading" data-testid="report-charts-menu">
+            <div className="flex items-center justify-between gap-2">
+              <h3 id="report-charts-heading" className="flex items-center gap-1.5 text-sm font-semibold">
+                <BarChart3 className="size-4 text-cyan-500" aria-hidden />
+                {tr("Graphiques", "Charts")}
+                <span className="font-mono text-xs font-normal text-muted-foreground">({CHART_KINDS.length})</span>
+              </h3>
+              <CollapseToggle open={chartsOpen} onToggle={() => setChartsOpen(!chartsOpen)} controls="report-charts-list" name={tr("les graphiques", "the charts")} iconOnly />
+            </div>
+            {chartsOpen && (
+              <div id="report-charts-list" className="mt-2 space-y-2">
+                <p className="text-[11px] text-muted-foreground">
+                  {tr("« ? » : à quoi sert chaque graphique et ses limites. Vous choisissez ses variables une fois ajouté.", "“?”: what each chart is for and its limits. You choose its variables once added.")}
+                </p>
+                {chartPalette().map((item) => paletteRow(item, chartGuideText(item.kind)))}
               </div>
-            ))}
-          </div>
+            )}
+          </section>
         </Card>
       </aside>
 
@@ -640,62 +683,6 @@ export function ReportBuilder({
                         {tr("Lecture auto", "Auto reading")}
                       </Button>
                     )}
-                    {block.kind === "histogram" && (
-                      <select
-                        className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
-                        value={block.variable ?? ""}
-                        onChange={(e) => updateBlock(block.id, { variable: e.target.value })}
-                        aria-label={tr("Variable de l'histogramme", "Histogram variable")}
-                      >
-                        {numerics.map((variable) => (
-                          <option key={variable.name} value={variable.name}>
-                            {variable.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {block.kind === "frequencies" && (
-                      <select
-                        className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
-                        value={block.variable ?? ""}
-                        onChange={(e) => updateBlock(block.id, { variable: e.target.value })}
-                        aria-label={tr("Variable des fréquences", "Frequencies variable")}
-                      >
-                        {factors.map((variable) => (
-                          <option key={variable.name} value={variable.name}>
-                            {variable.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {block.kind === "crosstab" && (
-                      <>
-                        <select
-                          className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
-                          value={block.variable ?? ""}
-                          onChange={(e) => updateBlock(block.id, { variable: e.target.value })}
-                          aria-label={tr("Variable en ligne", "Row variable")}
-                        >
-                          {factors.map((variable) => (
-                            <option key={variable.name} value={variable.name}>
-                              {variable.name}
-                            </option>
-                          ))}
-                        </select>
-                        <select
-                          className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
-                          value={block.variable2 ?? ""}
-                          onChange={(e) => updateBlock(block.id, { variable2: e.target.value })}
-                          aria-label={tr("Variable en colonne", "Column variable")}
-                        >
-                          {factors.map((variable) => (
-                            <option key={variable.name} value={variable.name}>
-                              {variable.name}
-                            </option>
-                          ))}
-                        </select>
-                      </>
-                    )}
                     <Button
                       type="button"
                       size="icon"
@@ -741,6 +728,7 @@ export function ReportBuilder({
                         label={tr(`Aide : bloc ${palette().find((item) => item.kind === block.kind)?.label ?? ""}`, `Help: ${palette().find((item) => item.kind === block.kind)?.label ?? ""} block`)}
                       />
                     </h3>
+                    {isChartKind(block.kind) && <ChartControls project={project} block={block} onChange={(patch) => updateBlock(block.id, patch)} />}
                     {block.kind === "kpis" && editingKpis === block.id && (
                       <KpiPicker
                         project={project}
@@ -767,20 +755,17 @@ export function ReportBuilder({
           >
             <p>{tr("Déposez un graphique ou un paragraphe ici, ou ajoutez-le directement :", "Drop a chart or a paragraph here, or add it directly:")}</p>
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {palette().map((item) => (
-                <Button
-                  key={item.kind}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  tip={tr(`Ajouter « ${item.label} » à la fin du rapport`, `Add “${item.label}” at the end of the report`)}
-                  onClick={() => insert(item.kind)}
-                >
-                  <Plus className="size-4" />
-                  {item.label}
-                </Button>
-              ))}
+              {blockPalette().map((item) => addButton(item))}
             </div>
+            <div className="mt-3 flex items-center justify-center gap-2">
+              <span className="text-xs font-semibold text-foreground">{tr("Graphiques", "Charts")}</span>
+              <CollapseToggle open={chartsOpen} onToggle={() => setChartsOpen(!chartsOpen)} controls="report-charts-add" name={tr("les graphiques", "the charts")} iconOnly />
+            </div>
+            {chartsOpen && (
+              <div id="report-charts-add" className="mt-2 flex flex-wrap justify-center gap-2">
+                {chartPalette().map((item) => addButton(item))}
+              </div>
+            )}
           </div>
         </div>
       </div>

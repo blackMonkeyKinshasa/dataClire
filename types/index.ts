@@ -281,6 +281,16 @@ export type ReportBlockKind =
   | "histogram"
   | "frequencies"
   | "crosstab"
+  | "boxplot"
+  | "scatter"
+  | "timeline"
+  | "stacked"
+  | "pyramid"
+  | "means"
+  | "map"
+  | "zscore"
+  | "survival"
+  | "correlation"
   | "codebook"
   | "rules";
 
@@ -344,6 +354,16 @@ export interface ReportBlock {
   body?: string;
   variable?: string;
   variable2?: string;
+  /** Troisième variable : couleur / groupe (nuage, carte, survie). */
+  variable3?: string;
+  /** Liste de variables (complétude : vide = toutes ; corrélations : 2 à 12 numériques). */
+  variables?: string[];
+  /** Courbe dans le temps : pas de regroupement (absent = automatique). */
+  interval?: "day" | "week" | "month";
+  /** Pyramide des âges : largeur des tranches (absent = automatique). */
+  bandWidth?: number;
+  /** Carte : décimales gardées sur les coordonnées (2 ≈ 1 km, défaut ; protège les ménages). */
+  precision?: number;
   condensed?: boolean;
   /** Phrases de lecture automatique sous le graphique (absent = oui). */
   insights?: boolean;

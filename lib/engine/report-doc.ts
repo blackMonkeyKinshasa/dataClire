@@ -10,6 +10,7 @@ import type {
   VariableRole,
 } from "@/types";
 import { cleanRowCount } from "@/lib/engine/result";
+import { defaultSlots, isAdvancedKind } from "@/lib/engine/report-advanced";
 import { bilingual, formatNumber, tr } from "@/lib/i18n";
 
 const ROLE_LABEL_FR: Record<VariableRole, string> = {
@@ -148,7 +149,8 @@ export function newBlock(kind: ReportBlockKind, project: Project): ReportBlock {
   if (kind === "text") return { ...base, title: tr("Commentaire", "Comment"), body: "" };
   if (kind === "histogram") return { ...base, variable: featured.find((item) => item.type === "numeric")?.name };
   if (kind === "frequencies") return { ...base, variable: factors[0]?.name };
-  if (kind === "crosstab") return { ...base, variable: factors[0]?.name, variable2: factors[1]?.name ?? factors[0]?.name };
+  if (kind === "crosstab") return { ...base, variable: factors[0]?.name, variable2: factors[1]?.name };
+  if (isAdvancedKind(kind)) return { ...base, ...defaultSlots(project, kind) };
   return base;
 }
 

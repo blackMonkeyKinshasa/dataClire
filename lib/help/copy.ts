@@ -331,6 +331,16 @@ const REPORT_BLOCK_HELP_FR: Record<ReportBlockKind, string> = {
     "Combien d’enfants par réponse, en nombre et en %. Exemple : statut MAS / MAM / Normal, village, sexe.",
   crosstab:
     "Croise deux colonnes. Exemple : statut nutritionnel selon le sexe ou le village. Montre où la malnutrition est la plus forte.",
+  stacked: "La part de chaque réponse dans chaque groupe, chaque barre faisant 100 %. Exemple : MAS / MAM / normal par village.",
+  boxplot: "Compare une mesure entre groupes : médiane, quartiles et valeurs isolées. Exemple : poids selon le bras d’essai.",
+  means: "La moyenne d’une mesure par groupe avec son intervalle de confiance à 95 %. Exemple : glycémie selon le traitement.",
+  scatter: "Le lien entre deux mesures, avec la droite de tendance et le coefficient r. Exemple : taille et poids.",
+  timeline: "Le nombre de fiches par jour, semaine ou mois, et si vous voulez la moyenne d’une mesure. Exemple : avancement de la collecte.",
+  pyramid: "La répartition par âge et par sexe de l’échantillon.",
+  map: "Les fiches placées par leurs coordonnées GPS, arrondies pour protéger les ménages.",
+  zscore: "La distribution d’un z-score (WHZ, HAZ, WAZ) comparée à la courbe de référence OMS.",
+  survival: "La part de sujets encore sans événement au fil du suivi (Kaplan-Meier). Pour les essais cliniques et les cohortes.",
+  correlation: "Les coefficients de corrélation entre plusieurs mesures, en carte de chaleur.",
   codebook: "La liste des colonnes avec leur nom lisible et leur type. Sert d’annexe au rapport.",
   rules: "La liste des contrôles appliqués aux données. Prouve au lecteur que les données ont été nettoyées et comment.",
 };

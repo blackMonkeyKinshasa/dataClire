@@ -310,6 +310,16 @@ export const REPORT_BLOCK_HELP_EN: Record<ReportBlockKind, string> = {
   frequencies: "How many children per answer, as a count and %. Example: SAM / MAM / Normal status, village, sex.",
   crosstab:
     "Crosses two columns. Example: nutrition status by sex or by village. Shows where malnutrition is highest.",
+  stacked: "The share of each answer within each group, each bar being 100%. Example: SAM / MAM / normal by village.",
+  boxplot: "Compares a measurement across groups: median, quartiles and isolated values. Example: weight by trial arm.",
+  means: "The mean of a measurement per group with its 95% confidence interval. Example: blood sugar by treatment.",
+  scatter: "The link between two measurements, with the trend line and r coefficient. Example: height and weight.",
+  timeline: "The number of records per day, week or month, and optionally the mean of a measurement. Example: collection progress.",
+  pyramid: "The age and sex breakdown of the sample.",
+  map: "Records placed by their GPS coordinates, rounded to protect households.",
+  zscore: "The distribution of a z-score (WHZ, HAZ, WAZ) compared with the WHO reference curve.",
+  survival: "The share of subjects still free of the event over follow-up (Kaplan-Meier). For clinical trials and cohorts.",
+  correlation: "Correlation coefficients between several measurements, as a heat map.",
   codebook: "The list of columns with their readable name and type. Serves as an appendix to the report.",
   rules: "The list of checks applied to the data. Proves to the reader that the data were cleaned, and how.",
 };

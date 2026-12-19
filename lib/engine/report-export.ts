@@ -16,6 +16,8 @@ import {
 } from "@/lib/engine/office-chart";
 import type { Project, ReportBlock } from "@/types";
 import { kpiRows } from "@/lib/engine/report-kpis";
+import { completenessVariables, computeChart, isAdvancedKind } from "@/lib/engine/report-advanced";
+import { chartGuide } from "@/lib/engine/chart-guide";
 import { bilingual, tr } from "@/lib/i18n";
 
 export type ReportTable = { headers: string[]; rows: string[][] };
@@ -89,7 +91,21 @@ function blockTitle(block: ReportBlock) {
     crosstab: `${tr("Tableau croisé", "Cross table")}${block.variable && block.variable2 ? ` — ${block.variable} × ${block.variable2}` : ""}`,
     codebook: tr("Dictionnaire", "Dictionary"),
     rules: "Pipeline",
+    stacked: "",
+    boxplot: "",
+    means: "",
+    scatter: "",
+    timeline: "",
+    pyramid: "",
+    map: "",
+    zscore: "",
+    survival: "",
+    correlation: "",
   };
+  if (isAdvancedKind(block.kind)) {
+    const names = [block.variable, block.variable2, block.variable3].filter(Boolean).join(" × ");
+    return `${chartGuide(block.kind)?.label ?? block.kind}${names ? ` — ${names}` : ""}`;
+  }
   return labels[block.kind];
 }
 
@@ -109,8 +125,15 @@ function sectionFromBlock(project: Project, block: ReportBlock): ReportSection {
       table: { headers: [tr("Indicateur", "Indicator"), tr("Valeur", "Value")], rows: kpiRows(project, block) },
     };
   }
+  if (isAdvancedKind(block.kind)) {
+    const result = computeChart(project, block);
+    const errors = result.issues.filter((issue) => issue.level === "error").map((issue) => issue.text);
+    if (errors.length || !result.data) return { id: block.id, title, paragraphs: errors };
+    const warnings = result.issues.filter((issue) => issue.level === "warning").map((issue) => `${tr("Attention", "Note")} : ${issue.text}`);
+    return { id: block.id, title, paragraphs: [...result.summary, ...warnings], table: result.table };
+  }
   if (block.kind === "completeness") {
-    const { summaries, leftover } = summarizeGroups(project, project.report?.groups);
+    const { summaries, leftover } = summarizeGroups({ ...project, codebook: completenessVariables(project, block) }, project.report?.groups);
     const bars = [
       ...summaries.map((group) => ({ label: group.name, value: group.avgCompleteness })),
       ...leftover.map((variable) => ({ label: variable.name, value: completeness(project.clean.table, variable) })),
@@ -286,6 +309,9 @@ export function buildReportModel(project: Project, images: Record<string, Report
   };
 }
 
+/** Valeurs claires des couleurs de séries (app/globals.css), pour les exports sur fond blanc. */
+const SERIES_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+
 function replaceCssVars(markup: string) {
   return markup
     .replace(/var\(--border\)/g, "#e2e8f0")
@@ -293,7 +319,10 @@ function replaceCssVars(markup: string) {
     .replace(/var\(--foreground\)/g, "#0f172a")
     .replace(/var\(--muted-foreground\)/g, "#475569")
     .replace(/var\(--background\)/g, "#ffffff")
-    .replace(/var\(--card\)/g, "#ffffff");
+    .replace(/var\(--card\)/g, "#ffffff")
+    .replace(/var\(--series-(\d)\)/g, (_, slot: string) => SERIES_LIGHT[Number(slot) - 1] ?? SERIES_LIGHT[0])
+    .replace(/var\(--series-other\)/g, "#8a94a6")
+    .replace(/var\(--diverging-mid\)/g, "#efefef");
 }
 
 export async function capturePreviewImages(blockIds: string[]): Promise<Record<string, ReportImage>> {
@@ -306,7 +335,7 @@ export async function capturePreviewImages(blockIds: string[]): Promise<Record<s
     const id = blockIds[index];
     // Seulement le graphique Recharts : la première icône venue (poignée de glisser-déposer)
     // finissait sinon en image dans Word, PDF et HTML.
-    const svg = articles[index]?.querySelector<SVGElement>("svg.recharts-surface");
+    const svg = articles[index]?.querySelector<SVGElement>("svg[data-report-chart], svg.recharts-surface");
     if (!id || !svg) continue;
     const image = await svgToPng(svg);
     if (image) images[id] = image;
