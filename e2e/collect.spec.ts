@@ -5,6 +5,7 @@
  * Le serveur de test doit démarrer avec un dossier de collecte vide (voir playwright.config.ts).
  */
 import { devices, expect, test } from "@playwright/test";
+import * as XLSX from "xlsx";
 
 const PASSWORD = "mot-de-passe-de-test";
 /** Fixé par playwright.config.ts (COLLECT_SETUP_CODE). */
@@ -121,4 +122,103 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   await expect(page.getByTestId("backup-result")).toContainText("0 nouvelle(s) fiche(s) · 1 déjà reçue(s)");
 
   await phoneContext.close();
+});
+
+test("importer des questions : XLSForm, puis copie d'un autre questionnaire, toujours modifiables", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/collect");
+  const setup = page.getByLabel("Nom de l'organisation");
+  const login = page.getByLabel("Mot de passe superviseur", { exact: true });
+  await expect(setup.or(login)).toBeVisible();
+  if (await setup.isVisible()) {
+    await page.getByLabel("Code d'installation").fill(SETUP_CODE);
+    await setup.fill("ONG Test");
+    await page.getByLabel("Votre nom (superviseur)").fill("Superviseur");
+    await page.getByLabel("Mot de passe superviseur (10 caractères au moins)").fill(PASSWORD);
+    await page.getByLabel("Confirmer le mot de passe").fill(PASSWORD);
+    await page.getByRole("button", { name: "Créer l'organisation" }).click();
+  } else {
+    await login.fill(PASSWORD);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+  }
+
+  // XLSForm comme l'exportent ODK et KoboToolbox (feuilles survey et choices).
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(
+    workbook,
+    XLSX.utils.aoa_to_sheet([
+      ["type", "name", "label::Français (fr)", "required", "constraint", "relevant"],
+      ["start", "start", "", "", "", ""],
+      ["begin group", "enfant", "Enfant", "", "", ""],
+      ["text", "id_enfant", "Identifiant de l'enfant", "yes", "", ""],
+      ["integer", "age_mois", "Âge en mois", "yes", ". >= 6 and . <= 59", ""],
+      ["select_one sexe", "sexe", "Sexe", "yes", "", ""],
+      ["decimal", "muac", "Périmètre brachial (mm)", "", ". > 60", "${age_mois} >= 6"],
+      ["calculate", "imc", "", "", "", ""],
+      ["end group", "", "", "", "", ""],
+    ]),
+    "survey",
+  );
+  XLSX.utils.book_append_sheet(
+    workbook,
+    XLSX.utils.aoa_to_sheet([
+      ["list_name", "name", "label::Français (fr)"],
+      ["sexe", "1", "Garçon"],
+      ["sexe", "2", "Fille"],
+    ]),
+    "choices",
+  );
+  const xlsform = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+
+  const first = `Modèle ${Date.now().toString(36)}`;
+  await page.getByLabel("Nouvelle enquête").fill(first);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.waitForURL(/\/app\/collect\/svy_/);
+
+  await page.getByRole("button", { name: "Importer des questions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Importer des questions" });
+  await dialog.getByLabel("Fichier CSV, Excel ou ODS").setInputFiles({ name: "formulaire.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: xlsform });
+  await expect(dialog.getByText("4 questions trouvées (XLSForm (ODK, KoboToolbox…))")).toBeVisible();
+  await expect(dialog.getByText("À vérifier après l'import")).toBeVisible();
+  await expect(dialog.getByText(/calcul « imc » ignoré/)).toBeVisible();
+  // Le modèle CSV se télécharge depuis la même fenêtre.
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Télécharger le modèle CSV" }).click();
+  expect((await download).suggestedFilename()).toBe("modele-questions-dataclira.csv");
+  await dialog.getByRole("button", { name: "Importer 4 questions" }).click();
+  await expect(dialog).toBeHidden();
+
+  const rows = page.getByTestId("question-row");
+  await expect(rows).toHaveCount(4);
+  await expect(page.getByRole("tab", { name: "Questionnaire (4)" })).toBeVisible();
+  // Modifiable comme une question saisie à la main.
+  const first0 = rows.nth(0);
+  if ((await first0.getByRole("button").first().getAttribute("aria-expanded")) !== "true") await first0.getByRole("button").first().click();
+  await first0.getByLabel("Texte de la question").fill("Code de l'enfant");
+  await expect(page.getByText("Brouillon enregistré")).toBeVisible();
+  // Bornes et choix repris : publiable tel quel.
+  await expect(page.getByRole("button", { name: "Publier la version 1" })).toBeEnabled();
+
+  // Deuxième enquête : copie du premier questionnaire, à la suite d'une question existante.
+  await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
+  await page.getByLabel("Nouvelle enquête").fill(`Suivi ${Date.now().toString(36)}`);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.waitForURL(/\/app\/collect\/svy_/);
+  await page.locator("#add-question-type").selectOption("text");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  await rows.nth(0).getByLabel("Texte de la question").fill("Id enfant");
+  await expect(page.getByText("Brouillon enregistré")).toBeVisible();
+
+  await page.getByRole("button", { name: "Importer des questions" }).click();
+  await dialog.getByRole("radio", { name: "Autre questionnaire" }).click();
+  await dialog.getByLabel("Questionnaire à copier").selectOption({ label: first });
+  await expect(dialog.getByText("4 questions trouvées (autre questionnaire)")).toBeVisible();
+  await expect(dialog.getByText("Code de l'enfant")).toBeVisible();
+  await expect(dialog.getByLabel("Ajouter après la question actuelle")).toBeChecked();
+  await dialog.getByRole("button", { name: "Importer 4 questions" }).click();
+  await expect(rows).toHaveCount(5);
+  // « id_enfant » existait déjà : la copie devient id_enfant_2.
+  await expect(page.getByText("1 nom(s) de variable déjà pris ont reçu un suffixe.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Publier la version 1/ })).toBeEnabled();
 });

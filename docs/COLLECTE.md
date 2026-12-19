@@ -61,6 +61,27 @@ Limites du test en `http` sur le réseau local (règles des navigateurs, pas de 
 Tout fonctionne dès que l'application est servie en `https` (déploiement Vercel /
 Supabase, ou un tunnel https pendant les essais).
 
+## Importer des questions
+
+Dans une enquête, onglet « Questionnaire », bouton **Importer des questions**. Les
+questions importées rejoignent le **brouillon** (à la suite, ou à la place des questions
+actuelles) et se modifient ensuite comme les autres, avant publication.
+
+| Source | Ce qui est repris |
+|---|---|
+| **XLSForm** (export ODK, KoboToolbox, SurveyCTO : feuilles `survey` et `choices`) | type, nom, libellé (le français d'abord si traduit), aide, obligatoire, choix ; contraintes simples (`. >= 6 and . <= 59` → bornes) ; conditions simples (`${q} = 'x'`, `> 3`, `selected(${q}, 'x')`, `!= ''`, reliées par `and`) |
+| **Liste de questions** CSV / Excel (modèle téléchargeable dans la fenêtre) | colonnes `name`, `label`, `type` (`texte`, `entier`, `decimal`, `choix_unique`, `choix_multiples`, `date`, `gps`, `note`, ou types XLSForm), `required`, `choices` (`1=Oui;2=Non`, ou `Oui;Non`), `min`, `max`, `unit`, `hint`, `relevant` |
+| **Fichier de données** d'une autre base (CSV, Excel, ODS) | une question par colonne : type, bornes et modalités déduits des valeurs (5 000 premières lignes) |
+| **Autre questionnaire** de l'organisation | copie de son brouillon |
+| **Base d'un projet** (sur cet appareil) | une question par variable du dictionnaire : libellé, type, bornes, modalités, rôle |
+
+Ce qui ne passe pas (calculs, groupes et répétitions aplatis, `or` / `not()`, contraintes
+complexes, `or_other`, types médias) est listé dans « À vérifier après l'import » : rien
+n'est exécuté, rien n'est perdu en silence. Les noms de variables invalides sont corrigés
+(`chef-bis` → `chef_bis`), ceux déjà pris reçoivent un suffixe (`age_2`) et les conditions
+suivent. Code : `lib/collect/import-questions.ts` (tests : `import-questions.test.ts`),
+fenêtre : `components/collect/import-questions-dialog.tsx`.
+
 ## Envoi et suivi en direct
 
 - **Le téléphone n'envoie rien tout seul.** Une fiche terminée reste « prête à envoyer » :

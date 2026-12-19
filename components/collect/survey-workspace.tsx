@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Loader2, Rocket, Save } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FileSpreadsheet, Loader2, Rocket, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
 import { FormEditor, problemMessage } from "@/components/collect/form-editor";
+import { ImportQuestionsDialog } from "@/components/collect/import-questions-dialog";
 import { statusLabel, statusTone } from "@/components/collect/surveys-card";
 import { SubmissionsPanel } from "@/components/collect/submissions-panel";
 import { checkForm, formSignature, type SurveyForm } from "@/lib/collect/form";
@@ -27,6 +28,7 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
   const [saving, setSaving] = useState<"idle" | "pending" | "saving" | "error">("idle");
   const [tab, setTab] = useState<Tab>("form");
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [confirmDialog, confirm] = useConfirm();
   const timer = useRef<number | null>(null);
   const pendingDraft = useRef<SurveyForm | null>(null);
@@ -238,36 +240,59 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
         )}
       </Card>
 
-      <div role="tablist" aria-label={tr("Sections de l'enquête", "Survey sections")} className="flex gap-1 border-b border-border">
-        {(
-          [
-            ["form", tr(`Questionnaire (${draft.questions.length})`, `Questionnaire (${draft.questions.length})`)],
-            ["data", tr("Données reçues", "Received data")],
-          ] as Array<[Tab, string]>
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => {
-              if (id === "data") void flush();
-              setTab(id);
-            }}
-            className={cn(
-              "-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold",
-              tab === id ? "border-cyan-600 text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border">
+        <div role="tablist" aria-label={tr("Sections de l'enquête", "Survey sections")} className="flex gap-1">
+          {(
+            [
+              ["form", tr(`Questionnaire (${draft.questions.length})`, `Questionnaire (${draft.questions.length})`)],
+              ["data", tr("Données reçues", "Received data")],
+            ] as Array<[Tab, string]>
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => {
+                if (id === "data") void flush();
+                setTab(id);
+              }}
+              className={cn(
+                "-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold",
+                tab === id ? "border-cyan-600 text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {tab === "form" && (
+          <Button type="button" variant="outline" size="sm" className="mb-1.5" onClick={() => setImporting(true)}>
+            <FileSpreadsheet className="size-4" />
+            {tr("Importer des questions", "Import questions")}
+          </Button>
+        )}
       </div>
 
       {tab === "form" ? (
         <FormEditor form={draft} onChange={changeDraft} problems={problems} readOnlyNames={publishedNames} />
       ) : (
         <SubmissionsPanel surveyId={surveyId} />
+      )}
+      {importing && (
+        <ImportQuestionsDialog
+          surveyId={surveyId}
+          current={draft}
+          onClose={() => setImporting(false)}
+          onImport={({ form, added, renamed }) => {
+            setImporting(false);
+            changeDraft(form);
+            toast.success(
+              tr(`${added} question${added > 1 ? "s" : ""} importée${added > 1 ? "s" : ""} : modifiables ci-dessous.`, `${added} question${added > 1 ? "s" : ""} imported: editable below.`),
+              renamed ? { description: tr(`${renamed} nom(s) de variable déjà pris ont reçu un suffixe.`, `${renamed} variable name(s) already taken got a suffix.`) } : undefined,
+            );
+          }}
+        />
       )}
       {confirmDialog}
     </div>
