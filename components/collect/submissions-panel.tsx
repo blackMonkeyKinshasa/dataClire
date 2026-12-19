@@ -13,6 +13,7 @@ import { activeQuery, correctedFields, effectiveAnswers, queriesBySubmission, wi
 import { answerText } from "@/lib/collect/form";
 import { useLiveReload } from "@/components/collect/use-live-reload";
 import { LiveBadge } from "@/components/collect/surveys-card";
+import { QualityCard } from "@/components/collect/quality-card";
 import { formCodebook, mergedQuestions, submissionsTable } from "@/lib/collect/to-project";
 import type { Submission, SubmissionQuery, Survey } from "@/lib/collect/types";
 import { formatNumber, tr } from "@/lib/i18n";
@@ -77,6 +78,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   const queriesOn = mode === "cloud" && data?.queries !== undefined;
   const enumerators = useActiveEnumerators(queriesOn);
   const queryMap = useMemo(() => queriesBySubmission(data?.queries ?? []), [data]);
+  const corrected = useMemo(() => (data ? withCorrections(data.submissions, data.queries ?? []) : []), [data]);
   const byEnumerator = useMemo(() => {
     const counts = new Map<string, { name: string; ok: number; review: number; last: string }>();
     for (const submission of data?.submissions ?? []) {
@@ -154,6 +156,21 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
           </Button>
         </span>
       </Card>
+
+      <QualityCard
+        versions={data.survey.versions}
+        questions={questions}
+        submissions={corrected}
+        names={data.enumerators}
+        onFlag={
+          queriesOn
+            ? (id) => {
+                const submission = data.submissions.find((item) => item.id === id);
+                if (submission) setFlagging(submission);
+              }
+            : undefined
+        }
+      />
 
       {queriesOn && (
         <QueriesCard

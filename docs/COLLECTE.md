@@ -107,6 +107,30 @@ fenêtre : `components/collect/import-questions-dialog.tsx`.
   (fait en production le 16/12). Une panne de Realtime ne bloque jamais l'écriture d'une
   fiche.
 
+## Contrôle qualité automatique
+
+Sur des dizaines de milliers de fiches, on ne relit pas ligne par ligne. Le téléphone
+bloque déjà la saisie d'une question obligatoire vide et d'un nombre hors des bornes
+min/max du formulaire. Le carton « Contrôle qualité automatique » (onglet « Données
+reçues », `lib/collect/quality.ts`) refait ensuite, à chaque arrivée et sur **toutes**
+les fiches, les contrôles qui restent :
+
+- **Cases vides par question** : comptées seulement là où la question a été posée
+  (présente dans la version du formulaire et visible selon ses conditions). Une question
+  vide dans plus de 5 % des fiches est signalée.
+- **Valeurs hors bornes** (min/max du formulaire, utile pour les fiches d'anciennes
+  versions) et **valeurs aberrantes** : au-delà de Q1 − 3 × IQR ou Q3 + 3 × IQR (règle de
+  Tukey, « extrêmes »), à partir de 20 réponses.
+- **Fiches trop rapides** : durée de saisie sous le tiers de la médiane (dès 10 fiches).
+- **Par enquêteur** : part de cases vides, valeurs à vérifier, fiches trop rapides, pour
+  voir qui former ou recontacter en premier.
+
+La liste des valeurs à vérifier (2 000 au plus, 50 par page, filtre par question) se
+télécharge en CSV ; en mode cloud, « Demander une correction » ouvre directement la
+demande décrite ci-dessous. Le calcul tient en une passe : 100 000 fiches en moins d'une
+demi-seconde. Après import dans un projet, le moteur d'anomalies de l'atelier s'applique
+aussi.
+
 ## Demandes de correction (données aberrantes)
 
 En mode cloud, une valeur douteuse repérée dans les fiches reçues repart sur le terrain

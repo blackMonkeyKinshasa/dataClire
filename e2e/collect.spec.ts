@@ -111,6 +111,11 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   await page.getByRole("link", { name: new RegExp(title) }).click();
   await page.getByRole("tab", { name: /Données reçues/ }).click();
   await expect(page.getByTestId("submission-count")).toHaveText("1");
+  // Contrôle qualité automatique sur toutes les fiches : ici une fiche complète, rien à vérifier.
+  const quality = page.getByTestId("quality-card");
+  await expect(quality.getByText("Contrôle qualité automatique")).toBeVisible();
+  await expect(quality.getByText("Aucune valeur hors bornes ni aberrante.")).toBeVisible();
+  await expect(quality.getByText("Fiches complètes").locator("..")).toContainText("100 %");
   await page.getByRole("button", { name: "Importer dans un projet" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
