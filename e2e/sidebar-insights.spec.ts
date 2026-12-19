@@ -34,6 +34,20 @@ test("menu latéral : étapes déroulantes, langue et thème ; lecture des graph
   await projectToggle.click();
   await expect(page.getByRole("navigation", { name: "Étapes du projet" })).toBeVisible();
 
+  // Menu principal replié en une rangée d'icônes : plus de place pour les étapes, liens toujours là.
+  const mainToggle = page.locator("[aria-controls=sidebar-main-menu]");
+  const mainMenu = page.getByRole("navigation", { name: "Menu principal" });
+  const heightOpen = (await mainMenu.boundingBox())!.height;
+  await mainToggle.click();
+  await expect(mainToggle).toHaveAttribute("aria-expanded", "false");
+  expect((await mainMenu.boundingBox())!.height).toBeLessThan(heightOpen / 2);
+  await expect(mainMenu.getByRole("link", { name: "Collecte terrain" })).toBeVisible();
+  // Retenu au rechargement.
+  await page.reload();
+  await expect(page.locator("[aria-controls=sidebar-main-menu]")).toHaveAttribute("aria-expanded", "false");
+  await page.locator("[aria-controls=sidebar-main-menu]").click();
+  await expect(mainMenu.getByText("Collecte terrain")).toBeVisible();
+
   // Langue et thème dans le menu.
   const aside = page.locator("aside");
   await aside.getByRole("group", { name: "Langue" }).getByRole("button", { name: "en", exact: true }).click();

@@ -201,6 +201,60 @@ function StepGroup({
   );
 }
 
+/**
+ * Menu principal. Repliable (état retenu) pour laisser la place aux étapes du
+ * projet : replié, il tient sur une rangée d'icônes, toujours accessibles.
+ */
+function MainMenu({ collapsed, pathname, trial, onNavigate }: { collapsed: boolean; pathname: string; trial: boolean; onNavigate: () => void }) {
+  const [open, setOpen] = usePersistentOpen("sidebar-main", true);
+  const links = navLinks(trial);
+  const isActive = (href: string) => pathname === href || ((href === "/app/collect" || href === "/publications") && pathname.startsWith(`${href}/`));
+  const compact = !collapsed && !open;
+  return (
+    <div>
+      {!collapsed && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="sidebar-main-menu"
+          onClick={() => setOpen(!open)}
+          className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 pointer-coarse:min-h-11 pointer-coarse:py-0 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
+          {...tipProps(open ? tr("Replier le menu principal en une rangée d'icônes", "Fold the main menu into a row of icons") : tr("Afficher le menu principal en entier", "Show the full main menu"))}
+        >
+          <span className="min-w-0 flex-1 truncate">{tr("Menu", "Menu")}</span>
+          <ChevronDown className={cn("size-3.5 shrink-0 motion-safe:transition-transform", !open && "-rotate-90")} aria-hidden />
+        </button>
+      )}
+      <nav id="sidebar-main-menu" aria-label={tr("Menu principal", "Main menu")} className={compact ? "flex flex-wrap justify-between gap-y-1 px-1" : "space-y-0.5"}>
+        {links.map((link) => {
+          const active = isActive(link.href);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={onNavigate}
+              aria-label={collapsed || compact ? link.label : undefined}
+              aria-current={active ? "page" : undefined}
+              {...(collapsed || compact ? tipProps(link.label) : {})}
+              className={
+                compact
+                  ? cn(
+                      "flex size-8 pointer-coarse:size-11 items-center justify-center rounded-lg transition-colors",
+                      active ? "bg-cyan-500/12 text-cyan-800 dark:bg-cyan-400/10 dark:text-cyan-200" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )
+                  : itemClass(active, collapsed)
+              }
+            >
+              <link.icon className="size-4 shrink-0" aria-hidden />
+              {!collapsed && !compact && <span className="truncate">{link.label}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
 function SidebarContent({
   collapsed,
   onToggleCollapse,
@@ -231,25 +285,7 @@ function SidebarContent({
         )}
       </div>
 
-      <nav aria-label={tr("Menu principal", "Main menu")} className="space-y-0.5">
-        {navLinks(isTrial(user)).map((link) => {
-          const active = pathname === link.href || ((link.href === "/app/collect" || link.href === "/publications") && pathname.startsWith(`${link.href}/`));
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={onNavigate}
-              aria-label={collapsed ? link.label : undefined}
-              aria-current={active ? "page" : undefined}
-              {...(collapsed ? tipProps(link.label) : {})}
-              className={itemClass(active, collapsed)}
-            >
-              <link.icon className="size-4 shrink-0" aria-hidden />
-              {!collapsed && <span className="truncate">{link.label}</span>}
-            </Link>
-          );
-        })}
-      </nav>
+      <MainMenu collapsed={collapsed} pathname={pathname} trial={isTrial(user)} onNavigate={onNavigate} />
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <ProjectSteps collapsed={collapsed} onPick={onNavigate} />
