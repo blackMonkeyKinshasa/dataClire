@@ -136,6 +136,17 @@ test("badge sur l'organisation, mention et filtre dans les publications", async 
   const verifiedCard = visitor.getByRole("listitem").filter({ hasText: TITLE });
   await expect(verifiedCard.getByText("Organisation vérifiée")).toBeVisible();
   await expect(visitor.getByRole("listitem").filter({ hasText: OTHER }).getByText("Organisation vérifiée")).toHaveCount(0);
+  // Recherche : sans accents ni casse, tous les mots, dans le titre comme dans l'organisation.
+  const search = visitor.getByRole("searchbox", { name: "Rechercher une publication" });
+  await search.fill(`NON VERIFIE ${run}`);
+  await expect(visitor.getByRole("listitem").filter({ hasText: OTHER })).toBeVisible();
+  await expect(verifiedCard).toHaveCount(0);
+  await expect(visitor.getByTestId("publication-search-count")).toContainText("1 résultat(s)");
+  await search.fill(`institut sante ${run}`);
+  await expect(verifiedCard).toBeVisible();
+  await search.fill("zzqx-introuvable");
+  await expect(visitor.getByText("Aucune publication ne correspond à « zzqx-introuvable »")).toBeVisible();
+  await search.fill("");
   await visitor.getByLabel("Seulement les organisations vérifiées").check();
   await expect(visitor.getByRole("listitem").filter({ hasText: OTHER })).toHaveCount(0);
   await expect(verifiedCard).toBeVisible();

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Globe2, Lock, Users } from "lucide-react";
+import { FileText, Globe2, Lock, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
@@ -19,6 +19,7 @@ import {
   withdrawPublication,
   type PublicationSummary,
 } from "@/lib/publications/client";
+import { searchPublications } from "@/lib/publications/search";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -83,6 +84,7 @@ export function PublicationsList() {
   const [member, setMember] = useState<{ userId: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [query, setQuery] = useState("");
   const [confirmDialog, confirm] = useConfirm();
 
   const apply = useCallback((result: Awaited<ReturnType<typeof fetchAll>>) => {
@@ -128,7 +130,9 @@ export function PublicationsList() {
       : []),
   ];
   const inTab = tab === "public" ? publicItems : tab === "internal" ? internalItems : mine;
-  const shown = verifiedOnly && tab !== "mine" ? inTab.filter((item) => item.publisher_verified) : inTab;
+  const filtered = verifiedOnly && tab !== "mine" ? inTab.filter((item) => item.publisher_verified) : inTab;
+  const searching = query.trim() !== "";
+  const shown = searching ? searchPublications(filtered, query) : filtered;
 
   return (
     <PublicationsShell>
@@ -176,13 +180,32 @@ export function PublicationsList() {
             </div>
           )}
 
-          {tab !== "mine" && (
-            <label className="mt-4 flex min-h-10 w-fit items-center gap-2 text-sm">
-              <input type="checkbox" checked={verifiedOnly} onChange={(event) => setVerifiedOnly(event.target.checked)} className="size-4 accent-sky-600" />
-              {tr("Seulement les organisations vérifiées", "Verified organisations only")}
-              <VerifiedBadge compact />
+          <search className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <label className="relative w-full max-w-md">
+              <span className="sr-only">{tr("Rechercher une publication", "Search publications")}</span>
+              <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={tr("Titre, auteur, organisation, discipline…", "Title, author, organisation, discipline…")}
+                enterKeyHint="search"
+                className="min-h-10 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
+              />
             </label>
-          )}
+            {tab !== "mine" && (
+              <label className="flex min-h-10 w-fit items-center gap-2 text-sm">
+                <input type="checkbox" checked={verifiedOnly} onChange={(event) => setVerifiedOnly(event.target.checked)} className="size-4 accent-sky-600" />
+                {tr("Seulement les organisations vérifiées", "Verified organisations only")}
+                <VerifiedBadge compact />
+              </label>
+            )}
+            <p role="status" className="w-full text-xs text-muted-foreground" data-testid="publication-search-count">
+              {searching && items !== null && !failed
+                ? tr(`${formatNumber(shown.length)} résultat(s) sur ${formatNumber(filtered.length)}`, `${formatNumber(shown.length)} result(s) of ${formatNumber(filtered.length)}`)
+                : ""}
+            </p>
+          </search>
 
           <section id="pub-panel" aria-label={tabs.find((item) => item.id === tab)?.label} aria-busy={items === null} className="mt-6">
             {items === null ? (
@@ -210,12 +233,16 @@ export function PublicationsList() {
                   title={
                     tab === "mine"
                       ? tr("Vous n'avez encore rien publié", "You haven't published anything yet")
-                      : verifiedOnly && inTab.length
+                      : searching && filtered.length
+                        ? tr(`Aucune publication ne correspond à « ${query.trim()} »`, `No publication matches “${query.trim()}”`)
+                        : verifiedOnly && inTab.length
                         ? tr("Aucune publication d'une organisation vérifiée ici", "No publication from a verified organisation here")
                         : tr("Aucune publication pour l'instant", "No publications yet")
                   }
                   description={
-                    tab === "mine"
+                    searching && filtered.length
+                      ? tr("Essayez moins de mots, ou une autre orthographe.", "Try fewer words, or another spelling.")
+                      : tab === "mine"
                       ? tr("Ouvrez un projet nettoyé et choisissez « Publier ».", "Open a cleaned project and choose “Publish”.")
                       : tr("Les travaux publiés par les chercheurs apparaîtront ici.", "Work published by researchers will show up here.")
                   }
