@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/input";
+import { VerificationCard } from "@/components/organisations/verification-card";
+import { VerifiedBadge } from "@/components/organisations/verified-badge";
 import { DataTable, StatTile, StatusPill, fmt, usageStatus, type Status } from "@/components/monitoring/ui";
 import { loadCloudContext, setOrgDefaultStorage, type CloudOrg } from "@/lib/cloud/projects";
 import { createClient } from "@/lib/supabase/client";
@@ -91,6 +93,7 @@ export default function OrganisationPage() {
           <h1 className="flex items-center gap-2 text-2xl font-black">
             <Building2 className="size-5 text-cyan-700 dark:text-cyan-400" aria-hidden />
             {tr("Supervision de l’espace", "Space monitoring")}
+            {org?.verifiedAt ? <VerifiedBadge /> : null}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {tr("Activité, consommation et collecte de terrain. Aucune donnée de recherche n’est affichée ici.", "Activity, usage and field collection. No research data is shown here.")}
@@ -102,7 +105,7 @@ export default function OrganisationPage() {
               <Label htmlFor={`${id}-org`}>{tr("Espace", "Space")}</Label>
               <select id={`${id}-org`} value={orgId} onChange={(e) => setOrgId(e.target.value)} className="mt-1 h-11 rounded-lg border border-border bg-background px-3 text-sm">
                 {orgs.map((item) => (
-                  <option key={item.id} value={item.id}>{item.kind === "personal" ? tr("Espace personnel", "Personal space") : item.name}</option>
+                  <option key={item.id} value={item.id}>{item.kind === "personal" ? tr("Espace personnel", "Personal space") : item.verifiedAt ? tr(`${item.name} (vérifiée)`, `${item.name} (verified)`) : item.name}</option>
                 ))}
               </select>
             </div>
@@ -113,6 +116,8 @@ export default function OrganisationPage() {
           </Button>
         </div>
       </div>
+
+      {org ? <VerificationCard key={org.id} org={org} /> : null}
 
       {org ? <DefaultStorage org={org} onSaved={(mode) => setOrgs((list) => list?.map((x) => (x.id === org.id ? { ...x, defaultStorage: mode } : x)) ?? null)} /> : null}
 

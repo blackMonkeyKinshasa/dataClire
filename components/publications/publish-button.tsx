@@ -8,7 +8,9 @@ import { useCloudContext } from "@/components/cloud/cloud-projects";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
+import Link from "next/link";
 import { Modal } from "@/components/ui/modal";
+import { VerifiedBadge } from "@/components/organisations/verified-badge";
 import { canWriteTo, type CloudOrg } from "@/lib/cloud/projects";
 import { formatNumber, tr } from "@/lib/i18n";
 import { formatBytes } from "@/lib/utils";
@@ -166,11 +168,35 @@ function PublishDialog({
               >
                 {orgs.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.kind === "personal" ? tr("Espace personnel", "Personal space") : item.name}
+                    {item.kind === "personal" ? tr("Espace personnel", "Personal space") : item.verifiedAt ? tr(`${item.name} (vérifiée)`, `${item.name} (verified)`) : item.name}
                   </option>
                 ))}
               </select>
             </div>
+          )}
+
+          {org.kind === "team" && org.verifiedAt ? (
+            <p className="flex items-center gap-2 text-sm">
+              <VerifiedBadge />
+              {tr("Votre publication portera la mention « Organisation vérifiée ».", "Your publication will carry the “Verified organisation” mention.")}
+            </p>
+          ) : (
+            <p className="rounded-xl border border-sky-500/40 bg-sky-500/5 px-3 py-2 text-xs" data-testid="verify-incentive">
+              {org.kind === "team"
+                ? tr(
+                    `« ${org.name} » n'est pas encore vérifiée. Une organisation vérifiée porte un badge sur toutes ses publications, et les lecteurs peuvent filtrer sur elles. `,
+                    `“${org.name}” is not verified yet. A verified organisation gets a badge on all its publications, and readers can filter on them. `,
+                  )
+                : tr(
+                    "Publié depuis votre espace personnel, sans badge. Les organisations d'équipe vérifiées portent un badge sur leurs publications. ",
+                    "Published from your personal space, without a badge. Verified team organisations get a badge on their publications. ",
+                  )}
+              {(org.role === "owner" || org.role === "admin") && org.kind === "team" ? (
+                <Link href="/app/organisation" className="font-semibold text-sky-700 underline dark:text-sky-300">
+                  {tr("Demander la vérification", "Request verification")}
+                </Link>
+              ) : null}
+            </p>
           )}
 
           <div>

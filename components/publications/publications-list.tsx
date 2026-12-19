@@ -22,6 +22,7 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
+import { VerifiedBadge } from "@/components/organisations/verified-badge";
 
 type Tab = "public" | "internal" | "mine";
 
@@ -59,6 +60,7 @@ export function PublicationBadges({ publication }: { publication: PublicationSum
         <FileText className="mr-1 inline size-3" aria-hidden />
         {tr("Rapport PDF", "PDF report")}
       </Badge>
+      {publication.publisher_verified && <VerifiedBadge />}
     </>
   );
 }
@@ -80,6 +82,7 @@ export function PublicationsList() {
   const [mine, setMine] = useState<PublicationSummary[]>([]);
   const [member, setMember] = useState<{ userId: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [confirmDialog, confirm] = useConfirm();
 
   const apply = useCallback((result: Awaited<ReturnType<typeof fetchAll>>) => {
@@ -124,7 +127,8 @@ export function PublicationsList() {
         ]
       : []),
   ];
-  const shown = tab === "public" ? publicItems : tab === "internal" ? internalItems : mine;
+  const inTab = tab === "public" ? publicItems : tab === "internal" ? internalItems : mine;
+  const shown = verifiedOnly && tab !== "mine" ? inTab.filter((item) => item.publisher_verified) : inTab;
 
   return (
     <PublicationsShell>
@@ -172,6 +176,14 @@ export function PublicationsList() {
             </div>
           )}
 
+          {tab !== "mine" && (
+            <label className="mt-4 flex min-h-10 w-fit items-center gap-2 text-sm">
+              <input type="checkbox" checked={verifiedOnly} onChange={(event) => setVerifiedOnly(event.target.checked)} className="size-4 accent-sky-600" />
+              {tr("Seulement les organisations vérifiées", "Verified organisations only")}
+              <VerifiedBadge compact />
+            </label>
+          )}
+
           <section id="pub-panel" aria-label={tabs.find((item) => item.id === tab)?.label} aria-busy={items === null} className="mt-6">
             {items === null ? (
               <ul className="grid gap-4 md:grid-cols-2" aria-label={tr("Chargement des publications", "Loading publications")}>
@@ -195,7 +207,13 @@ export function PublicationsList() {
               <Card className="px-6">
                 <EmptyState
                   art="shelf"
-                  title={tab === "mine" ? tr("Vous n'avez encore rien publié", "You haven't published anything yet") : tr("Aucune publication pour l'instant", "No publications yet")}
+                  title={
+                    tab === "mine"
+                      ? tr("Vous n'avez encore rien publié", "You haven't published anything yet")
+                      : verifiedOnly && inTab.length
+                        ? tr("Aucune publication d'une organisation vérifiée ici", "No publication from a verified organisation here")
+                        : tr("Aucune publication pour l'instant", "No publications yet")
+                  }
                   description={
                     tab === "mine"
                       ? tr("Ouvrez un projet nettoyé et choisissez « Publier ».", "Open a cleaned project and choose “Publish”.")
@@ -251,7 +269,10 @@ function PublicationCard({ publication, onWithdraw }: { publication: Publication
           )}
         </h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          {publication.publisher}
+          <span className={publication.publisher_verified ? "inline-flex items-center gap-1 font-semibold text-foreground" : undefined}>
+            {publication.publisher}
+            {publication.publisher_verified && <VerifiedBadge compact className="[&_svg]:size-3.5" />}
+          </span>
           {publication.authors && ` · ${publication.authors}`}
           {publication.published_at && ` · ${formatDateTime(publication.published_at)}`}
         </p>

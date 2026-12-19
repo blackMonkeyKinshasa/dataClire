@@ -165,6 +165,14 @@ contrôlés par l'API Storage, chemins par la RLS.
 Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 (`NEXT_PUBLIC_SAAS_ENABLED=false`) ; `organizations.plan` et `quota_*` suffisent.
 
+### 3.8 Vérification des organisations — `20261219090000_organization_verification.sql` (ADR 0014)
+
+| Table / colonne | Colonnes clés | Notes |
+| --- | --- | --- |
+| `organizations.verified_at` | horodatage | Non nul = organisation vérifiée (badge). Écrit seulement par les fonctions d'examen ; remis à nul si l'organisation est renommée. |
+| `organization_verifications` | `org_id`, `requested_by`, `legal_name`, `category` (`ngo` / `university` / `research_institute` / `public_body` / `health_facility` / `company` / `other`), `country`, `registration_number`, `website`, `contact_email`, `contact_role`, `proof_url`, `description`, `status` (`pending` / `approved` / `rejected` / `withdrawn` / `revoked`), `review_note`, `reviewed_by`, `reviewed_at` | Lisible par les admins de l'organisation et l'équipe DataClira ; aucune écriture directe. Une demande en cours par organisation, 3 par semaine au plus ; refus et retrait toujours motivés. |
+| `publications.publisher_verified` | booléen | Recopié par la base (création, approbation, retrait, renommage), lisible sans compte. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -183,6 +191,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Équipe DataClira | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
 | Profil | `complete_profile` (fiche + localisation, une transaction) | connecté, sur soi |
 | Publications | `withdraw_publication` (auteur ou admin), `can_read_publication`, `can_moderate_publication`, `can_reply_publication_comment` | connecté / visiteur |
+| Vérification | `request_org_verification`, `withdraw_org_verification` (admin de l'organisation) ; `platform_org_verifications` (observer), `platform_review_org_verification`, `platform_revoke_org_verification` (support) | voir ADR 0014 |
 | Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
 | Tâches planifiées | `record_db_health`, `purge_monitoring` (pg_cron si présent, sinon planificateur externe) | service_role |
 

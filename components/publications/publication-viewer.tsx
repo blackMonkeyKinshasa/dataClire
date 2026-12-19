@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Download, ExternalLink, LogIn, MessageSquare, Reply, Trash2 } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Download, ExternalLink, LogIn, MessageSquare, Reply, Trash2 } from "lucide-react";
+import { VerifiedBadge } from "@/components/organisations/verified-badge";
 import { toast } from "sonner";
 import { PublicationBadges, PublicationsShell } from "@/components/publications/publications-list";
 import { Button } from "@/components/ui/button";
@@ -73,11 +74,25 @@ export function PublicationViewer({ id }: { id: string }) {
           </div>
           <h1 className="text-3xl font-black tracking-tight">{publication.title}</h1>
           <p className="text-sm text-muted-foreground">
-            {publication.publisher}
+            <span className={publication.publisher_verified ? "inline-flex items-center gap-1 font-semibold text-foreground" : undefined}>
+              {publication.publisher}
+              {publication.publisher_verified && <VerifiedBadge compact />}
+            </span>
             {publication.authors && ` · ${publication.authors}`}
             {publication.published_at && ` · ${tr("publié le", "published")} ${formatDateTime(publication.published_at)}`}
             {publication.discipline && ` · ${publication.discipline}`}
           </p>
+          {publication.publisher_verified && (
+            <p className="flex max-w-3xl items-start gap-2 rounded-xl border border-sky-500/40 bg-sky-500/5 px-3 py-2 text-sm" data-testid="verified-publisher">
+              <BadgeCheck className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
+              <span>
+                {tr(
+                  `Publié par une organisation vérifiée : l'équipe DataClira a contrôlé l'identité de « ${publication.publisher} » (nom légal, enregistrement, site officiel).`,
+                  `Published by a verified organisation: the DataClira team checked the identity of “${publication.publisher}” (legal name, registration, official website).`,
+                )}
+              </span>
+            </p>
+          )}
           {publication.summary && <p className="max-w-3xl whitespace-pre-line leading-relaxed">{publication.summary}</p>}
         </header>
 

@@ -27,6 +27,8 @@ export type PublicationSummary = {
   id: string;
   org_id: string;
   publisher: string;
+  /** L'organisation éditrice est vérifiée par l'équipe DataClira (recopié par la base). */
+  publisher_verified: boolean;
   title: string;
   summary: string;
   authors: string;
@@ -45,7 +47,7 @@ export type PublicationSummary = {
 export type PublicationDetail = PublicationSummary;
 
 const SUMMARY_COLUMNS =
-  "id, org_id, publisher, title, summary, authors, discipline, visibility, access, status, row_count, column_count, completeness, published_at, created_at";
+  "id, org_id, publisher, publisher_verified, title, summary, authors, discipline, visibility, access, status, row_count, column_count, completeness, published_at, created_at";
 
 /** Variables de la base propre (pour la complétude : codes manquants du dictionnaire). */
 function publishedCodebook(project: Project): PublishedVariable[] {

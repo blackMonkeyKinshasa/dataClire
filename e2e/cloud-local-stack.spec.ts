@@ -166,7 +166,7 @@ test("console /admin : refus sans rôle, puis TOTP et incident", async () => {
   sql(`insert into public.platform_admins (user_id, role) select id, 'superadmin' from public.profiles where email = '${email}'`);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Santé et usage de la plateforme" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Organisations" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Organisations", exact: true })).toBeVisible();
 
   await page.getByLabel("Nouvel incident").fill("Envois de fiches ralentis");
   await page.getByLabel(/Message affiché/).fill("Les fiches restent sur les téléphones et repartiront.");

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { DataTable, StatTile, StatusPill, fmt, type Status } from "@/components/monitoring/ui";
+import { VerificationReview } from "@/components/organisations/verification-review";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
@@ -212,6 +213,8 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
       </div>
 
       <Incidents incidents={data.incidents} onChange={load} />
+
+      <VerificationReview />
 
       <DataTable
         caption={tr("Organisations", "Organisations")}
