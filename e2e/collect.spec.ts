@@ -56,16 +56,19 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
   await page.getByLabel("Nom de l'enquêteur").fill("Awa");
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-  const code = (await page.getByTestId("enumerator-code").locator(".font-mono").first().innerText()).trim();
+  const code = (await page.getByTestId("enumerator-code-value").innerText()).trim();
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
   // 4. Téléphone de l'enquêteur.
   const phoneContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
   const phone = await phoneContext.newPage();
-  await phone.goto("/collect");
-  await phone.getByLabel("Votre code d'accès").fill(code.toLowerCase());
-  await phone.getByRole("button", { name: "Se connecter" }).click();
+  // Deux options : saisir le code, ou scanner le QR code. Ici, l'appareil photo du
+  // téléphone a lu le QR code : il ouvre le lien, l'application connecte directement.
+  await expect(page.getByRole("img", { name: "QR code d'accès de Awa" })).toBeVisible();
+  await phone.goto(`/collect#code=${encodeURIComponent(code)}`);
   await expect(phone.getByText(title)).toBeVisible();
+  // Le code ne reste pas dans l'adresse (remplacée dans l'historique).
+  expect(new URL(phone.url()).hash).toBe("");
 
   // Plus de réseau : la saisie continue, tout reste sur le téléphone.
   await phoneContext.setOffline(true);

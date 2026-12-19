@@ -27,7 +27,14 @@ npm run dev
 
 1. Ouvrir `http://localhost:3000/app/collect`, créer l'organisation avec le code
    d'installation affiché dans le terminal (mot de passe de 10 caractères au moins), une enquête, des questions, puis « Publier la version 1 ».
-2. Ajouter un enquêteur : noter le code d'accès (affiché une seule fois).
+2. Ajouter un enquêteur : son accès s'affiche une seule fois, sous deux formes au choix :
+   - **QR code** : l'enquêteur le scanne avec l'appareil photo du téléphone (l'application
+     s'ouvre et le connecte) ou avec « Scanner un QR code » sur l'écran de connexion
+     (`BarcodeDetector` sur Android, décodage jsQR sinon) ;
+   - **code** de 12 caractères à saisir.
+   Le QR code contient `…/collect#code=XXXX-XXXX-XXXX` : le fragment n'est jamais envoyé au
+   serveur et l'application l'efface de l'adresse dès la lecture (`lib/collect/access-link.ts`).
+   Qui détient le QR code peut se connecter : le remettre en main propre, comme le code.
 3. Ouvrir `http://localhost:3000/collect` dans une autre fenêtre (ou en mode « téléphone »
    des outils de développement), saisir le code, remplir une fiche.
 

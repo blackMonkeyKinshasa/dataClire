@@ -10,6 +10,8 @@
  */
 import { execFileSync } from "node:child_process";
 import { devices, expect, test } from "@playwright/test";
+import { accessLink } from "../lib/collect/access-link";
+import { fakeCameraShowing } from "./fake-camera";
 
 const DB = process.env.E2E_DB_URL ?? "postgresql://postgres@127.0.0.1:54322/postgres";
 const MAILPIT = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:54324";
@@ -92,14 +94,15 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
   await page.getByLabel("Nom de l'enquêteur").fill("Awa");
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-  const code = (await page.getByTestId("enumerator-code").locator(".font-mono").first().innerText()).trim();
+  const code = (await page.getByTestId("enumerator-code-value").innerText()).trim();
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   expect(sql(`select count(*) from public.survey_assignments a join public.surveys s on s.id = a.survey_id where s.title = '${title}'`)).toBe("1");
   // Deuxième enquêtrice, qui reprendra une correction si Awa est indisponible.
   await page.getByLabel("Nom de l'enquêteur").fill("Bintou");
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
-  await expect(page.getByTestId("enumerator-code")).toContainText("Code d'accès de Bintou");
-  const codeBintou = (await page.getByTestId("enumerator-code").locator(".font-mono").first().innerText()).trim();
+  await expect(page.getByTestId("enumerator-code")).toContainText("Accès de Bintou");
+  await expect(page.getByRole("img", { name: "QR code d'accès de Bintou" })).toBeVisible();
+  const codeBintou = (await page.getByTestId("enumerator-code-value").innerText()).trim();
 
   // 5. Téléphone : connexion par code (session anonyme), saisie hors ligne, envoi.
   const phoneContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
@@ -204,11 +207,13 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await page.getByRole("button", { name: "Confier", exact: true }).click();
   await expect(queryItem).toContainText("Chez Bintou");
 
+  // Bintou se connecte en scannant son QR code depuis l'application (appareil photo simulé).
   const bintouContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
+  await fakeCameraShowing(bintouContext, accessLink(baseURL!, codeBintou));
   const bintou = await bintouContext.newPage();
   await bintou.goto("/collect");
-  await bintou.getByLabel("Votre code d'accès").fill(codeBintou);
-  await bintou.getByRole("button", { name: "Se connecter" }).click();
+  await bintou.getByRole("button", { name: "Scanner un QR code" }).click();
+  await expect(bintou.getByRole("dialog", { name: "Scanner le QR code d'accès" })).toBeVisible();
   await expect(bintou.getByTestId("query-list")).toContainText("saisie par Awa");
   await bintou.getByTestId("query-list").getByRole("button").first().click();
   await bintou.getByLabel("Identifiant de l'enfant").fill("ENF-002");

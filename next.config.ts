@@ -68,10 +68,11 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // API sensibles fermées, sauf la position (question GPS de la collecte terrain, sur ce site seulement).
+  // API sensibles fermées, sauf sur ce site seulement : la position (question GPS de la
+  // collecte terrain) et l'appareil photo (scan du QR code d'accès des enquêteurs).
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
+    value: "camera=(self), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),

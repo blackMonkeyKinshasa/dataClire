@@ -14,6 +14,7 @@ import {
   Loader2,
   LogOut,
   RefreshCw,
+  ScanLine,
   Trash2,
   Wifi,
 } from "lucide-react";
@@ -28,6 +29,8 @@ import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RecordFiller } from "@/components/collect/field/record-filler";
 import { CorrectionFiller } from "@/components/collect/field/correction-filler";
+import { QrScanner } from "@/components/collect/field/qr-scanner";
+import { cleanAccessCode, codeFromHash } from "@/lib/collect/access-link";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { FieldHelp } from "@/components/ui/field-help";
 import { newSubmissionId } from "@/lib/collect/form";
@@ -109,6 +112,15 @@ export function FieldApp() {
   const [storageError, setStorageError] = useState<string | null>(null);
   const online = useOnline();
   const [confirmDialog, confirm] = useConfirm();
+  // Code reçu par le lien d'un QR code (« /collect#code=… ») : lu une fois, puis effacé
+  // de l'adresse et de l'historique (il ne doit pas rester visible ni être partagé).
+  const [linkCode, setLinkCode] = useState<string | null>(null);
+  useEffect(() => {
+    const code = codeFromHash(window.location.hash);
+    if (!window.location.hash) return;
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    if (code) queueMicrotask(() => setLinkCode(code));
+  }, []);
 
   const reload = useCallback(async () => {
     try {
@@ -291,7 +303,7 @@ export function FieldApp() {
       </p>
     );
   }
-  if (!session) return <SignIn onDone={() => sync()} pendingOnPhone={pending.length} />;
+  if (!session) return <SignIn onDone={() => sync()} pendingOnPhone={pending.length} linkCode={linkCode} />;
   if (screen.kind === "fill") {
     return (
       <RecordFiller
@@ -708,16 +720,17 @@ function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, rend
 
 const CAPTCHA_KEY = captchaSiteKey();
 
-function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendingOnPhone: number }) {
+function SignIn({ onDone, pendingOnPhone, linkCode }: { onDone: () => Promise<void>; pendingOnPhone: number; linkCode: string | null }) {
   const captcha = useRef<HCaptcha>(null);
   // Mode cloud : la première connexion ouvre une session anonyme, protégée par hCaptcha s'il est réglé.
   const withCaptcha = Boolean(CAPTCHA_KEY) && fieldCloudEnabled();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [fromQr, setFromQr] = useState(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
+  async function connect(value: string) {
     setBusy(true);
     setError(null);
     try {
@@ -730,7 +743,7 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
           return;
         }
       }
-      await signIn(code, captchaToken);
+      await signIn(value, captchaToken);
       await requestPersistentStorage();
       await onDone();
     } catch (problem) {
@@ -740,6 +753,27 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
       captcha.current?.resetCaptcha();
       setBusy(false);
     }
+  }
+
+  function applyScannedCode(value: string) {
+    setScanning(false);
+    setCode(value);
+    setFromQr(true);
+    void connect(value);
+  }
+
+  // Ouvert depuis le QR code (appareil photo du téléphone) : connexion directe.
+  const usedLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (!linkCode || usedLink.current === linkCode) return;
+    usedLink.current = linkCode;
+    queueMicrotask(() => applyScannedCode(linkCode));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkCode]);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    void connect(code);
   }
 
   return (
@@ -764,11 +798,16 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
               spellCheck={false}
               placeholder="XXXX-XXXX-XXXX"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setFromQr(false);
+              }}
               required
             />
-            <p className="mt-1.5 text-xs text-muted-foreground">
-              {tr("Donné par votre superviseur. La première connexion demande du réseau.", "Given by your supervisor. The first sign-in needs network.")}
+            <p className="mt-1.5 text-xs text-muted-foreground" aria-live="polite">
+              {fromQr && cleanAccessCode(code)
+                ? tr("Code lu dans le QR code.", "Code read from the QR code.")
+                : tr("Donné par votre superviseur. La première connexion demande du réseau.", "Given by your supervisor. The first sign-in needs network.")}
             </p>
           </div>
           {error && (
@@ -780,9 +819,19 @@ function SignIn({ onDone, pendingOnPhone }: { onDone: () => Promise<void>; pendi
             {busy ? <Loader2 className="size-5 animate-spin" /> : <KeyRound className="size-5" />}
             {tr("Se connecter", "Sign in")}
           </Button>
+          <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
+            <span className="h-px flex-1 bg-border" />
+            {tr("ou", "or")}
+            <span className="h-px flex-1 bg-border" />
+          </div>
+          <Button type="button" variant="outline" className="h-12 w-full text-base" disabled={busy} onClick={() => setScanning(true)}>
+            <ScanLine className="size-5" aria-hidden />
+            {tr("Scanner un QR code", "Scan a QR code")}
+          </Button>
           {withCaptcha && <HCaptcha ref={captcha} sitekey={CAPTCHA_KEY!} size="invisible" sentry={false} languageOverride={getLocale()} />}
         </form>
       </Card>
+      {scanning && <QrScanner onCode={applyScannedCode} onClose={() => setScanning(false)} />}
       {pendingOnPhone > 0 && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-sm">
           {tr(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AlertTriangle, ChevronDown, Copy, KeyRound, Loader2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,10 @@ import { tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 import type { EnumeratorInfo } from "@/lib/collect/types";
 import { EmptyState } from "@/components/ui/empty-state";
+import { QrCode } from "@/components/ui/qr-code";
+import { accessLink } from "@/lib/collect/access-link";
+
+const noop = () => () => undefined;
 
 /** Gestion des enquêteurs : création, code d'accès (montré une fois), enquêtes attribuées, accès. */
 export function EnumeratorsCard() {
@@ -26,6 +30,7 @@ export function EnumeratorsCard() {
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [shownCode, setShownCode] = useState<{ name: string; code: string } | null>(null);
+  const origin = useSyncExternalStore(noop, () => window.location.origin, () => "");
   const [confirmDialog, confirm] = useConfirm();
 
   const load = useCallback(
@@ -142,17 +147,40 @@ export function EnumeratorsCard() {
       </form>
 
       {shownCode && (
-        <div role="status" data-testid="enumerator-code" className="space-y-2 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4">
-          <p className="text-sm">
-            {tr(`Code d'accès de ${shownCode.name} :`, `Access code for ${shownCode.name}:`)}{" "}
-            <span className="font-mono text-lg font-bold tracking-wider">{shownCode.code}</span>
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {tr(
-              "Notez-le maintenant et remettez-le à l'enquêteur en main propre : il ne sera plus jamais affiché (seul un nouveau code peut être créé).",
-              "Write it down now and hand it to the enumerator in person: it will never be shown again (only a new code can be created).",
+        <div role="status" data-testid="enumerator-code" className="space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4">
+          <p className="text-sm font-semibold">{tr(`Accès de ${shownCode.name}`, `Access for ${shownCode.name}`)}</p>
+          <div className="flex flex-wrap items-start gap-4">
+            {origin && (
+              <figure className="space-y-1">
+                <QrCode
+                  value={accessLink(origin, shownCode.code)}
+                  label={tr(`QR code d'accès de ${shownCode.name}`, `Access QR code for ${shownCode.name}`)}
+                  className="size-44"
+                />
+                <figcaption className="max-w-44 text-xs text-muted-foreground">{tr("Option 1 : scanner", "Option 1: scan")}</figcaption>
+              </figure>
             )}
-          </p>
+            <div className="min-w-0 flex-1 space-y-2 text-sm">
+              <p>
+                <span className="text-muted-foreground">{tr("Option 2 : saisir le code", "Option 2: type the code")}</span>
+                <span className="block font-mono text-xl font-bold tracking-wider" data-testid="enumerator-code-value">
+                  {shownCode.code}
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {tr(
+                  "L'enquêteur scanne le QR code avec l'appareil photo de son téléphone (l'application s'ouvre et le connecte) ou avec « Scanner un QR code » dans l'application ; sinon il saisit le code.",
+                  "The enumerator scans the QR code with the phone's camera (the app opens and signs them in) or with “Scan a QR code” in the app; otherwise they type the code.",
+                )}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {tr(
+                  "Remettez-le en main propre : QR code et code ne seront plus jamais affichés (seul un nouveau code peut être créé). Qui a le QR code peut se connecter à la place de l'enquêteur.",
+                  "Hand it over in person: the QR code and code will never be shown again (only a new code can be created). Whoever holds the QR code can sign in as the enumerator.",
+                )}
+              </p>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -163,10 +191,10 @@ export function EnumeratorsCard() {
               }}
             >
               <Copy className="size-4" />
-              {tr("Copier", "Copy")}
+              {tr("Copier le code", "Copy the code")}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setShownCode(null)}>
-              {tr("J'ai noté le code", "I have noted the code")}
+              {tr("C'est remis à l'enquêteur", "Handed to the enumerator")}
             </Button>
           </div>
         </div>
