@@ -23,7 +23,7 @@ export function EmptyState({ title, description, action, className, compact = fa
   return (
     <div role="status" className={cn("flex flex-col items-center text-center", compact ? "gap-2 py-6" : "gap-3 py-10", className)}>
       <Art className={compact ? "h-20 w-auto" : art === "shelf" ? "h-36 w-auto" : "h-28 w-auto"} />
-      <p className={cn("font-bold text-foreground", compact ? "text-sm" : "text-base")}>{title}</p>
+      <p className={cn("font-semibold text-foreground", compact ? "text-sm" : "text-base")}>{title}</p>
       {description ? <p className="max-w-md text-sm text-muted-foreground">{description}</p> : null}
       {action ? <div className="mt-1 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>

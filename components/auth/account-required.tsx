@@ -13,7 +13,7 @@ export function AccountRequired({ title, body }: { title: string; body: string }
       <div className="flex items-start gap-3">
         <Lock className="mt-0.5 size-5 shrink-0 text-cyan-600 dark:text-cyan-400" aria-hidden />
         <div>
-          <h1 className="text-xl font-black">{title}</h1>
+          <h1 className="text-xl font-semibold">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{body}</p>
           <p className="mt-2 text-sm text-muted-foreground">
             {tr(

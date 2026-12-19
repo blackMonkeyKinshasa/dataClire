@@ -476,7 +476,7 @@ export function DataGrid({
       <Card className="space-y-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="flex items-center gap-1 text-sm font-bold">
+            <h3 className="flex items-center gap-1 text-sm font-semibold">
               {tr("Incohérences du fichier importé", "Inconsistencies in the imported file")}
               <FieldHelp text={HELP.panels.importIssues} label={tr("Aide : incohérences du fichier", "Help: file inconsistencies")} />
             </h3>
@@ -542,7 +542,7 @@ export function DataGrid({
         <div id="grid-issue-details" className="space-y-3">
         {byVariable.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               {tr("Anomalies par variable", "Issues by variable")}
             </p>
             <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
@@ -565,7 +565,7 @@ export function DataGrid({
 
         {anomalySummary.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               {tr("Types d'anomalies", "Issue types")} ({anomalySummary.length})
             </p>
             <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
@@ -731,7 +731,7 @@ export function DataGrid({
         <Card className="space-y-3 border-estimate/40 bg-estimate/5 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-1 text-sm font-bold text-estimate">
+              <h3 className="flex items-center gap-1 text-sm font-semibold text-estimate">
                 {tr("Estimations en attente", "Pending estimates")}
                 <FieldHelp text={HELP.panels.pendingEstimates} label={tr("Aide : estimations en attente", "Help: pending estimates")} />
               </h3>
@@ -785,7 +785,7 @@ export function DataGrid({
       {editing && (
         <Card className="flex flex-wrap items-end gap-3 border-amber-500/40 bg-amber-500/5 p-4">
           <div className="min-w-48 flex-1">
-            <p id={`${gridId}-edit`} className="text-xs font-bold text-amber-700 dark:text-amber-400">
+            <p id={`${gridId}-edit`} className="text-xs font-semibold text-amber-700 dark:text-amber-400">
               {tr("Corriger · ligne", "Correct · row")} #{editing.rowId} · {editing.column}
             </p>
             <Input
@@ -862,7 +862,7 @@ export function DataGrid({
               height: Math.max(filtered.length * ROW_H + ROW_H, viewport.h),
             }}
           >
-            <div role="row" aria-rowindex={1} className="sticky top-0 z-30 flex h-8.5 border-b border-border bg-background text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
+            <div role="row" aria-rowindex={1} className="sticky top-0 z-30 flex h-8.5 border-b border-border bg-background text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
               <div
                 role="columnheader"
                 aria-colindex={1}
@@ -1047,7 +1047,7 @@ export function DataGrid({
                             className={cn(
                               "flex h-full items-center truncate border-r border-border/40 px-2 text-[11px] whitespace-nowrap",
                               estimate && "bg-estimate/15 font-semibold text-estimate",
-                              alert && "bg-amber-500/10 font-bold text-amber-700 dark:text-amber-400",
+                              alert && "bg-amber-500/10 font-semibold text-amber-700 dark:text-amber-400",
                               isEdit && "ring-1 ring-cyan-500",
                             )}
                           >

@@ -41,7 +41,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
           {...tipProps(item === "fr" ? "Afficher l'application en français" : "Show the app in English")}
           onClick={() => setLocale(item)}
           className={cn(
-            "min-h-8 rounded-lg px-2 font-bold uppercase",
+            "min-h-8 rounded-lg px-2 font-semibold uppercase",
             locale === item ? "bg-cyan-500 text-slate-950" : "text-muted-foreground hover:text-foreground",
           )}
         >

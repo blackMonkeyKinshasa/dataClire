@@ -40,7 +40,7 @@ const DISCIPLINES = [
 export function WelcomeAsideText() {
   return (
     <div>
-      <p className="text-3xl font-black">{tr("Encore une étape.", "One more step.")}</p>
+      <p className="text-3xl font-semibold">{tr("Encore une étape.", "One more step.")}</p>
       <p className="mt-3 max-w-md text-muted-foreground">
         {tr(
           "Votre fiche permet à vos collègues de vous reconnaître dans une organisation, et d’attribuer vos publications.",
@@ -139,7 +139,7 @@ export function ProfileCompletionForm({
   return (
     <form className="space-y-5" onSubmit={onSubmit}>
       <div>
-        <h1 className="text-2xl font-black">{tr("Complétez votre profil", "Complete your profile")}</h1>
+        <h1 className="text-2xl font-semibold">{tr("Complétez votre profil", "Complete your profile")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {tr("Connecté avec", "Signed in as")} <span className="font-semibold text-foreground">{email}</span>.{" "}
           {tr("Ces informations ne sont demandées qu’une fois ; modifiables ensuite depuis « Compte ».", "Asked only once; editable later from “Account”.")}
@@ -147,7 +147,7 @@ export function ProfileCompletionForm({
       </div>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-bold">{tr("Vous", "About you")}</legend>
+        <legend className="mb-2 text-sm font-semibold">{tr("Vous", "About you")}</legend>
         <div className="sm:col-span-2">
           <Label htmlFor="fullName">{tr("Nom complet", "Full name")}</Label>
           <Input id="fullName" name="name" autoComplete="name" required minLength={2} maxLength={200} value={values.fullName} onChange={set("fullName")} />
@@ -187,7 +187,7 @@ export function ProfileCompletionForm({
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-bold">{tr("Localisation", "Location")}</legend>
+        <legend className="mb-2 text-sm font-semibold">{tr("Localisation", "Location")}</legend>
         {guessed ? (
           <p className="flex items-start gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-3 text-sm sm:col-span-2" role="note">
             <MapPin className="mt-0.5 size-4 shrink-0 text-cyan-600 dark:text-cyan-400" aria-hidden />

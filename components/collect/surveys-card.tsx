@@ -109,7 +109,7 @@ export function SurveysCard() {
       storageKey="collect:surveys"
       name={tr("les enquêtes", "the surveys")}
             title={
-        <h2 className="flex items-center gap-2 text-base font-bold">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           <ClipboardList className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Enquêtes", "Surveys")}
         </h2>

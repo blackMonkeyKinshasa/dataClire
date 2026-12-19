@@ -73,7 +73,7 @@ export function AuditPanel({ project, onChange }: { project: Project; onChange: 
     <div className="space-y-4 animate-fade-in">
       <Card className="space-y-3 p-5">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold">
+          <h3 className="flex items-center gap-2 text-base font-semibold">
             <History className="size-5 text-cyan-500" />
             {tr("Journal de traçabilité (provenance Open Science)", "Audit log (Open Science provenance)")}
             <FieldHelp text={HELP.panels.audit} label={tr("Aide : journal de traçabilité", "Help: audit log")} />
@@ -148,7 +148,7 @@ function AuditRow({
         <span className="flex min-w-0 items-start gap-2">
           <ChevronDown className={`mt-0.5 size-3.5 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
           <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2 font-bold">
+            <span className="flex flex-wrap items-center gap-2 font-semibold">
               {entry.action}
               {undone && <Badge tone="slate">{tr("annulée", "undone")}</Badge>}
             </span>
@@ -208,7 +208,7 @@ function AuditDetails({
         <ul className="space-y-1">
           {shown.map((line, index) => (
             <li key={index} className="flex gap-2">
-              <span className={`w-3 shrink-0 text-center font-mono font-bold ${KIND_STYLE[line.kind].className}`} aria-hidden>
+              <span className={`w-3 shrink-0 text-center font-mono font-semibold ${KIND_STYLE[line.kind].className}`} aria-hidden>
                 {KIND_STYLE[line.kind].sign}
               </span>
               <span className="min-w-0">
@@ -300,7 +300,7 @@ export function ExportPanel({
   return (
     <div className="grid gap-6 md:grid-cols-2 animate-fade-in">
       <Card className="space-y-4 p-6">
-        <h3 className="flex items-center gap-2 text-base font-bold">
+        <h3 className="flex items-center gap-2 text-base font-semibold">
           <FileCheck2 className="size-5 text-emerald-500" />
           {tr("Qualité avant extraction", "Quality before extraction")}
           <FieldHelp text={HELP.panels.exportQuality} label={tr("Aide : qualité avant extraction", "Help: quality before extraction")} />
@@ -347,7 +347,7 @@ export function ExportPanel({
       </Card>
       <Card className="space-y-4 p-6">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-base font-bold">
+          <h3 className="flex items-center gap-2 text-base font-semibold">
             <Download className="size-5 text-cyan-500" />
             {tr("Extraire le fichier nettoyé", "Extract the cleaned file")}
             <FieldHelp text={HELP.panels.exportFile} label={tr("Aide : extraire le fichier nettoyé", "Help: extract the cleaned file")} />
@@ -371,7 +371,7 @@ export function ExportPanel({
           {...tipProps(tr("Télécharger toutes les lignes corrigées au format CSV", "Download every corrected row as CSV"))} onClick={() => exportFile("treated", "csv")}
         >
           <span>
-            <span className="block font-bold">{tr(`CSV traité (${treatedCount} lignes)`, `Treated CSV (${treatedCount} rows)`)}</span>
+            <span className="block font-semibold">{tr(`CSV traité (${treatedCount} lignes)`, `Treated CSV (${treatedCount} rows)`)}</span>
             <span className="text-muted-foreground">{tr("Valeurs corrigées, y compris lignes encore flaguées", "Corrected values, including rows still flagged")}</span>
           </span>
           <Download className="size-4 text-cyan-500" />
@@ -383,7 +383,7 @@ export function ExportPanel({
           {...tipProps(tr("Télécharger toutes les lignes corrigées au format Excel", "Download every corrected row as Excel"))} onClick={() => exportFile("treated", "xlsx")}
         >
           <span>
-            <span className="block font-bold">{tr("Excel traité (.xlsx)", "Treated Excel (.xlsx)")}</span>
+            <span className="block font-semibold">{tr("Excel traité (.xlsx)", "Treated Excel (.xlsx)")}</span>
             <span className="text-muted-foreground">{tr("Même contenu, ouverture directe dans Excel", "Same content, opens directly in Excel")}</span>
           </span>
           <Download className="size-4 text-cyan-500" />
@@ -395,7 +395,7 @@ export function ExportPanel({
           {...tipProps(tr("Télécharger seulement les lignes sans aucune anomalie restante", "Download only the rows with no remaining issue"))} onClick={() => exportFile("compliant", "csv")}
         >
           <span>
-            <span className="block font-bold">{tr(`CSV conforme (${compliantCount} lignes)`, `Compliant CSV (${compliantCount} rows)`)}</span>
+            <span className="block font-semibold">{tr(`CSV conforme (${compliantCount} lignes)`, `Compliant CSV (${compliantCount} rows)`)}</span>
             <span className="text-muted-foreground">{tr("Uniquement les lignes sans anomalie restante", "Only rows with no remaining issue")}</span>
           </span>
           <Download className="size-4 text-cyan-500" />

@@ -74,14 +74,14 @@ export default function AdminPage() {
       {gate === "loading" ? <p className="text-sm text-muted-foreground">{tr("Vérification…", "Checking…")}</p> : null}
       {gate === "signed-out" ? (
         <Card className="mx-auto max-w-md p-6 text-sm">
-          <h1 className="text-xl font-black">{tr("Connexion requise", "Sign-in required")}</h1>
+          <h1 className="text-xl font-semibold">{tr("Connexion requise", "Sign-in required")}</h1>
           <p className="mt-2 text-muted-foreground">{tr("Réservé à l’équipe DataClira.", "DataClira team only.")}</p>
           <Link href="/login" className="mt-4 inline-block text-cyan-700 underline dark:text-cyan-400">{tr("Se connecter", "Sign in")}</Link>
         </Card>
       ) : null}
       {gate === "enroll" ? (
         <Card className="mx-auto max-w-md space-y-4 p-6">
-          <h1 className="text-xl font-black">{tr("Activer la double authentification", "Turn on two-factor authentication")}</h1>
+          <h1 className="text-xl font-semibold">{tr("Activer la double authentification", "Turn on two-factor authentication")}</h1>
           {enroll ? (
             <>
               <p className="text-sm text-muted-foreground">{tr("Scannez ce code avec une application d’authentification (Aegis, Google Authenticator, 1Password…), puis saisissez le code à 6 chiffres.", "Scan this code with an authenticator app (Aegis, Google Authenticator, 1Password…), then enter the 6-digit code.")}</p>
@@ -102,14 +102,14 @@ export default function AdminPage() {
       ) : null}
       {gate === "verify" ? (
         <Card className="mx-auto max-w-md space-y-4 p-6">
-          <h1 className="text-xl font-black">{tr("Code de l’application d’authentification", "Authenticator app code")}</h1>
+          <h1 className="text-xl font-semibold">{tr("Code de l’application d’authentification", "Authenticator app code")}</h1>
           <CodeForm onSubmit={verify} />
         </Card>
       ) : null}
       {gate === "ready" ? <Console onForbidden={forbid} /> : null}
       {gate === "forbidden" ? (
         <Card className="mx-auto max-w-md p-6 text-sm">
-          <h1 className="text-xl font-black">{tr("Accès refusé", "Access denied")}</h1>
+          <h1 className="text-xl font-semibold">{tr("Accès refusé", "Access denied")}</h1>
           <p className="mt-2 text-muted-foreground">{tr("Ce compte ne fait pas partie de l’équipe DataClira.", "This account is not part of the DataClira team.")}</p>
         </Card>
       ) : null}
@@ -175,7 +175,7 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-2xl font-black">{tr("Santé et usage de la plateforme", "Platform health and usage")}</h1>
+        <h1 className="text-2xl font-semibold">{tr("Santé et usage de la plateforme", "Platform health and usage")}</h1>
         <Button variant="outline" disabled={loading} onClick={() => { setLoading(true); void load(); }}>
           <RefreshCw className="size-4" aria-hidden />
           {tr("Actualiser", "Refresh")}
@@ -183,7 +183,7 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
       </div>
 
       <section aria-labelledby="health-title" className="space-y-2">
-        <h2 id="health-title" className="text-base font-bold">{tr("Composants", "Components")}</h2>
+        <h2 id="health-title" className="text-base font-semibold">{tr("Composants", "Components")}</h2>
         {health.length ? (
           <ul className="flex flex-wrap gap-3">
             {health.map(([component, value]) => (
@@ -307,7 +307,7 @@ function Incidents({ incidents, onChange }: { incidents: Incident[]; onChange: (
 
   return (
     <Card className="space-y-4 p-4">
-      <h2 className="text-base font-bold">{tr("Incidents en cours", "Ongoing incidents")}</h2>
+      <h2 className="text-base font-semibold">{tr("Incidents en cours", "Ongoing incidents")}</h2>
       {incidents.length ? (
         <ul className="space-y-2">
           {incidents.map((incident) => (

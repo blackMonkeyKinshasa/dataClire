@@ -223,7 +223,7 @@ function ProjectPicker({
     <div className="grid gap-6 lg:grid-cols-2">
       {projects.length > 0 && (
         <Card className="space-y-4 p-5">
-          <h2 className="text-base font-bold">{tr("Choisir le projet de recherche", "Choose the research project")}</h2>
+          <h2 className="text-base font-semibold">{tr("Choisir le projet de recherche", "Choose the research project")}</h2>
           <form
             className="space-y-3"
             onSubmit={(event) => {
@@ -257,7 +257,7 @@ function ProjectPicker({
         </Card>
       )}
       <Card className="space-y-4 p-5">
-        <h2 className="flex items-center gap-2 text-base font-bold">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           <FolderPlus className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Nouveau projet de collecte", "New collection project")}
         </h2>

@@ -63,7 +63,7 @@ export function Workbench({ projectId }: { projectId: string }) {
       <div className="no-print flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-black">{project.name}</h1>
+            <h1 className="text-2xl font-semibold">{project.name}</h1>
             {project.discipline && <Badge>{project.discipline}</Badge>}
             <Badge tone="indigo">{researchTypeMeta(project.researchType).label}</Badge>
             <EditProjectButton project={project} />
@@ -147,7 +147,7 @@ export function Workbench({ projectId }: { projectId: string }) {
       )}
       {tab === "import" && (
         <div className="animate-fade-in rounded-2xl border border-border bg-card p-6">
-          <h3 className="flex items-center gap-1 text-base font-bold">
+          <h3 className="flex items-center gap-1 text-base font-semibold">
             {tr("Sources du projet", "Project sources")}
             <FieldHelp text={HELP.panels.sources} label={tr("Aide : sources du projet", "Help: project sources")} />
           </h3>
@@ -163,7 +163,7 @@ export function Workbench({ projectId }: { projectId: string }) {
             )}
           </p>
           <a
-            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-cyan-500 px-4 text-sm font-bold text-slate-950"
+            className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-cyan-500 px-4 text-sm font-semibold text-slate-950"
             href="/app/onboarding"
           >
             {tr("Importer un autre jeu", "Import another dataset")}

@@ -95,7 +95,7 @@ export function KpiPicker({
   return (
     <div className="no-print mb-3 space-y-4 rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-3" data-testid="kpi-picker">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1 text-xs font-bold">
+        <p className="flex items-center gap-1 text-xs font-semibold">
           {tr("Choisir les indicateurs", "Choose indicators")}
           <FieldHelp text={HELP.report.kpiPicker} label={tr("Aide : choisir les indicateurs", "Help: choose indicators")} />
         </p>
@@ -112,14 +112,14 @@ export function KpiPicker({
       </div>
 
       <fieldset>
-        <legend className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {tr("Sur tout le jeu de données", "On the whole dataset")}
         </legend>
         <div className="grid gap-x-2 sm:grid-cols-2 lg:grid-cols-3">{DATASET_KPI_KINDS.map((kind) => checkbox(kind))}</div>
       </fieldset>
 
       <fieldset>
-        <legend className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {tr("Malnutrition (OMS / CMAM)", "Malnutrition (WHO / CMAM)")}
         </legend>
         <div className="grid gap-x-2 sm:grid-cols-2">{NUTRITION_KPI_KINDS.map((kind) => checkbox(kind, !hasNutrition))}</div>
@@ -134,7 +134,7 @@ export function KpiPicker({
       </fieldset>
 
       <fieldset>
-        <legend className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {tr("Sur une variable", "On a variable")}
         </legend>
         <div className="flex flex-wrap items-center gap-2">
@@ -189,7 +189,7 @@ export function KpiPicker({
       </fieldset>
 
       <div>
-        <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {tr(`Dans le rapport, dans l'ordre (${kpis.length})`, `In the report, in order (${kpis.length})`)}
         </p>
         {kpis.length === 0 ? (
@@ -207,7 +207,7 @@ export function KpiPicker({
                   }
                   aria-label={tr(`Libellé de l'indicateur ${index + 1}`, `Label of indicator ${index + 1}`)}
                 />
-                <span className="w-20 shrink-0 truncate text-right text-xs font-bold text-cyan-500">
+                <span className="w-20 shrink-0 truncate text-right text-xs font-semibold text-cyan-500">
                   {kpiValue(project, kpi)}
                 </span>
                 <Button

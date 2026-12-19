@@ -133,7 +133,7 @@ export function SyncCard({ project }: { project: Project }) {
   return (
     <div className="mt-4 space-y-4 rounded-xl border border-border p-4" data-testid="remote-sync">
       <div className="flex flex-wrap items-center gap-2">
-        <h4 className="flex items-center gap-1 text-sm font-bold">
+        <h4 className="flex items-center gap-1 text-sm font-semibold">
           {tr("Synchronisation", "Sync")} {providerName(link)}
           <FieldHelp text={HELP.panels.sync} label={tr("Aide : synchronisation", "Help: sync")} />
         </h4>

@@ -11,7 +11,7 @@ export function StatTile({ label, value, hint, status }: { label: string; value:
   return (
     <Card className="p-4">
       <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      <p className="mt-1 font-mono text-2xl font-black tabular-nums">{value}</p>
+      <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{value}</p>
       {hint || status ? (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {status ? <StatusPill status={status} /> : null}
@@ -58,7 +58,7 @@ export function DataTable<T>({ caption, columns, rows, rowKey, empty }: {
   const id = useId();
   return (
     <div className="space-y-2">
-      <h2 id={id} className="text-base font-bold">{caption}</h2>
+      <h2 id={id} className="text-base font-semibold">{caption}</h2>
       {rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
           {empty ?? tr("Rien à signaler.", "Nothing to report.")}

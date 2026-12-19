@@ -20,7 +20,7 @@ export function FieldLinkCard() {
       name={tr("l'application des enquêteurs", "the enumerator app")}
       defaultOpen={false}
       title={
-        <h2 className="flex items-center gap-2 text-base font-bold">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           <Smartphone className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Application des enquêteurs", "Enumerator app")}
         </h2>

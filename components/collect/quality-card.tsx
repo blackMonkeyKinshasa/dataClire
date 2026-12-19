@@ -29,7 +29,7 @@ function Tile({ label, value, hint, alert }: { label: string; value: string; hin
   return (
     <div className={cn("rounded-xl border p-3", alert ? "border-amber-500/50 bg-amber-500/5" : "border-border")}>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="font-mono text-xl font-bold tabular-nums">{value}</p>
+      <p className="font-mono text-xl font-semibold tabular-nums">{value}</p>
       <p className="text-xs text-muted-foreground">{hint}</p>
     </div>
   );
@@ -158,7 +158,7 @@ export function QualityCard({
                           style={{ width: `${Math.min(100, Math.max(question.empty ? 2 : 0, question.emptyRate * 100))}%` }}
                         />
                       </span>
-                      <span className={cn("w-12 text-right font-mono tabular-nums", question.emptyRate > EMPTY_ALERT && "font-bold text-amber-700 dark:text-amber-400")}>{percent(question.emptyRate)}</span>
+                      <span className={cn("w-12 text-right font-mono tabular-nums", question.emptyRate > EMPTY_ALERT && "font-semibold text-amber-700 dark:text-amber-400")}>{percent(question.emptyRate)}</span>
                     </span>
                   </td>
                 </tr>
@@ -216,7 +216,7 @@ export function QualityCard({
                 <li key={`${issue.submissionId}-${issue.question}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                   <span className="min-w-0">
                     <span className="font-medium">{labels.get(issue.question) ?? issue.question}</span>{" "}
-                    <span className={cn("font-mono font-bold", issue.kind === "range" ? "text-rose-700 dark:text-rose-400" : "text-amber-700 dark:text-amber-400")}>{issue.value}</span>
+                    <span className={cn("font-mono font-semibold", issue.kind === "range" ? "text-rose-700 dark:text-rose-400" : "text-amber-700 dark:text-amber-400")}>{issue.value}</span>
                     <span className="block text-xs text-muted-foreground">
                       {issueText(issue)} · {names[issue.enumeratorId] ?? issue.enumeratorId} · {tr("fiche", "record")} <code>{issue.submissionId.slice(0, 8)}</code>
                     </span>
@@ -265,9 +265,9 @@ export function QualityCard({
                   <tr key={row.id} className="border-b border-border/60 last:border-0">
                     <td className="px-3 py-1.5 font-semibold">{names[row.id] ?? row.id}</td>
                     <td className="px-3 py-1.5 text-right font-mono tabular-nums">{formatNumber(row.submissions)}</td>
-                    <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", row.emptyRate > EMPTY_ALERT && "font-bold text-amber-700 dark:text-amber-400")}>{percent(row.emptyRate)}</td>
-                    <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", row.issues > 0 && "font-bold text-amber-700 dark:text-amber-400")}>{formatNumber(row.issues)}</td>
-                    <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", row.fast > 0 && "font-bold text-amber-700 dark:text-amber-400")}>{formatNumber(row.fast)}</td>
+                    <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", row.emptyRate > EMPTY_ALERT && "font-semibold text-amber-700 dark:text-amber-400")}>{percent(row.emptyRate)}</td>
+                    <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", row.issues > 0 && "font-semibold text-amber-700 dark:text-amber-400")}>{formatNumber(row.issues)}</td>
+                    <td className={cn("px-3 py-1.5 text-right font-mono tabular-nums", row.fast > 0 && "font-semibold text-amber-700 dark:text-amber-400")}>{formatNumber(row.fast)}</td>
                   </tr>
                 ))}
               </tbody>

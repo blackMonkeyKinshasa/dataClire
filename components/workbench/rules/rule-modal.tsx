@@ -138,7 +138,7 @@ export function RuleModal({
     <Modal labelledBy="rule-modal-title" onDismiss={onClose}>
       <Card className="flex max-h-[min(calc(100dvh-2rem),720px)] flex-col overflow-hidden shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
-          <h1 id="rule-modal-title" className="font-bold">
+          <h1 id="rule-modal-title" className="font-semibold">
             {tr("Ajouter une règle", "Add a rule")}
           </h1>
           <button

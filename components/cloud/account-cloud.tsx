@@ -62,7 +62,7 @@ export function AccountCloudSettings() {
 
   return (
     <Card className="p-6">
-      <h2 className="font-bold">{tr("Compte cloud", "Cloud account")}</h2>
+      <h2 className="font-semibold">{tr("Compte cloud", "Cloud account")}</h2>
       <form className="mt-4 space-y-4" onSubmit={onSubmit}>
         <div>
           <Label htmlFor={`${id}-phone`}>

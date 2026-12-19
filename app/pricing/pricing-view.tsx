@@ -16,8 +16,8 @@ export function PricingView() {
     <div className="min-h-screen">
       <MarketingHeader />
       <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-500">Tarifs modulaires</p>
-        <h1 className="mt-2 text-4xl font-black">Un plan pour chaque laboratoire.</h1>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-500">Tarifs modulaires</p>
+        <h1 className="mt-2 text-4xl font-semibold">Un plan pour chaque laboratoire.</h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
           Pour l&apos;instant, les plans sont simulés en local afin d&apos;explorer les plafonds
           (lignes, projets, langages). Aucun paiement ni compte cloud requis.
@@ -29,11 +29,11 @@ export function PricingView() {
             return (
               <Card key={id} className={`p-6 ${featured ? "ring-2 ring-cyan-500" : ""}`}>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-black">{plan.label}</h2>
+                  <h2 className="text-xl font-semibold">{plan.label}</h2>
                   {featured && <Badge>Recommandé</Badge>}
                 </div>
                 <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>
-                <p className="mt-6 text-4xl font-black">
+                <p className="mt-6 text-4xl font-semibold">
                   {plan.priceMonthly === 0 ? "0 €" : `${plan.priceMonthly} €`}
                   <span className="text-sm font-medium text-muted-foreground"> / mois</span>
                 </p>

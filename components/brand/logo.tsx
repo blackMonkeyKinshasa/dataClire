@@ -38,7 +38,7 @@ export function Logo({ compact = false, badge = true, className }: { compact?: b
         <span className="sr-only">DataClira</span>
       ) : (
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-extrabold tracking-tight">
+          <p className="flex items-center gap-2 text-sm font-semibold">
             <span>
               Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
             </span>

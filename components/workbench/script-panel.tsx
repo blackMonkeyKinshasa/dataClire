@@ -44,7 +44,7 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
     <div className="space-y-4 animate-fade-in">
       <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
         <div>
-          <h3 className="flex items-center gap-1 text-base font-bold">
+          <h3 className="flex items-center gap-1 text-base font-semibold">
             {tr("Générateur Open Science", "Open Science generator")}
             <FieldHelp text={HELP.panels.script} label={tr("Aide : générateur de code", "Help: code generator")} />
           </h3>
@@ -76,7 +76,7 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
               key={item}
               type="button"
               {...tipProps(tr("Afficher le script dans ce langage", "Show the script in this language"))} onClick={() => setLang(item)}
-              className={`rounded-lg px-3 py-1.5 font-mono text-xs font-bold uppercase ${
+              className={`rounded-lg px-3 py-1.5 font-mono text-xs font-semibold uppercase ${
                 lang === item ? "bg-indigo-600 text-white" : "text-muted-foreground"
               }`}
             >

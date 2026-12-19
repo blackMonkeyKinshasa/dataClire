@@ -124,7 +124,7 @@ export function EnumeratorsCard() {
       storageKey="collect:enumerators"
       name={tr("les enquêteurs", "the enumerators")}
             title={
-        <h2 className="flex items-center gap-2 text-base font-bold">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           <Users className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Enquêteurs", "Enumerators")}
         </h2>
@@ -163,7 +163,7 @@ export function EnumeratorsCard() {
             <div className="min-w-0 flex-1 space-y-2 text-sm">
               <p>
                 <span className="text-muted-foreground">{tr("Option 2 : saisir le code", "Option 2: type the code")}</span>
-                <span className="block font-mono text-xl font-bold tracking-wider" data-testid="enumerator-code-value">
+                <span className="block font-mono text-xl font-semibold tracking-wider" data-testid="enumerator-code-value">
                   {shownCode.code}
                 </span>
               </p>

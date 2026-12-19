@@ -87,7 +87,7 @@ export default function HomePage() {
               <Badge tone="cyan">
                 {tr("Enquêtes · Essais cliniques · Laboratoire · Nutrition", "Surveys · Clinical trials · Laboratory · Nutrition")}
               </Badge>
-              <h1 className="text-4xl font-black tracking-tight text-foreground sm:text-5xl">
+              <h1 className="text-4xl font-semibold text-foreground sm:text-5xl">
                 {tr(
                   "Des données de recherche propres, sans écrire de code.",
                   "Clean research data, without writing code.",
@@ -119,7 +119,7 @@ export default function HomePage() {
             </div>
             <Card className="space-y-4 p-6">
               <div className="flex items-center justify-between">
-                <p className="text-sm font-bold">{tr("Workbench — aperçu", "Workbench — preview")}</p>
+                <p className="text-sm font-semibold">{tr("Workbench — aperçu", "Workbench — preview")}</p>
                 <Badge>v2.5 Open Science</Badge>
               </div>
               <div className="grid grid-cols-3 gap-3">
@@ -129,8 +129,8 @@ export default function HomePage() {
                   [tr("MAM", "MAM"), "2"],
                 ].map(([label, value]) => (
                   <div key={label} className="rounded-xl border border-border bg-background p-3">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
-                    <p className="text-2xl font-black text-cyan-500">{value}</p>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+                    <p className="text-2xl font-semibold text-cyan-500">{value}</p>
                   </div>
                 ))}
               </div>
@@ -164,17 +164,17 @@ export default function HomePage() {
         </section>
 
         <section id="modules" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-500">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-500">
             {tr("Modules sans code", "No-code modules")}
           </p>
-          <h2 className="mt-2 text-3xl font-black">
+          <h2 className="mt-2 text-3xl font-semibold">
             {tr("De la collecte au rapport, guidé pas à pas.", "From collection to report, step by step.")}
           </h2>
           <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {modules().map((module) => (
               <Card key={module.title} className="p-5">
                 <module.icon className="mb-3 size-5 text-cyan-500" />
-                <h3 className="font-bold">{module.title}</h3>
+                <h3 className="font-semibold">{module.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{module.text}</p>
               </Card>
             ))}
@@ -186,7 +186,7 @@ export default function HomePage() {
             {steps.map(([step, title, text]) => (
               <div key={step}>
                 <p className="font-mono text-cyan-500">{step}</p>
-                <h3 className="mt-1 font-bold">{title}</h3>
+                <h3 className="mt-1 font-semibold">{title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{text}</p>
               </div>
             ))}

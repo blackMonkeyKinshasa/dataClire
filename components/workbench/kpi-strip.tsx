@@ -136,7 +136,7 @@ export function KpiStrip({ project }: { project: Project }) {
           {items.map((item) => (
             <li key={item.label} className="flex items-baseline gap-1.5 whitespace-nowrap">
               <span className="text-muted-foreground">{item.label}</span>
-              <span className={cn("font-mono font-bold tabular-nums", TONE_TEXT[item.tone])}>{item.value}</span>
+              <span className={cn("font-mono font-semibold tabular-nums", TONE_TEXT[item.tone])}>{item.value}</span>
             </li>
           ))}
         </ul>
@@ -185,7 +185,7 @@ export function KpiStrip({ project }: { project: Project }) {
             {item.label}
             <FieldHelp text={item.help} label={tr(`Aide : ${item.label}`, `Help: ${item.label}`)} side="bottom" />
           </p>
-          <p className={cn("mt-1 font-mono text-2xl font-bold tabular-nums", TONE_TEXT[item.tone])}>
+          <p className={cn("mt-1 font-mono text-2xl font-semibold tabular-nums", TONE_TEXT[item.tone])}>
             {item.value}
           </p>
           {item.bar !== undefined && (

@@ -72,7 +72,7 @@ export default function OrganisationPage() {
   if (orgs.length === 0) {
     return (
       <Card className="mx-auto max-w-xl p-6">
-        <h1 className="text-xl font-black">{tr("Supervision", "Monitoring")}</h1>
+        <h1 className="text-xl font-semibold">{tr("Supervision", "Monitoring")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {tr(
             "Réservé aux propriétaires et administrateurs d’un espace cloud. Connectez-vous avec votre compte pour voir l’activité de votre équipe.",
@@ -90,7 +90,7 @@ export default function OrganisationPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold">
             <Building2 className="size-5 text-cyan-700 dark:text-cyan-400" aria-hidden />
             {tr("Supervision de l’espace", "Space monitoring")}
             {org?.verifiedAt ? <VerifiedBadge /> : null}

@@ -294,7 +294,7 @@ function SidebarContent({
       {isSaasEnabled() && !collapsed && (
         <Link href="/pricing" onClick={onNavigate} className="block rounded-xl border border-border bg-card p-3 text-sm hover:border-cyan-500/50">
           <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{tr("Plan actuel", "Current plan")}</span>
-          <span className="font-bold">{plan.label}</span>
+          <span className="font-semibold">{plan.label}</span>
         </Link>
       )}
 
@@ -324,7 +324,7 @@ function SidebarContent({
             pathname === "/app/account" && "bg-muted",
           )}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold ring-1 ring-border" aria-hidden>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold ring-1 ring-border" aria-hidden>
             {userName.slice(0, 1).toUpperCase()}
           </span>
           {!collapsed && (

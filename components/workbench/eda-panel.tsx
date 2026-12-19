@@ -210,7 +210,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-muted/60 p-2">
       <p className="text-[10px] text-muted-foreground">{label}</p>
-      <p className="font-mono font-bold">{value}</p>
+      <p className="font-mono font-semibold">{value}</p>
     </div>
   );
 }
@@ -266,7 +266,7 @@ function CompletenessMatrix({ project }: { project: Project }) {
                 <span className="font-sans font-normal text-muted-foreground">({variable.label})</span>
               </TruncatedText>
               <span
-                className={`shrink-0 whitespace-nowrap font-mono font-bold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}
+                className={`shrink-0 whitespace-nowrap font-mono font-semibold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}
               >
                 {tr(`${pct} % complétude`, `${pct}% complete`)}
               </span>

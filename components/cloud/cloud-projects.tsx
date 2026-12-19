@@ -141,7 +141,7 @@ export function CloudOnlyProjects({ context }: { context: CloudContext | null })
 
   return (
     <section aria-labelledby="cloud-only-title" className="space-y-3">
-      <h2 id="cloud-only-title" className="flex items-center gap-2 text-lg font-bold">
+      <h2 id="cloud-only-title" className="flex items-center gap-2 text-lg font-semibold">
         <Cloud className="size-4 text-cyan-700 dark:text-cyan-400" aria-hidden />
         {tr("Dans le cloud, pas encore sur cet appareil", "In the cloud, not yet on this device")}
       </h2>

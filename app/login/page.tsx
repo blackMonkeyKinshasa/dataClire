@@ -21,7 +21,7 @@ export default function LoginPage() {
         <Logo />
         <ResearchIllustration className="mx-auto w-full max-w-lg" />
         <div>
-          <h1 className="text-3xl font-black">{tr("Du terrain à l’analyse, au même endroit.", "From the field to the analysis, in one place.")}</h1>
+          <h1 className="text-3xl font-semibold">{tr("Du terrain à l’analyse, au même endroit.", "From the field to the analysis, in one place.")}</h1>
           <p className="mt-3 max-w-md text-muted-foreground">
             {cloudAuth
               ? tr("Nouveau ou déjà inscrit : même porte d’entrée. Un code à 6 chiffres par email, aucun mot de passe à retenir.", "New or returning: same way in. A 6-digit code by email, no password to remember.")
@@ -35,7 +35,7 @@ export default function LoginPage() {
         <Card className="w-full max-w-md p-6">
           <ResearchIllustration className="mx-auto mb-4 h-28 w-auto lg:hidden" />
           <div className="mb-6">
-            <h2 className="text-xl font-black">{cloudAuth ? tr("Connexion ou inscription", "Sign in or sign up") : tr("Accès local", "Local access")}</h2>
+            <h2 className="text-xl font-semibold">{cloudAuth ? tr("Connexion ou inscription", "Sign in or sign up") : tr("Accès local", "Local access")}</h2>
             {cloudAuth ? (
               <p className="mt-1 text-sm text-muted-foreground">
                 {tr("Pas encore de compte ? Il est créé à la validation du code, gratuitement.", "No account yet? It is created, for free, when you confirm the code.")}

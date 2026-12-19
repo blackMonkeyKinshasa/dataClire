@@ -130,7 +130,7 @@ function PublishDialog({
       <Card className="max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto p-5 shadow-2xl">
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <h1 id={`${ids}-title`} className="text-base font-bold">
+            <h1 id={`${ids}-title`} className="text-base font-semibold">
               {tr("Publier ce travail", "Publish this work")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -144,7 +144,7 @@ function PublishDialog({
           <div className="rounded-xl border border-border bg-muted/40 p-3 text-sm" aria-live="polite">
             <p>
               <span className="font-semibold">{tr("Complétude de la base après nettoyage", "Dataset completeness after cleaning")} : </span>
-              <span className={cn("font-mono font-bold", publicAllowed ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
+              <span className={cn("font-mono font-semibold", publicAllowed ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400")}>
                 {completeness.overall.toLocaleString(undefined, { maximumFractionDigits: 2 })} %
               </span>
             </p>

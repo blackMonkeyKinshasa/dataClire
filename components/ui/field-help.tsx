@@ -186,7 +186,7 @@ export function HeadingWithHelp({
   className?: string;
 }) {
   return (
-    <Tag className={cn("flex items-center gap-1.5 text-sm font-bold", className)}>
+    <Tag className={cn("flex items-center gap-1.5 text-sm font-semibold", className)}>
       <span>{children}</span>
       <FieldHelp text={help} label={tr(`Aide : ${String(children)}`, `Help: ${String(children)}`)} />
     </Tag>

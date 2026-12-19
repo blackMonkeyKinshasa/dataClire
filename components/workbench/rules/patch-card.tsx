@@ -193,7 +193,7 @@ export function PatchCard({
                   {item.matchVar2 ? ` & ${item.matchVar2}=${item.matchValue2 ?? ""}` : ""}
                 </span>
                 {" → "}
-                <span className="font-mono font-bold">
+                <span className="font-mono font-semibold">
                   {item.expand != null
                     ? tr(`dupliquer ×${item.expand} (copie n° dans ${item.setVar})`, `duplicate ×${item.expand} (copy no. in ${item.setVar})`)
                     : `${item.setVar}=${item.setValue}`}

@@ -110,7 +110,7 @@ export function QrScanner({ onCode, onClose }: { onCode: (code: string) => void;
   return (
     <Modal labelledBy={`${ids}-title`} onDismiss={onClose}>
       <Card className="w-[min(26rem,calc(100vw-2rem))] space-y-3 p-4 shadow-2xl">
-        <h1 id={`${ids}-title`} className="flex items-center gap-2 text-base font-bold">
+        <h1 id={`${ids}-title`} className="flex items-center gap-2 text-base font-semibold">
           <ScanLine className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Scanner le QR code d'accès", "Scan the access QR code")}
         </h1>

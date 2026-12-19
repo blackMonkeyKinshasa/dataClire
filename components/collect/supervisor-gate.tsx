@@ -95,7 +95,7 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
     <Card className="mx-auto max-w-lg p-6">
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-bold">
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
             <ShieldCheck className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
             {tr("Configurer votre organisation", "Set up your organisation")}
           </h2>
@@ -174,7 +174,7 @@ function LoginForm({ onDone }: { onDone: () => Promise<void> }) {
   return (
     <Card className="mx-auto max-w-md p-6">
       <form onSubmit={submit} className="space-y-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
           <KeyRound className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Espace superviseur", "Supervisor area")}
         </h2>

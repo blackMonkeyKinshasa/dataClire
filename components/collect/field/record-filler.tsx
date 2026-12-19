@@ -179,7 +179,7 @@ export function RecordFiller({
         </ol>
       ) : atSummary ? (
         <div className="min-w-0 flex-1 space-y-4 p-4">
-          <h2 className="text-xl font-bold">{readOnly ? tr("Fiche envoyée", "Record sent") : tr("Fin de la fiche", "End of the record")}</h2>
+          <h2 className="text-xl font-semibold">{readOnly ? tr("Fiche envoyée", "Record sent") : tr("Fin de la fiche", "End of the record")}</h2>
           <p className="text-sm text-muted-foreground">
             {readOnly
               ? tr("Cette fiche a été reçue par le serveur. Elle ne peut plus être modifiée.", "This record was received by the server. It can no longer be changed.")

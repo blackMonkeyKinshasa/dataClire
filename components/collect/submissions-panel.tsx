@@ -133,7 +133,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <p className="text-sm">
-          <span className="font-mono text-lg font-bold tabular-nums" data-testid="submission-count">
+          <span className="font-mono text-lg font-semibold tabular-nums" data-testid="submission-count">
             {formatNumber(data.submissions.length)}
           </span>{" "}
           {tr("fiche(s) reçue(s)", "record(s) received")}

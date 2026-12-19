@@ -431,7 +431,7 @@ export function CodebookPanel({
                 <th
                   scope="row"
                   id={rowId(index)}
-                  className="max-w-56 px-4 py-3 font-mono font-bold text-cyan-700 dark:text-cyan-400"
+                  className="max-w-56 px-4 py-3 font-mono font-semibold text-cyan-700 dark:text-cyan-400"
                 >
                   <TruncatedText text={variable.name} />
                 </th>

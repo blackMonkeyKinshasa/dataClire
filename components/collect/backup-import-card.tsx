@@ -64,7 +64,7 @@ export function BackupImportCard({ onImported }: { onImported?: () => void }) {
       name={tr("l'import de sauvegarde", "backup import")}
       defaultOpen={false}
       title={
-        <h2 className="flex items-center gap-2 text-base font-bold">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
           <HardDriveUpload className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Importer la sauvegarde d'un téléphone", "Import a phone backup")}
         </h2>

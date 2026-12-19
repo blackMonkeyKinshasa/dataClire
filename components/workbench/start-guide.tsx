@@ -125,7 +125,7 @@ export function StartGuide({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 id="start-guide-title" className="flex items-center gap-1 text-sm font-bold">
+          <h2 id="start-guide-title" className="flex items-center gap-1 text-sm font-semibold">
             {tr("Par où commencer ?", "Where to start?")}
             <FieldHelp text={HELP.guide.intro} label={tr("Aide du guide", "Guide help")} side="bottom" />
           </h2>
@@ -158,7 +158,7 @@ export function StartGuide({
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold",
+                    "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold",
                     isDone
                       ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500"
                       : isNext
@@ -169,7 +169,7 @@ export function StartGuide({
                 >
                   {isDone ? <Check className="size-3.5" /> : index + 1}
                 </span>
-                <h3 className="text-xs font-bold">
+                <h3 className="text-xs font-semibold">
                   {step.title}
                   {isDone && <span className="sr-only"> {tr("(vu)", "(seen)")}</span>}
                 </h3>

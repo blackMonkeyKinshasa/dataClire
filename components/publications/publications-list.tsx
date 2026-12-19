@@ -138,7 +138,7 @@ export function PublicationsList() {
     <PublicationsShell>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-black tracking-tight">Publications</h1>
+          <h1 className="text-3xl font-semibold">Publications</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             {tr(
               "Rapports de recherche finaux (PDF), publiés par les membres de DataClira. Les données brutes ne sont jamais publiées. Connectez-vous pour commenter un rapport.",
@@ -286,7 +286,7 @@ function PublicationCard({ publication, onWithdraw }: { publication: Publication
         {publication.discipline && <Badge>{publication.discipline}</Badge>}
       </div>
       <div className="min-w-0">
-        <h2 className="text-lg font-bold leading-snug">
+        <h2 className="text-lg font-semibold leading-snug">
           {live ? (
             <Link href={`/publications/${publication.id}`} className="hover:underline">
               {publication.title}

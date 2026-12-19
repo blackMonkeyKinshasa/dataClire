@@ -201,11 +201,11 @@ export function RulesPanel({
           <Card key={rule.id} className="space-y-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="rounded-lg border border-cyan-500/20 bg-cyan-500/10 px-2.5 py-1 font-mono text-xs font-bold text-cyan-500">
+                <span className="rounded-lg border border-cyan-500/20 bg-cyan-500/10 px-2.5 py-1 font-mono text-xs font-semibold text-cyan-500">
                   {rule.id}
                 </span>
                 <div>
-                  <h4 className="flex items-center gap-1 text-sm font-bold">
+                  <h4 className="flex items-center gap-1 text-sm font-semibold">
                     {rule.name}
                     <FieldHelp
                       text={`${HELP.ruleList.item}\n\n${RULE_KIND_HELP[rule.kind] ?? ""}`}

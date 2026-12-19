@@ -130,7 +130,7 @@ export function FlagSubmissionModal({
         <form onSubmit={(event) => void submit(event)} className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border px-5 py-4">
             <div className="min-w-0">
-              <h1 id={titleId} className="font-bold">
+              <h1 id={titleId} className="font-semibold">
                 {tr("Signaler des valeurs douteuses", "Flag suspicious values")}
               </h1>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -264,7 +264,7 @@ export function QueriesCard({
   if (!active.length && !accepted) return null;
   return (
     <Card className="space-y-3 p-4" data-testid="queries-card">
-      <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold">
+      <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
         <Flag className="size-4 text-amber-600" aria-hidden />
         {tr("Demandes de correction", "Correction requests")}
         <span className="text-xs font-normal text-muted-foreground">

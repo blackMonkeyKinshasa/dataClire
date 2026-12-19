@@ -147,7 +147,7 @@ function EngineList({
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h4 className="flex items-center gap-1 text-sm font-bold">
+                <h4 className="flex items-center gap-1 text-sm font-semibold">
                   {engine.name}
                   <FieldHelp text={ENGINE_HELP[engine.id]} label={tr(`Aide : moteur ${engine.name}`, `Help: ${engine.name} engine`)} />
                 </h4>
@@ -210,7 +210,7 @@ export function EngineMappingModal({
       <Card className="flex max-h-[min(calc(100dvh-2rem),720px)] flex-col overflow-hidden shadow-2xl">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
           <div>
-            <h1 id="engine-mapping-title" className="font-bold">
+            <h1 id="engine-mapping-title" className="font-semibold">
               {tr(`Colonnes pour « ${meta?.name ?? engineId} »`, `Columns for “${meta?.name ?? engineId}”`)}
             </h1>
             <p className="mt-1 text-xs text-muted-foreground">

@@ -30,7 +30,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
     <div className="min-h-screen bg-background">
       <MarketingHeader />
       <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
-        <h1 className="text-3xl font-black tracking-tight">{title}</h1>
+        <h1 className="text-3xl font-semibold">{title}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {tr("Dernière mise à jour : ", "Last updated: ")}
           {updated}
@@ -38,7 +38,7 @@ export function LegalPage({ title, updated, intro, sections }: { title: string; 
         <div className="mt-6 text-base leading-relaxed">{intro}</div>
         {sections.map((section, index) => (
           <section key={section.title} className="mt-10" aria-labelledby={`legal-${index}`}>
-            <h2 id={`legal-${index}`} className="text-xl font-bold">
+            <h2 id={`legal-${index}`} className="text-xl font-semibold">
               {index + 1}. {section.title}
             </h2>
             <div className="mt-3 space-y-3 leading-relaxed text-foreground/90 [&_li]:ml-5 [&_li]:list-disc [&_ul]:space-y-1.5">

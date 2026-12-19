@@ -145,7 +145,7 @@ export function ImportQuestionsDialog({
     <Modal labelledBy={`${ids}-title`} onDismiss={onClose}>
       <Card className="flex max-h-[min(44rem,calc(100dvh-2rem))] w-[min(40rem,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto p-5 shadow-2xl">
         <div>
-          <h1 id={`${ids}-title`} className="flex items-center gap-2 text-base font-bold">
+          <h1 id={`${ids}-title`} className="flex items-center gap-2 text-base font-semibold">
             <FileSpreadsheet className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
             {tr("Importer des questions", "Import questions")}
           </h1>

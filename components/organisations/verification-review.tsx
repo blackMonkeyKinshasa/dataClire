@@ -95,7 +95,7 @@ export function VerificationReview() {
   return (
     <section aria-labelledby={`${ids}-title`} className="space-y-3" data-testid="verification-review">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 id={`${ids}-title`} className="flex items-center gap-2 text-base font-bold">
+        <h2 id={`${ids}-title`} className="flex items-center gap-2 text-base font-semibold">
           <BadgeCheck className="size-4 text-sky-600 dark:text-sky-400" aria-hidden />
           {tr("Vérification des organisations", "Organisation verification")}
         </h2>
@@ -134,7 +134,7 @@ export function VerificationReview() {
               <Card className="space-y-3 p-4 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="flex flex-wrap items-center gap-2 text-base font-bold">
+                    <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
                       {item.legal_name}
                       {item.org_verified_at ? <VerifiedBadge /> : null}
                     </p>

@@ -35,7 +35,7 @@ export default function AccountPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-black">{tr("Profil local & données", "Local profile & data")}</h1>
+      <h1 className="text-2xl font-semibold">{tr("Profil local & données", "Local profile & data")}</h1>
       <p className="text-sm text-muted-foreground">
         {tr("Pas de compte cloud pour l'instant : le profil et les projets sont stockés dans ce navigateur. Vous pouvez les exporter ou les effacer à tout moment.", "No cloud account for now: the profile and projects are stored in this browser. You can export or erase them at any time.")}
       </p>
@@ -83,7 +83,7 @@ export default function AccountPage() {
       </Card>
       <AccountCloudSettings />
       <Card className="space-y-4 p-6">
-        <h2 className="font-bold">{tr("Portabilité et oubli", "Portability and erasure")}</h2>
+        <h2 className="font-semibold">{tr("Portabilité et oubli", "Portability and erasure")}</h2>
         <p className="text-sm text-muted-foreground">
           {tr("Exportez une copie JSON de vos projets, ou supprimez définitivement toutes les données locales (droit à l'effacement).", "Export a JSON copy of your projects, or permanently delete all local data (right to erasure).")}
         </p>

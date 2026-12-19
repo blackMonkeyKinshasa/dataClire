@@ -315,10 +315,10 @@ function OnboardingForm() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-600 dark:text-cyan-400">
           {tr("Nouveau projet", "New project")}
         </p>
-        <h1 className="mt-2 flex items-center gap-2 text-2xl font-black">
+        <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold">
           {tr("Importer un jeu de données", "Import a dataset")}
           <FieldHelp text={HELP.panels.importTitle} label={tr("Aide : créer un projet", "Help: create a project")} />
         </h1>
@@ -369,7 +369,7 @@ function OnboardingForm() {
                   <li key={item.id} className="flex items-center gap-2.5 text-sm">
                     <span
                       className={cn(
-                        "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold",
+                        "flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold",
                         done && "border-emerald-500 bg-emerald-500 text-white",
                         current && "border-cyan-500 text-cyan-600 dark:text-cyan-400",
                         !done && !current && "border-border text-muted-foreground",

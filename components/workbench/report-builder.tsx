@@ -383,7 +383,7 @@ export function ReportBuilder({
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-base font-black">
+              <h2 className="flex items-center gap-2 text-base font-semibold">
                 <FileText className="size-5 text-cyan-500" />
                 {tr("Rédacteur de rapport", "Report writer")}
                 <FieldHelp text={HELP.panels.reportWriter} label={tr("Aide : rédacteur de rapport", "Help: report writer")} />
@@ -581,8 +581,8 @@ export function ReportBuilder({
           onDrop={(event) => onCanvasDrop(report.blocks.length, event)}
         >
           <header className="border-b border-border pb-4">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-500">DataClira</p>
-            <h1 className="mt-1 text-2xl font-black">{report.title}</h1>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-500">DataClira</p>
+            <h1 className="mt-1 text-2xl font-semibold">{report.title}</h1>
             <p className="text-sm text-muted-foreground">
               {report.subtitle}
               {report.authors ? ` · ${report.authors}` : ""}
@@ -709,7 +709,7 @@ export function ReportBuilder({
                 </div>
                 {block.kind === "heading" && (
                   <input
-                    className="w-full bg-transparent text-xl font-black outline-none"
+                    className="w-full bg-transparent text-xl font-semibold outline-none"
                     value={block.body ?? ""}
                     onChange={(e) => updateBlock(block.id, { body: e.target.value })}
                     aria-label={tr("Titre de section", "Section heading")}
@@ -718,7 +718,7 @@ export function ReportBuilder({
                 {block.kind === "text" && (
                   <div className="space-y-2">
                     <input
-                      className="w-full bg-transparent text-sm font-bold outline-none"
+                      className="w-full bg-transparent text-sm font-semibold outline-none"
                       value={block.title ?? ""}
                       onChange={(e) => updateBlock(block.id, { title: e.target.value })}
                       aria-label={tr("Titre du paragraphe", "Paragraph title")}
@@ -733,7 +733,7 @@ export function ReportBuilder({
                 )}
                 {block.kind !== "heading" && block.kind !== "text" && (
                   <div>
-                    <h3 className="mb-3 flex items-center gap-2 text-sm font-bold">
+                    <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
                       <BarChart3 className="size-4 text-cyan-500" />
                       {palette().find((item) => item.kind === block.kind)?.label}
                       <FieldHelp
@@ -801,7 +801,7 @@ function ReportPreview({ html, onClose, onPrint }: { html: string; onClose: () =
       className="no-print h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-5xl flex-col open:flex sm:h-[calc(100dvh-3rem)]"
     >
       <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 rounded-t-2xl border border-border bg-card px-4 py-2">
-        <p className="text-sm font-bold">
+        <p className="text-sm font-semibold">
           {tr("Aperçu du rapport", "Report preview")}
           <span className="ml-2 font-normal text-muted-foreground">{tr("tel qu'il sera exporté", "as it will be exported")}</span>
         </p>

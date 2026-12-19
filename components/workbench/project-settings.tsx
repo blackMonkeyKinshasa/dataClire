@@ -93,7 +93,7 @@ function ProjectSettingsDialog({ project, onClose }: { project: Project; onClose
     <Modal labelledBy={`${ids}-title`} onDismiss={() => void dismiss()}>
       <Card className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 shadow-2xl">
         <form onSubmit={submit} className="space-y-4">
-          <h1 id={`${ids}-title`} className="text-base font-bold">
+          <h1 id={`${ids}-title`} className="text-base font-semibold">
             {tr("Modifier le projet", "Edit the project")}
           </h1>
           <div>

@@ -40,7 +40,7 @@ export function FieldReportCard({
       className="md:col-span-2"
       data-testid="field-report"
       title={
-        <h3 className="flex items-center gap-2 text-base font-bold">
+        <h3 className="flex items-center gap-2 text-base font-semibold">
           <ClipboardList className="size-5 text-amber-500" />
           {tr("Données à vérifier sur le terrain", "Data to check in the field")}
           <FieldHelp text={HELP.panels.fieldReport} label={tr("Aide : rapport terrain", "Help: field report")} />

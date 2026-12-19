@@ -16,7 +16,7 @@ export function BillingView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-black">Abonnement & facturation</h1>
+        <h1 className="text-2xl font-semibold">Abonnement & facturation</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           En production, Stripe Checkout et le Customer Portal gèrent les cartes, Mobile Money via
           Flutterwave/CinetPay, et la rétrogradation automatique en cas d&apos;échec de paiement.
@@ -25,8 +25,8 @@ export function BillingView() {
       <Card className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Statut</p>
-            <h2 className="text-xl font-black">{plan.label}</h2>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Statut</p>
+            <h2 className="text-xl font-semibold">{plan.label}</h2>
           </div>
           <Badge tone={subscription.status === "active" ? "emerald" : "amber"}>{subscription.status}</Badge>
         </div>
@@ -37,8 +37,8 @@ export function BillingView() {
       <div className="grid gap-4 lg:grid-cols-3">
         {(Object.keys(PLAN_LIMITS) as Array<keyof typeof PLAN_LIMITS>).map((id) => (
           <Card key={id} className="p-5">
-            <h3 className="font-bold">{PLAN_LIMITS[id].label}</h3>
-            <p className="mt-1 text-2xl font-black">{PLAN_LIMITS[id].priceMonthly} € / mois</p>
+            <h3 className="font-semibold">{PLAN_LIMITS[id].label}</h3>
+            <p className="mt-1 text-2xl font-semibold">{PLAN_LIMITS[id].priceMonthly} € / mois</p>
             <Button
               className="mt-4 w-full"
               variant={id === subscription.plan ? "outline" : "default"}
@@ -57,7 +57,7 @@ export function BillingView() {
         ))}
       </div>
       <Card className="overflow-hidden">
-        <div className="border-b border-border px-5 py-4 font-bold">Factures et reçus</div>
+        <div className="border-b border-border px-5 py-4 font-semibold">Factures et reçus</div>
         <div className="divide-y divide-border">
           {invoices.map((invoice) => (
             <div key={invoice.id} className="flex items-center justify-between px-5 py-3 text-sm">

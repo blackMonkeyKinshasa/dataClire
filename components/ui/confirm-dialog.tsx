@@ -48,7 +48,7 @@ function ConfirmDialog({ options, onClose }: { options: ConfirmOptions; onClose:
   return (
     <Modal role="alertdialog" labelledBy={`${ids}-title`} describedBy={`${ids}-body`} closedBy="any" onDismiss={() => onClose(false)} className="max-w-md">
       <Card className="space-y-4 p-5 shadow-2xl">
-        <h1 id={`${ids}-title`} className="flex items-center gap-2 text-base font-bold">
+        <h1 id={`${ids}-title`} className="flex items-center gap-2 text-base font-semibold">
           {options.destructive && <AlertTriangle className="size-5 shrink-0 text-rose-500" aria-hidden />}
           {options.title}
         </h1>

@@ -288,7 +288,7 @@ export function FieldApp() {
   if (storageError) {
     return (
       <Card className="m-4 space-y-2 border-rose-500/50 p-5 text-sm">
-        <p className="flex items-center gap-2 font-bold text-rose-700 dark:text-rose-400">
+        <p className="flex items-center gap-2 font-semibold text-rose-700 dark:text-rose-400">
           <AlertTriangle className="size-5" aria-hidden />
           {tr("Stockage indisponible", "Storage unavailable")}
         </p>
@@ -499,7 +499,7 @@ export function FieldApp() {
       />
 
       <Card className="space-y-2 p-4 text-sm">
-        <h2 className="flex items-center gap-1 font-bold">
+        <h2 className="flex items-center gap-1 font-semibold">
           {tr("Sécurité des données", "Data safety")}
           <FieldHelp
             label={tr("Aide : sécurité des données", "Help: data safety")}
@@ -532,7 +532,7 @@ function DisplayControls() {
     <header className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         <LogoMark className="rounded-[10px] shadow-lg shadow-cyan-500/20" />
-        <span className="truncate text-sm font-extrabold tracking-tight">
+        <span className="truncate text-sm font-semibold">
           Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
         </span>
       </div>
@@ -568,7 +568,7 @@ function PhoneSection({
       <h2>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-bold uppercase tracking-wider text-muted-foreground"
+          className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold uppercase tracking-wider text-muted-foreground"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen(!open)}
@@ -782,7 +782,7 @@ function SignIn({ onDone, pendingOnPhone, linkCode }: { onDone: () => Promise<vo
       <div className="flex items-center gap-3 pt-2">
         <LogoMark className="size-12 rounded-xl" />
         <div>
-          <h1 className="text-xl font-black">{tr("Collecte DataClira", "DataClira collection")}</h1>
+          <h1 className="text-xl font-semibold">{tr("Collecte DataClira", "DataClira collection")}</h1>
           <p className="text-sm text-muted-foreground">{tr("Application des enquêteurs", "Enumerator app")}</p>
         </div>
       </div>

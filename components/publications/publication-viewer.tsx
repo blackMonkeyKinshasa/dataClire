@@ -72,7 +72,7 @@ export function PublicationViewer({ id }: { id: string }) {
           <div className="flex flex-wrap gap-1.5">
             <PublicationBadges publication={publication} />
           </div>
-          <h1 className="text-3xl font-black tracking-tight">{publication.title}</h1>
+          <h1 className="text-3xl font-semibold">{publication.title}</h1>
           <p className="text-sm text-muted-foreground">
             <span className={publication.publisher_verified ? "inline-flex items-center gap-1 font-semibold text-foreground" : undefined}>
               {publication.publisher}
@@ -311,7 +311,7 @@ function Comments({ publication, userId }: { publication: PublicationDetail; use
 
   return (
     <section aria-labelledby={`${ids}-title`} className="max-w-3xl space-y-4" data-testid="publication-comments">
-      <h2 id={`${ids}-title`} className="flex items-center gap-2 text-lg font-bold">
+      <h2 id={`${ids}-title`} className="flex items-center gap-2 text-lg font-semibold">
         <MessageSquare className="size-5" aria-hidden />
         {tr("Commentaires", "Comments")}
         {count > 0 && <span className="font-mono text-sm font-normal text-muted-foreground">({count})</span>}
