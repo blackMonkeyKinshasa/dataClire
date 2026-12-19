@@ -13,6 +13,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { isPrivateAddress } from "@/lib/connectors/address";
+import { koboContentToSheets, workbookToSheets, type FormSheet } from "@/lib/connectors/form-definition";
 import { BlockedAddressError, guardedFetch } from "@/lib/connectors/guarded-fetch";
 import {
   submissionsToMatrix,
@@ -29,7 +30,8 @@ export type ConnectorErrorCode =
   | "not_found"
   | "timeout"
   | "network"
-  | "upstream";
+  | "upstream"
+  | "no_xlsform";
 
 export class ConnectorError extends Error {
   constructor(
@@ -62,6 +64,8 @@ export interface ConnectorData extends ConnectorMatrix {
 type FetchLike = typeof fetch;
 
 const TIMEOUT_MS = 45_000;
+/** Fichier XLSForm ODK : 10 Mo au plus. */
+const MAX_FORM_BYTES = 10 * 1024 * 1024;
 export const MAX_CONNECTOR_ROWS = 500_000;
 
 // ---------------------------------------------------------------------------
@@ -134,6 +138,42 @@ async function getJson(fetchImpl: FetchLike, url: string, headers: Record<string
   } catch {
     throw new ConnectorError("upstream", 502);
   }
+}
+
+/** Fichier binaire (XLSForm) ; `null` si absent (404), plafonné à MAX_FORM_BYTES. */
+async function getBinary(fetchImpl: FetchLike, url: string, headers: Record<string, string>): Promise<Uint8Array | null> {
+  let response: Response;
+  try {
+    response = await fetchImpl(url, { headers, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
+  } catch (error) {
+    if (error instanceof BlockedAddressError) throw new ConnectorError("blocked_server", 400);
+    const name = error instanceof Error ? error.name : "";
+    throw new ConnectorError(name === "TimeoutError" || name === "AbortError" ? "timeout" : "network", 504);
+  }
+  if (response.status === 401 || response.status === 403) throw new ConnectorError("auth", 401);
+  if (response.status === 404) return null;
+  if (!response.ok || !response.body) throw new ConnectorError("upstream", 502);
+  if (Number(response.headers.get("content-length") ?? 0) > MAX_FORM_BYTES) throw new ConnectorError("upstream", 502);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = response.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_FORM_BYTES) {
+      await reader.cancel();
+      throw new ConnectorError("upstream", 502);
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -262,6 +302,34 @@ async function odkData(
 }
 
 // ---------------------------------------------------------------------------
+// Définition du formulaire (questions, sans les réponses)
+// ---------------------------------------------------------------------------
+
+async function koboDefinition(origin: string, credentials: ConnectorCredentials, formId: string, fetchImpl: FetchLike) {
+  if (!/^[A-Za-z0-9]+$/.test(formId)) throw new ConnectorError("bad_request", 400);
+  const asset = asRecord(await getJson(fetchImpl, `${origin}/api/v2/assets/${formId}/?format=json`, koboHeaders(credentials)));
+  return koboContentToSheets(asset.content);
+}
+
+/** ODK Central rend le XLSForm déposé (.xlsx ou .xls) ; un formulaire déposé en XML n'en a pas. */
+async function odkDefinition(origin: string, credentials: ConnectorCredentials, formId: string, fetchImpl: FetchLike) {
+  const match = /^(\d+):(.+)$/.exec(formId);
+  if (!match) throw new ConnectorError("bad_request", 400);
+  const headers = odkHeaders(credentials);
+  const base = `${origin}/v1/projects/${match[1]}/forms/${encodeURIComponent(match[2])}`;
+  for (const extension of ["xlsx", "xls"]) {
+    const bytes = await getBinary(fetchImpl, `${base}.${extension}`, headers);
+    if (!bytes) continue;
+    try {
+      return workbookToSheets(bytes);
+    } catch {
+      throw new ConnectorError("upstream", 502);
+    }
+  }
+  throw new ConnectorError("no_xlsform", 404);
+}
+
+// ---------------------------------------------------------------------------
 // Points d'entrée
 // ---------------------------------------------------------------------------
 
@@ -293,4 +361,16 @@ export async function fetchSubmissions(
       : await odkData(origin, credentials, formId, limit, fetchImpl);
   const matrix = submissionsToMatrix(records, provider);
   return { ...matrix, total: Math.max(total, records.length), truncated: total > records.length };
+}
+
+/** Questions d'un formulaire distant, en feuilles XLSForm `survey` / `choices`. */
+export async function fetchFormDefinition(
+  provider: ConnectorProvider,
+  server: string,
+  credentials: ConnectorCredentials,
+  formId: string,
+  fetchImpl: FetchLike = guardedFetch(allowPrivateServers()),
+): Promise<FormSheet[]> {
+  const origin = await checkServer(server);
+  return provider === "kobo" ? koboDefinition(origin, credentials, formId, fetchImpl) : odkDefinition(origin, credentials, formId, fetchImpl);
 }

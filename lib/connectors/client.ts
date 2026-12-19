@@ -77,6 +77,12 @@ export async function importRemoteForm(
   return { table: matrixToTable(data.headers, data.body), totalRows: data.total, truncated: data.truncated };
 }
 
+/** Questions d'un formulaire distant (feuilles XLSForm `survey` / `choices`), sans les réponses. */
+export async function fetchRemoteFormDefinition(provider: ConnectorProvider, access: ConnectorAccess, formId: string) {
+  const { sheets } = await call<{ sheets: Array<{ name: string; rows: unknown[][] }> }>(provider, { action: "definition", ...access, formId });
+  return sheets;
+}
+
 /** Message simple pour chaque erreur du relais. */
 const CONNECTOR_ERROR_TEXT_FR: Record<string, string> = {
   bad_request: "Demande incomplète. Vérifiez les champs.",
@@ -89,6 +95,8 @@ const CONNECTOR_ERROR_TEXT_FR: Record<string, string> = {
   upstream: "Le serveur a renvoyé une erreur. Réessayez plus tard.",
   forbidden: "Demande refusée.",
   too_many_requests: "Trop de demandes en peu de temps. Réessayez dans quelques minutes.",
+  no_xlsform:
+    "Ce formulaire a été déposé sur ODK Central en XML, sans XLSForm : importez plutôt le fichier XLSForm d'origine (onglet « Fichier »).",
 };
 
 const CONNECTOR_ERROR_TEXT_EN: Record<string, string> = {
@@ -102,6 +110,7 @@ const CONNECTOR_ERROR_TEXT_EN: Record<string, string> = {
   upstream: "The server returned an error. Try again later.",
   forbidden: "Request refused.",
   too_many_requests: "Too many requests in a short time. Try again in a few minutes.",
+  no_xlsform: "This form was uploaded to ODK Central as XML, without an XLSForm: import the original XLSForm file instead (“File” tab).",
 };
 
 /** Messages d'erreur dans la langue choisie. */

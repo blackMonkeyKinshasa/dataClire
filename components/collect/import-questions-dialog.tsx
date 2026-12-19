@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Database, Download, FileSpreadsheet, FileUp, Loader2, ListChecks } from "lucide-react";
+import { CloudDownload, Database, Download, FileSpreadsheet, FileUp, Loader2, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/input";
@@ -9,6 +9,8 @@ import { Modal } from "@/components/ui/modal";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
 import { typeLabel } from "@/components/collect/form-editor";
+import { RemoteSource, type RemoteSelection } from "@/components/onboarding/remote-source";
+import { CONNECTOR_ERROR_FR, ConnectorRequestError, fetchRemoteFormDefinition, type ConnectorProvider } from "@/lib/connectors/client";
 import type { SurveySummary } from "@/components/collect/surveys-card";
 import type { ImportResult, ImportSource } from "@/lib/collect/import-questions";
 import type { SurveyForm } from "@/lib/collect/form";
@@ -17,7 +19,7 @@ import { tr } from "@/lib/i18n";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn } from "@/lib/utils";
 
-type From = "file" | "survey" | "project";
+type From = "file" | "survey" | "project" | "remote";
 
 /** Le module d'import (SheetJS compris) n'est chargé qu'à l'ouverture d'un fichier. */
 const loadImport = () => import("@/lib/collect/import-questions");
@@ -59,6 +61,8 @@ export function ImportQuestionsDialog({
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"append" | "replace">("append");
   const [surveys, setSurveys] = useState<SurveySummary[] | null>(null);
+  const [provider, setProvider] = useState<ConnectorProvider>("kobo");
+  const [remote, setRemote] = useState<RemoteSelection | null>(null);
 
   useEffect(() => {
     if (from !== "survey" || surveys) return;
@@ -122,7 +126,20 @@ export function ImportQuestionsDialog({
     ["file", tr("Fichier", "File"), FileUp],
     ["survey", tr("Autre questionnaire", "Other questionnaire"), ListChecks],
     ["project", tr("Base d'un projet", "Project database"), Database],
+    ["remote", tr("Kobo / ODK", "Kobo / ODK"), CloudDownload],
   ];
+
+  async function readRemote(selection: RemoteSelection) {
+    await run(async () => {
+      try {
+        const sheets = await fetchRemoteFormDefinition(provider, selection.access, selection.form.id);
+        return (await loadImport()).questionsFromSheets(sheets);
+      } catch (caught) {
+        if (caught instanceof ConnectorRequestError) throw new Error(CONNECTOR_ERROR_FR[caught.message] ?? CONNECTOR_ERROR_FR.upstream);
+        throw caught;
+      }
+    });
+  }
 
   return (
     <Modal labelledBy={`${ids}-title`} onDismiss={onClose}>
@@ -140,7 +157,7 @@ export function ImportQuestionsDialog({
           </p>
         </div>
 
-        <div role="radiogroup" aria-label={tr("Source des questions", "Question source")} className="grid gap-1 rounded-xl bg-muted p-1 sm:grid-cols-3">
+        <div role="radiogroup" aria-label={tr("Source des questions", "Question source")} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 sm:grid-cols-4">
           {tabs.map(([id, label, Icon]) => (
             <button
               key={id}
@@ -270,6 +287,53 @@ export function ImportQuestionsDialog({
               {tr(
                 "Une question par variable du dictionnaire : texte, type, bornes et modalités repris.",
                 "One question per codebook variable: label, type, bounds and categories reused.",
+              )}
+            </p>
+          </div>
+        )}
+
+        {from === "remote" && (
+          <div className="space-y-3">
+            <fieldset className="flex flex-wrap gap-4 text-sm">
+              <legend className="sr-only">{tr("Serveur de collecte", "Collection server")}</legend>
+              {(
+                [
+                  ["kobo", "KoboToolbox"],
+                  ["odk", "ODK Central"],
+                ] as Array<[ConnectorProvider, string]>
+              ).map(([id, label]) => (
+                <label key={id} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name={`${ids}-provider`}
+                    checked={provider === id}
+                    onChange={() => {
+                      setProvider(id);
+                      setRemote(null);
+                      setResult(null);
+                      setError(null);
+                    }}
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+            <RemoteSource
+              provider={provider}
+              disabled={busy}
+              onChange={(selection) => {
+                setRemote(selection);
+                setResult(null);
+              }}
+            />
+            <Button type="button" variant="outline" disabled={!remote || busy} onClick={() => remote && void readRemote(remote)}>
+              <CloudDownload className="size-4" />
+              {tr("Lire les questions du formulaire", "Read the form's questions")}
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              {tr(
+                "Seules les questions sont lues, jamais les réponses. ODK Central : le formulaire doit avoir été déposé en XLSForm.",
+                "Only the questions are read, never the answers. ODK Central: the form must have been uploaded as an XLSForm.",
               )}
             </p>
           </div>

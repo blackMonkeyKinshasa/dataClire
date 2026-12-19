@@ -74,6 +74,7 @@ actuelles) et se modifient ensuite comme les autres, avant publication.
 | **Fichier de données** d'une autre base (CSV, Excel, ODS) | une question par colonne : type, bornes et modalités déduits des valeurs (5 000 premières lignes) |
 | **Autre questionnaire** de l'organisation | copie de son brouillon |
 | **Base d'un projet** (sur cet appareil) | une question par variable du dictionnaire : libellé, type, bornes, modalités, rôle |
+| **KoboToolbox / ODK Central** (jeton Kobo, ou compte ODK) | le formulaire est lu par le relais `/api/connectors` (action `definition`) : contenu XLSForm de l'API Kobo v2, ou XLSForm déposé sur ODK Central (`.xlsx` / `.xls` ; un formulaire déposé en XML seul est refusé avec un message clair). Seules les questions sont lues, jamais les réponses ; jeton et mot de passe ne sont pas enregistrés |
 
 Ce qui ne passe pas (calculs, groupes et répétitions aplatis, `or` / `not()`, contraintes
 complexes, `or_other`, types médias) est listé dans « À vérifier après l'import » : rien

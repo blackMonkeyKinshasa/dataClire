@@ -5,6 +5,8 @@
  * Le serveur de test doit démarrer avec un dossier de collecte vide (voir playwright.config.ts).
  */
 import { devices, expect, test } from "@playwright/test";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import * as XLSX from "xlsx";
 
 const PASSWORD = "mot-de-passe-de-test";
@@ -221,4 +223,84 @@ test("importer des questions : XLSForm, puis copie d'un autre questionnaire, tou
   // « id_enfant » existait déjà : la copie devient id_enfant_2.
   await expect(page.getByText("1 nom(s) de variable déjà pris ont reçu un suffixe.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Publier la version 1/ })).toBeEnabled();
+});
+
+test("importer des questions depuis KoboToolbox (questions seulement, jamais les réponses)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const token = "jeton-kobo-test";
+  const paths: string[] = [];
+  const kobo = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", "http://localhost");
+    paths.push(url.pathname);
+    const send = (status: number, body: unknown) => {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(body));
+    };
+    if (request.headers.authorization !== `Token ${token}`) return send(401, { detail: "Invalid token." });
+    if (url.pathname === "/api/v2/assets/")
+      return send(200, { next: null, results: [{ uid: "aMenage1", name: "Enquête ménage", asset_type: "survey", has_deployment: true, deployment__submission_count: 12 }] });
+    if (url.pathname === "/api/v2/assets/aMenage1/")
+      return send(200, {
+        uid: "aMenage1",
+        content: {
+          translations: ["Français (fr)"],
+          survey: [
+            { type: "start", name: "start" },
+            { type: "text", name: "chef", label: ["Nom du chef de ménage"], required: true },
+            { type: "integer", name: "taille", label: ["Taille du ménage"], required: true, constraint: ". >= 1 and . <= 40" },
+            { type: "select_one", select_from_list_name: "eau", name: "eau", label: ["Source d'eau"], required: true },
+          ],
+          choices: [
+            { list_name: "eau", name: "robinet", label: ["Robinet"] },
+            { list_name: "eau", name: "puits", label: ["Puits"] },
+          ],
+        },
+      });
+    return send(404, {});
+  });
+  await new Promise<void>((resolve) => kobo.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${(kobo.address() as AddressInfo).port}`;
+
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/app/collect");
+    const setup = page.getByLabel("Nom de l'organisation");
+    const login = page.getByLabel("Mot de passe superviseur", { exact: true });
+    await expect(setup.or(login)).toBeVisible();
+    if (await setup.isVisible()) {
+      await page.getByLabel("Code d'installation").fill(SETUP_CODE);
+      await setup.fill("ONG Test");
+      await page.getByLabel("Votre nom (superviseur)").fill("Superviseur");
+      await page.getByLabel("Mot de passe superviseur (10 caractères au moins)").fill(PASSWORD);
+      await page.getByLabel("Confirmer le mot de passe").fill(PASSWORD);
+      await page.getByRole("button", { name: "Créer l'organisation" }).click();
+    } else {
+      await login.fill(PASSWORD);
+      await page.getByRole("button", { name: "Se connecter" }).click();
+    }
+    await page.getByLabel("Nouvelle enquête").fill(`Ménages ${Date.now().toString(36)}`);
+    await page.getByRole("button", { name: "Créer", exact: true }).click();
+    await page.waitForURL(/\/app\/collect\/svy_/);
+
+    await page.getByRole("button", { name: "Importer des questions" }).click();
+    const dialog = page.getByRole("dialog", { name: "Importer des questions" });
+    await dialog.getByRole("radio", { name: "Kobo / ODK" }).click();
+    await dialog.locator("#remote-server").selectOption("__other__");
+    await dialog.locator("#remote-url").fill(origin);
+    await dialog.locator("#remote-token").fill(token);
+    await dialog.getByRole("button", { name: "Se connecter" }).click();
+    await expect(dialog.locator("#remote-form")).toContainText("Enquête ménage");
+    await dialog.getByRole("button", { name: "Lire les questions du formulaire" }).click();
+    await expect(dialog.getByText("3 questions trouvées (XLSForm (ODK, KoboToolbox…))")).toBeVisible();
+    await dialog.getByRole("button", { name: "Importer 3 questions" }).click();
+
+    const rows = page.getByTestId("question-row");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2)).toContainText("Source d'eau");
+    await expect(page.getByRole("button", { name: "Publier la version 1" })).toBeEnabled();
+    // Les réponses du formulaire ne sont jamais demandées.
+    expect(paths.some((path) => path.includes("/data/"))).toBe(false);
+  } finally {
+    await new Promise<void>((resolve) => kobo.close(() => resolve()));
+  }
 });

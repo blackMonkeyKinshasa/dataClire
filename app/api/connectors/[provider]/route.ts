@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { ConnectorError, fetchSubmissions, listForms, type ConnectorCredentials } from "@/lib/connectors/server";
+import { ConnectorError, fetchFormDefinition, fetchSubmissions, listForms, type ConnectorCredentials } from "@/lib/connectors/server";
 import { clientKey, RateLimiter } from "@/lib/server/rate-limit";
 
 /**
@@ -7,6 +7,7 @@ import { clientKey, RateLimiter } from "@/lib/server/rate-limit";
  * POST /api/connectors/kobo | /api/connectors/odk
  *   { action: "forms", server, token | email+password }
  *   { action: "data",  server, token | email+password, formId, maxRows }
+ *   { action: "definition", server, token | email+password, formId } → questions (XLSForm)
  */
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -67,6 +68,12 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ provid
       const maxRows = typeof body.maxRows === "number" ? body.maxRows : 0;
       const data = await fetchSubmissions(provider, server, credentials, formId, maxRows);
       return Response.json(data, { headers: NO_STORE });
+    }
+    if (body.action === "definition") {
+      const formId = text(body.formId, 300);
+      if (!formId) return fail("bad_request", 400);
+      const sheets = await fetchFormDefinition(provider, server, credentials, formId);
+      return Response.json({ sheets }, { headers: NO_STORE });
     }
     return fail("bad_request", 400);
   } catch (error) {

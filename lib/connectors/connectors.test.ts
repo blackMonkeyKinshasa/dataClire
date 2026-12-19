@@ -5,7 +5,10 @@ import { describe, it } from "node:test";
 import { gzipSync } from "node:zlib";
 import { columnNames, submissionsToMatrix } from "@/lib/connectors/records";
 import { guardedFetch } from "@/lib/connectors/guarded-fetch";
-import { checkServer, fetchSubmissions, isPrivateAddress, listForms } from "@/lib/connectors/server";
+import * as XLSX from "xlsx";
+import { questionsFromSheets } from "@/lib/collect/import-questions";
+import { koboContentToSheets } from "@/lib/connectors/form-definition";
+import { checkServer, fetchFormDefinition, fetchSubmissions, isPrivateAddress, listForms } from "@/lib/connectors/server";
 import { matrixToTable } from "@/lib/engine/parse";
 import { cellOf } from "@/lib/engine/table";
 
@@ -144,6 +147,77 @@ describe("connecteurs Kobo / ODK : relais", () => {
     const { impl } = fakeFetch({ [`${SERVER}/api/v2/assets/`]: { detail: "Invalid token." } }, 401);
     await assert.rejects(listForms("kobo", SERVER, { token: "mauvais" }, impl), /auth/);
     await assert.rejects(listForms("kobo", SERVER, {}, impl), /auth/);
+  });
+});
+
+describe("connecteurs Kobo / ODK : questions du formulaire", () => {
+  const KOBO_CONTENT = {
+    translations: ["English (en)", "Français (fr)"],
+    survey: [
+      { type: "start", name: "start" },
+      { type: "begin_group", name: "enfant", label: ["Child", "Enfant"] },
+      { type: "text", $autoname: "child_id", label: ["Child ID", "Identifiant"], required: true },
+      { type: "integer", name: "age_mois", label: ["Age", "Âge (mois)"], required: true, constraint: ". >= 6 and . <= 59" },
+      { type: "select_one", select_from_list_name: "sexe", name: "sexe", label: ["Sex", "Sexe"], required: true },
+      { type: "decimal", name: "pb_mm", label: ["MUAC", "PB (mm)"], hint: ["in mm", "en mm"], relevant: "${age_mois} >= 6" },
+      { type: "end_group" },
+    ],
+    choices: [
+      { list_name: "sexe", name: "1", label: ["Boy", "Garçon"] },
+      { list_name: "sexe", $autovalue: "2", label: ["Girl", "Fille"] },
+    ],
+  };
+
+  it("Kobo : contenu JSON → XLSForm, libellés en français", () => {
+    const sheets = koboContentToSheets(KOBO_CONTENT);
+    const result = questionsFromSheets(sheets);
+    assert.equal(result.source, "xlsform");
+    assert.deepEqual(
+      result.questions.map((q) => [q.name, q.type, q.label, q.required]),
+      [
+        ["child_id", "text", "Identifiant", true],
+        ["age_mois", "integer", "Âge (mois)", true],
+        ["sexe", "select_one", "Sexe", true],
+        ["pb_mm", "decimal", "PB (mm)", false],
+      ],
+    );
+    assert.deepEqual(result.questions[2].choices, [
+      { value: "1", label: "Garçon" },
+      { value: "2", label: "Fille" },
+    ]);
+    assert.equal(result.questions[3].hint, "en mm");
+    assert.deepEqual(result.questions[3].relevant, [{ question: "age_mois", op: "gte", value: "6" }]);
+  });
+
+  it("Kobo : définition lue avec le jeton, identifiant contrôlé", async () => {
+    const { impl, calls } = fakeFetch({ [`${SERVER}/api/v2/assets/aBc123/?format=json`]: { uid: "aBc123", content: KOBO_CONTENT } });
+    const sheets = await fetchFormDefinition("kobo", SERVER, { token: "secret" }, "aBc123", impl);
+    assert.equal(sheets[0].name, "survey");
+    assert.equal(calls[0].headers.Authorization, "Token secret");
+    await assert.rejects(fetchFormDefinition("kobo", SERVER, { token: "secret" }, "../x", impl), /bad_request/);
+  });
+
+  it("ODK : XLSForm déposé (.xlsx), sinon erreur claire", async () => {
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([["type", "name", "label"], ["integer", "age", "Âge"]]), "survey");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([["list_name", "name", "label"]]), "choices");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([["form_title"], ["Dépistage"]]), "settings");
+    const bytes = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const calls: string[] = [];
+    const impl = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === `${SERVER}/v1/projects/7/forms/depistage.xlsx`) return new Response(new Uint8Array(bytes), { status: 200 });
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    const sheets = await fetchFormDefinition("odk", SERVER, { email: "a@b.org", password: "pw" }, "7:depistage", impl);
+    assert.deepEqual(
+      sheets.map((sheet) => sheet.name),
+      ["survey", "choices"],
+    );
+    assert.deepEqual(questionsFromSheets(sheets).questions.map((q) => q.name), ["age"]);
+    await assert.rejects(fetchFormDefinition("odk", SERVER, { email: "a@b.org", password: "pw" }, "7:xml_seul", impl), /no_xlsform/);
+    assert.ok(calls.includes(`${SERVER}/v1/projects/7/forms/xml_seul.xls`));
   });
 });
 
