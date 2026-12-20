@@ -17,7 +17,7 @@ import {
   PanelLeftOpen,
   Plus,
   BookOpenText,
-  Building2,
+  LayoutDashboard,
   UserRound,
   X,
 } from "lucide-react";
@@ -43,6 +43,7 @@ import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { isTrial } from "@/lib/auth/account";
 import { IncidentBanner } from "@/components/monitoring/incident-banner";
 import { ErrorReporter } from "@/components/monitoring/error-reporter";
+import { ActivityPing } from "@/components/monitoring/activity-ping";
 
 const SIDEBAR_KEY = SIDEBAR_STORAGE_KEY;
 /** Événement interne à l'onglet (non persisté). */
@@ -72,7 +73,7 @@ function navLinks(trial: boolean) {
     { href: "/app/collect", label: tr("Collecte terrain", "Field collection"), icon: ClipboardList, account: true },
     { href: "/publications", label: "Publications", icon: BookOpenText },
     { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
-    { href: "/app/organisation", label: tr("Supervision", "Monitoring"), icon: Building2, cloud: true, account: true },
+    { href: "/app/organisation", label: tr("Tableau de bord", "Dashboard"), icon: LayoutDashboard, cloud: true, account: true },
     { href: "/app/faq", label: tr("FAQ · Comment faire", "FAQ · How do I"), icon: LifeBuoy },
     { href: "/app/account", label: tr("Compte & RGPD", "Account & GDPR"), icon: UserRound },
   ].filter(
@@ -186,7 +187,7 @@ function StepGroup({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 pointer-coarse:min-h-11 pointer-coarse:py-0 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
+        className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 pointer-coarse:min-h-11 pointer-coarse:py-0 text-left text-[11px] font-semibold text-muted-foreground/80 hover:text-foreground"
         {...tipProps(open ? tr(`Replier « ${group.label} »`, `Collapse “${group.label}”`) : tr(`Afficher « ${group.label} »`, `Show “${group.label}”`))}
       >
         <span className="min-w-0 flex-1 truncate">{group.label}</span>
@@ -218,7 +219,7 @@ function MainMenu({ collapsed, pathname, trial, onNavigate }: { collapsed: boole
           aria-expanded={open}
           aria-controls="sidebar-main-menu"
           onClick={() => setOpen(!open)}
-          className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 pointer-coarse:min-h-11 pointer-coarse:py-0 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 hover:text-foreground"
+          className="flex w-full items-center gap-1 rounded-md px-3 pb-0.5 pt-1 pointer-coarse:min-h-11 pointer-coarse:py-0 text-left text-[11px] font-semibold text-muted-foreground/80 hover:text-foreground"
           {...tipProps(open ? tr("Replier le menu principal en une rangée d'icônes", "Fold the main menu into a row of icons") : tr("Afficher le menu principal en entier", "Show the full main menu"))}
         >
           <span className="min-w-0 flex-1 truncate">{tr("Menu", "Menu")}</span>
@@ -293,7 +294,7 @@ function SidebarContent({
 
       {isSaasEnabled() && !collapsed && (
         <Link href="/pricing" onClick={onNavigate} className="block rounded-xl border border-border bg-card p-3 text-sm hover:border-cyan-500/50">
-          <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{tr("Plan actuel", "Current plan")}</span>
+          <span className="block text-[11px] font-semibold text-muted-foreground">{tr("Plan actuel", "Current plan")}</span>
           <span className="font-semibold">{plan.label}</span>
         </Link>
       )}
@@ -439,6 +440,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="min-w-0 overflow-x-clip">
         <IncidentBanner />
         <ErrorReporter />
+        <ActivityPing />
         <div className="p-4 sm:p-6 lg:p-8">{children}</div>
       </main>
     </div>

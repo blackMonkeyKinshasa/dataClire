@@ -1,0 +1,275 @@
+"use client";
+
+import { useId, useState, type FormEvent } from "react";
+import { MailPlus, UserMinus, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ChartCard, DailyBars, Kpi, KpiStrip, ShareBar, dailyTable } from "@/components/monitoring/charts";
+import { StatusPill, fmt } from "@/components/monitoring/ui";
+import { daysSince, splitPeriod } from "@/lib/monitoring/dashboard";
+import { roleLabel } from "@/lib/monitoring/roles";
+import { tr } from "@/lib/i18n";
+import { changeRole, inviteMember, removeMember, revokeInvitation, teamError, type Member, type OrgBundle, type OrgRole } from "./data";
+
+const ROLES: OrgRole[] = ["owner", "admin", "researcher", "analyst", "viewer"];
+const DORMANT_DAYS = 30;
+
+/** Rôles qu'une personne peut attribuer (la base applique la même règle). */
+export function assignableRoles(me: OrgRole): OrgRole[] {
+  return me === "owner" ? ROLES : ROLES.filter((role) => role !== "owner" && role !== "admin");
+}
+
+export function canManage(me: OrgRole, target: Member): boolean {
+  if (target.is_me) return false;
+  if (me === "owner") return true;
+  return me === "admin" && target.role !== "owner" && target.role !== "admin";
+}
+
+/** Équipe : sièges, activité, comptes dormants ; inviter, changer un rôle, retirer. */
+export function OrgTeam({ bundle, orgId, onChanged }: { bundle: OrgBundle; orgId: string; onChanged: () => Promise<void> }) {
+  const d = bundle.dashboard;
+  const team = d.team!;
+  const me = d.role;
+  const [confirmDialog, confirm] = useConfirm();
+  const { current } = splitPeriod(d.series, d.days);
+  const dormant = team.list.filter((member) => {
+    const since = daysSince(member.last_active ?? member.last_sign_in_at);
+    return since == null || since >= DORMANT_DAYS;
+  });
+
+  async function run(action: () => PromiseLike<{ error: { message?: string; code?: string } | null }>, done: string) {
+    const { error } = await action();
+    if (error) {
+      toast.error(teamError(error) ?? tr("Action refusée.", "Action refused."));
+      return false;
+    }
+    toast.success(done);
+    await onChanged();
+    return true;
+  }
+
+  async function onRole(member: Member, role: OrgRole) {
+    if (role === member.role) return;
+    const ok = await confirm({
+      title: tr("Changer le rôle ?", "Change the role?"),
+      body: tr(
+        `${member.name || member.email} passera de « ${roleLabel(member.role)} » à « ${roleLabel(role)} ». Ses droits changent immédiatement.`,
+        `${member.name || member.email} will go from “${roleLabel(member.role)}” to “${roleLabel(role)}”. Their rights change immediately.`,
+      ),
+      confirmLabel: tr("Changer le rôle", "Change role"),
+    });
+    if (ok) await run(() => changeRole(orgId, member.user_id, role), tr("Rôle modifié.", "Role changed."));
+  }
+
+  async function onRemove(member: Member) {
+    const ok = await confirm({
+      title: tr("Retirer ce membre ?", "Remove this member?"),
+      body: tr(
+        `${member.name || member.email} perd l'accès à l'espace et à ses projets. Ses travaux restent dans l'espace. Le retrait est journalisé.`,
+        `${member.name || member.email} loses access to the space and its projects. Their work stays in the space. The removal is logged.`,
+      ),
+      confirmLabel: tr("Retirer", "Remove"),
+      destructive: true,
+    });
+    if (ok) await run(() => removeMember(orgId, member.user_id), tr("Membre retiré.", "Member removed."));
+  }
+
+  return (
+    <div className="space-y-6">
+      <KpiStrip label={tr("Chiffres clés de l'équipe", "Team key figures")}>
+        <Kpi
+          label={tr("Sièges utilisés", "Seats used")}
+          value={fmt.of(team.members, team.max_members)}
+          hint={tr(`${fmt.n(team.invitations.length)} invitation(s) en attente`, `${fmt.n(team.invitations.length)} pending invitation(s)`)}
+        />
+        <Kpi label={tr("Actifs sur 7 jours", "Active over 7 days")} value={fmt.n(team.active_7d)} spark={current.map((day) => day.active_members ?? 0)} />
+        <Kpi label={tr("Actifs sur 30 jours", "Active over 30 days")} value={fmt.n(team.active_30d)} />
+        <Kpi
+          label={tr("Comptes dormants", "Dormant accounts")}
+          value={fmt.n(dormant.length)}
+          hint={tr(`aucune activité depuis ${DORMANT_DAYS} j : retirez les accès inutiles`, `no activity for ${DORMANT_DAYS} d: remove unused access`)}
+          status={dormant.length ? "warning" : "ok"}
+        />
+      </KpiStrip>
+
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <ChartCard
+          title={tr("Personnes actives par jour", "People active per day")}
+          why={tr("Un jour actif = au moins une ouverture de l'application. Aucun détail de navigation n'est gardé.", "An active day = the app was opened at least once. No browsing detail is kept.")}
+          table={dailyTable(current, [{ key: "active_members", label: tr("Actifs", "Active") }])}
+        >
+          <DailyBars data={current} keys={[{ key: "active_members", label: tr("Personnes actives", "Active people") }]} />
+        </ChartCard>
+        <ChartCard title={tr("Répartition des rôles", "Role split")} why={tr("Peu de propriétaires et d'administrateurs : moins de risques.", "Few owners and admins: less risk.")}>
+          <ShareBar label={tr("Rôles", "Roles")} parts={ROLES.map((role) => ({ label: roleLabel(role), value: Number(team.by_role[role] ?? 0) }))} />
+        </ChartCard>
+      </div>
+
+      {d.organization.kind === "team" ? (
+        <InviteForm orgId={orgId} me={me} onInvited={onChanged} />
+      ) : (
+        <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+          {tr(
+            "Un espace personnel n'a qu'un membre. Pour travailler à plusieurs, créez une organisation d'équipe depuis la collecte terrain.",
+            "A personal space has a single member. To work with others, create a team organisation from field collection.",
+          )}
+        </p>
+      )}
+
+      <section aria-labelledby="members-title" className="space-y-3">
+        <h3 id="members-title" className="text-base font-semibold">{tr("Membres", "Members")}</h3>
+        <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-labelledby="members-title">
+          <table className="w-full min-w-[46rem] text-sm">
+            <thead className="text-left text-xs text-muted-foreground">
+              <tr className="border-b border-border">
+                <th scope="col" className="px-4 py-2 font-semibold">{tr("Personne", "Person")}</th>
+                <th scope="col" className="px-3 py-2 font-semibold">{tr("Rôle", "Role")}</th>
+                <th scope="col" className="px-3 py-2 font-semibold">{tr("Dernière activité", "Last activity")}</th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Jours actifs (30 j)", "Active days (30 d)")}</th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Actions (30 j)", "Actions (30 d)")}</th>
+                <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {team.list.map((member) => (
+                <MemberRow key={member.user_id} member={member} me={me} onRole={onRole} onRemove={onRemove} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {team.invitations.length ? (
+        <section aria-labelledby="invites-title" className="space-y-3">
+          <h3 id="invites-title" className="text-base font-semibold">{tr("Invitations en attente", "Pending invitations")}</h3>
+          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+            {team.invitations.map((invitation) => (
+              <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <span>
+                  <span className="font-semibold">{invitation.email}</span> · {roleLabel(invitation.role)}
+                  <span className="block text-xs text-muted-foreground">{tr(`expire le ${fmt.date(invitation.expires_at)}`, `expires ${fmt.date(invitation.expires_at)}`)}</span>
+                </span>
+                <Button size="sm" variant="ghost" onClick={() => void run(() => revokeInvitation(invitation.id), tr("Invitation annulée.", "Invitation revoked."))}>
+                  <X aria-hidden />
+                  {tr("Annuler", "Revoke")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {confirmDialog}
+    </div>
+  );
+}
+
+function MemberRow({ member, me, onRole, onRemove }: { member: Member; me: OrgRole; onRole: (m: Member, r: OrgRole) => void; onRemove: (m: Member) => void }) {
+  const id = useId();
+  const manage = canManage(me, member);
+  const since = daysSince(member.last_active ?? member.last_sign_in_at);
+  const options = assignableRoles(me);
+  return (
+    <tr className="border-b border-border last:border-0">
+      <td className="px-4 py-2.5">
+        <span className="font-semibold">{member.name || "—"}</span>
+        {member.is_me ? <span className="ml-1.5 text-xs text-muted-foreground">({tr("vous", "you")})</span> : null}
+        <span className="block text-xs text-muted-foreground">{member.email}</span>
+      </td>
+      <td className="px-3 py-2.5">
+        {manage ? (
+          <>
+            <label htmlFor={id} className="sr-only">{tr(`Rôle de ${member.email}`, `Role of ${member.email}`)}</label>
+            <select
+              id={id}
+              value={member.role}
+              onChange={(event) => onRole(member, event.target.value as OrgRole)}
+              className="h-9 rounded-lg border border-border bg-background px-2 text-sm pointer-coarse:h-11"
+            >
+              {(options.includes(member.role) ? options : [member.role, ...options]).map((role) => (
+                <option key={role} value={role}>{roleLabel(role)}</option>
+              ))}
+            </select>
+          </>
+        ) : (
+          roleLabel(member.role)
+        )}
+      </td>
+      <td className="px-3 py-2.5 whitespace-nowrap">
+        {since == null ? (
+          <StatusPill status="warning" label={tr("jamais", "never")} />
+        ) : since >= DORMANT_DAYS ? (
+          <StatusPill status="warning" label={tr(`il y a ${since} j`, `${since} d ago`)} />
+        ) : (
+          <span className="text-muted-foreground">{since === 0 ? tr("aujourd'hui", "today") : tr(`il y a ${since} j`, `${since} d ago`)}</span>
+        )}
+      </td>
+      <td className="px-3 py-2.5 text-right tabular-nums">{fmt.n(member.active_days_30d)}</td>
+      <td className="px-3 py-2.5 text-right tabular-nums">{fmt.n(member.actions_30d)}</td>
+      <td className="px-4 py-2.5 text-right">
+        {manage ? (
+          <Button size="sm" variant="ghost" onClick={() => onRemove(member)} aria-label={tr(`Retirer ${member.email}`, `Remove ${member.email}`)}>
+            <UserMinus aria-hidden />
+            <span className="max-md:sr-only">{tr("Retirer", "Remove")}</span>
+          </Button>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
+function InviteForm({ orgId, me, onInvited }: { orgId: string; me: OrgRole; onInvited: () => Promise<void> }) {
+  const id = useId();
+  const roles = assignableRoles(me).filter((role) => role !== "owner");
+  const [email, setEmail] = useState("");
+  const [role, setRole] = useState<OrgRole>("researcher");
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const value = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+      toast.error(tr("Adresse e-mail invalide.", "Invalid email address."));
+      return;
+    }
+    setPending(true);
+    const { error } = await inviteMember(orgId, value, role);
+    setPending(false);
+    if (error) {
+      toast.error(teamError(error) ?? tr("Invitation refusée.", "Invitation refused."));
+      return;
+    }
+    toast.success(tr(`Invitation enregistrée pour ${value} : elle la verra en se connectant (7 jours).`, `Invitation saved for ${value}: they will see it when signing in (7 days).`));
+    setEmail("");
+    await onInvited();
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-xl border border-border bg-card p-4">
+      <h3 className="text-base font-semibold">{tr("Inviter une personne", "Invite someone")}</h3>
+      <p className="mt-0.5 text-sm text-muted-foreground">
+        {tr(
+          "Aucun e-mail n'est envoyé : prévenez la personne. Elle verra l'invitation en se connectant avec cette adresse et la rejoindra en un clic. Seul un propriétaire peut inviter un administrateur.",
+          "No email is sent: let them know. They will see the invitation when signing in with this address and join in one click. Only an owner can invite an admin.",
+        )}
+      </p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+        <div>
+          <Label htmlFor={`${id}-email`}>{tr("Adresse e-mail", "Email address")}</Label>
+          <Input id={`${id}-email`} type="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} required />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-role`}>{tr("Rôle", "Role")}</Label>
+          <select id={`${id}-role`} value={role} onChange={(event) => setRole(event.target.value as OrgRole)} className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm">
+            {roles.map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
+          </select>
+        </div>
+        <Button type="submit" disabled={pending}>
+          <MailPlus aria-hidden />
+          {pending ? tr("Envoi…", "Sending…") : tr("Inviter", "Invite")}
+        </Button>
+      </div>
+    </form>
+  );
+}

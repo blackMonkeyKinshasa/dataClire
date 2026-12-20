@@ -146,7 +146,7 @@ export function Workbench({ projectId }: { projectId: string }) {
         <ExportPanel project={project} onChange={save} onOpenReport={() => setTab("report")} />
       )}
       {tab === "import" && (
-        <div className="animate-fade-in rounded-2xl border border-border bg-card p-6">
+        <div className="animate-fade-in rounded-xl border border-border bg-card p-6">
           <h3 className="flex items-center gap-1 text-base font-semibold">
             {tr("Sources du projet", "Project sources")}
             <FieldHelp text={HELP.panels.sources} label={tr("Aide : sources du projet", "Help: project sources")} />

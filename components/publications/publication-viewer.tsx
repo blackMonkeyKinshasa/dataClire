@@ -141,7 +141,7 @@ export function PublicationViewer({ id }: { id: string }) {
           // Sans compte : barre d'outils du lecteur PDF masquée (Chrome, Edge), pas de bouton d'enregistrement.
           src={userId ? reportUrl(publication.id) : `${reportUrl(publication.id)}#toolbar=0&navpanes=0`}
           title={tr(`Rapport : ${publication.title}`, `Report: ${publication.title}`)}
-          className="h-[80vh] w-full rounded-2xl border border-border bg-muted"
+          className="h-[80vh] w-full rounded-xl border border-border bg-muted"
           data-testid="publication-report"
         />
         <p className="-mt-4 text-xs text-muted-foreground">
@@ -363,7 +363,7 @@ function Comments({ publication, userId }: { publication: PublicationDetail; use
           ) : count === 0 ? (
             <p className="text-sm text-muted-foreground">{tr("Aucun commentaire pour l'instant.", "No comments yet.")}</p>
           ) : (
-            <ol className="divide-y divide-border rounded-2xl border border-border bg-card">
+            <ol className="divide-y divide-border rounded-xl border border-border bg-card">
               {threads.map((thread) => (
                 <CommentThread
                   key={thread.root.id}

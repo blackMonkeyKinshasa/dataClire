@@ -47,7 +47,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         role="status"
         className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background text-sm text-muted-foreground"
       >
-        <LogoMark className="size-16 animate-pulse rounded-2xl shadow-lg shadow-cyan-500/20" />
+        <LogoMark className="size-16 animate-pulse rounded-xl" />
         <p className="text-xl font-semibold text-foreground">
           Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
         </p>

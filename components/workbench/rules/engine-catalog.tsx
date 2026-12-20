@@ -138,7 +138,7 @@ function EngineList({
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>
+      <p className="text-[11px] font-semibold text-muted-foreground">{title}</p>
       <ul className="grid gap-3">
         {engines.map((engine) => (
           <li

@@ -16,7 +16,7 @@ export function PricingView() {
     <div className="min-h-screen">
       <MarketingHeader />
       <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-500">Tarifs modulaires</p>
+        <p className="text-xs font-semibold text-cyan-500">Tarifs modulaires</p>
         <h1 className="mt-2 text-4xl font-semibold">Un plan pour chaque laboratoire.</h1>
         <p className="mt-3 max-w-2xl text-muted-foreground">
           Pour l&apos;instant, les plans sont simulés en local afin d&apos;explorer les plafonds

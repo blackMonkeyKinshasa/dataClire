@@ -67,8 +67,8 @@ export default function ProjectsPage() {
                   `${projects.length} / ${limits.projects} project(s) · limit ${formatNumber(limits.rows)} rows · ${limits.languages.join(", ").toUpperCase()}`,
                 )
               : tr(
-                  `${projects.length} projet(s) sur cet appareil · scripts ${limits.languages.join(", ").toUpperCase()}`,
-                  `${projects.length} project(s) on this device · scripts ${limits.languages.join(", ").toUpperCase()}`,
+                  `${projects.length} projet(s) sur cet appareil`,
+                  `${projects.length} project(s) on this device`,
                 )}
           </p>
         </div>

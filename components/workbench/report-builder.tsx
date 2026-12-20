@@ -617,14 +617,14 @@ export function ReportBuilder({
 
         <div
           id="report-preview"
-          className="report-sheet space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-8"
+          className="report-sheet space-y-4 rounded-xl border border-border bg-card p-5 sm:p-8"
           onDragOver={(event) => {
             event.preventDefault();
           }}
           onDrop={(event) => onCanvasDrop(report.blocks.length, event)}
         >
           <header className="border-b border-border pb-4">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-cyan-500">DataClira</p>
+            <p className="text-[10px] font-semibold text-cyan-500">DataClira</p>
             <h1 className="mt-1 text-2xl font-semibold">{report.title}</h1>
             <p className="text-sm text-muted-foreground">
               {report.subtitle}
@@ -638,14 +638,14 @@ export function ReportBuilder({
                 <div className="mb-2 h-1 rounded-full bg-cyan-500" aria-hidden />
               )}
               <article
-                className="group rounded-2xl border border-transparent p-2 hover:border-border"
+                className="group rounded-xl border border-transparent p-2 hover:border-border"
                 onDragOver={(event) => onCanvasDragOver(index, event)}
                 onDrop={(event) => onCanvasDrop(index, event)}
                 onDragEnd={() => setDropIndex(null)}
               >
                 <div className="no-print mb-2 flex flex-wrap items-center justify-between gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                   <span
-                    className="flex cursor-grab items-center gap-1 text-[10px] uppercase tracking-wider text-muted-foreground active:cursor-grabbing"
+                    className="flex cursor-grab items-center gap-1 text-[10px] text-muted-foreground active:cursor-grabbing"
                     draggable
                     onDragStart={(event) => {
                       event.dataTransfer.setData("application/x-omni-index", String(index));

@@ -112,14 +112,14 @@ export function KpiPicker({
       </div>
 
       <fieldset>
-        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <legend className="mb-1 text-[11px] font-semibold text-muted-foreground">
           {tr("Sur tout le jeu de données", "On the whole dataset")}
         </legend>
         <div className="grid gap-x-2 sm:grid-cols-2 lg:grid-cols-3">{DATASET_KPI_KINDS.map((kind) => checkbox(kind))}</div>
       </fieldset>
 
       <fieldset>
-        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <legend className="mb-1 text-[11px] font-semibold text-muted-foreground">
           {tr("Malnutrition (OMS / CMAM)", "Malnutrition (WHO / CMAM)")}
         </legend>
         <div className="grid gap-x-2 sm:grid-cols-2">{NUTRITION_KPI_KINDS.map((kind) => checkbox(kind, !hasNutrition))}</div>
@@ -134,7 +134,7 @@ export function KpiPicker({
       </fieldset>
 
       <fieldset>
-        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <legend className="mb-1 text-[11px] font-semibold text-muted-foreground">
           {tr("Sur une variable", "On a variable")}
         </legend>
         <div className="flex flex-wrap items-center gap-2">
@@ -189,7 +189,7 @@ export function KpiPicker({
       </fieldset>
 
       <div>
-        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="mb-1 text-[11px] font-semibold text-muted-foreground">
           {tr(`Dans le rapport, dans l'ordre (${kpis.length})`, `In the report, in order (${kpis.length})`)}
         </p>
         {kpis.length === 0 ? (

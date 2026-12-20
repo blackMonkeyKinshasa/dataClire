@@ -133,7 +133,7 @@ export function QrScanner({ onCode, onClose }: { onCode: (code: string) => void;
           <>
             <div className="relative overflow-hidden rounded-xl bg-black">
               <video ref={video} className="aspect-square w-full object-cover" muted playsInline aria-label={tr("Image de l'appareil photo", "Camera view")} />
-              <div aria-hidden className="pointer-events-none absolute inset-[18%] rounded-2xl border-4 border-white/80 shadow-[0_0_0_999px_rgb(0_0_0/0.35)]" />
+              <div aria-hidden className="pointer-events-none absolute inset-[18%] rounded-xl border-4 border-white/80 shadow-[0_0_0_999px_rgb(0_0_0/0.35)]" />
               {state === "starting" && (
                 <div className="absolute inset-0 grid place-items-center text-white">
                   <Loader2 className="size-8 animate-spin" aria-hidden />

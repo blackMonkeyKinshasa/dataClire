@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
 import { Button } from "@/components/ui/button";
-import { Badge, Card } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { tr } from "@/lib/i18n";
 
 function modules() {
@@ -80,13 +80,12 @@ export default function HomePage() {
     <div className="min-h-screen">
       <MarketingHeader />
       <main>
-        <section className="relative overflow-hidden">
-          <div className="bg-grid pointer-events-none absolute inset-0 opacity-40" />
-          <div className="relative mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
+        <section>
+          <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-2 lg:py-24">
             <div className="space-y-6">
-              <Badge tone="cyan">
+              <p className="text-sm font-medium text-cyan-700 dark:text-cyan-400">
                 {tr("Enquêtes · Essais cliniques · Laboratoire · Nutrition", "Surveys · Clinical trials · Laboratory · Nutrition")}
-              </Badge>
+              </p>
               <h1 className="text-4xl font-semibold text-foreground sm:text-5xl">
                 {tr(
                   "Des données de recherche propres, sans écrire de code.",
@@ -113,24 +112,21 @@ export default function HomePage() {
                   {tr("Sauvegarde locale · pas de compte", "Saved locally · no account")}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Globe className="size-4 text-indigo-400" /> CSV · Excel · KoboToolbox · ODK · {tr("collecte terrain", "field collection")}
+                  <Globe className="size-4 text-indigo-600 dark:text-indigo-400" aria-hidden /> CSV · Excel · KoboToolbox · ODK · {tr("collecte terrain", "field collection")}
                 </span>
               </div>
             </div>
-            <Card className="space-y-4 p-6">
-              <div className="flex items-center justify-between">
-                <p className="text-sm font-semibold">{tr("Workbench — aperçu", "Workbench — preview")}</p>
-                <Badge>v2.5 Open Science</Badge>
-              </div>
+            <Card className="space-y-4 self-start p-6">
+              <p className="text-sm font-semibold">{tr("Aperçu du projet démo", "Demo project preview")}</p>
               <div className="grid grid-cols-3 gap-3">
                 {[
                   [tr("Enfants", "Children"), "16"],
                   [tr("MAS", "SAM"), "4"],
                   [tr("MAM", "MAM"), "2"],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-xl border border-border bg-background p-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
-                    <p className="text-2xl font-semibold text-cyan-500">{value}</p>
+                  <div key={label} className="rounded-lg bg-background p-3">
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="text-2xl font-semibold tabular-nums">{value}</p>
                   </div>
                 ))}
               </div>
@@ -141,14 +137,14 @@ export default function HomePage() {
                   ["pb_mm", 94],
                 ].map(([name, pct]) => (
                   <div key={String(name)} className="space-y-1">
-                    <div className="flex justify-between font-mono text-xs">
-                      <span>{name}</span>
-                      <span className="text-emerald-500">
+                    <div className="flex justify-between text-xs">
+                      <span className="font-mono">{name}</span>
+                      <span className="text-muted-foreground tabular-nums">
                         {pct}% {tr("complétude", "complete")}
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-muted">
-                      <div className="h-full bg-cyan-500" style={{ width: `${pct}%` }} />
+                      <div className="h-full bg-cyan-600 dark:bg-cyan-400" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 ))}
@@ -164,16 +160,13 @@ export default function HomePage() {
         </section>
 
         <section id="modules" className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-500">
-            {tr("Modules sans code", "No-code modules")}
-          </p>
-          <h2 className="mt-2 text-3xl font-semibold">
+          <h2 className="text-3xl font-semibold">
             {tr("De la collecte au rapport, guidé pas à pas.", "From collection to report, step by step.")}
           </h2>
           <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {modules().map((module) => (
               <Card key={module.title} className="p-5">
-                <module.icon className="mb-3 size-5 text-cyan-500" />
+                <module.icon className="mb-3 size-5 text-cyan-700 dark:text-cyan-400" aria-hidden />
                 <h3 className="font-semibold">{module.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{module.text}</p>
               </Card>
@@ -185,7 +178,7 @@ export default function HomePage() {
           <Card className="grid gap-6 p-8 lg:grid-cols-4">
             {steps.map(([step, title, text]) => (
               <div key={step}>
-                <p className="font-mono text-cyan-500">{step}</p>
+                <p className="text-sm font-medium text-cyan-700 dark:text-cyan-400">{tr(`Étape ${step}`, `Step ${step}`)}</p>
                 <h3 className="mt-1 font-semibold">{title}</h3>
                 <p className="mt-2 text-sm text-muted-foreground">{text}</p>
               </div>

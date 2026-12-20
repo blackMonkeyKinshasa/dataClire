@@ -9,9 +9,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         // Texte sombre sur cyan (4.85:1 en clair, 5.7:1 en sombre) ; le survol garde ce contraste.
-        default: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/85",
-        // cyan-700 → indigo-600 : texte blanc ≥ 5.3:1 sur tout le dégradé.
-        accent: "bg-gradient-to-r from-cyan-700 to-indigo-600 text-white shadow-sm hover:from-cyan-800 hover:to-indigo-700",
+        default: "bg-primary text-primary-foreground hover:bg-primary/85",
+        // Ancien dégradé (interdit par la règle UI) : même aplat que l'action principale.
+        accent: "bg-primary text-primary-foreground hover:bg-primary/85",
         secondary: "bg-secondary text-secondary-foreground hover:opacity-90",
         outline: "border border-border bg-card/60 text-foreground hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",

@@ -88,6 +88,7 @@ test("le propriétaire d'une équipe demande la vérification", async () => {
   }
 
   await page.goto("/app/organisation");
+  await page.getByRole("tab", { name: "Réglages" }).click();
   const card = page.getByTestId("org-verification");
   await expect(card.getByText("Mention spéciale sur toutes vos publications, même déjà en ligne")).toBeVisible();
   await card.getByRole("button", { name: "Demander la vérification" }).click();
@@ -112,6 +113,7 @@ test("l'équipe DataClira examine et vérifie dans /admin", async () => {
   await page.getByLabel("Code à 6 chiffres").fill(totp(secret));
   await page.getByRole("button", { name: "Valider" }).click();
 
+  await page.getByRole("tab", { name: /Vérifications/ }).click();
   const review = page.getByTestId("verification-review");
   const request = review.getByRole("listitem").filter({ hasText: `${ORG} ASBL` });
   await expect(request).toBeVisible();
@@ -127,7 +129,8 @@ test("l'équipe DataClira examine et vérifie dans /admin", async () => {
 
 test("badge sur l'organisation, mention et filtre dans les publications", async ({ browser }) => {
   await page.goto("/app/organisation");
-  await expect(page.getByRole("heading", { name: /Supervision de l’espace/ }).getByText("Organisation vérifiée")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 }).getByText("Organisation vérifiée")).toBeVisible();
+  await page.getByRole("tab", { name: "Réglages" }).click();
   await expect(page.getByTestId("org-verification").getByText(/est vérifiée depuis le/)).toBeVisible();
 
   // Visiteur sans compte.

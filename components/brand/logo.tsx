@@ -30,10 +30,10 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ compact = false, badge = true, className }: { compact?: boolean; badge?: boolean; className?: string }) {
+export function Logo({ compact = false, badge = false, className }: { compact?: boolean; badge?: boolean; className?: string }) {
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)}>
-      <LogoMark className="shrink-0 shadow-lg shadow-cyan-500/20 rounded-[10px]" />
+      <LogoMark className="shrink-0 rounded-[10px]" />
       {compact ? (
         <span className="sr-only">DataClira</span>
       ) : (

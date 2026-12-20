@@ -44,7 +44,7 @@ export default function FaqPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5 animate-fade-in">
       <header className="space-y-1">
-        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-500">
+        <p className="flex items-center gap-2 text-[11px] font-semibold text-cyan-500">
           <LifeBuoy className="size-4" />
           FAQ
         </p>
@@ -111,7 +111,7 @@ export default function FaqPage() {
           .filter((key) => found.some((entry) => entry.category === key))
           .map((key) => (
             <section key={key} className="space-y-2" aria-labelledby={`faq-${key}`}>
-              <h2 id={`faq-${key}`} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <h2 id={`faq-${key}`} className="text-xs font-semibold text-muted-foreground">
                 {name(key)}
               </h2>
               {found

@@ -531,7 +531,7 @@ function DisplayControls() {
   return (
     <header className="flex items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
-        <LogoMark className="rounded-[10px] shadow-lg shadow-cyan-500/20" />
+        <LogoMark className="rounded-[10px]" />
         <span className="truncate text-sm font-semibold">
           Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
         </span>
@@ -568,7 +568,7 @@ function PhoneSection({
       <h2>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold uppercase tracking-wider text-muted-foreground"
+          className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-muted-foreground"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen(!open)}

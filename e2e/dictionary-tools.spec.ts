@@ -92,7 +92,7 @@ test("dictionnaire : regrouper, réunir, supprimer, exporter ; indicateurs au ch
   await expect(grid).toContainText("66,7 %");
   await expect(grid).toContainText("Corrections manuelles");
   await expect(grid).not.toContainText("Règles actives");
-  const order = await grid.locator("p.uppercase").allTextContents();
+  const order = await grid.locator("p[data-kpi-label]").allTextContents();
   expect(order.indexOf("Filles (%)")).toBe(3);
 
   await page.getByRole("button", { name: "Aperçu", exact: true }).click();

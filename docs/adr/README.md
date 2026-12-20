@@ -20,5 +20,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0009](0009-place-de-rust.md) | Rust : noyaux WASM aujourd'hui, plugins Polars partagés au cas par cas | Accepté |
 | [0013](0013-publications.md) | Publications : instantané nettoyé, 90 % pour le public, lecture sans rien garder | Proposé |
 | [0014](0014-verification-des-organisations.md) | Vérification des organisations : examen humain, badge, mention sur les publications | Proposé |
+| [0015](0015-tableaux-de-bord.md) | Tableaux de bord par rôle : mesures, raisons, actions ; console de la plateforme | Proposé |
 
 Modèle : [template.md](template.md).

@@ -209,8 +209,8 @@ export function EdaPanel({ project }: { project: Project }) {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-muted/60 p-2">
-      <p className="text-[10px] text-muted-foreground">{label}</p>
-      <p className="font-mono font-semibold">{value}</p>
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
@@ -266,13 +266,13 @@ function CompletenessMatrix({ project }: { project: Project }) {
                 <span className="font-sans font-normal text-muted-foreground">({variable.label})</span>
               </TruncatedText>
               <span
-                className={`shrink-0 whitespace-nowrap font-mono font-semibold ${pct < 80 ? "text-amber-500" : "text-emerald-500"}`}
+                className={`shrink-0 whitespace-nowrap tabular-nums ${pct < 80 ? "font-semibold text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}
               >
                 {tr(`${pct} % complétude`, `${pct}% complete`)}
               </span>
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <div className={`h-full ${pct < 80 ? "bg-amber-500" : "bg-cyan-500"}`} style={{ width: `${pct}%` }} />
+              <div className={`h-full ${pct < 80 ? "bg-amber-500" : "bg-cyan-600 dark:bg-cyan-400"}`} style={{ width: `${pct}%` }} />
             </div>
           </div>
         ))}

@@ -223,10 +223,10 @@ export function KpiBlock({ project, block }: { project: Project; block: ReportBl
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="kpi-grid">
       {items.map(([label, value], index) => (
         <div key={`${index}-${label}`} className="min-w-0 rounded-xl border border-border bg-background p-3">
-          <p className="line-clamp-2 break-words text-[10px] font-semibold uppercase tracking-wider text-muted-foreground" {...tipProps(label)}>
+          <p data-kpi-label className="line-clamp-2 break-words text-xs font-medium text-muted-foreground" {...tipProps(label)}>
             {label}
           </p>
-          <p className="text-xl font-semibold text-cyan-500">{value}</p>
+          <p className="text-xl font-semibold tabular-nums">{value}</p>
         </div>
       ))}
     </div>
@@ -253,7 +253,7 @@ export function InsightsBox({ project, block, onEdit }: { project: Project; bloc
   return (
     <aside className="mt-3 rounded-xl border-l-4 border-cyan-500 bg-cyan-500/5 px-4 py-3 text-sm" data-testid="report-insights">
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-cyan-700 dark:text-cyan-400">
           <Lightbulb className="size-3.5" aria-hidden />
           {insightsHeading()}
         </p>

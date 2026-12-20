@@ -1,0 +1,133 @@
+import { createClient } from "@/lib/supabase/client";
+import type { Agent } from "@/lib/monitoring/dashboard";
+
+/** Réponse de org_dashboard() (supabase/migrations/20261220090000_dashboards.sql). */
+export type OrgRole = "owner" | "admin" | "researcher" | "analyst" | "viewer";
+
+export type OrgDay = {
+  day: string;
+  submissions: number;
+  review: number;
+  agents: number;
+  queries_opened: number;
+  queries_resolved: number;
+  active_members: number | null;
+  errors: number | null;
+};
+
+export type SurveyProgress = {
+  id: string;
+  title: string;
+  project: string;
+  status: "open" | "closed";
+  public: boolean;
+  public_max: number | null;
+  submissions: number;
+  submissions_period: number;
+  review: number;
+  agents: number;
+  median_minutes: number | null;
+  first_at: string | null;
+  last_at: string | null;
+  open_queries: number;
+};
+
+export type Member = {
+  user_id: string;
+  name: string | null;
+  email: string;
+  role: OrgRole;
+  joined_at: string;
+  last_active: string | null;
+  active_days_30d: number;
+  last_sign_in_at: string | null;
+  actions_30d: number;
+  is_me: boolean;
+};
+
+export type Invitation = { id: string; email: string; role: OrgRole; created_at: string; expires_at: string };
+export type Counter = { used: number; limit: number | null };
+
+export type OrgDashboard = {
+  role: OrgRole;
+  days: number;
+  organization: { name: string; kind: "personal" | "team"; plan: string; created_at: string };
+  projects: number;
+  series: OrgDay[];
+  quality: {
+    submissions: number;
+    review: number;
+    timed: number;
+    median_minutes: number | null;
+    open_queries: number;
+    answered_queries: number;
+    resolution_hours: number | null;
+    not_imported: number;
+    by_source: Record<string, number>;
+  };
+  surveys: SurveyProgress[];
+  agents?: Agent[];
+  team?: {
+    members: number;
+    max_members: number | null;
+    by_role: Record<string, number>;
+    active_7d: number;
+    active_30d: number;
+    list: Member[];
+    invitations: Invitation[];
+  };
+  usage?: {
+    month_fraction: number;
+    storage_bytes: Counter;
+    rows: Counter;
+    projects: Counter;
+    submissions_month: Counter;
+    compute_seconds_month: Counter;
+    ai_tokens_month: Counter;
+  };
+  jobs?: Record<string, number>;
+};
+
+export type OrgAlert = { severity: string; code: string; message: string; entity_id: string | null };
+export type OrgError = { at: string; level: string; source: string; code: string; message: string };
+
+export type OrgBundle = { dashboard: OrgDashboard; alerts: OrgAlert[]; errors: OrgError[] };
+
+const isAdmin = (role: string) => role === "owner" || role === "admin";
+
+export async function fetchOrgBundle(org: string, days: number, role: string): Promise<OrgBundle | null> {
+  const supabase = createClient();
+  const [dashboard, alerts, errors] = await Promise.all([
+    supabase.rpc("org_dashboard", { p_org: org, p_days: days }),
+    isAdmin(role) ? supabase.rpc("org_alerts", { p_org: org }) : Promise.resolve({ data: [], error: null }),
+    isAdmin(role) ? supabase.rpc("org_recent_errors", { p_org: org, p_days: Math.min(days, 90) }) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (dashboard.error || !dashboard.data) return null;
+  return {
+    dashboard: dashboard.data as OrgDashboard,
+    alerts: (alerts.data ?? []) as OrgAlert[],
+    errors: (errors.data ?? []) as OrgError[],
+  };
+}
+
+/** Message lisible pour une erreur Postgres levée par les fonctions d'équipe. */
+export function teamError(error: { message?: string; code?: string } | null): string | null {
+  if (!error) return null;
+  return error.message?.replace(/^.*?:\s*/, "") || error.code || "Erreur";
+}
+
+export async function inviteMember(org: string, email: string, role: OrgRole) {
+  return createClient().rpc("invite_member", { p_org: org, p_email: email, p_role: role });
+}
+
+export async function changeRole(org: string, user: string, role: OrgRole) {
+  return createClient().rpc("change_member_role", { p_org: org, p_user: user, p_role: role });
+}
+
+export async function removeMember(org: string, user: string) {
+  return createClient().rpc("remove_member", { p_org: org, p_user: user });
+}
+
+export async function revokeInvitation(invitation: string) {
+  return createClient().rpc("revoke_invitation", { p_invitation: invitation });
+}

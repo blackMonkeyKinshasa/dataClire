@@ -30,7 +30,7 @@ export default function CollectPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-700 dark:text-cyan-400">
+        <p className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">
           {tr("Collecte terrain", "Field collection")}
         </p>
         <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">

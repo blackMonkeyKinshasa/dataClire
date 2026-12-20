@@ -21,6 +21,7 @@ public** : aucune valeur secrète ne doit y entrer (voir « Secrets » plus bas)
 
 | Lot | Contenu |
 |---|---|
+| 19/12 | **ADR 0015** « Tableaux de bord par rôle » (`docs/TABLEAUX-DE-BORD.md`) : `/app/organisation` ouvert à tous les membres (vue d'ensemble, terrain, équipe avec invitations et rôles, consommation avec projection, rôles et droits), console `/admin` à onglets (signaux d'or, budget d'erreur, croissance et cohortes, équipe DataClira). Migration `20261220090000_dashboards.sql` (**pas encore appliquée en production**), 45 tests pgTAP, `e2e/dashboards-local-stack.spec.ts`. Design épuré : plus de dégradé ni de capitales espacées, cartes à 12 px sans ombre, accueil sans grille. |
 | #2 | Sécurité : relais Kobo/ODK (Origin exigé, limite de débit, adresse vérifiée à la connexion contre le changement de réponse DNS, IPv6 mappées), limite d'essais sans faire confiance à `x-forwarded-for`, code d'installation de la collecte. |
 | #3 | Collecte : un enquêteur créé pendant le chargement de la page ne recevait aucune enquête ; synchronisation du téléphone relancée au lieu d'un résultat périmé. |
 | #4 | Accessibilité : champs du dictionnaire nommés, boutons de la grille, plus aucun `window.confirm`. |

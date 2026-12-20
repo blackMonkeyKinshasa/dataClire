@@ -96,7 +96,7 @@ export function MarketingHeader() {
               ref={menu}
               id={menuId}
               {...({ popover: "auto" } as Record<string, string>)}
-              className="site-menu m-0 w-[min(80dvw,20rem)] rounded-2xl border border-border bg-card p-2 text-sm shadow-xl"
+              className="site-menu m-0 w-[min(80dvw,20rem)] rounded-xl border border-border bg-card p-2 text-sm shadow-xl"
             >
               {links.map((link) => (
                 <li key={link.href}>

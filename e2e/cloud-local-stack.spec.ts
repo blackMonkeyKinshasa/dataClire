@@ -147,11 +147,13 @@ test("compte : préférence de stockage et téléphone modifiables", async () =>
 
 test("supervision de l'espace (propriétaire)", async () => {
   await page.goto("/app/organisation");
-  await expect(page.getByRole("heading", { name: "Supervision de l’espace" })).toBeVisible();
-  await expect(page.getByText("Projets", { exact: true }).first()).toBeVisible();
-  const members = page.getByRole("region", { name: "Membres de l’équipe" });
+  await expect(page.getByRole("heading", { level: 1, name: /Tableau de bord/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Vue d'ensemble/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /Équipe/ }).click();
+  const members = page.getByRole("region", { name: "Membres", exact: true }).first();
   await expect(members.getByText(email)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Activité des 14 derniers jours" })).toBeVisible();
+  await page.getByRole("tab", { name: /Consommation/ }).click();
+  await expect(page.getByText("Fiches reçues ce mois")).toBeVisible();
 });
 
 test("console /admin : refus sans rôle, puis TOTP et incident", async () => {
@@ -165,8 +167,10 @@ test("console /admin : refus sans rôle, puis TOTP et incident", async () => {
 
   sql(`insert into public.platform_admins (user_id, role) select id, 'superadmin' from public.profiles where email = '${email}'`);
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Santé et usage de la plateforme" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Organisations", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Console de la plateforme" })).toBeVisible();
+  await page.getByRole("tab", { name: "Organisations" }).click();
+  await expect(page.getByLabel("Rechercher une organisation")).toBeVisible();
+  await page.getByRole("tab", { name: /Incidents/ }).click();
 
   await page.getByLabel("Nouvel incident").fill("Envois de fiches ralentis");
   await page.getByLabel(/Message affiché/).fill("Les fiches restent sur les téléphones et repartiront.");

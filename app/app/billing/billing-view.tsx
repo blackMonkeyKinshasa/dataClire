@@ -25,7 +25,7 @@ export function BillingView() {
       <Card className="p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Statut</p>
+            <p className="text-xs font-semibold text-muted-foreground">Statut</p>
             <h2 className="text-xl font-semibold">{plan.label}</h2>
           </div>
           <Badge tone={subscription.status === "active" ? "emerald" : "amber"}>{subscription.status}</Badge>

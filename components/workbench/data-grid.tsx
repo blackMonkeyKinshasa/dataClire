@@ -542,7 +542,7 @@ export function DataGrid({
         <div id="grid-issue-details" className="space-y-3">
         {byVariable.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[10px] font-semibold text-muted-foreground">
               {tr("Anomalies par variable", "Issues by variable")}
             </p>
             <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto">
@@ -565,7 +565,7 @@ export function DataGrid({
 
         {anomalySummary.length > 0 && (
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[10px] font-semibold text-muted-foreground">
               {tr("Types d'anomalies", "Issue types")} ({anomalySummary.length})
             </p>
             <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
@@ -862,7 +862,7 @@ export function DataGrid({
               height: Math.max(filtered.length * ROW_H + ROW_H, viewport.h),
             }}
           >
-            <div role="row" aria-rowindex={1} className="sticky top-0 z-30 flex h-8.5 border-b border-border bg-background text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <div role="row" aria-rowindex={1} className="sticky top-0 z-30 flex h-8.5 border-b border-border bg-background text-[10px] font-semibold text-muted-foreground">
               <div
                 role="columnheader"
                 aria-colindex={1}

@@ -51,7 +51,7 @@ test("noms longs : « … » puis nom complet au survol, majuscules correctes", 
   for (const id of ["Variable numérique", "Variable catégorielle", "Variable en lignes", "Variable en colonnes"]) {
     const select = page.getByLabel(id, { exact: true });
     const inside = await select.evaluate((node) => {
-      const card = node.closest(".rounded-2xl")!.getBoundingClientRect();
+      const card = node.closest(".rounded-xl.border")!.getBoundingClientRect();
       const own = node.getBoundingClientRect();
       return own.left >= card.left && own.right <= card.right;
     });
