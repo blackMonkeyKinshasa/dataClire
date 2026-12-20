@@ -1,5 +1,6 @@
 "use client";
 
+import { SpellcheckLayer } from "@/components/i18n/spellcheck-layer";
 import { Fragment, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Languages } from "lucide-react";
 import { getLocale, initLocale, setLocale, subscribeLocale, tr, type Locale } from "@/lib/i18n";
@@ -20,7 +21,12 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     initLocale();
   }, []);
-  return <Fragment key={locale}>{children}</Fragment>;
+  return (
+    <Fragment key={locale}>
+      <SpellcheckLayer />
+      {children}
+    </Fragment>
+  );
 }
 
 export function LanguageSwitch({ className }: { className?: string }) {

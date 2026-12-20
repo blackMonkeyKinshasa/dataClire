@@ -35,6 +35,10 @@ export function QuestionInput({
           aria-describedby={describedBy}
           aria-required={question.required || undefined}
           className={cn(inputClass, "h-auto min-h-28 resize-y py-3")}
+          // Réponse de l'enquêté : mots douteux soulignés, jamais remplacés d'office
+          // (noms de lieux, de personnes, mots en langue locale).
+          spellCheck
+          autoCorrect="off"
           value={typeof value === "string" ? value : ""}
           onChange={(e) => onChange(e.target.value)}
         />
