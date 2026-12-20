@@ -144,7 +144,7 @@ export interface MissionReportContext {
   surveyTitle: string | null;
   mission: MissionLike & { title: string; place: string };
   advances: Array<{ amount: number; givenOn: string; method: AdvanceMethod; reference: string }>;
-  expenses: Array<{ spentOn: string; category: BudgetCategory; label: string; amount: number; status: MissionExpenseStatus }>;
+  expenses: Array<{ spentOn: string; category: BudgetCategory; label: string; amount: number; status: MissionExpenseStatus; receiptPath?: string | null }>;
   report: MissionReport;
   /** Nom de la personne qui a examiné le rapport, si connu. */
   reviewer?: string | null;
@@ -223,13 +223,14 @@ export function missionReportModel(ctx: MissionReportContext): ReportModel {
       title: tr("Détail des dépenses déclarées", "Declared expenses"),
       paragraphs: [],
       table: {
-        headers: [tr("Date", "Date"), tr("Catégorie", "Category"), tr("Objet", "Purpose"), amount, tr("Statut", "Status")],
+        headers: [tr("Date", "Date"), tr("Catégorie", "Category"), tr("Objet", "Purpose"), amount, tr("Statut", "Status"), tr("Photo du reçu", "Receipt photo")],
         rows: ctx.expenses.map((item) => [
           formatDate(item.spentOn),
           categoryLabel(item.category),
           item.label,
           num(item.amount),
           missionExpenseStatusLabel(item.status),
+          item.receiptPath ? tr("Jointe", "Attached") : tr("Non", "No"),
         ]),
       },
     });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
-import { Ban, CheckCircle2, FileDown, FileText, Lock, MapPin, MessageSquareWarning, Plus, Printer, RotateCcw, Trash2, Wallet } from "lucide-react";
+import { Ban, Camera, CheckCircle2, FileDown, FileText, Lock, MapPin, MessageSquareWarning, Plus, Printer, RotateCcw, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
@@ -31,6 +31,8 @@ import {
   loadMissions,
   reopenMission,
   reviewMissionExpense,
+  copyMissionReceipt,
+  missionReceiptUrl,
   reviewMissionReport,
   type Mission,
   type MissionExpense,
@@ -520,7 +522,15 @@ function MissionCard({
         ) : (
           <ul className="space-y-2">
             {mission.expenses.map((expense) => (
-              <ExpenseRow key={expense.id} expense={expense} money={money} canReview={open} onReviewed={() => onChanged(true)} />
+              <ExpenseRow
+                key={expense.id}
+                orgId={orgId}
+                projectId={projectId}
+                expense={expense}
+                money={money}
+                canReview={open}
+                onReviewed={() => onChanged(true)}
+              />
             ))}
           </ul>
         )}
@@ -670,11 +680,15 @@ function ReportRow({
 }
 
 function ExpenseRow({
+  orgId,
+  projectId,
   expense,
   money,
   canReview,
   onReviewed,
 }: {
+  orgId: string;
+  projectId: string;
   expense: MissionExpense;
   money: (value: number) => string;
   canReview: boolean;
@@ -689,13 +703,29 @@ function ExpenseRow({
       return toast.error(tr("Indiquez le motif du refus : le superviseur le verra.", "Give the reason for refusing: the supervisor will see it."));
     setBusy(true);
     const { error } = await reviewMissionExpense(expense.id, accept, note.trim());
+    if (error) {
+      setBusy(false);
+      return toast.error(budgetError(error));
+    }
+    // La photo du reçu rejoint les pièces justificatives de la dépense du projet.
+    const reference = `MIS-${expense.id.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+    const copied = accept && expense.receiptPath ? await copyMissionReceipt(orgId, projectId, expense.id, expense.receiptPath, reference) : null;
     setBusy(false);
-    if (error) return toast.error(budgetError(error));
-    toast.success(
-      accept
-        ? tr("Dépense acceptée : ajoutée aux dépenses du projet.", "Expense accepted: added to project expenses.")
-        : tr("Dépense refusée.", "Expense refused."),
-    );
+    if (copied === false)
+      toast.warning(
+        tr(
+          "Dépense acceptée, mais la photo du reçu n'a pas pu être jointe à la dépense du projet : ajoutez-la depuis l'onglet Dépenses.",
+          "Expense accepted, but the receipt photo could not be attached to the project expense: add it from the Expenses tab.",
+        ),
+      );
+    else
+      toast.success(
+        accept
+          ? copied
+            ? tr("Dépense acceptée : ajoutée aux dépenses du projet, avec la photo du reçu.", "Expense accepted: added to project expenses, with the receipt photo.")
+            : tr("Dépense acceptée : ajoutée aux dépenses du projet.", "Expense accepted: added to project expenses.")
+          : tr("Dépense refusée.", "Expense refused."),
+      );
     await onReviewed();
   }
 
@@ -711,6 +741,16 @@ function ExpenseRow({
         {expense.payee ? ` · ${expense.payee}` : ""}
         {expense.note ? ` · ${expense.note}` : ""}
       </p>
+      {expense.receiptPath ? (
+        <ReceiptPhoto path={expense.receiptPath} label={expense.label} />
+      ) : (
+        expense.status === "submitted" && (
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+            <MessageSquareWarning className="size-4" aria-hidden />
+            {tr("Sans photo du reçu", "No receipt photo")}
+          </p>
+        )
+      )}
       {canReview && expense.status === "submitted" && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1">
@@ -743,6 +783,44 @@ function ExpenseRow({
         </div>
       )}
     </li>
+  );
+}
+
+/** Vignette de la photo du reçu ; un clic l'ouvre en grand (adresse signée, valable une heure). */
+function ReceiptPhoto({ path, label }: { path: string; label: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void missionReceiptUrl(path, undefined, 3600).then((signed) => {
+      if (!live) return;
+      setUrl(signed);
+      setFailed(!signed);
+    });
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  if (failed) return <p className="text-xs text-muted-foreground">{tr("Photo du reçu indisponible.", "Receipt photo unavailable.")}</p>;
+  return (
+    <a
+      href={url ?? undefined}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-1.5 pr-3 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-testid="mission-expense-receipt"
+    >
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt={tr(`Reçu : ${label}`, `Receipt: ${label}`)} className="size-14 rounded object-cover" loading="lazy" />
+      ) : (
+        <span className="size-14 animate-pulse rounded bg-muted" aria-hidden />
+      )}
+      <span className="flex items-center gap-1.5">
+        <Camera className="size-4" aria-hidden />
+        {tr("Voir la photo du reçu", "View the receipt photo")}
+      </span>
+    </a>
   );
 }
 

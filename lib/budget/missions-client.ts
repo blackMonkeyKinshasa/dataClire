@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { uploadReceipt } from "@/lib/budget/client";
 import type { BudgetCategory } from "@/lib/budget/budget";
 import type { MissionReport, MissionReportKind, MissionReportStatus } from "@/lib/budget/mission-report";
 import type { AdvanceMethod, MissionExpenseStatus, MissionStatus, PortfolioMission } from "@/lib/budget/missions";
@@ -27,6 +28,8 @@ export interface MissionExpense {
   note: string;
   expenseId: string | null;
   createdAt: string;
+  /** Photo du reçu prise par le superviseur (ADR 0025), dans le bucket « mission-receipts ». */
+  receiptPath: string | null;
 }
 
 export interface Mission extends PortfolioMission {
@@ -62,15 +65,14 @@ export async function loadMissions(project: string): Promise<Mission[] | null> {
     if (["42P01", "PGRST205", "PGRST202"].includes(missions.error.code ?? "")) return null;
     throw missions.error;
   }
-  const [advances, expenses] = await Promise.all([
+  const expenseColumns = "id, mission_id, spent_on, category, label, amount, payee, status, review_note, expense_id, created_at";
+  const readExpenses = (columns: string) => supabase.from("mission_expenses").select(columns).eq("project_id", project).order("spent_on").limit(20000);
+  const [advances, withReceipts] = await Promise.all([
     supabase.from("mission_advances").select("id, mission_id, amount, given_on, method, reference").eq("project_id", project).order("given_on").limit(5000),
-    supabase
-      .from("mission_expenses")
-      .select("id, mission_id, spent_on, category, label, amount, payee, status, review_note, expense_id, created_at")
-      .eq("project_id", project)
-      .order("spent_on")
-      .limit(20000),
+    readExpenses(`${expenseColumns}, receipt_path`),
   ]);
+  // Colonne absente (migration 0025 pas encore passée) : dépenses sans photo.
+  const expenses = withReceipts.error?.code === "42703" ? await readExpenses(expenseColumns) : withReceipts;
   // Rapports : table absente (migration 0024 pas encore passée) = aucun rapport.
   const reports = await supabase
     .from("mission_reports")
@@ -110,6 +112,7 @@ export async function loadMissions(project: string): Promise<Mission[] | null> {
     review_note: string;
     expense_id: string | null;
     created_at: string;
+    receipt_path?: string | null;
   };
   type MissionRow = {
     id: string;
@@ -129,7 +132,7 @@ export async function loadMissions(project: string): Promise<Mission[] | null> {
     closed_at: string | null;
   };
   const advanceRows = (advances.data ?? []) as AdvanceRow[];
-  const expenseRows = (expenses.data ?? []) as ExpenseRow[];
+  const expenseRows = (expenses.data ?? []) as unknown as ExpenseRow[];
   return ((missions.data ?? []) as MissionRow[]).map((row) => ({
     id: row.id,
     agentId: row.agent_id,
@@ -162,6 +165,7 @@ export async function loadMissions(project: string): Promise<Mission[] | null> {
         note: item.review_note,
         expenseId: item.expense_id,
         createdAt: item.created_at,
+        receiptPath: item.receipt_path ?? null,
       })),
     reports: reportRows
       .filter((item) => item.mission_id === row.id)
@@ -240,4 +244,31 @@ export async function reopenMission(id: string): Promise<Result> {
 
 export async function reviewMissionReport(id: string, approve: boolean, note: string): Promise<Result> {
   return createClient().rpc("review_mission_report", { p_report: id, p_approve: approve, p_note: note });
+}
+
+const MISSION_RECEIPTS = "mission-receipts";
+
+/** Adresse temporaire (5 min par défaut) de la photo du reçu. */
+export async function missionReceiptUrl(path: string, download?: string, seconds = 300): Promise<string | null> {
+  const { data } = await createClient()
+    .storage.from(MISSION_RECEIPTS)
+    .createSignedUrl(path, seconds, download ? { download } : undefined);
+  return data?.signedUrl ?? null;
+}
+
+/**
+ * Dépense acceptée : sa photo rejoint les pièces justificatives de la dépense du projet
+ * (bucket « budget-receipts »), pour l'audit. Vrai si la copie est faite.
+ */
+export async function copyMissionReceipt(org: string, project: string, missionExpenseId: string, receiptPath: string, reference: string): Promise<boolean> {
+  const supabase = createClient();
+  const { data } = await supabase.from("mission_expenses").select("expense_id").eq("id", missionExpenseId).maybeSingle();
+  const expense = (data as { expense_id: string | null } | null)?.expense_id;
+  const url = expense ? await missionReceiptUrl(receiptPath) : null;
+  if (!expense || !url) return false;
+  const response = await fetch(url).catch(() => null);
+  if (!response?.ok) return false;
+  const file = new File([await response.blob()], `recu-${reference}.jpg`, { type: "image/jpeg" });
+  const { error } = await uploadReceipt({ org, project, expense }, file);
+  return !error;
 }

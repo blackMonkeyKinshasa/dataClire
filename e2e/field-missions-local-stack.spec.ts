@@ -8,6 +8,7 @@
  *   E2E_SUPABASE_LOCAL=1 E2E_PORT=3000 npx playwright test e2e/field-missions-local-stack.spec.ts --trace off
  */
 import { execFileSync } from "node:child_process";
+import { crc32, deflateSync } from "node:zlib";
 import { devices, expect, test, type Page } from "@playwright/test";
 
 const DB = process.env.E2E_DB_URL ?? "postgresql://postgres@127.0.0.1:54322/postgres";
@@ -17,6 +18,31 @@ test.skip(!process.env.E2E_SUPABASE_LOCAL, "Supabase local requis (E2E_SUPABASE_
 
 function sql(query: string) {
   return execFileSync("psql", [DB, "-v", "ON_ERROR_STOP=1", "-Atq"], { input: query, encoding: "utf8" }).trim();
+}
+
+/** Petite image PNG (reçu factice) : un dégradé, assez pour que le téléphone la décode et la réduise. */
+function receiptPng(width = 64, height = 48) {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1) rows.set([x * 4, y * 5, 200], y * (width * 3 + 1) + 1 + x * 3);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 async function emailCode(to: string) {
@@ -117,17 +143,31 @@ test("mission confiée, avance, dépenses déclarées sur le téléphone, examen
   await expect(phone).toContainText("Supervision Mbandaka, vague 1");
   await expect(phone).toContainText("300");
 
-  async function declare(label: string, amount: string, category: string) {
+  async function declare(label: string, amount: string, category: string, photo = false) {
     await phone.getByRole("button", { name: "Déclarer une dépense" }).click();
     await phone.getByLabel("Catégorie").selectOption({ label: category });
     await phone.getByLabel("Objet de la dépense").fill(label);
     await phone.getByLabel(/^Montant/).fill(amount);
+    if (photo) {
+      await phone.getByLabel("Photographier le reçu").setInputFiles({ name: "recu.png", mimeType: "image/png", buffer: receiptPng() });
+      await expect(phone.getByRole("img", { name: "Aperçu du reçu" })).toBeVisible();
+    }
     await phone.getByRole("button", { name: "Envoyer la dépense" }).click();
     await expect(sam.getByText("Dépense envoyée : le chercheur va l'examiner.").last()).toBeVisible();
     await expect(phone.getByTestId("field-mission-expense").filter({ hasText: label })).toContainText("À valider");
   }
-  await declare("Moto-taxi vers Bikoro", "120", "Transport et carburant");
+  await declare("Moto-taxi vers Bikoro", "120", "Transport et carburant", true);
+  await expect(phone.getByTestId("field-mission-expense").filter({ hasText: "Moto-taxi vers Bikoro" })).toContainText("Photo du reçu jointe");
   await declare("Repas équipe", "45", "Per diem");
+  // Photo ajoutée après coup, hors réseau : elle attend, puis part au retour du réseau.
+  const meal = phone.getByTestId("field-mission-expense").filter({ hasText: "Repas équipe" });
+  await samContext.setOffline(true);
+  await meal.getByLabel("Ajouter la photo du reçu").setInputFiles({ name: "repas.png", mimeType: "image/png", buffer: receiptPng(40, 40) });
+  await expect(meal).toContainText("Photo du reçu en attente de réseau");
+  await samContext.setOffline(false);
+  await sam.reload();
+  await expect(phone.getByTestId("field-mission-expense").filter({ hasText: "Repas équipe" })).toContainText("Photo du reçu jointe");
+  expect(sql(`select count(*) || ' ' || bool_and(receipt_size > 0) from public.mission_expenses where receipt_path is not null`)).toBe("2 true");
   await sam.screenshot({ path: "test-results/field-missions-phone.png", fullPage: true });
 
   // Sam rédige un rapport intermédiaire ; le brouillon survit à un rechargement.
@@ -154,10 +194,18 @@ test("mission confiée, avance, dépenses déclarées sur le téléphone, examen
     .getByRole("tab", { name: /^Budget/ })
     .click();
   await tabs.getByRole("tab", { name: "Missions terrain" }).click();
+  const moto = mission.getByTestId("mission-expense").filter({ hasText: "Moto-taxi vers Bikoro" });
+  await expect(moto.getByRole("img", { name: "Reçu : Moto-taxi vers Bikoro" })).toBeVisible();
+  expect(await moto.getByRole("img", { name: "Reçu : Moto-taxi vers Bikoro" }).evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(64);
+  await page.screenshot({ path: "test-results/field-missions-receipt.png", fullPage: true });
   await mission.getByRole("button", { name: "Accepter : Moto-taxi vers Bikoro" }).click();
-  await expect(page.getByText("Dépense acceptée : ajoutée aux dépenses du projet.")).toBeVisible();
-  const meal = mission.getByTestId("mission-expense").filter({ hasText: "Repas équipe" });
-  await meal.getByLabel("Motif (obligatoire pour refuser)").fill("Repas déjà couverts par le per diem");
+  await expect(page.getByText("Dépense acceptée : ajoutée aux dépenses du projet, avec la photo du reçu.")).toBeVisible();
+  expect(
+    sql(`select r.mime_type || ' ' || (r.file_name like 'recu-MIS-%') from public.expense_receipts r
+         join public.project_expenses e on e.id = r.expense_id where e.project_id = '${projectId}'`),
+  ).toBe("image/jpeg true");
+  const mealRow = mission.getByTestId("mission-expense").filter({ hasText: "Repas équipe" });
+  await mealRow.getByLabel("Motif (obligatoire pour refuser)").fill("Repas déjà couverts par le per diem");
   await mission.getByRole("button", { name: "Refuser : Repas équipe" }).click();
   await expect(page.getByText("Dépense refusée.")).toBeVisible();
   expect(

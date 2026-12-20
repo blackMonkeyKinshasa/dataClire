@@ -30,5 +30,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0022](0022-signalements-de-terrain.md) | Signalements de terrain et information du superviseur | Proposé |
 | [0023](0023-missions-de-terrain.md) | Missions de terrain : enveloppe, avances et dépenses des superviseurs | Proposé |
 | [0024](0024-rapports-de-mission.md) | Rapports de mission des superviseurs | Proposé |
+| [0025](0025-photo-du-recu-des-depenses-de-mission.md) | Photo du reçu des dépenses de mission | Proposé |
 
 Modèle : [template.md](template.md).

@@ -217,6 +217,13 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | --- | --- | --- |
 | `mission_reports` | `mission_id`, `agent_id`, `client_id` (unique par superviseur, renouvelé à chaque renvoi), `kind` (interim / final), `period_start` / `period_end`, `activities`, `results`, `difficulties`, `recommendations`, `status` (submitted / approved / changes_requested), `revision`, `review_note`, `reviewed_by`, `reviewed_at`, `submitted_at` | Écrite par les fonctions seulement ; lue par researcher et plus. Modifiable seulement après « compléments demandés ». Notification `budget.mission_report`. 20 par jour. |
 
+### 3.14 Photo du reçu des dépenses de mission — `20261231090000_mission_receipts.sql` (ADR 0025)
+
+| Objet | Colonnes / règles | Notes |
+| --- | --- | --- |
+| `mission_expenses` (colonnes ajoutées) | `receipt_path` (unique, `{agent}/{client_id}.jpg`), `receipt_size` (octets, relus du stockage) | Écrites par `field_mission_expense_receipt` seulement. |
+| Bucket `mission-receipts` | privé, JPEG, 5 Mio | Dépôt et retrait : le superviseur, pour sa dépense encore à examiner. Lecture : lui, et researcher et plus. Règle commune : `can_access_mission_receipt(name, write)`. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -230,7 +237,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Signalements (téléphone) | `field_report`, `field_my_reports` ; superviseur : `field_team_activity` (signalements et demandes de correction de son équipe, sans les valeurs), `field_handle_report` | session liée par code |
 | Signalements (chercheur) | `handle_field_report` (vu, réglé, rouvert) | researcher |
 | Missions (chercheur) | `review_mission_expense` (accepter → dépense payée du projet ; refuser avec motif), `close_mission`, `reopen_mission` | researcher |
-| Missions (téléphone) | `field_my_missions` (avec les rapports), `field_mission_expense`, `field_withdraw_mission_expense`, `field_mission_report` (envoyer, ou renvoyer complété) | session liée par code (superviseur) |
+| Missions (téléphone) | `field_my_missions` (avec les rapports), `field_mission_expense`, `field_withdraw_mission_expense`, `field_mission_report` (envoyer, ou renvoyer complété), `field_mission_expense_receipt` (rattacher la photo du reçu déposée) | session liée par code (superviseur) |
 | Rapports de mission (supérieur) | `review_mission_report` (approuver, demander des compléments avec motif) | researcher |
 | Lien public | `public_survey`, `submit_public` | session anonyme (captcha) |
 | Données | `freeze_version`, `review_transformation` | researcher |

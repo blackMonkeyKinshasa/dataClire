@@ -300,6 +300,8 @@ export interface FieldMissionExpense {
   /** Motif du refus ou remarque du chercheur. */
   note: string;
   createdAt: string;
+  /** Photo du reçu rattachée (ADR 0025). */
+  hasReceipt?: boolean;
 }
 
 export interface FieldMission {
@@ -364,6 +366,33 @@ export async function cloudWithdrawMissionExpense(id: string): Promise<boolean> 
   const { data, error } = await fieldClient().rpc("field_withdraw_mission_expense", { p_expense: id });
   if (error) failure(error);
   return data === "withdrawn";
+}
+
+const MISSION_RECEIPTS = "mission-receipts";
+
+/**
+ * Envoie la photo du reçu d'une dépense déjà déclarée puis la rattache. Un fichier déjà
+ * déposé (envoi précédent coupé avant le rattachement) est gardé tel quel.
+ */
+export async function cloudMissionReceipt(agentId: string, clientId: string, photo: Blob): Promise<void> {
+  const supabase = fieldClient();
+  const path = `${agentId}/${clientId}.jpg`;
+  const upload = await supabase.storage.from(MISSION_RECEIPTS).upload(path, photo, { contentType: "image/jpeg", upsert: false });
+  if (upload.error) {
+    const status = String((upload.error as { statusCode?: string | number }).statusCode ?? "");
+    const duplicate = status === "409" || /exists|duplicate/i.test(upload.error.message);
+    if (!duplicate) {
+      if (/fetch|network|Load failed/i.test(upload.error.message) || upload.error.name === "StorageUnknownError") throw new FieldCloudError("network");
+      throw new FieldCloudError("receipt_refused");
+    }
+  }
+  const { error } = await supabase.rpc("field_mission_expense_receipt", { p_client: clientId });
+  if (error) failure(error);
+}
+
+/** Retire la photo d'une dépense encore à examiner (avant de retirer la dépense). */
+export async function cloudRemoveMissionReceipt(agentId: string, clientId: string): Promise<void> {
+  await fieldClient().storage.from(MISSION_RECEIPTS).remove([`${agentId}/${clientId}.jpg`]);
 }
 
 /** Envoie un rapport de mission (ou le renvoie complété : `reportId`). Renvoi sans effet avec le même clientId. */

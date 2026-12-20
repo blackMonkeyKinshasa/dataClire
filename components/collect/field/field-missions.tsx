@@ -1,11 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { FilePenLine, FileText, Loader2, Plus, Receipt, Send, Trash2, Wallet } from "lucide-react";
+import { Camera, CircleCheck, Clock, FilePenLine, FileText, Loader2, Plus, Receipt, Send, Trash2, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
-import { cloudMissionExpense, cloudMissionReport, cloudMyMissions, cloudWithdrawMissionExpense, type FieldMission } from "@/lib/collect/client/cloud";
+import {
+  cloudMissionExpense,
+  cloudMissionReceipt,
+  cloudMissionReport,
+  cloudMyMissions,
+  cloudRemoveMissionReceipt,
+  cloudWithdrawMissionExpense,
+  type FieldMission,
+  type FieldMissionExpense,
+} from "@/lib/collect/client/cloud";
+import { compressReceiptPhoto, deletePendingPhoto, loadPendingPhoto, receiptOutbox, savePendingPhoto } from "@/lib/budget/receipt-photo";
 import { categoryLabel, formatMoney, parseAmount, type BudgetCategory } from "@/lib/budget/budget";
 import {
   MISSION_CATEGORIES,
@@ -50,12 +60,33 @@ export function FieldMissionsPanel({ agentId, online, refreshKey }: { agentId: s
   const [missions, setMissions] = useState<FieldMission[] | null>(null);
   const [pending, setPending] = useState<PendingMissionExpense[]>([]);
   const [pendingReports, setPendingReports] = useState<PendingMissionReport[]>([]);
+  const [pendingPhotos, setPendingPhotos] = useState<string[]>([]);
 
   const flush = useCallback(async () => {
     const result = await missionOutbox.flush(agentId, (item) => cloudMissionExpense(item));
     setPending(missionOutbox.list(agentId));
     const reports = result.offline ? { sent: 0, rejected: [], offline: true } : await missionReportOutbox.flush(agentId, (item) => cloudMissionReport(item));
     setPendingReports(missionReportOutbox.list(agentId));
+    // Photos des reçus : après les dépenses, qu'elles rattachent.
+    const photos = result.offline
+      ? { sent: 0, rejected: [], offline: true }
+      : await receiptOutbox.flush(agentId, async (item) => {
+          // Dépense pas encore partie (envois limités) : la photo attend avec elle.
+          if (missionOutbox.list(agentId).some((expense) => expense.clientId === item.clientId)) throw new Error("too_many_attempts");
+          const photo = await loadPendingPhoto(agentId, item.clientId);
+          if (photo) await cloudMissionReceipt(agentId, item.clientId, photo);
+          await deletePendingPhoto(agentId, item.clientId);
+        });
+    for (const item of photos.rejected) await deletePendingPhoto(agentId, item.clientId).catch(() => undefined);
+    setPendingPhotos(receiptOutbox.list(agentId).map((item) => item.clientId));
+    if (photos.rejected.length) {
+      toast.error(
+        tr(
+          `${photos.rejected.length} photo(s) de reçu non rattachée(s) : dépense déjà examinée ou retirée.`,
+          `${photos.rejected.length} receipt photo(s) not attached: expense already reviewed or withdrawn.`,
+        ),
+      );
+    }
     if (reports.rejected.length) {
       toast.error(
         tr(
@@ -79,23 +110,47 @@ export function FieldMissionsPanel({ agentId, online, refreshKey }: { agentId: s
         // Réseau perdu entre-temps : la liste reste celle d'avant.
       }
     }
-    return { ...result, reportsSent: reports.sent, offline: result.offline || reports.offline };
+    return { ...result, reportsSent: reports.sent, photosSent: photos.sent, offline: result.offline || reports.offline || photos.offline };
   }, [agentId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPending(missionOutbox.list(agentId));
     setPendingReports(missionReportOutbox.list(agentId));
+    setPendingPhotos(receiptOutbox.list(agentId).map((item) => item.clientId));
     if (online) void flush();
   }, [agentId, online, flush, refreshKey]);
 
-  async function declare(item: PendingMissionExpense) {
+  async function declare(item: PendingMissionExpense, photo: Blob | null) {
+    if (photo && (await keepPhoto(item.clientId, item.missionId, photo)) === false) return;
     missionOutbox.add(agentId, item);
     setPending(missionOutbox.list(agentId));
     const result = online ? await flush() : { sent: 0, offline: true };
     if (result.sent) toast.success(tr("Dépense envoyée : le chercheur va l'examiner.", "Expense sent: the researcher will review it."));
     else if (result.offline)
       toast.info(tr("Pas de réseau : la dépense partira dès le retour du réseau.", "No network: the expense will be sent when the network is back."));
+  }
+
+  /** Garde la photo sur le téléphone jusqu'à son envoi ; faux si la mémoire du téléphone la refuse. */
+  async function keepPhoto(clientId: string, missionId: string, photo: Blob) {
+    try {
+      await savePendingPhoto(agentId, clientId, photo);
+    } catch {
+      toast.error(tr("Photo non enregistrée : libérez de la place sur le téléphone.", "Photo not saved: free some space on the phone."));
+      return false;
+    }
+    receiptOutbox.add(agentId, { clientId, missionId });
+    setPendingPhotos(receiptOutbox.list(agentId).map((item) => item.clientId));
+    return true;
+  }
+
+  /** Photo ajoutée après coup à une dépense encore à examiner. */
+  async function addPhoto(expense: FieldMissionExpense, missionId: string, photo: Blob) {
+    if (!(await keepPhoto(expense.clientId, missionId, photo))) return;
+    const result = online ? await flush() : { photosSent: 0, offline: true };
+    if (result.photosSent) toast.success(tr("Photo du reçu envoyée.", "Receipt photo sent."));
+    else if (result.offline)
+      toast.info(tr("Pas de réseau : la photo partira dès le retour du réseau.", "No network: the photo will be sent when the network is back."));
   }
 
   async function sendReport(item: PendingMissionReport) {
@@ -108,9 +163,10 @@ export function FieldMissionsPanel({ agentId, online, refreshKey }: { agentId: s
       toast.info(tr("Pas de réseau : le rapport partira dès le retour du réseau.", "No network: the report will be sent when the network is back."));
   }
 
-  async function withdraw(id: string) {
+  async function withdraw(expense: FieldMissionExpense) {
     try {
-      const done = await cloudWithdrawMissionExpense(id);
+      if (expense.hasReceipt) await cloudRemoveMissionReceipt(agentId, expense.clientId);
+      const done = await cloudWithdrawMissionExpense(expense.id);
       if (!done) toast.error(tr("Cette dépense a déjà été examinée.", "This expense has already been reviewed."));
       await flush();
     } catch {
@@ -137,8 +193,22 @@ export function FieldMissionsPanel({ agentId, online, refreshKey }: { agentId: s
           {tr(`${pendingReports.length} rapport(s) en attente de réseau`, `${pendingReports.length} report(s) waiting for the network`)}
         </p>
       )}
+      {pendingPhotos.length > 0 && (
+        <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-800 dark:text-amber-300" role="status">
+          {tr(`${pendingPhotos.length} photo(s) de reçu en attente de réseau`, `${pendingPhotos.length} receipt photo(s) waiting for the network`)}
+        </p>
+      )}
       {(missions ?? []).map((mission) => (
-        <MissionCard key={mission.id} agentId={agentId} mission={mission} onDeclare={declare} onWithdraw={withdraw} onReport={sendReport} />
+        <MissionCard
+          key={mission.id}
+          agentId={agentId}
+          mission={mission}
+          pendingPhotos={pendingPhotos}
+          onDeclare={declare}
+          onWithdraw={withdraw}
+          onPhoto={addPhoto}
+          onReport={sendReport}
+        />
       ))}
     </section>
   );
@@ -147,14 +217,18 @@ export function FieldMissionsPanel({ agentId, online, refreshKey }: { agentId: s
 function MissionCard({
   agentId,
   mission,
+  pendingPhotos,
   onDeclare,
   onWithdraw,
+  onPhoto,
   onReport,
 }: {
   agentId: string;
   mission: FieldMission;
-  onDeclare: (item: PendingMissionExpense) => Promise<void>;
-  onWithdraw: (id: string) => Promise<void>;
+  pendingPhotos: string[];
+  onDeclare: (item: PendingMissionExpense, photo: Blob | null) => Promise<void>;
+  onWithdraw: (expense: FieldMissionExpense) => Promise<void>;
+  onPhoto: (expense: FieldMissionExpense, missionId: string, photo: Blob) => Promise<void>;
   onReport: (item: PendingMissionReport) => Promise<void>;
 }) {
   const money = (value: number) => formatMoney(value, mission.currency);
@@ -206,9 +280,9 @@ function MissionCard({
           <ExpenseForm
             mission={mission}
             onCancel={() => setWriting(false)}
-            onSubmit={async (item) => {
+            onSubmit={async (item, photo) => {
               setWriting(false);
-              await onDeclare(item);
+              await onDeclare(item, photo);
             }}
           />
         ) : (
@@ -237,11 +311,30 @@ function MissionCard({
                   {expense.status === "rejected" ? tr(`Motif du refus : ${expense.note}`, `Reason: ${expense.note}`) : expense.note}
                 </p>
               )}
+              {expense.hasReceipt ? (
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  <CircleCheck className="size-4" aria-hidden />
+                  {tr("Photo du reçu jointe", "Receipt photo attached")}
+                </p>
+              ) : pendingPhotos.includes(expense.clientId) ? (
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  <Clock className="size-4" aria-hidden />
+                  {tr("Photo du reçu en attente de réseau", "Receipt photo waiting for the network")}
+                </p>
+              ) : null}
               {open && expense.status === "submitted" && (
-                <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => void onWithdraw(expense.id)}>
-                  <Trash2 className="size-4" aria-hidden />
-                  {tr("Retirer (erreur de saisie)", "Withdraw (typo)")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {!expense.hasReceipt && !pendingPhotos.includes(expense.clientId) && (
+                    <PhotoButton
+                      label={tr("Ajouter la photo du reçu", "Add the receipt photo")}
+                      onPhoto={(photo) => onPhoto(expense, mission.id, photo)}
+                    />
+                  )}
+                  <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => void onWithdraw(expense)}>
+                    <Trash2 className="size-4" aria-hidden />
+                    {tr("Retirer (erreur de saisie)", "Withdraw (typo)")}
+                  </Button>
+                </div>
               )}
             </li>
           ))}
@@ -479,9 +572,10 @@ function ExpenseForm({
 }: {
   mission: FieldMission;
   onCancel: () => void;
-  onSubmit: (item: PendingMissionExpense) => Promise<void>;
+  onSubmit: (item: PendingMissionExpense, photo: Blob | null) => Promise<void>;
 }) {
   const id = useId();
+  const [photo, setPhoto] = useState<Blob | null>(null);
   const [spentOn, setSpentOn] = useState(localToday);
   const [category, setCategory] = useState<BudgetCategory>("transport");
   const [label, setLabel] = useState("");
@@ -494,7 +588,7 @@ function ExpenseForm({
     const value = parseAmount(amount);
     if (!label.trim() || value == null || value <= 0) return toast.error(tr("Indiquez l'objet et le montant.", "Enter the purpose and amount."));
     setBusy(true);
-    await onSubmit({ clientId: newSubmissionId(), missionId: mission.id, spentOn, category, label: label.trim(), amount: value, payee: payee.trim() });
+    await onSubmit({ clientId: newSubmissionId(), missionId: mission.id, spentOn, category, label: label.trim(), amount: value, payee: payee.trim() }, photo);
     setBusy(false);
   }
 
@@ -553,6 +647,14 @@ function ExpenseForm({
         </label>
         <input id={`${id}-payee`} maxLength={160} className={`${fieldClass} h-12`} value={payee} onChange={(event) => setPayee(event.target.value)} />
       </div>
+      <div className="space-y-1">
+        <p className="text-sm font-semibold">{tr("Photo du reçu (conseillée)", "Receipt photo (recommended)")}</p>
+        {photo ? (
+          <ReceiptPreview photo={photo} onRemove={() => setPhoto(null)} />
+        ) : (
+          <PhotoButton label={tr("Photographier le reçu", "Take a photo of the receipt")} onPhoto={async (taken) => setPhoto(taken)} />
+        )}
+      </div>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" className="h-12 flex-1" onClick={onCancel}>
           {tr("Annuler", "Cancel")}
@@ -563,5 +665,58 @@ function ExpenseForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Bouton qui ouvre l'appareil photo (ou la galerie) ; la photo est réduite avant d'être gardée. */
+function PhotoButton({ label, onPhoto }: { label: string; onPhoto: (photo: Blob) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+
+  async function choose(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setBusy(true);
+    try {
+      await onPhoto(await compressReceiptPhoto(file));
+    } catch {
+      toast.error(tr("Photo illisible : reprenez-la, ou choisissez une image JPEG ou PNG.", "Unreadable photo: take it again, or choose a JPEG or PNG image."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+      {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Camera className="size-4" aria-hidden />}
+      {label}
+      <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(event) => void choose(event)} />
+    </label>
+  );
+}
+
+function ReceiptPreview({ photo, onRemove }: { photo: Blob; onRemove: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const next = URL.createObjectURL(photo);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [photo]);
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-border bg-card p-2">
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt={tr("Aperçu du reçu", "Receipt preview")} className="size-16 rounded object-cover" />
+      )}
+      <p className="flex-1 text-sm">
+        <CircleCheck className="mr-1 inline size-4 text-emerald-700 dark:text-emerald-300" aria-hidden />
+        {tr(`Photo prête (${Math.max(1, Math.round(photo.size / 1024))} Ko)`, `Photo ready (${Math.max(1, Math.round(photo.size / 1024))} KB)`)}
+      </p>
+      <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={onRemove}>
+        <X className="size-4" aria-hidden />
+        {tr("Retirer", "Remove")}
+      </Button>
+    </div>
   );
 }
