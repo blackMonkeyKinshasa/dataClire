@@ -60,8 +60,8 @@
 
 - Les jeux de données déjà importés gardent l'ancienne colonne ; un nouvel import la
   remplace par les pseudonymes.
-- Migration `20261222090000_team_support_budget.sql` (82 tests pgTAP) **à appliquer en
-  production avant le déploiement** : le code lit `field_agents.pseudonym`.
+- Migration `20261222090000_team_support_budget.sql` (82 tests pgTAP), appliquée sur
+  clera_prod le 20/12 (le code lit `field_agents.pseudonym`).
 
 ## Addendum (20/12) : pièces justificatives
 
@@ -80,5 +80,5 @@
   ligne (cascade). Si le navigateur échoue entre l'envoi et l'enregistrement, un fichier
   orphelin peut rester dans le bucket : il n'est lisible par personne d'autre que l'équipe
   budget du projet.
-- Migration `20261224090000_budget_receipts.sql` (20 tests pgTAP), à appliquer après les
-  deux précédentes.
+- Migration `20261224090000_budget_receipts.sql` (20 tests pgTAP), appliquée sur
+  clera_prod le 20/12, après les deux précédentes.
