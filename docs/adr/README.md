@@ -29,5 +29,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0021](0021-gestion-financiere.md) | Gestion financière : financement, trésorerie, planification, contrôle interne, rapports | Proposé |
 | [0022](0022-signalements-de-terrain.md) | Signalements de terrain et information du superviseur | Proposé |
 | [0023](0023-missions-de-terrain.md) | Missions de terrain : enveloppe, avances et dépenses des superviseurs | Proposé |
+| [0024](0024-rapports-de-mission.md) | Rapports de mission des superviseurs | Proposé |
 
 Modèle : [template.md](template.md).

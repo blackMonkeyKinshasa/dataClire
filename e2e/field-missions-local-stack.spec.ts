@@ -130,6 +130,21 @@ test("mission confiée, avance, dépenses déclarées sur le téléphone, examen
   await declare("Repas équipe", "45", "Per diem");
   await sam.screenshot({ path: "test-results/field-missions-phone.png", fullPage: true });
 
+  // Sam rédige un rapport intermédiaire ; le brouillon survit à un rechargement.
+  await phone.getByRole("button", { name: "Rédiger un rapport de mission" }).click();
+  const reportForm = phone.getByRole("form", { name: "Nouveau rapport de mission" });
+  await expect(reportForm.getByLabel("Type de rapport")).toHaveValue("interim");
+  await reportForm.getByLabel("Activités réalisées").fill("Suivi de 3 équipes à Bikoro\nContrôle de 12 fiches");
+  await sam.reload();
+  await phone.getByRole("button", { name: "Reprendre le brouillon de rapport" }).click();
+  await expect(reportForm.getByLabel("Activités réalisées")).toHaveValue("Suivi de 3 équipes à Bikoro\nContrôle de 12 fiches");
+  await reportForm.getByLabel(/^Difficultés rencontrées/).fill("Pluies : la route de Bikoro est coupée deux jours");
+  await reportForm.getByLabel(/^Recommandations/).fill("Prévoir une pirogue pour la vague 2");
+  await sam.screenshot({ path: "test-results/field-missions-report-phone.png", fullPage: true });
+  await reportForm.getByRole("button", { name: "Envoyer le rapport" }).click();
+  await expect(sam.getByText("Rapport envoyé à votre supérieur.")).toBeVisible();
+  await expect(phone.getByTestId("field-mission-report")).toContainText("À examiner");
+
   // Chercheur : notifié ; accepte la première, refuse la seconde avec un motif.
   expect(sql(`select count(*) from public.notifications n where n.user_id = '${ownerId}' and n.kind = 'budget.mission_expense'`)).not.toBe("0");
   await page.reload();
@@ -150,6 +165,41 @@ test("mission confiée, avance, dépenses déclarées sur le téléphone, examen
          from public.project_expenses where project_id = '${projectId}'`),
   ).toBe("paid 120 true");
 
+  // Rapport : compléments demandés, Sam complète et renvoie, puis approbation et export Word.
+  expect(sql(`select count(*) from public.notifications n where n.user_id = '${ownerId}' and n.kind = 'budget.mission_report'`)).toBe("1");
+  const report = mission.getByTestId("mission-report");
+  await expect(report).toContainText("Pluies : la route de Bikoro est coupée deux jours");
+  await report.getByLabel("Avis ou compléments demandés").fill("Ajoutez le nombre de ménages enquêtés");
+  await report.getByRole("button", { name: "Demander des compléments" }).click();
+  await expect(page.getByText("Compléments demandés au superviseur.")).toBeVisible();
+  await sam.reload();
+  const sent = phone.getByTestId("field-mission-report");
+  await expect(sent).toContainText("À compléter : Ajoutez le nombre de ménages enquêtés");
+  await sent.getByRole("button", { name: "Compléter et renvoyer" }).click();
+  const fix = phone.getByRole("form", { name: "Compléter le rapport" });
+  await fix.getByLabel(/^Résultats et avancement/).fill("48 ménages enquêtés sur 60");
+  await fix.getByRole("button", { name: "Envoyer le rapport" }).click();
+  await expect(sam.getByText("Rapport envoyé à votre supérieur.")).toBeVisible();
+  await expect(sent).toContainText("version 2");
+  await page.reload();
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
+  await page
+    .getByRole("tablist", { name: "Sections du tableau de bord" })
+    .getByRole("tab", { name: /^Budget/ })
+    .click();
+  await tabs.getByRole("tab", { name: "Missions terrain" }).click();
+  await expect(report).toContainText("48 ménages enquêtés sur 60");
+  await expect(report).toContainText("version 2");
+  await report.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/field-missions-report-researcher.png" });
+  const download = page.waitForEvent("download");
+  await report.getByRole("button", { name: "Word" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^rapport-mission-interim-.*\.docx$/);
+  await report.getByLabel("Avis ou compléments demandés").fill("Merci, bon rapport");
+  await report.getByRole("button", { name: "Approuver" }).click();
+  await expect(page.getByText("Rapport approuvé.")).toBeVisible();
+  await expect(report).toContainText("Approuvé");
+
   // Solde : 300 avancés − 120 acceptés = 180 à rendre.
   await expect(mission).toContainText("Le superviseur doit rendre");
   await expect(mission.getByLabel("Reliquat rendu")).toHaveValue("180");
@@ -163,6 +213,8 @@ test("mission confiée, avance, dépenses déclarées sur le téléphone, examen
   await sam.reload();
   await expect(phone).toContainText("Motif du refus : Repas déjà couverts par le per diem");
   await expect(phone).toContainText("Clôturée");
+  await expect(phone.getByTestId("field-mission-report")).toContainText("Approuvé");
+  await expect(phone.getByTestId("field-mission-report")).toContainText("Avis : Merci, bon rapport");
   await expect(phone.getByRole("button", { name: "Déclarer une dépense" })).toHaveCount(0);
 
   await samContext.close();

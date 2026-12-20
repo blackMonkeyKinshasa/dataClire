@@ -195,7 +195,18 @@ function FinanceTabs({
       ) : tab === "funding" ? (
         <FundingPanel orgId={orgId} projectId={projectId} data={data} analysis={analysis} money={money} onChanged={onChanged} />
       ) : tab === "missions" ? (
-        <MissionsPanel key={projectId} orgId={orgId} projectId={projectId} data={data} money={money} today={today()} onChanged={onChanged} />
+        <MissionsPanel
+          key={projectId}
+          orgId={orgId}
+          orgName={orgName}
+          projectId={projectId}
+          projectName={projectName}
+          currency={currency}
+          data={data}
+          money={money}
+          today={today()}
+          onChanged={onChanged}
+        />
       ) : tab === "planning" ? (
         <PlanningPanel key={projectId} projectId={projectId} data={data} analysis={analysis} money={money} onChanged={onChanged} />
       ) : (

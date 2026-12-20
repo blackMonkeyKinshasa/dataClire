@@ -12,6 +12,7 @@ import { createClient as createSupabaseClient, type SupabaseClient } from "@supa
 import { submissionElement } from "@/lib/collect/cloud/payload";
 import type { Answers, Question, SurveyForm } from "@/lib/collect/form";
 import type { AssignedForm, OutgoingSubmission, SubmissionAck, SurveyStatus } from "@/lib/collect/types";
+import type { MissionReport, MissionReportText } from "@/lib/budget/mission-report";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { supabasePublicEnv } from "@/lib/supabase/env";
 
@@ -316,6 +317,8 @@ export interface FieldMission {
   closingNote: string;
   advanced: number;
   expenses: FieldMissionExpense[];
+  /** Rapports de mission envoyés au supérieur (ADR 0024). */
+  reports: MissionReport[];
 }
 
 /** Missions confiées au superviseur connecté (ouvertes, ou clôturées depuis moins de 90 jours). */
@@ -329,6 +332,7 @@ export async function cloudMyMissions(): Promise<FieldMission[]> {
     returned: Number(mission.returned),
     advanced: Number(mission.advanced),
     expenses: (mission.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })),
+    reports: mission.reports ?? [],
   }));
 }
 
@@ -360,4 +364,22 @@ export async function cloudWithdrawMissionExpense(id: string): Promise<boolean> 
   const { data, error } = await fieldClient().rpc("field_withdraw_mission_expense", { p_expense: id });
   if (error) failure(error);
   return data === "withdrawn";
+}
+
+/** Envoie un rapport de mission (ou le renvoie complété : `reportId`). Renvoi sans effet avec le même clientId. */
+export async function cloudMissionReport(report: MissionReportText & { clientId: string; missionId: string; reportId: string | null }): Promise<string> {
+  const { data, error } = await fieldClient().rpc("field_mission_report", {
+    p_client: report.clientId,
+    p_mission: report.missionId,
+    p_kind: report.kind,
+    p_period_start: report.periodStart,
+    p_period_end: report.periodEnd,
+    p_activities: report.activities,
+    p_results: report.results,
+    p_difficulties: report.difficulties,
+    p_recommendations: report.recommendations,
+    p_report: report.reportId,
+  });
+  if (error) failure(error);
+  return data as string;
 }

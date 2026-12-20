@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import type { BudgetCategory } from "@/lib/budget/budget";
+import type { MissionReport, MissionReportKind, MissionReportStatus } from "@/lib/budget/mission-report";
 import type { AdvanceMethod, MissionExpenseStatus, MissionStatus, PortfolioMission } from "@/lib/budget/missions";
 
 /**
@@ -41,6 +42,8 @@ export interface Mission extends PortfolioMission {
   closedAt: string | null;
   advances: MissionAdvance[];
   expenses: MissionExpense[];
+  /** Rapports du superviseur (ADR 0024), du plus récent au plus ancien. */
+  reports: MissionReport[];
 }
 
 type Result = { error: { message?: string; code?: string } | null };
@@ -68,6 +71,30 @@ export async function loadMissions(project: string): Promise<Mission[] | null> {
       .order("spent_on")
       .limit(20000),
   ]);
+  // Rapports : table absente (migration 0024 pas encore passée) = aucun rapport.
+  const reports = await supabase
+    .from("mission_reports")
+    .select("id, mission_id, kind, period_start, period_end, activities, results, difficulties, recommendations, status, revision, review_note, submitted_at")
+    .eq("project_id", project)
+    .order("submitted_at", { ascending: false })
+    .limit(2000);
+  if (reports.error && !["42P01", "PGRST205"].includes(reports.error.code ?? "")) throw reports.error;
+  type ReportRow = {
+    id: string;
+    mission_id: string;
+    kind: MissionReportKind;
+    period_start: string;
+    period_end: string;
+    activities: string;
+    results: string;
+    difficulties: string;
+    recommendations: string;
+    status: MissionReportStatus;
+    revision: number;
+    review_note: string;
+    submitted_at: string;
+  };
+  const reportRows = ((reports.error ? [] : reports.data) ?? []) as ReportRow[];
   if (advances.error) throw advances.error;
   if (expenses.error) throw expenses.error;
   type AdvanceRow = { id: string; mission_id: string; amount: number; given_on: string; method: AdvanceMethod; reference: string };
@@ -136,6 +163,22 @@ export async function loadMissions(project: string): Promise<Mission[] | null> {
         expenseId: item.expense_id,
         createdAt: item.created_at,
       })),
+    reports: reportRows
+      .filter((item) => item.mission_id === row.id)
+      .map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        periodStart: item.period_start,
+        periodEnd: item.period_end,
+        activities: item.activities,
+        results: item.results,
+        difficulties: item.difficulties,
+        recommendations: item.recommendations,
+        status: item.status,
+        revision: item.revision,
+        note: item.review_note,
+        submittedAt: item.submitted_at,
+      })),
   }));
 }
 
@@ -193,4 +236,8 @@ export async function closeMission(id: string, returned: number, note: string): 
 
 export async function reopenMission(id: string): Promise<Result> {
   return createClient().rpc("reopen_mission", { p_mission: id });
+}
+
+export async function reviewMissionReport(id: string, approve: boolean, note: string): Promise<Result> {
+  return createClient().rpc("review_mission_report", { p_report: id, p_approve: approve, p_note: note });
 }

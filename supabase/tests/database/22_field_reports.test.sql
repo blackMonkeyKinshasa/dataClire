@@ -47,7 +47,7 @@ reset role;
 
 insert into public.submissions (id, org_id, project_id, survey_id, version, agent_id, source, answers, payload, checksum, status) values
   ('50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020',
-   '40000000-0000-4000-8000-000000000040', 1, current_setting('t.ali')::uuid, 'agent', '{"age": 70}', '{}', repeat('a', 64), 'received'),
+   '40000000-0000-4000-8000-000000000040', 1, current_setting('t.ali')::uuid, 'agent', '{"age": 70.25}', '{}', repeat('a', 64), 'received'),
   ('50000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020',
    '40000000-0000-4000-8000-000000000040', 1, current_setting('t.cleo')::uuid, 'agent', '{}', '{}', repeat('c', 64), 'received');
 
@@ -99,7 +99,7 @@ select is((select jsonb_array_length(public.field_team_activity() -> 'reports'))
 select is((select public.field_team_activity() -> 'reports' -> 0 ->> 'agentName'), 'Ali', 'Sam : signalé par Ali');
 select is((select jsonb_array_length(public.field_team_activity() -> 'queries')), 1, 'Sam : seulement la demande sur la fiche d''Ali');
 select is((select public.field_team_activity() -> 'queries' -> 0 -> 'questions'), '["Âge en mois"]'::jsonb, 'Sam : libellé de la question, pas la valeur');
-select ok(not (select public.field_team_activity()::text like '%70%'), 'Sam : aucune réponse de la fiche');
+select ok(not (select public.field_team_activity()::text like '%70.25%'), 'Sam : aucune réponse de la fiche (valeur 70.25)');
 select is((select public.field_handle_report((select (public.field_team_activity() -> 'reports' -> 0 ->> 'id')::uuid), 'resolved', 'Ménage remplacé par le 13')),
   'resolved', 'Sam règle le signalement');
 

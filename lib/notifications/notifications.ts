@@ -25,7 +25,8 @@ export type NotificationKind =
   | "support.status"
   | "collect.query_answered"
   | "collect.field_report"
-  | "budget.mission_expense";
+  | "budget.mission_expense"
+  | "budget.mission_report";
 
 export type AppNotification = {
   id: string;
@@ -58,6 +59,7 @@ export const NOTIFICATION_SETTINGS: { kind: NotificationKind; group: Notificatio
   { kind: "collect.query_answered", group: "collect" },
   { kind: "collect.field_report", group: "collect" },
   { kind: "budget.mission_expense", group: "collect" },
+  { kind: "budget.mission_report", group: "collect" },
 ];
 
 /** Invitation à rejoindre une organisation : toujours reçue (pas de réglage), à accepter ou refuser. */
@@ -111,6 +113,8 @@ export function settingLabel(kind: NotificationKind): string {
       return tr("l'équipe DataClira répond à ma demande", "the DataClira team answers my request");
     case "support.status":
       return tr("ma demande change d'état", "my request changes status");
+    case "budget.mission_report":
+      return tr("un superviseur envoie un rapport de mission", "a supervisor sends a mission report");
     case "budget.mission_expense":
       return tr("un superviseur déclare une dépense de mission", "a supervisor declares a mission expense");
     case "collect.field_report":
@@ -232,6 +236,14 @@ export function notificationText(item: Pick<AppNotification, "kind" | "data" | "
             ? tr(`${item.count} signalements du terrain dans « ${text(data.survey)} »`, `${item.count} field reports in “${text(data.survey)}”`)
             : tr(`Signalement du terrain dans « ${text(data.survey)} »`, `Field report in “${text(data.survey)}”`),
         detail: reportKindLabel(text(data.kind)),
+      };
+    case "budget.mission_report":
+      return {
+        title:
+          item.count > 1
+            ? tr(`${item.count} rapports à examiner pour la mission « ${text(data.mission)} »`, `${item.count} reports to review for the mission “${text(data.mission)}”`)
+            : tr(`Rapport de mission à examiner : « ${text(data.mission)} »`, `Mission report to review: “${text(data.mission)}”`),
+        detail: text(data.kind) === "final" ? tr("Rapport final", "Final report") : tr("Rapport intermédiaire", "Interim report"),
       };
     case "budget.mission_expense":
       return {

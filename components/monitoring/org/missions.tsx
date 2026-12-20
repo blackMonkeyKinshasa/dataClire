@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
-import { Ban, CheckCircle2, Lock, MapPin, Plus, RotateCcw, Trash2, Wallet } from "lucide-react";
+import { Ban, CheckCircle2, FileDown, FileText, Lock, MapPin, MessageSquareWarning, Plus, Printer, RotateCcw, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
@@ -31,10 +31,23 @@ import {
   loadMissions,
   reopenMission,
   reviewMissionExpense,
+  reviewMissionReport,
   type Mission,
   type MissionExpense,
 } from "@/lib/budget/missions-client";
 import { formatDate } from "@/lib/budget/finance";
+import {
+  MISSION_REPORT_FIELDS,
+  missionReportFieldLabel,
+  missionReportKindLabel,
+  missionReportModel,
+  missionReportStatusLabel,
+  missionReportStatusTone,
+  type MissionReport,
+} from "@/lib/budget/mission-report";
+import { reportDocx } from "@/lib/engine/report-export";
+import { printReportHtml, reportPrintHtml } from "@/lib/engine/report-print";
+import { downloadBlob } from "@/lib/utils";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -47,14 +60,20 @@ const selectClass = "h-11 w-full rounded-lg border border-input bg-card px-3 tex
  */
 export function MissionsPanel({
   orgId,
+  orgName,
   projectId,
+  projectName,
+  currency,
   data,
   money,
   today,
   onChanged,
 }: {
   orgId: string;
+  orgName: string;
   projectId: string;
+  projectName: string;
+  currency: string;
   data: ProjectBudget;
   money: (value: number) => string;
   today: string;
@@ -78,6 +97,8 @@ export function MissionsPanel({
   }, [reload]);
 
   const supervisors = data.agents.filter((agent) => agent.role === "supervisor");
+  const reportsCount = (missions ?? []).reduce((total, mission) => total + mission.reports.length, 0);
+  const reportsToReview = (missions ?? []).reduce((total, mission) => total + mission.reports.filter((report) => report.status === "submitted").length, 0);
   const summary = useMemo(() => (missions ? missionsSummary(missions, today) : null), [missions, today]);
 
   if (missions === undefined) return <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>;
@@ -114,14 +135,18 @@ export function MissionsPanel({
             hint={tr("avances pas encore justifiées ni rendues", "advances not yet justified or returned")}
           />
           <Kpi
-            label={tr("Dépenses à examiner", "Expenses to review")}
-            value={String(summary.pendingCount)}
-            status={summary.pendingCount ? "warning" : "ok"}
-            hint={
-              summary.overdue
-                ? tr(`${summary.overdue} mission(s) terminée(s) à solder`, `${summary.overdue} finished mission(s) to settle`)
-                : money(summary.pending)
-            }
+            label={tr("À examiner", "To review")}
+            value={String(summary.pendingCount + reportsToReview)}
+            status={summary.pendingCount + reportsToReview ? "warning" : "ok"}
+            hint={[
+              tr(
+                `${summary.pendingCount} dépense(s), ${reportsToReview} rapport(s) sur ${reportsCount}`,
+                `${summary.pendingCount} expense(s), ${reportsToReview} report(s) of ${reportsCount}`,
+              ),
+              summary.overdue ? tr(`${summary.overdue} mission(s) à solder`, `${summary.overdue} mission(s) to settle`) : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           />
         </KpiStrip>
       )}
@@ -145,7 +170,17 @@ export function MissionsPanel({
         </div>
       ) : (
         missions.map((mission) => (
-          <MissionCard key={mission.id} orgId={orgId} projectId={projectId} mission={mission} data={data} money={money} today={today} onChanged={afterChange} />
+          <MissionCard
+            key={mission.id}
+            orgId={orgId}
+            exportInfo={{ orgName, projectName, currency }}
+            projectId={projectId}
+            mission={mission}
+            data={data}
+            money={money}
+            today={today}
+            onChanged={afterChange}
+          />
         ))
       )}
     </div>
@@ -289,6 +324,7 @@ function MissionForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
 
 function MissionCard({
   orgId,
+  exportInfo,
   projectId,
   mission,
   data,
@@ -297,6 +333,7 @@ function MissionCard({
   onChanged,
 }: {
   orgId: string;
+  exportInfo: { orgName: string; projectName: string; currency: string };
   projectId: string;
   mission: Mission;
   data: ProjectBudget;
@@ -489,6 +526,38 @@ function MissionCard({
         )}
       </section>
 
+      <section aria-labelledby={`${id}-rep`} className="space-y-2">
+        <h4 id={`${id}-rep`} className="text-sm font-semibold">
+          {tr("Rapports du superviseur", "Supervisor's reports")}
+        </h4>
+        {mission.reports.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {tr("Aucun rapport : le superviseur le rédige depuis son téléphone.", "No report yet: the supervisor writes it on their phone.")}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {mission.reports.map((report) => (
+              <ReportRow
+                key={report.id}
+                report={report}
+                onReviewed={() => onChanged()}
+                exportModel={() =>
+                  missionReportModel({
+                    ...exportInfo,
+                    supervisor: agent ? `${agent.name}${agent.pseudonym ? ` (${agent.pseudonym})` : ""}` : tr("Superviseur", "Supervisor"),
+                    surveyTitle: survey?.title ?? null,
+                    mission,
+                    advances: mission.advances,
+                    expenses: mission.expenses,
+                    report,
+                  })
+                }
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+
       {open ? (
         <CloseForm key={totals.balance} mission={mission} balance={totals.balance} pending={totals.pending} money={money} onClosed={() => onChanged()} />
       ) : (
@@ -505,6 +574,98 @@ function MissionCard({
       )}
       {confirmDialog}
     </article>
+  );
+}
+
+function ReportRow({
+  report,
+  exportModel,
+  onReviewed,
+}: {
+  report: MissionReport;
+  exportModel: () => ReturnType<typeof missionReportModel>;
+  onReviewed: () => Promise<void>;
+}) {
+  const id = useId();
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const base = `rapport-mission-${report.kind}-${report.periodEnd}`;
+
+  async function review(approve: boolean) {
+    if (!approve && !note.trim())
+      return toast.error(tr("Dites ce qu'il faut compléter : le superviseur le verra.", "Say what to complete: the supervisor will see it."));
+    setBusy(true);
+    const { error } = await reviewMissionReport(report.id, approve, note.trim());
+    setBusy(false);
+    if (error) return toast.error(budgetError(error));
+    toast.success(approve ? tr("Rapport approuvé.", "Report approved.") : tr("Compléments demandés au superviseur.", "Changes requested from the supervisor."));
+    await onReviewed();
+  }
+
+  function exportAs(format: "docx" | "pdf") {
+    try {
+      const model = exportModel();
+      if (format === "pdf") printReportHtml(reportPrintHtml(model));
+      else downloadBlob(`${base}.docx`, reportDocx(model));
+    } catch {
+      toast.error(tr("Génération du rapport impossible.", "Could not generate the report."));
+    }
+  }
+
+  return (
+    <li className="rounded-lg border border-border bg-background/60 text-sm" data-testid="mission-report">
+      <details open={report.status === "submitted"}>
+        <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 px-3 py-2">
+          <FileText className="size-4 text-cyan-700 dark:text-cyan-300" aria-hidden />
+          <span className="font-semibold">{missionReportKindLabel(report.kind)}</span>
+          <Badge tone={missionReportStatusTone(report.status)}>{missionReportStatusLabel(report.status)}</Badge>
+          <span className="text-xs text-muted-foreground">
+            {formatDate(report.periodStart)} → {formatDate(report.periodEnd)}
+            {report.revision > 1 ? tr(` · version ${report.revision}`, ` · version ${report.revision}`) : ""}
+          </span>
+        </summary>
+        <div className="space-y-3 border-t border-border px-3 py-3">
+          {MISSION_REPORT_FIELDS.map((field) => (
+            <div key={field}>
+              <p className="text-xs font-semibold text-muted-foreground">{missionReportFieldLabel(field)}</p>
+              <p className="whitespace-pre-line">{report[field] || tr("Rien à signaler.", "Nothing to report.")}</p>
+            </div>
+          ))}
+          {report.note && (
+            <p className="text-sm">
+              <span className="font-semibold">{tr("Votre avis : ", "Your review: ")}</span>
+              {report.note}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => exportAs("docx")}>
+              <FileDown aria-hidden />
+              {tr("Word", "Word")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="min-h-10" onClick={() => exportAs("pdf")}>
+              <Printer aria-hidden />
+              {tr("PDF / imprimer", "PDF / print")}
+            </Button>
+          </div>
+          {report.status === "submitted" && (
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-48 flex-1">
+                <Label htmlFor={`${id}-note`}>{tr("Avis ou compléments demandés", "Review or changes requested")}</Label>
+                <Input id={`${id}-note`} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
+              </div>
+              <Button type="button" size="sm" className="min-h-10" disabled={busy} onClick={() => void review(true)}>
+                <CheckCircle2 aria-hidden />
+                {tr("Approuver", "Approve")}
+              </Button>
+              <Button type="button" variant="outline" size="sm" className="min-h-10" disabled={busy} onClick={() => void review(false)}>
+                <MessageSquareWarning aria-hidden />
+                {tr("Demander des compléments", "Request changes")}
+              </Button>
+            </div>
+          )}
+        </div>
+      </details>
+    </li>
   );
 }
 
