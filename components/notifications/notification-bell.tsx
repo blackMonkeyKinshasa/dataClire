@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell } from "lucide-react";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
@@ -9,6 +8,7 @@ import { isTrial } from "@/lib/auth/account";
 import { tr } from "@/lib/i18n";
 import { NOTIFICATIONS_CHANGED, unreadCount } from "@/lib/notifications/notifications";
 import { useAppStore } from "@/lib/store/app-store";
+import { NOTIFICATION_PANEL_ID, setNotificationPanel, useNotificationPanelOpen } from "@/components/notifications/notification-center";
 import { cn } from "@/lib/utils";
 
 /** Toutes les 60 s quand l'onglet est visible, au retour sur l'onglet et à chaque page. */
@@ -43,28 +43,34 @@ function useUnreadCount(enabled: boolean) {
   return enabled ? count : null;
 }
 
-/** Cloche du menu : ouvre /app/notifications ; pastille = non lues (99+ au-delà). */
+/** Cloche du menu : ouvre le panneau des notifications ; pastille = non lues (99+ au-delà). */
 export function NotificationBell({ className, onNavigate }: { className?: string; onNavigate?: () => void }) {
   const user = useAppStore((state) => state.user);
   const enabled = isCloudAuthEnabled() && Boolean(user) && !isTrial(user);
   const count = useUnreadCount(enabled);
-  const pathname = usePathname();
+  const open = useNotificationPanelOpen();
   if (!enabled || count === null) return null;
   const label =
     count > 0
       ? tr(`Notifications : ${count} non lue(s)`, `Notifications: ${count} unread`)
       : tr("Notifications : rien de nouveau", "Notifications: nothing new");
   return (
-    <Link
-      href="/app/notifications"
-      onClick={onNavigate}
+    <button
+      type="button"
+      onClick={() => {
+        // Ferme d'abord le tiroir du menu (téléphone) : le panneau prend sa place.
+        onNavigate?.();
+        setNotificationPanel(!open);
+      }}
       aria-label={label}
-      aria-current={pathname === "/app/notifications" ? "page" : undefined}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-controls={open ? NOTIFICATION_PANEL_ID : undefined}
       data-testid="notification-bell"
       data-tip={label}
       className={cn(
         "relative grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:size-11",
-        pathname === "/app/notifications" && "bg-cyan-500/12 text-cyan-800 dark:text-cyan-200",
+        open && "bg-cyan-500/12 text-cyan-800 dark:text-cyan-200",
         className,
       )}
     >
@@ -77,6 +83,6 @@ export function NotificationBell({ className, onNavigate }: { className?: string
           {count > 99 ? "99+" : count}
         </span>
       )}
-    </Link>
+    </button>
   );
 }

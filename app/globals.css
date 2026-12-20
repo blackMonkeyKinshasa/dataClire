@@ -246,6 +246,39 @@ select {
     overflow: hidden;
     overscroll-behavior: contain;
   }
+
+  /*
+   * Panneau des notifications (components/notifications/notification-center.tsx) :
+   * collé à droite du menu (--nav-width, 0 sur téléphone), toute la hauteur. Le fond
+   * assombrit la page mais pas le menu, pour que le panneau semble sortir du menu.
+   */
+  .notif-panel {
+    --nav-width: 0px;
+    position: fixed;
+    inset: 0 auto 0 var(--nav-width);
+    margin: 0;
+    width: min(26rem, 100vw - var(--nav-width));
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+  }
+  @media (width < 1024px) {
+    .notif-panel {
+      --nav-width: 0px !important;
+    }
+  }
+  .notif-panel::backdrop {
+    background: linear-gradient(to right, transparent var(--nav-width, 0px), rgb(2 6 23 / 0.45) var(--nav-width, 0px));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .notif-panel[open] {
+      transition: translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 220ms ease-out;
+      @starting-style {
+        translate: -1.5rem 0;
+        opacity: 0;
+      }
+    }
+  }
 }
 
 /*

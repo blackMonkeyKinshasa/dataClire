@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,6 +30,7 @@ export function Modal({
   describedBy,
   role,
   className,
+  style,
   children,
 }: {
   id?: string;
@@ -43,6 +44,8 @@ export function Modal({
   /** « alertdialog » pour une confirmation. */
   role?: "alertdialog";
   className?: string;
+  /** Variables CSS propres à une fenêtre (ex. largeur du menu pour un panneau latéral). */
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -112,6 +115,7 @@ export function Modal({
       aria-label={label}
       aria-describedby={describedBy}
       className={cn("modal-dialog", className)}
+      style={style}
     >
       {children}
     </dialog>

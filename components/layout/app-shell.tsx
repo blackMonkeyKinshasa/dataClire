@@ -46,6 +46,7 @@ import { IncidentBanner } from "@/components/monitoring/incident-banner";
 import { ErrorReporter } from "@/components/monitoring/error-reporter";
 import { ActivityPing } from "@/components/monitoring/activity-ping";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { NotificationPanelHost } from "@/components/notifications/notification-center";
 
 const SIDEBAR_KEY = SIDEBAR_STORAGE_KEY;
 /** Événement interne à l'onglet (non persisté). */
@@ -441,6 +442,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </Modal>
       )}
+
+      <NotificationPanelHost navWidth={collapsed ? 72 : 248} />
 
       <main className="min-w-0 overflow-x-clip">
         <IncidentBanner />

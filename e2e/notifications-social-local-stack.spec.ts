@@ -80,26 +80,56 @@ test("notifications : cloche, centre, filtres, ouverture et réglages", async ()
   const bell = page.getByTestId("notification-bell").first();
   await expect(bell).toHaveAccessibleName("Notifications : 3 non lue(s)");
   await bell.click();
-  await page.waitForURL(/\/app\/notifications$/);
-  await expect(page.getByText("3 non lue(s) sur 3", { exact: true })).toBeVisible();
-  const rows = page.getByTestId("notification");
+  // Panneau déplié à côté du menu : titre, « Réglages », puis la liste.
+  const panel = page.getByRole("dialog", { name: "Notifications" });
+  await expect(panel).toBeVisible();
+  await expect(bell).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByText("3 non lue(s) sur 3", { exact: true })).toBeVisible();
+  const rows = panel.getByTestId("notification");
   await expect(rows.filter({ hasText: `Léa Bokungu aime « ${TITLE} »` })).toHaveCount(1);
   await expect(rows.filter({ hasText: `Léa Bokungu a commenté « ${TITLE} »` })).toContainText("Les cartes sont très claires.");
   await expect(rows.filter({ hasText: `Léa Bokungu a rejoint Labo Équateur ${run}` })).toContainText("Rôle : Lecteur");
+  const box = await panel.boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(240); // juste à droite du menu fixe (248 px)
+  await expect(panel).toHaveCSS("opacity", "1"); // fin de l'animation d'entrée
+  await page.screenshot({ path: "test-results/notifications-panel.png" });
 
-  await page.getByRole("button", { name: "Organisation", exact: true }).click();
+  await panel.getByRole("button", { name: "Organisation", exact: true }).click();
   await expect(rows).toHaveCount(1);
-  await page.getByRole("button", { name: "Tout", exact: true }).click();
+  await panel.getByRole("button", { name: "Tout", exact: true }).click();
 
-  // Ouvrir une notification : elle devient lue et mène à la publication.
-  await rows.filter({ hasText: "aime" }).getByRole("button", { name: /^Non lue : .* aime/ }).click();
-  await page.waitForURL(new RegExp(`/publications/${pubId}$`));
-  await expect(page.getByTestId("notification-bell").first()).toHaveAccessibleName("Notifications : 2 non lue(s)");
-
-  await page.goto("/app/notifications");
-  await page.getByLabel("quelqu'un aime une de mes publications").uncheck();
+  // Réglages : même panneau, la liste laisse place aux cases ; retour à la liste.
+  await panel.getByRole("button", { name: "Réglages" }).click();
+  const settings = page.getByRole("dialog", { name: "Réglages des notifications" });
+  await settings.getByLabel("quelqu'un aime une de mes publications").uncheck();
   await expect(page.getByText("Réglage enregistré.")).toBeVisible();
   expect(sql(`select muted::text from public.notification_preferences where user_id = '${owner}'`)).toBe("{publication.like}");
+  await page.screenshot({ path: "test-results/notifications-settings.png" });
+  await settings.getByRole("button", { name: "Retour aux notifications" }).click();
+  await expect(panel.getByTestId("notification")).toHaveCount(3);
+
+  // Ouvrir une notification : elle devient lue, le panneau se ferme et mène à la publication.
+  await rows.filter({ hasText: "aime" }).getByRole("button", { name: /^Non lue : .* aime/ }).click();
+  await page.waitForURL(new RegExp(`/publications/${pubId}$`));
+  await expect(page.getByRole("dialog", { name: "Notifications" })).toHaveCount(0);
+  await expect(page.getByTestId("notification-bell").first()).toHaveAccessibleName("Notifications : 2 non lue(s)");
+
+  // Échap ferme le panneau ; la page complète reste accessible par lien direct.
+  await page.getByTestId("notification-bell").first().click();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  // Téléphone : la cloche de la barre du haut ouvre le même panneau, depuis le bord gauche.
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Clavier : un toast encore affiché en haut à droite peut recouvrir la cloche.
+  await page.getByTestId("notification-bell").filter({ visible: true }).press("Enter");
+  await expect(panel).toHaveCSS("opacity", "1");
+  expect((await panel.boundingBox())?.x).toBe(0);
+  await page.screenshot({ path: "test-results/notifications-panel-mobile.png" });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/notifications");
   await page.getByRole("button", { name: "Tout marquer comme lu" }).click();
   await expect(page.getByText("Vous êtes à jour.", { exact: true })).toBeVisible();
   await expect(page.getByTestId("notification-bell").first()).toHaveAccessibleName("Notifications : rien de nouveau");

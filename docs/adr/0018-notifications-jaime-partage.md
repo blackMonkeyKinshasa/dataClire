@@ -60,3 +60,15 @@
   `20261222090000_team_support_budget.sql` dont elle utilise les tickets.
 - À appliquer en production avant de déployer ce code : la cloche et les boutons
   appellent ces fonctions (sans elles, la cloche reste cachée et les compteurs à zéro).
+
+## Addendum (20/12) : panneau à côté du menu
+
+La cloche n'ouvre plus une page : elle déplie un **panneau collé à droite du menu**
+(`components/notifications/notification-center.tsx`), toute la hauteur de l'écran.
+En haut, le titre, un bouton « Réglages » et la fermeture ; en dessous, « Tout marquer
+comme lu », les filtres et la liste. « Réglages » remplace la liste par les cases à
+cocher, dans le même panneau, avec un retour. Le panneau est un `<dialog>` modal (page
+inerte, Échap, focus rendu à la cloche, clic à l'extérieur pour fermer) ; le fond
+assombrit la page mais pas le menu. Sur téléphone, il part du bord gauche, ouvert par la
+cloche de la barre du haut. La page `/app/notifications` reste pour un lien direct et
+réutilise les mêmes composants.
