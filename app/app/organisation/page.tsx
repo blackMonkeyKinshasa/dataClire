@@ -13,6 +13,7 @@ import { OrgOverview } from "@/components/monitoring/org/overview";
 import { OrgField } from "@/components/monitoring/org/field";
 import { OrgTeam } from "@/components/monitoring/org/team";
 import { OrgUsage } from "@/components/monitoring/org/usage";
+import { OrgBudget } from "@/components/monitoring/org/budget";
 import { MyInvitations } from "@/components/organisations/my-invitations";
 import { CreateOrgForm } from "@/components/organisations/create-org-form";
 import { VerificationCard } from "@/components/organisations/verification-card";
@@ -23,7 +24,7 @@ import { loadCloudContext, setOrgDefaultStorage, type CloudOrg } from "@/lib/clo
 import { tr } from "@/lib/i18n";
 import type { StorageMode } from "@/types";
 
-type TabKey = "overview" | "field" | "team" | "usage" | "settings" | "roles";
+type TabKey = "overview" | "field" | "budget" | "team" | "usage" | "settings" | "roles";
 
 /**
  * Tableau de bord de l'organisation (ADR 0015), ouvert à tous les membres : chacun voit
@@ -101,6 +102,7 @@ export default function OrganisationPage() {
   const tabs = [
     { key: "overview" as const, label: tr("Vue d'ensemble", "Overview"), badge: bundle?.alerts.length || undefined },
     ...(canField ? [{ key: "field" as const, label: tr("Terrain", "Field"), badge: flaggedAgents || undefined }] : []),
+    ...(canField ? [{ key: "budget" as const, label: tr("Budget", "Budget") }] : []),
     ...(isAdmin ? [{ key: "team" as const, label: tr("Équipe", "Team"), badge: d?.team?.invitations.length || undefined }] : []),
     ...(isAdmin ? [{ key: "usage" as const, label: tr("Consommation", "Usage") }] : []),
     ...(isAdmin ? [{ key: "settings" as const, label: tr("Réglages", "Settings") }] : []),
@@ -175,6 +177,8 @@ export default function OrganisationPage() {
       <Tabs label={tr("Sections du tableau de bord", "Dashboard sections")} items={tabs} value={activeTab} onChange={setTab}>
         {activeTab === "roles" ? (
           <RoleGuidePanel groups={["organisation", "field"]} current={role} />
+        ) : activeTab === "budget" && org ? (
+          <OrgBudget key={org.id} orgId={org.id} />
         ) : activeTab === "settings" && org ? (
           <div className="space-y-4">
             <VerificationCard key={org.id} org={org} onLogoChange={(path) => setOrgs((list) => list?.map((x) => (x.id === org.id ? { ...x, logoPath: path } : x)) ?? null)} />

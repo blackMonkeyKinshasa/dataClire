@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test lib/engine/*.test.ts lib/store/*.test.ts lib/connectors/*.test.ts lib/i18n/*.test.ts lib/collect/*.test.ts lib/collect/cloud/*.test.ts lib/publications/*.test.ts lib/auth/*.test.ts lib/countries.test.ts lib/geo.test.ts lib/monitoring/*.test.ts lib/site/*.test.ts",
+    "test": "tsx --test lib/engine/*.test.ts lib/store/*.test.ts lib/connectors/*.test.ts lib/i18n/*.test.ts lib/collect/*.test.ts lib/collect/cloud/*.test.ts lib/publications/*.test.ts lib/auth/*.test.ts lib/countries.test.ts lib/geo.test.ts lib/monitoring/*.test.ts lib/site/*.test.ts lib/support/*.test.ts lib/budget/*.test.ts",
     "vercel:env:local-first": "node scripts/vercel-env-local-first.mjs",
     "wasm:build": "cargo build --release --target wasm32-unknown-unknown --manifest-path engine-rs/Cargo.toml && node scripts/copy-wasm.mjs",
     "wasm:test": "cargo test --release --manifest-path engine-rs/Cargo.toml",

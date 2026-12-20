@@ -10,6 +10,7 @@ import {
   FolderKanban,
   FolderOpen,
   LifeBuoy,
+  MessagesSquare,
   LogIn,
   LogOut,
   Menu,
@@ -75,6 +76,7 @@ function navLinks(trial: boolean) {
     { href: "/app/billing", label: tr("Abonnement", "Subscription"), icon: CreditCard, saas: true },
     { href: "/app/organisation", label: tr("Tableau de bord", "Dashboard"), icon: LayoutDashboard, cloud: true, account: true },
     { href: "/app/faq", label: tr("FAQ · Comment faire", "FAQ · How do I"), icon: LifeBuoy },
+    { href: "/app/assistance", label: tr("Assistance", "Support"), icon: MessagesSquare, cloud: true, account: true },
     { href: "/app/account", label: tr("Compte & RGPD", "Account & GDPR"), icon: UserRound },
   ].filter(
     (link) => (!link.saas || isSaasEnabled()) && (!link.cloud || isCloudAuthEnabled()) && (!link.account || !trial),

@@ -1,7 +1,7 @@
 "use client";
 
-import { Ban, CheckCircle2, Gauge } from "lucide-react";
-import { roleGuides, type RoleGuide, type RoleKey } from "@/lib/monitoring/roles";
+import { Ban, Check, CheckCircle2, Gauge, Minus } from "lucide-react";
+import { hasPrivilege, privileges, roleGuides, roleLabel, type OrgRoleKey, type RoleGuide, type RoleKey } from "@/lib/monitoring/roles";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +25,7 @@ export function RoleGuidePanel({ groups, current }: { groups: Array<RoleGuide["g
           "Each role sees the measures that matter for its decisions, and nothing more. Rights are enforced by the database itself: this page describes them, it does not grant them.",
         )}
       </p>
+      {groups.includes("organisation") ? <PrivilegeMatrix current={current} /> : null}
       {groups.map((group) => (
         <section key={group} className="space-y-3">
           <h3 className="text-base font-semibold">{GROUP_TITLE[group]()}</h3>
@@ -86,5 +87,59 @@ function RuleList({ title, items, kind }: { title: string; items: string[]; kind
         ))}
       </ul>
     </div>
+  );
+}
+
+const MATRIX_ROLES: OrgRoleKey[] = ["owner", "admin", "researcher", "analyst", "viewer"];
+
+/** Tableau des droits : une ligne par droit, une colonne par rôle de l'organisation. */
+export function PrivilegeMatrix({ current }: { current?: RoleKey | null }) {
+  return (
+    <section aria-labelledby="privilege-matrix" className="space-y-3">
+      <h3 id="privilege-matrix" className="text-base font-semibold">{tr("Qui peut faire quoi", "Who can do what")}</h3>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-label={tr("Tableau des droits par rôle", "Rights by role table")}>
+        <table className="w-full min-w-[44rem] text-sm">
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b border-border">
+              <th scope="col" className="px-4 py-2 text-left font-semibold">{tr("Droit", "Right")}</th>
+              {MATRIX_ROLES.map((role) => (
+                <th key={role} scope="col" className={cn("px-3 py-2 text-center font-semibold", role === current && "text-foreground")}>
+                  {roleLabel(role)}
+                  {role === current ? <span className="block font-normal">{tr("(vous)", "(you)")}</span> : null}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {privileges().map((privilege) => (
+              <tr key={privilege.key} className="border-b border-border last:border-0">
+                <th scope="row" className="px-4 py-2 text-left font-normal">{privilege.label}</th>
+                {MATRIX_ROLES.map((role) => (
+                  <td key={role} className={cn("px-3 py-2 text-center", role === current && "bg-muted/50")}>
+                    {hasPrivilege(role, privilege) ? (
+                      <>
+                        <Check className="mx-auto size-4 text-emerald-700 dark:text-emerald-400" aria-hidden />
+                        <span className="sr-only">{tr("oui", "yes")}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Minus className="mx-auto size-4 text-muted-foreground" aria-hidden />
+                        <span className="sr-only">{tr("non", "no")}</span>
+                      </>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {tr(
+          "Changer un rôle : un administrateur change les chercheurs, analystes et lecteurs ; seul un propriétaire change les administrateurs et propriétaires. L'organisation garde toujours au moins un propriétaire.",
+          "Changing a role: an admin changes researchers, analysts and viewers; only an owner changes admins and owners. The organisation always keeps at least one owner.",
+        )}
+      </p>
+    </section>
   );
 }

@@ -27,6 +27,7 @@ import type {
 } from "@/lib/collect/types";
 import { codeLookup, hashPassword, newAccessCode, normaliseCode } from "@/lib/collect/server/auth";
 import { getCollectStore, type EnumeratorRecord, type Organisation } from "@/lib/collect/server/store";
+import { newPseudonym, withPseudonyms } from "@/lib/collect/pseudonym";
 
 export class CollectError extends Error {
   constructor(
@@ -195,12 +196,22 @@ export async function publishSurvey(id: string): Promise<{ survey: Survey; probl
 export async function surveyData(id: string) {
   const store = getCollectStore();
   const survey = await requireSurvey(id);
-  const [submissions, enumerators] = await Promise.all([store.listSubmissions(id), store.listEnumerators()]);
+  const [submissions, enumerators] = await Promise.all([store.listSubmissions(id), enumeratorRecords()]);
   return {
     survey,
     submissions,
     enumerators: Object.fromEntries(enumerators.map((item) => [item.id, item.name])),
+    // Repris dans les données importées à la place du nom (ADR 0017).
+    pseudonyms: Object.fromEntries(enumerators.map((item) => [item.id, item.pseudonym!])),
   };
+}
+
+/** Enquêteurs, avec un pseudonyme donné une fois pour toutes à ceux d'avant les pseudonymes. */
+async function enumeratorRecords(): Promise<EnumeratorRecord[]> {
+  const store = getCollectStore();
+  const { list, changed } = withPseudonyms(await store.listEnumerators());
+  if (changed) await store.saveEnumerators(list);
+  return list;
 }
 
 // ——— Enquêteurs
@@ -209,6 +220,7 @@ export function publicEnumerator(record: EnumeratorRecord): EnumeratorInfo {
   return {
     id: record.id,
     name: record.name,
+    pseudonym: record.pseudonym,
     phone: record.phone,
     surveyIds: record.surveyIds,
     active: record.active,
@@ -219,7 +231,7 @@ export function publicEnumerator(record: EnumeratorRecord): EnumeratorInfo {
 }
 
 export async function listEnumerators() {
-  return (await getCollectStore().listEnumerators()).map(publicEnumerator);
+  return (await enumeratorRecords()).map(publicEnumerator);
 }
 
 /**
@@ -230,12 +242,13 @@ export async function listEnumerators() {
 export async function createEnumerator(input: { name: string; phone?: string; surveyIds?: string[] }) {
   if (!input.name.trim()) throw new CollectError("missing_name");
   const store = getCollectStore();
-  const list = await store.listEnumerators();
+  const list = await enumeratorRecords();
   if (list.length >= 2000) throw new CollectError("too_many", 409);
   const code = newAccessCode();
   const record: EnumeratorRecord = {
     id: shortId("enq"),
     name: input.name.trim().slice(0, 120),
+    pseudonym: newPseudonym("enumerator", list.map((item) => item.pseudonym ?? "")),
     phone: input.phone?.trim().slice(0, 40) || undefined,
     surveyIds: input.surveyIds ? await validSurveyIds(input.surveyIds) : await openSurveyIds(),
     active: true,

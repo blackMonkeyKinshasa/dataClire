@@ -104,7 +104,7 @@ contrôlés par l'API Storage, chemins par la RLS.
 | --- | --- | --- |
 | `surveys` | `org_id`, `project_id`, `title`, `status` (`draft` / `open` / `closed`), `draft` (questionnaire), `public_enabled`, `public_token`, `public_max_submissions`, `public_closes_at` | Pas d'ouverture sans version ; pas de retour au brouillon. Jeton non lisible en direct. |
 | `survey_versions` | `survey_id`, `version`, `definition`, `signature`, `published_at` | **Immuable** : mise en cache sans fin sur le téléphone. |
-| `field_agents` | `project_id`, `role` (`enumerator` / `supervisor`), `display_name`, `phone`, `code_hash`, `code_hint`, `revoked_at`, `last_seen_at` | **Pas membre de l'organisation.** Code jamais stocké en clair. |
+| `field_agents` | `project_id`, `role` (`enumerator` / `supervisor`), `display_name`, `phone`, `code_hash`, `code_hint`, `revoked_at`, `last_seen_at`, `pseudonym` | **Pas membre de l'organisation.** Code jamais stocké en clair. `pseudonym` (`ENQ-XXXX` / `SUP-XXXX`, ADR 0017) : tiré par la base, unique dans le projet, jamais modifié ; seul repris dans les données importées. |
 | `field_agent_sessions` | `user_id` (session Supabase), `agent_id` | Supprimées au retrait d'accès ou au nouveau code. |
 | `field_access_attempts` | `user_id`, `succeeded`, `at` | 8 échecs / session / 15 min ; 500 échecs / 15 min au total. |
 | `survey_assignments` | `survey_id`, `agent_id` | Enquêteur actif du même projet (trigger). |
@@ -175,6 +175,16 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `user_activity_days` | `user_id`, `day` | Un jour actif par personne ; aucune lecture directe, écrit par `record_activity()`, purgé après 400 jours. ADR 0015. |
 | `publications.publisher_verified` | booléen | Recopié par la base (création, approbation, retrait, renommage), lisible sans compte. |
 
+### 3.9 Assistance et budget — `20261222090000_team_support_budget.sql` (ADR 0017)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `support_tickets` | `number`, `created_by`, `org_id`, `kind` (`bug` / `feature` / `chart` / `question` / `account` / `other`), `title`, `body`, `page`, `status` (`open` / `in_progress` / `waiting` / `resolved` / `closed`), `priority`, `assigned_to`, `awaiting_staff` | Lu par l'auteur et l'équipe DataClira (`observer`) ; aucune écriture directe. 10 tickets par jour et par personne. |
+| `support_ticket_messages` | `ticket_id`, `author_id`, `from_staff`, `internal`, `body` | Notes internes (`internal`) jamais lues par l'auteur ; 60 réponses par heure. |
+| `project_budgets` | `project_id` (clé), `org_id`, `currency` (ISO 4217), `notes` | Un budget par projet, à part des enquêtes. |
+| `budget_lines` | `project_id`, `category` (salaires, per diem, transport…), `label`, `quantity`, `unit_cost`, `amount` (calculé), `survey_id` | Prévisions. |
+| `project_expenses` | `project_id`, `category`, `label`, `amount`, `spent_on`, `payee`, `reference`, `line_id`, `survey_id`, `field_agent_id` | Dépenses réelles. Budget lu et écrit par researcher et plus ; chaque changement entre dans `audit_logs` (`budget.*`). |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -194,6 +204,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Profil | `complete_profile` (fiche + localisation, une transaction) | connecté, sur soi |
 | Publications | `withdraw_publication` (auteur ou admin), `can_read_publication`, `can_moderate_publication`, `can_reply_publication_comment` | connecté / visiteur |
 | Vérification | `request_org_verification`, `withdraw_org_verification` (admin de l'organisation) ; `platform_org_verifications` (observer), `platform_review_org_verification`, `platform_revoke_org_verification` (support) | voir ADR 0014 |
+| Équipe et assistance | `change_member_roles` (admin ; rôles en lot, tout ou rien), `project_agent_pseudonyms` (analyst) ; `create_support_ticket`, `reply_support_ticket`, `close_my_support_ticket`, `support_ticket_thread` (connecté) ; `platform_support_tickets` (observer), `platform_update_ticket` (support) | voir ADR 0017 |
 | Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
 | Tâches planifiées | `record_db_health`, `purge_monitoring` (pg_cron si présent, sinon planificateur externe) | service_role |
 
@@ -208,6 +219,8 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Importer, transformer, approuver, figer, règles, connexions (lecture) | ✓ | ✓ | ✓ | — | — | — |
 | Supprimer enquête, dataset, projet ; gérer membres et connexions | ✓ | ✓ | — | — | — | — |
 | Tableau de bord de supervision de l'organisation | ✓ | ✓ | — | — | — | — |
+| Budget du projet (prévisions, dépenses, salaires) | ✓ | ✓ | ✓ | — | — | — |
+| Changer les rôles (un à un ou en lot ; un admin ne touche pas aux admins ni aux propriétaires) | ✓ | ✓ | — | — | — | — |
 | Facturation, suppression de l'organisation, politique IA | ✓ | — | — | — | — | — |
 | Publier (interne, ou public à 90 % de cellules remplies) | ✓ | ✓ | ✓ | — | — | — |
 | Lire les publications internes de l'organisation | ✓ | ✓ | ✓ | ✓ | ✓ | — |

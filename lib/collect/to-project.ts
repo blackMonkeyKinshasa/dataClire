@@ -46,7 +46,7 @@ export function mergedQuestions(versions: SurveyVersion[]): Question[] {
 export function formCodebook(questions: Question[]): CodebookVariable[] {
   const meta: CodebookVariable[] = [
     { name: "_submission_id", label: "Identifiant de la fiche", type: "id", role: "ID", missingValues: [] },
-    { name: "_enumerator", label: "Enquêteur", type: "categorical", role: "Other", missingValues: [] },
+    { name: "_enumerator", label: "Enquêteur (pseudonyme)", type: "categorical", role: "Other", missingValues: [] },
     { name: "_submitted_at", label: "Fin de saisie", type: "date", role: "Other", missingValues: [] },
     { name: "_form_version", label: "Version du questionnaire", type: "categorical", role: "Other", missingValues: [] },
   ];
@@ -72,6 +72,7 @@ export function formCodebook(questions: Question[]): CodebookVariable[] {
 export function submissionsTable(
   form: SurveyForm | Question[],
   submissions: Submission[],
+  /** Pseudonymes des enquêteurs (ADR 0017) : jamais leur nom. */
   enumeratorNames: Record<string, string>,
 ): ColumnarTable {
   const questions = Array.isArray(form) ? form : form.questions.filter((question) => question.type !== "note");

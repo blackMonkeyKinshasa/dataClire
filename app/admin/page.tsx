@@ -12,6 +12,8 @@ import { Input, Label } from "@/components/ui/input";
 import { StatusPill, fmt } from "@/components/monitoring/ui";
 import { Tabs } from "@/components/ui/tabs";
 import { PlatformSite } from "@/components/monitoring/platform/site";
+import { PlatformSupport } from "@/components/monitoring/platform/support";
+import { platformTickets, ticketStats } from "@/lib/support/tickets";
 import { PeriodPicker } from "@/components/monitoring/charts";
 import { RoleGuidePanel } from "@/components/monitoring/role-guide";
 import { fetchPlatformBundle, type Incident, type PlatformBundle } from "@/components/monitoring/platform/data";
@@ -189,13 +191,21 @@ function CodeForm({ onSubmit }: { onSubmit: (code: string) => Promise<unknown> }
   );
 }
 
-type TabKey = "health" | "growth" | "orgs" | "incidents" | "verifications" | "site" | "staff" | "roles";
+type TabKey = "health" | "growth" | "orgs" | "incidents" | "verifications" | "support" | "site" | "staff" | "roles";
 
 function Console({ onForbidden }: { onForbidden: () => void }) {
   const [period, setPeriod] = useState<Period>(30);
   const [tab, setTab] = useState<TabKey>("health");
   const [bundle, setBundle] = useState<PlatformBundle | null>(null);
   const [loading, setLoading] = useState(false);
+  const [supportWaiting, setSupportWaiting] = useState(0);
+
+  useEffect(() => {
+    // Badge de l'onglet Assistance : tickets qui attendent une réponse de l'équipe.
+    platformTickets().then((list) => {
+      if (list) setSupportWaiting(ticketStats(list).awaitingStaff);
+    });
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -221,6 +231,7 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
     { key: "orgs" as const, label: tr("Organisations", "Organisations"), badge: d.saturation.near_quota.length || undefined },
     { key: "incidents" as const, label: tr("Incidents", "Incidents"), badge: bundle.incidents.length || undefined },
     { key: "verifications" as const, label: tr("Vérifications", "Verifications"), badge: d.verifications_pending || undefined },
+    { key: "support" as const, label: tr("Assistance", "Support"), badge: supportWaiting || undefined },
     { key: "site" as const, label: tr("Site public", "Public site") },
     { key: "staff" as const, label: tr("Équipe DataClira", "DataClira team") },
     { key: "roles" as const, label: tr("Rôles et droits", "Roles and rights") },
@@ -263,6 +274,8 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
           <Incidents incidents={bundle.incidents} onChange={load} canAct={canAct} />
         ) : tab === "verifications" ? (
           <VerificationReview />
+        ) : tab === "support" ? (
+          <PlatformSupport canAct={canAct} onCount={setSupportWaiting} />
         ) : tab === "site" ? (
           <PlatformSite canEdit={d.role === "superadmin"} />
         ) : tab === "staff" ? (

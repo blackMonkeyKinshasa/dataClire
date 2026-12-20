@@ -1,0 +1,222 @@
+import { numberLocale, tr } from "@/lib/i18n";
+
+/**
+ * Budget par projet (ADR 0017) : prévisions (lignes « quantité × coût unitaire ») et
+ * dépenses réelles, salaires compris. Tables distinctes des enquêtes et des fiches
+ * (supabase/migrations/20261222090000_team_support_budget.sql) ; ce module ne fait que
+ * des calculs, sans accès réseau.
+ */
+
+export type BudgetCategory =
+  | "salary"
+  | "per_diem"
+  | "transport"
+  | "lodging"
+  | "equipment"
+  | "communication"
+  | "supplies"
+  | "training"
+  | "incentives"
+  | "fees"
+  | "other";
+
+export const BUDGET_CATEGORIES: BudgetCategory[] = [
+  "salary",
+  "per_diem",
+  "transport",
+  "lodging",
+  "equipment",
+  "communication",
+  "supplies",
+  "training",
+  "incentives",
+  "fees",
+  "other",
+];
+
+/** Devises proposées d'abord (la base accepte tout code ISO 4217). */
+export const COMMON_CURRENCIES = ["CDF", "USD", "EUR", "XAF", "XOF", "RWF", "BIF", "UGX", "KES", "TZS", "GBP", "CHF", "CAD"];
+
+export function categoryLabel(category: BudgetCategory): string {
+  switch (category) {
+    case "salary":
+      return tr("Salaires", "Salaries");
+    case "per_diem":
+      return tr("Per diem", "Per diem");
+    case "transport":
+      return tr("Transport et carburant", "Transport and fuel");
+    case "lodging":
+      return tr("Hébergement", "Lodging");
+    case "equipment":
+      return tr("Matériel (téléphones, balances, toises)", "Equipment (phones, scales, boards)");
+    case "communication":
+      return tr("Communication (crédit, internet)", "Communication (airtime, internet)");
+    case "supplies":
+      return tr("Fournitures", "Supplies");
+    case "training":
+      return tr("Formation", "Training");
+    case "incentives":
+      return tr("Compensations des participants", "Participant compensation");
+    case "fees":
+      return tr("Frais administratifs et autorisations", "Admin fees and permits");
+    default:
+      return tr("Autres", "Other");
+  }
+}
+
+export type BudgetLine = {
+  id: string;
+  survey_id: string | null;
+  category: BudgetCategory;
+  label: string;
+  quantity: number;
+  unit_cost: number;
+  amount: number;
+  notes: string;
+};
+
+export type Expense = {
+  id: string;
+  survey_id: string | null;
+  line_id: string | null;
+  field_agent_id: string | null;
+  category: BudgetCategory;
+  label: string;
+  amount: number;
+  spent_on: string;
+  payee: string | null;
+  reference: string | null;
+  notes: string;
+};
+
+export type Part = { key: string; label: string; planned: number; spent: number };
+
+/** Somme en centimes pour éviter les erreurs d'arrondi des flottants. */
+function sum(values: number[]): number {
+  return values.reduce((acc, value) => acc + Math.round(Number(value) * 100), 0) / 100;
+}
+
+export function lineAmount(quantity: number, unitCost: number): number {
+  return Math.round(quantity * unitCost * 100) / 100;
+}
+
+/**
+ * Récapitulatif d'un projet : totaux, écart, et répartitions par catégorie, enquête, mois
+ * et personne de terrain (salaires). `surveys` et `agents` donnent les libellés.
+ */
+export function budgetSummary(
+  lines: BudgetLine[],
+  expenses: Expense[],
+  surveys: Record<string, string> = {},
+  agents: Record<string, string> = {},
+) {
+  const planned = sum(lines.map((line) => line.amount ?? lineAmount(line.quantity, line.unit_cost)));
+  const spent = sum(expenses.map((expense) => expense.amount));
+  const salaries = sum(expenses.filter((expense) => expense.category === "salary").map((expense) => expense.amount));
+
+  const byCategory: Part[] = BUDGET_CATEGORIES.map((category) => ({
+    key: category,
+    label: categoryLabel(category),
+    planned: sum(lines.filter((line) => line.category === category).map((line) => line.amount)),
+    spent: sum(expenses.filter((expense) => expense.category === category).map((expense) => expense.amount)),
+  })).filter((part) => part.planned || part.spent);
+
+  const surveyKeys = new Set<string>([...lines.map((line) => line.survey_id ?? ""), ...expenses.map((expense) => expense.survey_id ?? "")]);
+  const bySurvey: Part[] = Array.from(surveyKeys)
+    .map((key) => ({
+      key,
+      label: key ? (surveys[key] ?? tr("Enquête supprimée", "Deleted survey")) : tr("Commun au projet", "Shared by the project"),
+      planned: sum(lines.filter((line) => (line.survey_id ?? "") === key).map((line) => line.amount)),
+      spent: sum(expenses.filter((expense) => (expense.survey_id ?? "") === key).map((expense) => expense.amount)),
+    }))
+    .sort((a, b) => (a.key === "" ? 1 : b.key === "" ? -1 : b.spent + b.planned - (a.spent + a.planned)));
+
+  const months = new Map<string, number>();
+  for (const expense of expenses) {
+    const month = expense.spent_on.slice(0, 7);
+    months.set(month, (months.get(month) ?? 0) + Math.round(Number(expense.amount) * 100));
+  }
+  const byMonth = Array.from(months, ([month, cents]) => ({ month, spent: cents / 100 })).sort((a, b) => a.month.localeCompare(b.month));
+
+  const agentTotals = new Map<string, number>();
+  for (const expense of expenses) {
+    if (expense.category !== "salary" || !expense.field_agent_id) continue;
+    agentTotals.set(expense.field_agent_id, (agentTotals.get(expense.field_agent_id) ?? 0) + Math.round(Number(expense.amount) * 100));
+  }
+  const byAgent = Array.from(agentTotals, ([id, cents]) => ({ id, label: agents[id] ?? tr("Agent retiré", "Removed agent"), spent: cents / 100 })).sort(
+    (a, b) => b.spent - a.spent,
+  );
+
+  const overruns = byCategory.filter((part) => part.planned > 0 && part.spent > part.planned).map((part) => part.key as BudgetCategory);
+  const unplanned = byCategory.filter((part) => part.planned === 0 && part.spent > 0).map((part) => part.key as BudgetCategory);
+
+  return {
+    planned,
+    spent,
+    remaining: Math.round((planned - spent) * 100) / 100,
+    /** Part du prévu déjà dépensée (null sans prévision). */
+    used: planned > 0 ? spent / planned : null,
+    salaries,
+    salaryShare: spent > 0 ? salaries / spent : null,
+    byCategory,
+    bySurvey,
+    byMonth,
+    byAgent,
+    overruns,
+    unplanned,
+  };
+}
+
+export type BudgetSummary = ReturnType<typeof budgetSummary>;
+
+export function formatMoney(value: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(numberLocale(), { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+  } catch {
+    return `${new Intl.NumberFormat(numberLocale(), { maximumFractionDigits: 2 }).format(value)} ${currency}`;
+  }
+}
+
+/** Montant saisi (« 12 500,50 », « 12500.5 ») → nombre, ou null s'il est illisible. */
+export function parseAmount(text: string): number | null {
+  const cleaned = text.replace(/[\s\u00a0\u202f]/g, "").replace(/,(?=\d{1,2}$)/, ".").replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? value : null;
+}
+
+function csvCell(value: unknown): string {
+  const text = value == null ? "" : String(value);
+  // Neutralise les formules à l'ouverture dans un tableur.
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",;\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** Récapitulatif des dépenses en CSV (séparateur « ; », lisible par Excel en français). */
+export function expensesCsv(expenses: Expense[], currency: string, surveys: Record<string, string>, agents: Record<string, string>): string {
+  const header = [
+    tr("Date", "Date"),
+    tr("Catégorie", "Category"),
+    tr("Libellé", "Label"),
+    tr(`Montant (${currency})`, `Amount (${currency})`),
+    tr("Enquête", "Survey"),
+    tr("Agent (pseudonyme)", "Agent (pseudonym)"),
+    tr("Bénéficiaire", "Payee"),
+    tr("Pièce", "Reference"),
+    tr("Note", "Note"),
+  ];
+  const rows = [...expenses]
+    .sort((a, b) => a.spent_on.localeCompare(b.spent_on))
+    .map((expense) => [
+      expense.spent_on,
+      categoryLabel(expense.category),
+      expense.label,
+      Number(expense.amount).toFixed(2),
+      expense.survey_id ? (surveys[expense.survey_id] ?? "") : "",
+      expense.field_agent_id ? (agents[expense.field_agent_id] ?? "") : "",
+      expense.payee ?? "",
+      expense.reference ?? "",
+      expense.notes,
+    ]);
+  return [header, ...rows].map((row) => row.map(csvCell).join(";")).join("\n");
+}

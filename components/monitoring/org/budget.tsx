@@ -1,0 +1,576 @@
+"use client";
+
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { AlertTriangle, Download, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input, Label } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ChartCard, EmptyChart, Kpi, KpiStrip, RankBars } from "@/components/monitoring/charts";
+import { StatusPill } from "@/components/monitoring/ui";
+import {
+  BUDGET_CATEGORIES,
+  COMMON_CURRENCIES,
+  budgetSummary,
+  categoryLabel,
+  expensesCsv,
+  formatMoney,
+  lineAmount,
+  parseAmount,
+  type BudgetCategory,
+  type Part,
+} from "@/lib/budget/budget";
+import {
+  addBudgetLine,
+  addExpense,
+  budgetError,
+  budgetProjects,
+  deleteBudgetLine,
+  deleteExpense,
+  loadProjectBudget,
+  openBudget,
+  setBudgetCurrency,
+  type BudgetProject,
+  type ProjectBudget,
+} from "@/lib/budget/client";
+import { formatNumber, tr } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+
+const selectClass = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm";
+
+/**
+ * Budget par projet (ADR 0017) : prévisions et dépenses, salaires compris, dans des tables
+ * à part des enquêtes. Récapitulatif par catégorie, enquête, mois et agent (pseudonyme).
+ */
+export function OrgBudget({ orgId }: { orgId: string }) {
+  const id = useId();
+  const [projects, setProjects] = useState<BudgetProject[] | null>(null);
+  const [projectId, setProjectId] = useState("");
+  const [data, setData] = useState<ProjectBudget | null | undefined>(undefined);
+
+  useEffect(() => {
+    budgetProjects(orgId).then((list) => {
+      setProjects(list);
+      setProjectId((current) => (list.some((item) => item.id === current) ? current : (list[0]?.id ?? "")));
+    });
+  }, [orgId]);
+
+  const load = useCallback(async () => {
+    if (!projectId) return;
+    setData(await loadProjectBudget(projectId));
+  }, [projectId]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setData(undefined);
+    void load();
+  }, [load]);
+
+  if (projects === null) return <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>;
+  if (projects.length === 0) {
+    return <EmptyState compact title={tr("Aucun projet cloud", "No cloud project")} description={tr("Le budget se tient par projet : créez d'abord un projet dans l'organisation.", "The budget is kept per project: first create a project in the organisation.")} />;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-[16rem]">
+          <Label htmlFor={`${id}-project`}>{tr("Projet", "Project")}</Label>
+          <select id={`${id}-project`} value={projectId} onChange={(event) => setProjectId(event.target.value)} className={cn(selectClass, "mt-1 max-w-md bg-card")}>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>{project.name}</option>
+            ))}
+          </select>
+        </div>
+        <p className="max-w-md text-xs text-muted-foreground">
+          {tr(
+            "Le budget est rangé à part des enquêtes et des fiches : il ne touche jamais aux données collectées. Visible des chercheurs, administrateurs et propriétaires seulement.",
+            "The budget is stored apart from surveys and submissions: it never touches collected data. Visible to researchers, admins and owners only.",
+          )}
+        </p>
+      </div>
+      {data === undefined ? (
+        <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
+      ) : data === null ? (
+        <EmptyState compact title={tr("Budget indisponible", "Budget unavailable")} description={tr("Vous n'avez pas accès au budget de ce projet, ou le serveur ne le propose pas encore.", "You cannot access this project's budget, or the server does not offer it yet.")} />
+      ) : !data.budget ? (
+        <OpenBudget orgId={orgId} projectId={projectId} onOpened={load} />
+      ) : (
+        <BudgetView orgId={orgId} projectId={projectId} data={data} onChanged={load} />
+      )}
+    </div>
+  );
+}
+
+function CurrencySelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  const options = COMMON_CURRENCIES.includes(value) ? COMMON_CURRENCIES : [value, ...COMMON_CURRENCIES];
+  return (
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={cn(selectClass, "w-32")}>
+      {options.map((code) => (
+        <option key={code} value={code}>{code}</option>
+      ))}
+    </select>
+  );
+}
+
+function OpenBudget({ orgId, projectId, onOpened }: { orgId: string; projectId: string; onOpened: () => Promise<void> }) {
+  const id = useId();
+  const [currency, setCurrency] = useState("USD");
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const { error } = await openBudget(orgId, projectId, currency);
+    if (error) return toast.error(budgetError(error));
+    toast.success(tr("Budget ouvert.", "Budget opened."));
+    await onOpened();
+  }
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-card p-5">
+      <h3 className="text-base font-semibold">{tr("Ouvrir le budget de ce projet", "Open this project's budget")}</h3>
+      <p className="text-sm text-muted-foreground">
+        {tr(
+          "Prévoyez les postes (salaires, per diem, transport…), puis enregistrez chaque dépense : le récapitulatif compare le prévu et le dépensé, par enquête et par mois.",
+          "Plan the items (salaries, per diem, transport…), then record each expense: the summary compares planned and spent, per survey and per month.",
+        )}
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <Label htmlFor={`${id}-currency`}>{tr("Devise du projet", "Project currency")}</Label>
+          <div className="mt-1">
+            <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
+          </div>
+        </div>
+        <Button type="submit">{tr("Ouvrir le budget", "Open the budget")}</Button>
+      </div>
+    </form>
+  );
+}
+
+function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; projectId: string; data: ProjectBudget; onChanged: () => Promise<void> }) {
+  const id = useId();
+  const currency = data.budget!.currency;
+  const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
+  const surveyNames = useMemo(() => Object.fromEntries(data.surveys.map((survey) => [survey.id, survey.title])), [data.surveys]);
+  // Les récapitulatifs et l'export désignent les agents par leur pseudonyme.
+  const agentLabels = useMemo(() => Object.fromEntries(data.agents.map((agent) => [agent.id, agent.pseudonym ?? agent.name])), [data.agents]);
+  const summary = useMemo(() => budgetSummary(data.lines, data.expenses, surveyNames, agentLabels), [data, surveyNames, agentLabels]);
+  const [confirmDialog, confirm] = useConfirm();
+
+  async function changeCurrency(next: string) {
+    const ok = await confirm({
+      title: tr("Changer la devise ?", "Change the currency?"),
+      body: tr(
+        `Les montants ne sont pas convertis : ils s'afficheront en ${next}. À faire seulement si la devise choisie était une erreur.`,
+        `Amounts are not converted: they will show in ${next}. Only do this if the chosen currency was a mistake.`,
+      ),
+      confirmLabel: tr("Changer la devise", "Change currency"),
+    });
+    if (!ok) return;
+    const { error } = await setBudgetCurrency(projectId, next);
+    if (error) return toast.error(budgetError(error));
+    await onChanged();
+  }
+
+  async function remove(kind: "line" | "expense", rowId: string, label: string) {
+    const ok = await confirm({
+      title: kind === "line" ? tr("Supprimer cette prévision ?", "Delete this planned item?") : tr("Supprimer cette dépense ?", "Delete this expense?"),
+      body: tr(`« ${label} » sera supprimée. La suppression est journalisée.`, `“${label}” will be deleted. The deletion is logged.`),
+      confirmLabel: tr("Supprimer", "Delete"),
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = kind === "line" ? await deleteBudgetLine(rowId) : await deleteExpense(rowId);
+    if (error) return toast.error(budgetError(error));
+    toast.success(tr("Supprimé.", "Deleted."));
+    await onChanged();
+  }
+
+  function download() {
+    const csv = expensesCsv(data.expenses, currency, surveyNames, agentLabels);
+    const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `depenses-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const usedPct = summary.used == null ? null : Math.round(summary.used * 100);
+
+  return (
+    <div className="space-y-6">
+      <KpiStrip label={tr("Chiffres clés du budget", "Budget key figures")}>
+        <Kpi label={tr("Prévu", "Planned")} value={money(summary.planned)} hint={tr(`${data.lines.length} poste(s)`, `${data.lines.length} item(s)`)} />
+        <Kpi
+          label={tr("Dépensé", "Spent")}
+          value={money(summary.spent)}
+          hint={usedPct == null ? tr("aucune prévision", "no plan yet") : tr(`${usedPct} % du prévu`, `${usedPct}% of plan`)}
+          status={usedPct == null ? undefined : usedPct > 100 ? "critical" : usedPct > 90 ? "warning" : "ok"}
+        />
+        <Kpi label={tr("Reste", "Remaining")} value={money(summary.remaining)} status={summary.remaining < 0 ? "critical" : undefined} />
+        <Kpi
+          label={tr("Salaires", "Salaries")}
+          value={money(summary.salaries)}
+          hint={summary.salaryShare == null ? undefined : tr(`${Math.round(summary.salaryShare * 100)} % des dépenses`, `${Math.round(summary.salaryShare * 100)}% of spend`)}
+        />
+      </KpiStrip>
+
+      {summary.overruns.length || summary.unplanned.length ? (
+        <div className="space-y-1 rounded-xl border border-border bg-card px-4 py-3 text-sm" role="status">
+          {summary.overruns.length ? (
+            <p className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-700 dark:text-rose-400" aria-hidden />
+              <span>
+                <span className="font-semibold">{tr("Dépassement : ", "Overrun: ")}</span>
+                {summary.overruns.map(categoryLabel).join(", ")}
+              </span>
+            </p>
+          ) : null}
+          {summary.unplanned.length ? (
+            <p className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+              <span>
+                <span className="font-semibold">{tr("Dépenses sans prévision : ", "Unplanned spend: ")}</span>
+                {summary.unplanned.map(categoryLabel).join(", ")}
+              </span>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard
+          title={tr("Prévu et dépensé par catégorie", "Planned and spent by category")}
+          why={tr("Repérer tôt le poste qui dérape, avant la fin de la collecte.", "Spot the drifting item early, before collection ends.")}
+          table={{ columns: [tr("Catégorie", "Category"), tr("Prévu", "Planned"), tr("Dépensé", "Spent")], rows: summary.byCategory.map((part) => [part.label, money(part.planned), money(part.spent)]) }}
+        >
+          {summary.byCategory.length ? <PlanSpendBars parts={summary.byCategory} money={money} /> : <EmptyChart>{tr("Aucun montant pour l'instant.", "No amount yet.")}</EmptyChart>}
+        </ChartCard>
+        <ChartCard
+          title={tr("Par enquête", "By survey")}
+          why={tr("Coût de chaque enquête du projet ; « commun » pour ce qui sert à tout le projet.", "Cost of each survey in the project; “shared” for what serves the whole project.")}
+          table={{ columns: [tr("Enquête", "Survey"), tr("Prévu", "Planned"), tr("Dépensé", "Spent")], rows: summary.bySurvey.map((part) => [part.label, money(part.planned), money(part.spent)]) }}
+        >
+          {summary.bySurvey.length ? <PlanSpendBars parts={summary.bySurvey} money={money} /> : <EmptyChart>{tr("Aucun montant pour l'instant.", "No amount yet.")}</EmptyChart>}
+        </ChartCard>
+        <ChartCard title={tr("Dépenses par mois", "Spend by month")} why={tr("Rythme des décaissements.", "Pace of disbursements.")}>
+          {summary.byMonth.length ? <RankBars rows={summary.byMonth.map((row) => ({ label: row.month, value: row.spent }))} format={money} /> : <EmptyChart>{tr("Aucune dépense.", "No expense.")}</EmptyChart>}
+        </ChartCard>
+        <ChartCard title={tr("Salaires par agent (pseudonyme)", "Salaries by agent (pseudonym)")} why={tr("Paiements rattachés à un enquêteur ou superviseur du projet.", "Payments linked to a project enumerator or supervisor.")}>
+          {summary.byAgent.length ? <RankBars rows={summary.byAgent.map((row) => ({ label: row.label, value: row.spent }))} format={money} /> : <EmptyChart>{tr("Aucun salaire rattaché à un agent.", "No salary linked to an agent.")}</EmptyChart>}
+        </ChartCard>
+      </div>
+
+      <LineForm orgId={orgId} projectId={projectId} data={data} money={money} onAdded={onChanged} />
+      <section aria-labelledby={`${id}-lines`} className="space-y-2">
+        <h3 id={`${id}-lines`} className="text-base font-semibold">{tr("Prévisions", "Planned items")}</h3>
+        {data.lines.length ? (
+          <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-label={tr("Tableau des prévisions", "Planned items table")}>
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-4 py-2 font-semibold">{tr("Poste", "Item")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Catégorie", "Category")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Enquête", "Survey")}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Quantité × coût", "Quantity × cost")}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Montant", "Amount")}</th>
+                  <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.lines.map((line) => (
+                  <tr key={line.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-2">{line.label}</td>
+                    <td className="px-3 py-2">{categoryLabel(line.category)}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{line.survey_id ? (surveyNames[line.survey_id] ?? "—") : tr("Commun", "Shared")}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{formatNumber(line.quantity)} × {money(line.unit_cost)}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(line.amount)}</td>
+                    <td className="px-4 py-2 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => void remove("line", line.id, line.label)} aria-label={tr(`Supprimer ${line.label}`, `Delete ${line.label}`)}>
+                        <Trash2 aria-hidden />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{tr("Aucune prévision : ajoutez les postes attendus ci-dessus.", "No planned item: add the expected items above.")}</p>
+        )}
+      </section>
+
+      <ExpenseForm orgId={orgId} projectId={projectId} data={data} onAdded={onChanged} />
+      <section aria-labelledby={`${id}-expenses`} className="space-y-2">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h3 id={`${id}-expenses`} className="text-base font-semibold">{tr("Dépenses", "Expenses")}</h3>
+          <div className="flex items-end gap-2">
+            <Label htmlFor={`${id}-cur`} className="pb-3 text-xs text-muted-foreground">{tr("Devise", "Currency")}</Label>
+            <CurrencySelect id={`${id}-cur`} value={currency} onChange={(next) => void changeCurrency(next)} />
+            <Button variant="outline" disabled={!data.expenses.length} onClick={download}>
+              <Download aria-hidden />
+              {tr("Exporter (CSV)", "Export (CSV)")}
+            </Button>
+          </div>
+        </div>
+        {data.expenses.length ? (
+          <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-label={tr("Tableau des dépenses", "Expenses table")}>
+            <table className="w-full min-w-[48rem] text-sm">
+              <thead className="text-left text-xs text-muted-foreground">
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-4 py-2 font-semibold">{tr("Date", "Date")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Libellé", "Label")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Catégorie", "Category")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Enquête", "Survey")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Agent", "Agent")}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Montant", "Amount")}</th>
+                  <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.expenses.map((expense) => (
+                  <tr key={expense.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-2 whitespace-nowrap tabular-nums">{expense.spent_on}</td>
+                    <td className="px-3 py-2">
+                      {expense.label}
+                      {expense.payee || expense.reference ? (
+                        <span className="block text-xs text-muted-foreground">{[expense.payee, expense.reference && tr(`pièce ${expense.reference}`, `ref ${expense.reference}`)].filter(Boolean).join(" · ")}</span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2">{categoryLabel(expense.category)}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{expense.survey_id ? (surveyNames[expense.survey_id] ?? "—") : tr("Commun", "Shared")}</td>
+                    <td className="px-3 py-2 font-mono text-xs">{expense.field_agent_id ? (agentLabels[expense.field_agent_id] ?? "—") : ""}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(expense.amount)}</td>
+                    <td className="px-4 py-2 text-right">
+                      <Button size="sm" variant="ghost" onClick={() => void remove("expense", expense.id, expense.label)} aria-label={tr(`Supprimer ${expense.label}`, `Delete ${expense.label}`)}>
+                        <Trash2 aria-hidden />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{tr("Aucune dépense enregistrée.", "No expense recorded.")}</p>
+        )}
+      </section>
+      {confirmDialog}
+    </div>
+  );
+}
+
+/** Deux barres par ligne : prévu (contour) et dépensé (plein) ; dépassement signalé en clair. */
+function PlanSpendBars({ parts, money }: { parts: Part[]; money: (value: number) => string }) {
+  const max = Math.max(...parts.map((part) => Math.max(part.planned, part.spent)), 1);
+  return (
+    <ul className="space-y-3">
+      <li className="flex gap-4 text-xs text-muted-foreground" aria-hidden>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm border-2 border-[var(--series-1)]" />{tr("Prévu", "Planned")}</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--series-2)]" />{tr("Dépensé", "Spent")}</span>
+      </li>
+      {parts.map((part) => {
+        const over = part.planned > 0 && part.spent > part.planned;
+        return (
+          <li key={part.key} className="space-y-1 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="truncate" title={part.label}>{part.label}</span>
+              <span className="text-xs tabular-nums">
+                <span className="font-semibold">{money(part.spent)}</span>
+                <span className="text-muted-foreground"> / {money(part.planned)}</span>
+                {over ? <span className="ml-2"><StatusPill status="critical" label={tr("dépassé", "over")} /></span> : null}
+              </span>
+            </div>
+            <span className="block h-2 rounded-full border border-[var(--series-1)]" style={{ width: `${(part.planned / max) * 100}%`, minWidth: part.planned ? 4 : 0 }} aria-hidden />
+            <span className="block h-2 rounded-full bg-[var(--series-2)]" style={{ width: `${(part.spent / max) * 100}%`, minWidth: part.spent ? 4 : 0 }} aria-hidden />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function SurveySelect({ id, data, value, onChange }: { id: string; data: ProjectBudget; value: string; onChange: (value: string) => void }) {
+  return (
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
+      <option value="">{tr("Commun au projet", "Shared by the project")}</option>
+      {data.surveys.map((survey) => (
+        <option key={survey.id} value={survey.id}>{survey.title}</option>
+      ))}
+    </select>
+  );
+}
+
+function CategorySelect({ id, value, onChange }: { id: string; value: BudgetCategory; onChange: (value: BudgetCategory) => void }) {
+  return (
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value as BudgetCategory)} className={selectClass}>
+      {BUDGET_CATEGORIES.map((category) => (
+        <option key={category} value={category}>{categoryLabel(category)}</option>
+      ))}
+    </select>
+  );
+}
+
+function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; projectId: string; data: ProjectBudget; money: (value: number) => string; onAdded: () => Promise<void> }) {
+  const id = useId();
+  const [category, setCategory] = useState<BudgetCategory>("salary");
+  const [label, setLabel] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [unitCost, setUnitCost] = useState("");
+  const [survey, setSurvey] = useState("");
+  const [pending, setPending] = useState(false);
+  const q = parseAmount(quantity);
+  const cost = parseAmount(unitCost);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!label.trim() || q == null || q <= 0 || cost == null) return toast.error(tr("Renseignez le poste, une quantité et un coût unitaire.", "Fill in the item, a quantity and a unit cost."));
+    setPending(true);
+    const { error } = await addBudgetLine(orgId, projectId, { category, label: label.trim(), quantity: q, unit_cost: cost, survey_id: survey || null });
+    setPending(false);
+    if (error) return toast.error(budgetError(error));
+    setLabel("");
+    setUnitCost("");
+    setQuantity("1");
+    toast.success(tr("Prévision ajoutée.", "Planned item added."));
+    await onAdded();
+  }
+
+  return (
+    <form onSubmit={submit} aria-labelledby={`${id}-title`} className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <h3 id={`${id}-title`} className="text-base font-semibold">{tr("Ajouter une prévision", "Add a planned item")}</h3>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+        <div className="lg:col-span-2">
+          <Label htmlFor={`${id}-label`}>{tr("Poste", "Item")}</Label>
+          <Input id={`${id}-label`} maxLength={160} placeholder={tr("Ex. Enquêteurs : 12 × 20 jours", "E.g. Enumerators: 12 × 20 days")} value={label} onChange={(event) => setLabel(event.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-category`}>{tr("Catégorie", "Category")}</Label>
+          <CategorySelect id={`${id}-category`} value={category} onChange={setCategory} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-survey`}>{tr("Enquête", "Survey")}</Label>
+          <SurveySelect id={`${id}-survey`} data={data} value={survey} onChange={setSurvey} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-qty`}>{tr("Quantité", "Quantity")}</Label>
+          <Input id={`${id}-qty`} inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-cost`}>{tr("Coût unitaire", "Unit cost")}</Label>
+          <Input id={`${id}-cost`} inputMode="decimal" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {q != null && cost != null ? tr(`Montant prévu : ${money(lineAmount(q, cost))}`, `Planned amount: ${money(lineAmount(q, cost))}`) : null}
+        </p>
+        <Button type="submit" disabled={pending}>
+          <Plus aria-hidden />
+          {tr("Ajouter la prévision", "Add planned item")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; projectId: string; data: ProjectBudget; onAdded: () => Promise<void> }) {
+  const id = useId();
+  const [category, setCategory] = useState<BudgetCategory>("salary");
+  const [label, setLabel] = useState("");
+  const [amount, setAmount] = useState("");
+  const [spentOn, setSpentOn] = useState(() => new Date().toISOString().slice(0, 10));
+  const [survey, setSurvey] = useState("");
+  const [line, setLine] = useState("");
+  const [agent, setAgent] = useState("");
+  const [payee, setPayee] = useState("");
+  const [reference, setReference] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const value = parseAmount(amount);
+    if (!label.trim() || value == null || value <= 0) return toast.error(tr("Renseignez un libellé et un montant positif.", "Fill in a label and a positive amount."));
+    setPending(true);
+    const { error } = await addExpense(orgId, projectId, {
+      category,
+      label: label.trim(),
+      amount: value,
+      spent_on: spentOn,
+      survey_id: survey || null,
+      line_id: line || null,
+      field_agent_id: agent || null,
+      payee: payee.trim() || null,
+      reference: reference.trim() || null,
+    });
+    setPending(false);
+    if (error) return toast.error(budgetError(error));
+    setLabel("");
+    setAmount("");
+    setPayee("");
+    setReference("");
+    toast.success(tr("Dépense enregistrée.", "Expense recorded."));
+    await onAdded();
+  }
+
+  return (
+    <form onSubmit={submit} aria-labelledby={`${id}-title`} className="space-y-3 rounded-xl border border-border bg-card p-4">
+      <h3 id={`${id}-title`} className="text-base font-semibold">{tr("Enregistrer une dépense", "Record an expense")}</h3>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="lg:col-span-2">
+          <Label htmlFor={`${id}-label`}>{tr("Libellé", "Label")}</Label>
+          <Input id={`${id}-label`} maxLength={160} placeholder={tr("Ex. Salaire semaine 1", "E.g. Week 1 salary")} value={label} onChange={(event) => setLabel(event.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-amount`}>{tr(`Montant (${data.budget!.currency})`, `Amount (${data.budget!.currency})`)}</Label>
+          <Input id={`${id}-amount`} inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-date`}>{tr("Date", "Date")}</Label>
+          <Input id={`${id}-date`} type="date" value={spentOn} onChange={(event) => setSpentOn(event.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-category`}>{tr("Catégorie", "Category")}</Label>
+          <CategorySelect id={`${id}-category`} value={category} onChange={setCategory} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-survey`}>{tr("Enquête", "Survey")}</Label>
+          <SurveySelect id={`${id}-survey`} data={data} value={survey} onChange={setSurvey} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-line`}>{tr("Prévision (facultatif)", "Planned item (optional)")}</Label>
+          <select id={`${id}-line`} value={line} onChange={(event) => setLine(event.target.value)} className={selectClass}>
+            <option value="">{tr("Aucune", "None")}</option>
+            {data.lines.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <Label htmlFor={`${id}-agent`}>{tr("Agent de terrain (facultatif)", "Field agent (optional)")}</Label>
+          <select id={`${id}-agent`} value={agent} onChange={(event) => setAgent(event.target.value)} className={selectClass}>
+            <option value="">{tr("Aucun", "None")}</option>
+            {data.agents.map((item) => (
+              <option key={item.id} value={item.id}>{item.pseudonym ? `${item.pseudonym} · ${item.name}` : item.name}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <Label htmlFor={`${id}-payee`}>{tr("Bénéficiaire (facultatif)", "Payee (optional)")}</Label>
+          <Input id={`${id}-payee`} maxLength={160} value={payee} onChange={(event) => setPayee(event.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor={`${id}-ref`}>{tr("N° de pièce (facultatif)", "Receipt no. (optional)")}</Label>
+          <Input id={`${id}-ref`} maxLength={80} value={reference} onChange={(event) => setReference(event.target.value)} />
+        </div>
+      </div>
+      <div className="flex justify-end">
+        <Button type="submit" disabled={pending}>
+          <Plus aria-hidden />
+          {tr("Enregistrer la dépense", "Record expense")}
+        </Button>
+      </div>
+    </form>
+  );
+}

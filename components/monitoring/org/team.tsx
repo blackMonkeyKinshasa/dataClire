@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { MailPlus, UserMinus, X } from "lucide-react";
+import { Check, MailPlus, Minus, UserMinus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -9,9 +9,9 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChartCard, DailyBars, Kpi, KpiStrip, ShareBar, dailyTable } from "@/components/monitoring/charts";
 import { StatusPill, fmt } from "@/components/monitoring/ui";
 import { daysSince, splitPeriod } from "@/lib/monitoring/dashboard";
-import { roleLabel } from "@/lib/monitoring/roles";
+import { canChangeRoleOf, hasPrivilege, privileges, roleLabel } from "@/lib/monitoring/roles";
 import { tr } from "@/lib/i18n";
-import { changeRole, inviteMember, removeMember, revokeInvitation, teamError, type Member, type OrgBundle, type OrgRole } from "./data";
+import { changeRole, changeRoles, inviteMember, removeMember, revokeInvitation, teamError, type Member, type OrgBundle, type OrgRole } from "./data";
 
 const ROLES: OrgRole[] = ["owner", "admin", "researcher", "analyst", "viewer"];
 const DORMANT_DAYS = 30;
@@ -22,9 +22,7 @@ export function assignableRoles(me: OrgRole): OrgRole[] {
 }
 
 export function canManage(me: OrgRole, target: Member): boolean {
-  if (target.is_me) return false;
-  if (me === "owner") return true;
-  return me === "admin" && target.role !== "owner" && target.role !== "admin";
+  return canChangeRoleOf(me, target.role, target.is_me);
 }
 
 /** Équipe : sièges, activité, comptes dormants ; inviter, changer un rôle, retirer. */
@@ -33,6 +31,9 @@ export function OrgTeam({ bundle, orgId, onChanged }: { bundle: OrgBundle; orgId
   const team = d.team!;
   const me = d.role;
   const [confirmDialog, confirm] = useConfirm();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const manageable = team.list.filter((member) => canManage(me, member));
+  const chosen = team.list.filter((member) => selected.has(member.user_id) && canManage(me, member));
   const { current } = splitPeriod(d.series, d.days);
   const dormant = team.list.filter((member) => {
     const since = daysSince(member.last_active ?? member.last_sign_in_at);
@@ -61,6 +62,34 @@ export function OrgTeam({ bundle, orgId, onChanged }: { bundle: OrgBundle; orgId
       confirmLabel: tr("Changer le rôle", "Change role"),
     });
     if (ok) await run(() => changeRole(orgId, member.user_id, role), tr("Rôle modifié.", "Role changed."));
+  }
+
+  async function onBulkRole(role: OrgRole) {
+    if (!chosen.length) return;
+    const names = chosen.map((member) => member.name || member.email);
+    const ok = await confirm({
+      title: tr(`Changer le rôle de ${chosen.length} membre(s) ?`, `Change the role of ${chosen.length} member(s)?`),
+      body: tr(
+        `${names.join(", ")} deviendront « ${roleLabel(role)} ». Tout ou rien : si un seul changement est refusé, aucun n'est appliqué. Chaque changement est journalisé.`,
+        `${names.join(", ")} will become “${roleLabel(role)}”. All or nothing: if one change is refused, none is applied. Each change is logged.`,
+      ),
+      confirmLabel: tr("Changer les rôles", "Change roles"),
+    });
+    if (!ok) return;
+    const done = await run(
+      () => changeRoles(orgId, chosen.map((member) => member.user_id), role),
+      tr(`Rôle « ${roleLabel(role)} » appliqué.`, `Role “${roleLabel(role)}” applied.`),
+    );
+    if (done) setSelected(new Set());
+  }
+
+  function toggle(member: Member) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(member.user_id)) next.delete(member.user_id);
+      else next.add(member.user_id);
+      return next;
+    });
   }
 
   async function onRemove(member: Member) {
@@ -119,12 +148,38 @@ export function OrgTeam({ bundle, orgId, onChanged }: { bundle: OrgBundle; orgId
       )}
 
       <section aria-labelledby="members-title" className="space-y-3">
-        <h3 id="members-title" className="text-base font-semibold">{tr("Membres", "Members")}</h3>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h3 id="members-title" className="text-base font-semibold">{tr("Membres", "Members")}</h3>
+          <p className="text-xs text-muted-foreground">
+            {me === "owner"
+              ? tr("Propriétaire : vous pouvez changer le rôle de tout le monde, sauf le vôtre.", "Owner: you can change everyone's role except your own.")
+              : tr("Administrateur : vous changez le rôle des chercheurs, analystes et lecteurs ; un propriétaire gère les administrateurs.", "Admin: you change the role of researchers, analysts and viewers; an owner manages admins.")}
+          </p>
+        </div>
+        {manageable.length > 1 ? (
+          <BulkBar me={me} count={chosen.length} onApply={(role) => void onBulkRole(role)} onClear={() => setSelected(new Set())} />
+        ) : null}
         <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-labelledby="members-title">
-          <table className="w-full min-w-[46rem] text-sm">
+          <table className="w-full min-w-[52rem] text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr className="border-b border-border">
-                <th scope="col" className="px-4 py-2 font-semibold">{tr("Personne", "Person")}</th>
+                <th scope="col" className="w-12 pl-4 py-2">
+                  {manageable.length > 1 ? (
+                    <input
+                      type="checkbox"
+                      aria-label={tr("Sélectionner tous les membres modifiables", "Select every editable member")}
+                      checked={chosen.length === manageable.length}
+                      ref={(input) => {
+                        if (input) input.indeterminate = chosen.length > 0 && chosen.length < manageable.length;
+                      }}
+                      onChange={(event) => setSelected(new Set(event.target.checked ? manageable.map((member) => member.user_id) : []))}
+                      className="size-4 accent-cyan-700"
+                    />
+                  ) : (
+                    <span className="sr-only">{tr("Sélection", "Selection")}</span>
+                  )}
+                </th>
+                <th scope="col" className="px-3 py-2 font-semibold">{tr("Personne", "Person")}</th>
                 <th scope="col" className="px-3 py-2 font-semibold">{tr("Rôle", "Role")}</th>
                 <th scope="col" className="px-3 py-2 font-semibold">{tr("Dernière activité", "Last activity")}</th>
                 <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Jours actifs (30 j)", "Active days (30 d)")}</th>
@@ -134,7 +189,15 @@ export function OrgTeam({ bundle, orgId, onChanged }: { bundle: OrgBundle; orgId
             </thead>
             <tbody>
               {team.list.map((member) => (
-                <MemberRow key={member.user_id} member={member} me={me} onRole={onRole} onRemove={onRemove} />
+                <MemberRow
+                  key={member.user_id}
+                  member={member}
+                  me={me}
+                  checked={selected.has(member.user_id)}
+                  onToggle={toggle}
+                  onRole={onRole}
+                  onRemove={onRemove}
+                />
               ))}
             </tbody>
           </table>
@@ -165,17 +228,43 @@ export function OrgTeam({ bundle, orgId, onChanged }: { bundle: OrgBundle; orgId
   );
 }
 
-function MemberRow({ member, me, onRole, onRemove }: { member: Member; me: OrgRole; onRole: (m: Member, r: OrgRole) => void; onRemove: (m: Member) => void }) {
+function MemberRow({
+  member,
+  me,
+  checked,
+  onToggle,
+  onRole,
+  onRemove,
+}: {
+  member: Member;
+  me: OrgRole;
+  checked: boolean;
+  onToggle: (m: Member) => void;
+  onRole: (m: Member, r: OrgRole) => void;
+  onRemove: (m: Member) => void;
+}) {
   const id = useId();
   const manage = canManage(me, member);
   const since = daysSince(member.last_active ?? member.last_sign_in_at);
   const options = assignableRoles(me);
   return (
-    <tr className="border-b border-border last:border-0">
-      <td className="px-4 py-2.5">
+    <tr className="border-b border-border align-top last:border-0">
+      <td className="w-12 py-2.5 pl-4">
+        {manage ? (
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={() => onToggle(member)}
+            aria-label={tr(`Sélectionner ${member.name || member.email}`, `Select ${member.name || member.email}`)}
+            className="mt-1 size-4 accent-cyan-700"
+          />
+        ) : null}
+      </td>
+      <td className="px-3 py-2.5">
         <span className="font-semibold">{member.name || "—"}</span>
         {member.is_me ? <span className="ml-1.5 text-xs text-muted-foreground">({tr("vous", "you")})</span> : null}
         <span className="block text-xs text-muted-foreground">{member.email}</span>
+        <MemberRights member={member} />
       </td>
       <td className="px-3 py-2.5">
         {manage ? (
@@ -271,5 +360,74 @@ function InviteForm({ orgId, me, onInvited }: { orgId: string; me: OrgRole; onIn
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Droits du membre, dépliables : ce qu'il peut faire et ce qui lui est fermé. */
+function MemberRights({ member }: { member: Member }) {
+  const all = privileges();
+  const open = all.filter((privilege) => hasPrivilege(member.role, privilege));
+  const closed = all.filter((privilege) => !hasPrivilege(member.role, privilege));
+  return (
+    <details className="group mt-1">
+      <summary className="inline-flex min-h-8 cursor-pointer list-none items-center text-xs font-semibold text-cyan-700 underline-offset-4 hover:underline dark:text-cyan-400 [&::-webkit-details-marker]:hidden">
+        {tr(`Droits : ${open.length} sur ${all.length}`, `Rights: ${open.length} of ${all.length}`)}
+      </summary>
+      <div className="mt-2 grid gap-3 text-xs sm:grid-cols-2">
+        <ul className="space-y-1" aria-label={tr("Peut", "Can")}>
+          {open.map((privilege) => (
+            <li key={privilege.key} className="flex gap-1.5">
+              <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden />
+              <span>
+                <span className="sr-only">{tr("Peut : ", "Can: ")}</span>
+                {privilege.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <ul className="space-y-1 text-muted-foreground" aria-label={tr("Ne peut pas", "Cannot")}>
+          {closed.map((privilege) => (
+            <li key={privilege.key} className="flex gap-1.5">
+              <Minus className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              <span>
+                <span className="sr-only">{tr("Ne peut pas : ", "Cannot: ")}</span>
+                {privilege.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  );
+}
+
+/** Barre d'action du lot : un rôle pour tous les membres cochés. */
+function BulkBar({ me, count, onApply, onClear }: { me: OrgRole; count: number; onApply: (role: OrgRole) => void; onClear: () => void }) {
+  const id = useId();
+  const roles = assignableRoles(me);
+  const [role, setRole] = useState<OrgRole>(roles.includes("researcher") ? "researcher" : roles[0]);
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm" role="group" aria-label={tr("Changer le rôle de la sélection", "Change the role of the selection")}>
+      <Users className="size-4 text-muted-foreground" aria-hidden />
+      <span aria-live="polite" className="font-semibold">
+        {count ? tr(`${count} membre(s) sélectionné(s)`, `${count} member(s) selected`) : tr("Cochez des membres pour changer leur rôle en une fois", "Tick members to change their role at once")}
+      </span>
+      <span className="ml-auto flex flex-wrap items-center gap-2">
+        <label htmlFor={id} className="text-muted-foreground">{tr("Nouveau rôle", "New role")}</label>
+        <select id={id} value={role} onChange={(event) => setRole(event.target.value as OrgRole)} className="h-11 rounded-lg border border-border bg-background px-2 text-sm">
+          {roles.map((item) => (
+            <option key={item} value={item}>{roleLabel(item)}</option>
+          ))}
+        </select>
+        <Button size="sm" disabled={!count} onClick={() => onApply(role)}>
+          {tr("Appliquer à la sélection", "Apply to selection")}
+        </Button>
+        {count ? (
+          <Button size="sm" variant="ghost" onClick={onClear}>
+            {tr("Tout décocher", "Clear")}
+          </Button>
+        ) : null}
+      </span>
+    </div>
   );
 }

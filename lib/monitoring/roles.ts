@@ -61,6 +61,7 @@ export function roleGuides(): RoleGuide[] {
       actions: [
         tr("Tout ce que fait un administrateur", "Everything an admin does"),
         tr("Nommer, rétrograder ou retirer un administrateur ou un propriétaire", "Appoint, demote or remove an admin or owner"),
+        tr("Changer le rôle de tous les membres en une fois, administrateurs compris", "Change every member's role at once, admins included"),
         tr("Demander la vérification de l'organisation", "Request organisation verification"),
         tr("Régler la politique d'IA de l'espace", "Set the space's AI policy"),
       ],
@@ -78,7 +79,8 @@ export function roleGuides(): RoleGuide[] {
       ],
       actions: [
         tr("Inviter un membre (chercheur, analyste, lecteur)", "Invite a member (researcher, analyst, viewer)"),
-        tr("Changer le rôle ou retirer un membre non administrateur", "Change the role of, or remove, a non-admin member"),
+        tr("Changer le rôle ou retirer un membre non administrateur, un par un ou en lot", "Change the role of, or remove, a non-admin member, one by one or in bulk"),
+        tr("Tenir le budget de tous les projets", "Keep the budget of every project"),
         tr("Annuler une invitation", "Revoke an invitation"),
         tr("Choisir le stockage par défaut des nouveaux projets", "Choose the default storage for new projects"),
         tr("Voir tous les projets, même restreints", "See every project, restricted ones included"),
@@ -100,6 +102,8 @@ export function roleGuides(): RoleGuide[] {
         tr("Créer et publier des enquêtes, créer des agents et leurs codes", "Create and publish surveys, create agents and their codes"),
         tr("Signaler une fiche, valider une correction, réattribuer", "Flag a submission, accept a correction, reassign"),
         tr("Publier un rapport final", "Publish a final report"),
+        tr("Tenir le budget de ses projets : prévisions, dépenses, salaires", "Keep the budget of their projects: plans, expenses, salaries"),
+        tr("Voir le nom réel derrière chaque pseudonyme d'enquêteur", "See the real name behind each enumerator pseudonym"),
       ],
       never: [tr("Voir l'équipe, la consommation et les quotas de l'espace", "See the space's team, usage and quotas")],
     },
@@ -112,8 +116,15 @@ export function roleGuides(): RoleGuide[] {
         { what: tr("Avancement des enquêtes et part de fiches à vérifier", "Survey progress and share of flagged submissions"), why: tr("Savoir quand les données seront prêtes à analyser.", "Know when data will be ready to analyse.") },
         { what: tr("Fiches reçues non encore importées", "Received submissions not yet imported"), why: tr("Ne pas analyser une version incomplète.", "Avoid analysing an incomplete version.") },
       ],
-      actions: [tr("Nettoyer, transformer, exporter, rédiger le rapport", "Clean, transform, export, write the report")],
-      never: [tr("Voir les chiffres nominatifs des agents de terrain", "See named field-agent figures"), tr("Gérer l'équipe", "Manage the team")],
+      actions: [
+        tr("Nettoyer, transformer, exporter, rédiger le rapport", "Clean, transform, export, write the report"),
+        tr("Lire les fiches avec le pseudonyme de l'enquêteur (ENQ-XXXX)", "Read submissions with the enumerator's pseudonym (ENQ-XXXX)"),
+      ],
+      never: [
+        tr("Voir le nom des agents de terrain", "See field agents' names"),
+        tr("Voir le budget", "See the budget"),
+        tr("Gérer l'équipe", "Manage the team"),
+      ],
     },
     {
       key: "viewer",
@@ -148,7 +159,10 @@ export function roleGuides(): RoleGuide[] {
       label: tr("Superadmin DataClira", "DataClira superadmin"),
       summary: tr("Équipe DataClira : tout ce que fait le support, plus l'équipe elle-même.", "DataClira team: everything support does, plus the team itself."),
       measures: [{ what: tr("Qui a accès à la console", "Who can access the console"), why: tr("Principe du moindre privilège.", "Least privilege.") }],
-      actions: [tr("Nommer, changer ou retirer un membre de l'équipe DataClira", "Appoint, change or remove a DataClira team member")],
+      actions: [
+        tr("Nommer, changer ou retirer un membre de l'équipe DataClira", "Appoint, change or remove a DataClira team member"),
+        tr("Régler le pied de page et la vitrine du site public", "Set the public site's footer and showcase"),
+      ],
       never: [noResearchData, tr("Se retirer soi-même", "Remove themselves")],
     },
     {
@@ -163,6 +177,7 @@ export function roleGuides(): RoleGuide[] {
       actions: [
         tr("Publier et clore un incident (bandeau visible par tous)", "Publish and close an incident (banner shown to everyone)"),
         tr("Valider ou refuser une vérification d'organisation", "Approve or reject an organisation verification"),
+        tr("Répondre aux tickets d'assistance, les prioriser, les résoudre", "Answer, prioritise and resolve support tickets"),
       ],
       never: [noResearchData],
     },
@@ -176,8 +191,51 @@ export function roleGuides(): RoleGuide[] {
         { what: tr("Inscriptions, actifs, activation, rétention par cohorte", "Sign-ups, active users, activation, cohort retention"), why: tr("Savoir si les nouveaux comptes trouvent leur utilité.", "Know whether new accounts find value.") },
         { what: tr("Organisations proches de leurs limites", "Organisations near their limits"), why: tr("Prévenir avant un blocage.", "Warn before a block.") },
       ],
-      actions: [tr("Consulter les agrégats", "Read aggregates")],
+      actions: [tr("Consulter les agrégats", "Read aggregates"), tr("Lire les tickets d'assistance", "Read support tickets")],
       never: [noResearchData, tr("Publier un incident ou valider une organisation", "Publish an incident or approve an organisation")],
     },
   ];
+}
+
+export type OrgRoleKey = "owner" | "admin" | "researcher" | "analyst" | "viewer";
+const ORG_RANK: Record<OrgRoleKey, number> = { owner: 0, admin: 1, researcher: 2, analyst: 3, viewer: 4 };
+
+export type Privilege = { key: string; label: string; min: OrgRoleKey };
+
+/**
+ * Droits d'un membre selon son rôle : un droit est ouvert à partir du rôle `min`
+ * (propriétaire > administrateur > chercheur > analyste > lecteur). Même règle que
+ * has_org_role() dans la base ; ce tableau la décrit, la base l'applique.
+ */
+export function privileges(): Privilege[] {
+  return [
+    { key: "read", label: tr("Lire les projets ouverts et les rapports publiés", "Read open projects and published reports"), min: "viewer" },
+    { key: "data", label: tr("Lire les fiches, nettoyer, analyser, exporter", "Read submissions, clean, analyse, export"), min: "analyst" },
+    { key: "pseudonyms", label: tr("Voir les enquêteurs sous pseudonyme", "See enumerators under pseudonym"), min: "analyst" },
+    { key: "field", label: tr("Créer projets et enquêtes, gérer les agents de terrain (noms réels)", "Create projects and surveys, manage field agents (real names)"), min: "researcher" },
+    { key: "publish", label: tr("Publier un rapport final", "Publish a final report"), min: "researcher" },
+    { key: "budget", label: tr("Tenir le budget du projet (prévisions, dépenses, salaires)", "Keep the project budget (plans, expenses, salaries)"), min: "researcher" },
+    { key: "restricted", label: tr("Voir tous les projets, même restreints", "See every project, restricted ones included"), min: "admin" },
+    { key: "team", label: tr("Inviter, changer le rôle ou retirer un membre non administrateur", "Invite, change the role of or remove a non-admin member"), min: "admin" },
+    { key: "usage", label: tr("Voir l'équipe, la consommation et les quotas", "See the team, usage and quotas"), min: "admin" },
+    { key: "verify", label: tr("Logo et demande de vérification de l'organisation", "Organisation logo and verification request"), min: "admin" },
+    { key: "delete", label: tr("Supprimer des fiches ou des projets", "Delete submissions or projects"), min: "admin" },
+    { key: "admins", label: tr("Nommer ou retirer administrateurs et propriétaires", "Appoint or remove admins and owners"), min: "owner" },
+    { key: "ai", label: tr("Régler la politique d'IA de l'espace", "Set the space's AI policy"), min: "owner" },
+  ];
+}
+
+export function hasPrivilege(role: OrgRoleKey, privilege: Privilege): boolean {
+  return ORG_RANK[role] <= ORG_RANK[privilege.min];
+}
+
+export function privilegesOf(role: OrgRoleKey): Privilege[] {
+  return privileges().filter((privilege) => hasPrivilege(role, privilege));
+}
+
+/** Membres dont `me` peut changer le rôle (même règle que change_member_role). */
+export function canChangeRoleOf(me: OrgRoleKey, target: OrgRoleKey, isSelf: boolean): boolean {
+  if (isSelf) return false;
+  if (me === "owner") return true;
+  return me === "admin" && ORG_RANK[target] > ORG_RANK.admin;
 }

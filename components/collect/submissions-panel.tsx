@@ -25,6 +25,8 @@ interface Data {
   survey: Survey;
   submissions: Submission[];
   enumerators: Record<string, string>;
+  /** Pseudonymes repris dans les données importées (ADR 0017) ; absent : ancien serveur. */
+  pseudonyms?: Record<string, string>;
   /** Demandes de correction (mode cloud) ; absent : fonction indisponible. */
   queries?: SubmissionQuery[];
 }
@@ -99,7 +101,8 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   function importIntoProject() {
     if (!data || !data.submissions.length) return;
     // Corrections validées appliquées ; les fiches reçues, elles, ne changent pas.
-    const table = submissionsTable(questions, withCorrections(data.submissions, data.queries ?? []), data.enumerators);
+    // Colonne _enumerator : le pseudonyme, jamais le nom (anonymisation des enquêteurs).
+    const table = submissionsTable(questions, withCorrections(data.submissions, data.queries ?? []), data.pseudonyms ?? {});
     const result = createProject({
       name: data.survey.title,
       discipline: tr("Collecte terrain", "Field collection"),

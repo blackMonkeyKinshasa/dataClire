@@ -210,6 +210,15 @@ export function EnumeratorsCard() {
             <li key={enumerator.id} className="space-y-2 rounded-xl border border-border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{enumerator.name}</span>
+                {enumerator.pseudonym ? (
+                  <span
+                    className="rounded-md border border-border px-1.5 py-0.5 font-mono text-xs"
+                    title={tr("Pseudonyme repris dans les données à la place du nom", "Pseudonym used in the data instead of the name")}
+                  >
+                    <span className="sr-only">{tr("Pseudonyme : ", "Pseudonym: ")}</span>
+                    {enumerator.pseudonym}
+                  </span>
+                ) : null}
                 {enumerator.phone && <span className="text-xs text-muted-foreground">{enumerator.phone}</span>}
                 <Badge tone={enumerator.active ? "emerald" : "slate"}>
                   {enumerator.active ? tr("Actif", "Active") : tr("Accès retiré", "Access removed")}

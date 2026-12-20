@@ -26,6 +26,8 @@ export interface Survey {
 export interface EnumeratorInfo {
   id: string;
   name: string;
+  /** Pseudonyme repris dans les données à la place du nom (ENQ-XXXX, jamais modifié). */
+  pseudonym?: string;
   phone?: string;
   surveyIds: string[];
   active: boolean;

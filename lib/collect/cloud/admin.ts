@@ -34,6 +34,7 @@ type SurveyRow = {
 type AgentRow = {
   id: string;
   display_name: string;
+  pseudonym?: string | null;
   phone: string | null;
   code_hint: string | null;
   revoked_at: string | null;
@@ -43,7 +44,7 @@ type AgentRow = {
 };
 
 const SURVEY_FULL = "id, org_id, title, description, status, draft, created_at, updated_at, survey_versions(version, definition, signature, published_at)";
-const AGENT_COLUMNS = "id, display_name, phone, code_hint, revoked_at, last_seen_at, created_at, survey_assignments(survey_id)";
+const AGENT_COLUMNS = "id, display_name, pseudonym, phone, code_hint, revoked_at, last_seen_at, created_at, survey_assignments(survey_id)";
 const PAGE = 1000;
 const MAX_BATCH = 50;
 
@@ -100,6 +101,7 @@ export function enumeratorFromRow(row: AgentRow): EnumeratorInfo {
   return {
     id: row.id,
     name: row.display_name,
+    pseudonym: row.pseudonym ?? undefined,
     phone: row.phone ?? undefined,
     surveyIds: row.survey_assignments.map((item) => item.survey_id),
     active: !row.revoked_at,
@@ -225,6 +227,16 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     return Object.fromEntries(rows.map((row) => [row.id, row.display_name]));
   }
 
+  /**
+   * Pseudonymes du projet (ADR 0017), lisibles par l'analyste qui ne voit pas les noms.
+   * `{}` si la base ne les connaît pas encore : l'import garde alors l'identifiant technique.
+   */
+  async function agentPseudonyms(): Promise<Record<string, string>> {
+    const { data, error } = await supabase.rpc("project_agent_pseudonyms", { p_project: projectId });
+    if (error || !Array.isArray(data)) return {};
+    return Object.fromEntries((data as Array<{ agent_id: string; pseudonym: string }>).map((row) => [row.agent_id, row.pseudonym]));
+  }
+
   async function surveyData(id: string) {
     type Row = {
       id: string;
@@ -240,7 +252,7 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       status: "received" | "review";
       server_issues: Array<{ question: string; issue: string }>;
     };
-    const [loaded, names] = await Promise.all([survey(id), agentNames()]);
+    const [loaded, names, pseudonyms] = await Promise.all([survey(id), agentNames(), agentPseudonyms()]);
     const rows: Row[] = [];
     for (let from = 0; ; from += PAGE) {
       const page = check(
@@ -274,6 +286,11 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       queries: await surveyQueries(id),
       enumerators: {
         ...names,
+        [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"),
+        [PUBLIC_SOURCE]: tr("Lien public", "Public link"),
+      },
+      pseudonyms: {
+        ...pseudonyms,
         [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"),
         [PUBLIC_SOURCE]: tr("Lien public", "Public link"),
       },

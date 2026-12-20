@@ -124,6 +124,11 @@ export async function changeRole(org: string, user: string, role: OrgRole) {
   return createClient().rpc("change_member_role", { p_org: org, p_user: user, p_role: role });
 }
 
+/** Même rôle pour plusieurs membres, tout ou rien ; renvoie le nombre de rôles changés. */
+export async function changeRoles(org: string, users: string[], role: OrgRole) {
+  return createClient().rpc("change_member_roles", { p_org: org, p_users: users, p_role: role });
+}
+
 export async function removeMember(org: string, user: string) {
   return createClient().rpc("remove_member", { p_org: org, p_user: user });
 }

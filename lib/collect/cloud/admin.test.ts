@@ -33,10 +33,10 @@ test("lignes Supabase → objets des écrans", () => {
   assert.deepEqual(survey.versions.map((v) => v.version), [1, 2]);
   assert.equal(survey.versions[1].form, form);
   const agent = enumeratorFromRow({
-    id: "a", display_name: "Awa", phone: null, code_hint: "7K", revoked_at: "r", last_seen_at: null, created_at: "c",
+    id: "a", display_name: "Awa", pseudonym: "ENQ-7K2M", phone: null, code_hint: "7K", revoked_at: "r", last_seen_at: null, created_at: "c",
     survey_assignments: [{ survey_id: "s" }],
   });
-  assert.deepEqual(agent, { id: "a", name: "Awa", phone: undefined, surveyIds: ["s"], active: false, createdAt: "c", codeHint: "7K", lastSeenAt: undefined });
+  assert.deepEqual(agent, { id: "a", name: "Awa", pseudonym: "ENQ-7K2M", phone: undefined, surveyIds: ["s"], active: false, createdAt: "c", codeHint: "7K", lastSeenAt: undefined });
 });
 
 test("erreurs Postgres → codes de l'interface", () => {

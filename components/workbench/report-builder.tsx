@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import {
   BarChart3,
@@ -408,6 +410,11 @@ export function ReportBuilder({
                   {tr("« ? » : à quoi sert chaque graphique et ses limites. Vous choisissez ses variables une fois ajouté.", "“?”: what each chart is for and its limits. You choose its variables once added.")}
                 </p>
                 {chartPalette().map((item) => paletteRow(item, chartGuideText(item.kind)))}
+                {isCloudAuthEnabled() ? (
+                  <Link href="/app/assistance?type=chart&from=/app" className="inline-flex min-h-9 items-center text-xs font-semibold text-cyan-700 underline-offset-4 hover:underline dark:text-cyan-400">
+                    {tr("Un graphique vous manque ? Demandez-le", "Missing a chart? Request it")}
+                  </Link>
+                ) : null}
               </div>
             )}
           </section>
