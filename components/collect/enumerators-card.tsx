@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { AlertTriangle, ChevronDown, Copy, KeyRound, Loader2, UserPlus, Users } from "lucide-react";
+import { AlertTriangle, ChevronDown, Copy, KeyRound, Loader2, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
@@ -21,9 +21,17 @@ import { accessLink } from "@/lib/collect/access-link";
 
 const noop = () => () => undefined;
 
-/** Gestion des enquêteurs : création, code d'accès (montré une fois), enquêtes attribuées, accès. */
-export function EnumeratorsCard() {
+type Kind = "enumerators" | "supervisors";
+
+/**
+ * Gestion des personnes de terrain : création, code d'accès (montré une fois), accès.
+ * Enquêteurs : enquêtes attribuées. Superviseurs (mode cloud, ADR 0019) : leurs équipes
+ * se composent enquête par enquête, dans l'onglet « Équipes » de l'enquête.
+ */
+export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
   const adminApi = useAdminApi();
+  const supervisors = kind === "supervisors";
+  const one = supervisors ? tr("le superviseur", "the supervisor") : tr("l'enquêteur", "the enumerator");
   const [list, setList] = useState<EnumeratorInfo[] | null>(null);
   const [surveys] = useSurveys();
   const [name, setName] = useState("");
@@ -36,12 +44,13 @@ export function EnumeratorsCard() {
   const load = useCallback(
     async (quiet: boolean) => {
       try {
-        setList((await adminApi<{ enumerators: EnumeratorInfo[] }>("enumerators")).enumerators);
+        const result = await adminApi<{ enumerators?: EnumeratorInfo[]; supervisors?: EnumeratorInfo[] }>(kind);
+        setList((supervisors ? result.supervisors : result.enumerators) ?? []);
       } catch (error) {
         if (!quiet) toast.error(apiErrorMessage(error));
       }
     },
-    [adminApi],
+    [adminApi, kind, supervisors],
   );
   const reload = useCallback(() => load(false), [load]);
   // Dernière connexion des enquêteurs, accès changés ailleurs : à jour sans recharger.
@@ -57,7 +66,7 @@ export function EnumeratorsCard() {
     try {
       // Le serveur attribue toutes les enquêtes non fermées : pas de dépendance à la
       // liste affichée, qui peut être encore en chargement.
-      const result = await adminApi<{ enumerator: EnumeratorInfo; code: string }>("enumerators", {
+      const result = await adminApi<{ enumerator: EnumeratorInfo; code: string }>(kind, {
         body: { name, phone },
       });
       setShownCode({ name: result.enumerator.name, code: result.code });
@@ -73,7 +82,7 @@ export function EnumeratorsCard() {
 
   async function patch(enumerator: EnumeratorInfo, body: Record<string, unknown>) {
     try {
-      const result = await adminApi<{ enumerator: EnumeratorInfo; code?: string }>(`enumerators/${enumerator.id}`, {
+      const result = await adminApi<{ enumerator: EnumeratorInfo; code?: string }>(`${kind}/${enumerator.id}`, {
         method: "PATCH",
         body,
       });
@@ -121,33 +130,50 @@ export function EnumeratorsCard() {
 
   return (
     <CollapsibleCard
-      storageKey="collect:enumerators"
-      name={tr("les enquêteurs", "the enumerators")}
+      storageKey={`collect:${kind}`}
+      name={supervisors ? tr("les superviseurs", "the supervisors") : tr("les enquêteurs", "the enumerators")}
             title={
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          <Users className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
-          {tr("Enquêteurs", "Enumerators")}
+          {supervisors ? (
+            <ShieldCheck className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+          ) : (
+            <Users className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+          )}
+          {supervisors ? tr("Superviseurs de terrain", "Field supervisors") : tr("Enquêteurs", "Enumerators")}
         </h2>
       }
       summary={list ? tr(`${list.filter((item) => item.active).length} actif(s) sur ${list.length}`, `${list.filter((item) => item.active).length} active of ${list.length}`) : null}
     >
+      {supervisors && (
+        <p className="text-sm text-muted-foreground">
+          {tr(
+            "Une enquête peut avoir plusieurs superviseurs, chacun avec son équipe d'enquêteurs. Créez-les ici, puis composez les équipes dans l'onglet « Équipes » de chaque enquête. Sur son téléphone, le superviseur suit les envois de son équipe.",
+            "A survey can have several supervisors, each with their own team of enumerators. Create them here, then build the teams in each survey's “Teams” tab. On their phone, the supervisor follows their team's submissions.",
+          )}
+        </p>
+      )}
       <form onSubmit={create} className="grid gap-2 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
         <div>
-          <Label htmlFor="enum-name">{tr("Nom de l'enquêteur", "Enumerator name")}</Label>
-          <Input id="enum-name" required value={name} onChange={(e) => setName(e.target.value)} />
+          <Label htmlFor={`${kind}-name`}>{supervisors ? tr("Nom du superviseur", "Supervisor name") : tr("Nom de l'enquêteur", "Enumerator name")}</Label>
+          <Input id={`${kind}-name`} required value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
-          <Label htmlFor="enum-phone">{tr("Téléphone (facultatif)", "Phone (optional)")}</Label>
-          <Input id="enum-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
+          <Label htmlFor={`${kind}-phone`}>{tr("Téléphone (facultatif)", "Phone (optional)")}</Label>
+          <Input id={`${kind}-phone`} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
         </div>
-        <Button type="submit" variant="accent" disabled={busy || !name.trim()}>
+        <Button
+          type="submit"
+          variant="accent"
+          disabled={busy || !name.trim()}
+          aria-label={supervisors ? tr("Ajouter le superviseur", "Add the supervisor") : undefined}
+        >
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <UserPlus className="size-4" />}
           {tr("Ajouter", "Add")}
         </Button>
       </form>
 
       {shownCode && (
-        <div role="status" data-testid="enumerator-code" className="space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4">
+        <div role="status" data-testid={supervisors ? "supervisor-code" : "enumerator-code"} className="space-y-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-4">
           <p className="text-sm font-semibold">{tr(`Accès de ${shownCode.name}`, `Access for ${shownCode.name}`)}</p>
           <div className="flex flex-wrap items-start gap-4">
             {origin && (
@@ -163,7 +189,7 @@ export function EnumeratorsCard() {
             <div className="min-w-0 flex-1 space-y-2 text-sm">
               <p>
                 <span className="text-muted-foreground">{tr("Option 2 : saisir le code", "Option 2: type the code")}</span>
-                <span className="block font-mono text-xl font-semibold tracking-wider" data-testid="enumerator-code-value">
+                <span className="block font-mono text-xl font-semibold tracking-wider" data-testid={supervisors ? "supervisor-code-value" : "enumerator-code-value"}>
                   {shownCode.code}
                 </span>
               </p>
@@ -194,7 +220,7 @@ export function EnumeratorsCard() {
               {tr("Copier le code", "Copy the code")}
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => setShownCode(null)}>
-              {tr("C'est remis à l'enquêteur", "Handed to the enumerator")}
+              {supervisors ? tr("C'est remis au superviseur", "Handed to the supervisor") : tr("C'est remis à l'enquêteur", "Handed to the enumerator")}
             </Button>
           </div>
         </div>
@@ -203,7 +229,11 @@ export function EnumeratorsCard() {
       {!list ? (
         <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
       ) : list.length === 0 ? (
-        <EmptyState compact title={tr("Aucun enquêteur pour l'instant", "No enumerator yet")} description={tr("Ajoutez un agent : il recevra un code d'accès pour son téléphone.", "Add an agent: they get an access code for their phone.")} />
+        <EmptyState
+          compact
+          title={supervisors ? tr("Aucun superviseur pour l'instant", "No supervisor yet") : tr("Aucun enquêteur pour l'instant", "No enumerator yet")}
+          description={tr(`Ajoutez ${one} : un code d'accès pour son téléphone lui sera remis.`, `Add ${one}: they get an access code for their phone.`)}
+        />
       ) : (
         <ul className="space-y-2">
           {list.map((enumerator) => (
@@ -223,7 +253,12 @@ export function EnumeratorsCard() {
                 <Badge tone={enumerator.active ? "emerald" : "slate"}>
                   {enumerator.active ? tr("Actif", "Active") : tr("Accès retiré", "Access removed")}
                 </Badge>
-                {enumerator.active && enumerator.surveyIds.length === 0 && (
+                {supervisors && (
+                  <span className="text-xs text-muted-foreground">
+                    {tr(`Encadre ${enumerator.surveyIds.length} enquête(s)`, `Leads ${enumerator.surveyIds.length} survey(s)`)}
+                  </span>
+                )}
+                {!supervisors && enumerator.active && enumerator.surveyIds.length === 0 && (
                   <Badge tone="amber" className="gap-1">
                     <AlertTriangle className="size-3" aria-hidden />
                     {tr("Aucune enquête : son téléphone restera vide", "No survey: their phone will stay empty")}
@@ -244,7 +279,7 @@ export function EnumeratorsCard() {
                   </Button>
                 </span>
               </div>
-              {surveys && surveys.length > 0 && (
+              {!supervisors && surveys && surveys.length > 0 && (
                 <details className="group">
                   <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-xs font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
                     <ChevronDown className="size-3.5 motion-safe:transition-transform group-open:rotate-180" aria-hidden />

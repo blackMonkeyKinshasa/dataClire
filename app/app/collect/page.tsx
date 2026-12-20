@@ -4,6 +4,7 @@ import { SupervisorGate, SignOutButton } from "@/components/collect/supervisor-g
 import { ChangeProjectButton, CloudCollectGate } from "@/components/collect/cloud-collect-gate";
 import { SurveysCard } from "@/components/collect/surveys-card";
 import { EnumeratorsCard } from "@/components/collect/enumerators-card";
+import { useCollectMode } from "@/components/collect/collect-api";
 import { FieldLinkCard } from "@/components/collect/field-link-card";
 import { BackupImportCard } from "@/components/collect/backup-import-card";
 import { FieldHelp } from "@/components/ui/field-help";
@@ -12,10 +13,13 @@ import { tr } from "@/lib/i18n";
 import { useAppStore } from "@/lib/store/app-store";
 
 function Workspace() {
+  // Superviseurs et équipes par enquête : comptes cloud seulement (ADR 0019).
+  const cloud = useCollectMode() === "cloud";
   return (
     <>
       <SurveysCard />
       <EnumeratorsCard />
+      {cloud && <EnumeratorsCard kind="supervisors" />}
       <div className="grid gap-6 lg:grid-cols-2">
         <FieldLinkCard />
         <BackupImportCard />

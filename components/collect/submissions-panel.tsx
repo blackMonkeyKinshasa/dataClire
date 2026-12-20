@@ -27,6 +27,8 @@ interface Data {
   enumerators: Record<string, string>;
   /** Pseudonymes repris dans les données importées (ADR 0017) ; absent : ancien serveur. */
   pseudonyms?: Record<string, string>;
+  /** Pseudonyme du superviseur de chaque enquêteur (équipes, mode cloud). */
+  supervisorOf?: Record<string, string>;
   /** Demandes de correction (mode cloud) ; absent : fonction indisponible. */
   queries?: SubmissionQuery[];
 }
@@ -102,13 +104,13 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
     if (!data || !data.submissions.length) return;
     // Corrections validées appliquées ; les fiches reçues, elles, ne changent pas.
     // Colonne _enumerator : le pseudonyme, jamais le nom (anonymisation des enquêteurs).
-    const table = submissionsTable(questions, withCorrections(data.submissions, data.queries ?? []), data.pseudonyms ?? {});
+    const table = submissionsTable(questions, withCorrections(data.submissions, data.queries ?? []), data.pseudonyms ?? {}, data.supervisorOf);
     const result = createProject({
       name: data.survey.title,
       discipline: tr("Collecte terrain", "Field collection"),
       description: data.survey.description || tr(`Fiches de l'enquête « ${data.survey.title} ».`, `Records of the “${data.survey.title}” survey.`),
       table,
-      codebook: formCodebook(questions),
+      codebook: formCodebook(questions, Boolean(data.supervisorOf)),
       trustedCodebook: true,
       source: "collect",
       filename: `${data.survey.title}.collect`,

@@ -53,4 +53,9 @@ test("données importées : la colonne enquêteur porte le pseudonyme, jamais le
   const table = submissionsTable([question], [submission], { a: "ENQ-K7M4" });
   assert.equal(cellOf(table.columns._enumerator, 0), "ENQ-K7M4");
   assert.equal(dataLabel({}, "a"), "a");
+  assert.equal(table.columns._supervisor, undefined, "sans équipes : pas de colonne _supervisor");
+  // Équipes (ADR 0019) : pseudonyme du superviseur, vide pour un enquêteur sans équipe.
+  const teams = submissionsTable([question], [submission, { ...submission, id: "s2", enumeratorId: "b" }], { a: "ENQ-K7M4", b: "ENQ-AB23" }, { a: "SUP-Q7RT" });
+  assert.equal(cellOf(teams.columns._supervisor, 0), "SUP-Q7RT");
+  assert.equal(cellOf(teams.columns._supervisor, 1), null);
 });

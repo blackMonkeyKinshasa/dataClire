@@ -55,9 +55,9 @@ export async function cloudSignIn(code: string, captchaToken?: string) {
   }
   const { data, error } = await supabase.rpc("claim_field_access", { p_code: code.trim().toUpperCase() });
   if (error) failure(error);
-  const row = (data as Array<{ agent_id: string; display_name: string; project_name: string }> | null)?.[0];
+  const row = (data as Array<{ agent_id: string; display_name: string; role: string; project_name: string }> | null)?.[0];
   if (!row) throw new FieldCloudError("wrong_code");
-  return { id: row.agent_id, name: row.display_name, project: row.project_name };
+  return { id: row.agent_id, name: row.display_name, project: row.project_name, supervisor: row.role === "supervisor" };
 }
 
 /** Faux si la session ne correspond plus à un enquêteur actif (code renouvelé, accès retiré). */
@@ -101,6 +101,57 @@ export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]
       status: row.status,
     };
   });
+}
+
+/** Une enquête encadrée par le superviseur et son équipe (field_my_teams, ADR 0019). */
+export interface SupervisedSurvey {
+  surveyId: string;
+  title: string;
+  status: SurveyStatus;
+  members: Array<{
+    id: string;
+    name: string;
+    pseudonym?: string;
+    active: boolean;
+    lastSeenAt?: string;
+    submissions: number;
+    lastReceivedAt?: string;
+  }>;
+}
+
+/** Équipes du superviseur connecté, enquête par enquête (nombres seulement, aucune fiche). */
+export async function cloudMyTeams(): Promise<SupervisedSurvey[]> {
+  const { data, error } = await fieldClient().rpc("field_my_teams");
+  if (error) failure(error);
+  type Row = {
+    survey_id: string;
+    survey_title: string;
+    survey_status: SurveyStatus;
+    enumerator_id: string | null;
+    enumerator_name: string | null;
+    enumerator_pseudonym: string | null;
+    enumerator_active: boolean | null;
+    last_seen_at: string | null;
+    submissions: number | null;
+    last_received_at: string | null;
+  };
+  const bySurvey = new Map<string, SupervisedSurvey>();
+  for (const row of (data ?? []) as Row[]) {
+    const entry = bySurvey.get(row.survey_id) ?? { surveyId: row.survey_id, title: row.survey_title, status: row.survey_status, members: [] };
+    if (row.enumerator_id) {
+      entry.members.push({
+        id: row.enumerator_id,
+        name: row.enumerator_name ?? "",
+        pseudonym: row.enumerator_pseudonym ?? undefined,
+        active: row.enumerator_active !== false,
+        lastSeenAt: row.last_seen_at ?? undefined,
+        submissions: Number(row.submissions ?? 0),
+        lastReceivedAt: row.last_received_at ?? undefined,
+      });
+    }
+    bySurvey.set(row.survey_id, entry);
+  }
+  return [...bySurvey.values()];
 }
 
 export async function cloudSend(batch: OutgoingSubmission[]): Promise<SubmissionAck[]> {

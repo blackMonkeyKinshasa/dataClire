@@ -9,7 +9,8 @@ import { Badge, Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { apiErrorMessage } from "@/components/collect/admin-api";
-import { useAdminApi } from "@/components/collect/collect-api";
+import { useAdminApi, useCollectMode } from "@/components/collect/collect-api";
+import { TeamsPanel } from "@/components/collect/teams-panel";
 import { FormEditor, problemMessage } from "@/components/collect/form-editor";
 import { ImportQuestionsDialog } from "@/components/collect/import-questions-dialog";
 import { statusLabel, statusTone } from "@/components/collect/surveys-card";
@@ -19,10 +20,12 @@ import type { Survey, SurveyStatus } from "@/lib/collect/types";
 import { tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
 
-type Tab = "form" | "data";
+type Tab = "form" | "data" | "teams";
 
 export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
   const adminApi = useAdminApi();
+  // Équipes (plusieurs superviseurs par enquête) : comptes cloud seulement (ADR 0019).
+  const cloud = useCollectMode() === "cloud";
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [draft, setDraft] = useState<SurveyForm | null>(null);
   const [saving, setSaving] = useState<"idle" | "pending" | "saving" | "error">("idle");
@@ -246,6 +249,7 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
             [
               ["form", tr(`Questionnaire (${draft.questions.length})`, `Questionnaire (${draft.questions.length})`)],
               ["data", tr("Données reçues", "Received data")],
+              ...(cloud ? [["teams", tr("Équipes", "Teams")]] : []),
             ] as Array<[Tab, string]>
           ).map(([id, label]) => (
             <button
@@ -254,7 +258,7 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
               role="tab"
               aria-selected={tab === id}
               onClick={() => {
-                if (id === "data") void flush();
+                if (id !== "form") void flush();
                 setTab(id);
               }}
               className={cn(
@@ -276,6 +280,8 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
 
       {tab === "form" ? (
         <FormEditor form={draft} onChange={changeDraft} problems={problems} readOnlyNames={publishedNames} />
+      ) : tab === "teams" ? (
+        <TeamsPanel surveyId={surveyId} />
       ) : (
         <SubmissionsPanel surveyId={surveyId} />
       )}

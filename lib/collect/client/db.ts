@@ -72,6 +72,8 @@ export interface Session {
   /** Projet de recherche (mode cloud), pour l'affichage. */
   project?: string;
   enumerator: { id: string; name: string };
+  /** Superviseur de terrain (mode cloud, ADR 0019) : suit ses équipes, ne saisit pas. */
+  role?: "supervisor";
   signedInAt: string;
 }
 

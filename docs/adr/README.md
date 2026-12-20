@@ -24,5 +24,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0016](0016-site-public-et-logos.md) | Site public : pied de page réglable, logos d'organisation, vitrine de l'accueil | Proposé |
 | [0017](0017-equipe-assistance-budget-pseudonymes.md) | Droits par membre et rôles en lot, assistance (tickets), budget par projet, pseudonymes des enquêteurs | Proposé |
 | [0018](0018-notifications-jaime-partage.md) | Notifications centrales, « j'aime », enregistrements et partage des publications | Proposé |
+| [0019](0019-equipes-par-enquete.md) | Plusieurs superviseurs par enquête, chacun avec son équipe | Proposé |
 
 Modèle : [template.md](template.md).

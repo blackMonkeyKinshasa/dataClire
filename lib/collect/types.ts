@@ -37,6 +37,16 @@ export interface EnumeratorInfo {
   lastSeenAt?: string;
 }
 
+/**
+ * Équipes d'une enquête (mode cloud, ADR 0019) : ses superviseurs, l'équipe de chaque
+ * enquêteur attribué (`supervisorId` nul = sans superviseur) et les fiches reçues.
+ */
+export interface SurveyTeams {
+  supervisors: Array<{ id: string; name: string; pseudonym?: string; active: boolean }>;
+  members: Array<{ agentId: string; supervisorId: string | null }>;
+  progress: Record<string, { submissions: number; review: number; lastReceivedAt?: string }>;
+}
+
 export interface Submission {
   id: string;
   surveyId: string;

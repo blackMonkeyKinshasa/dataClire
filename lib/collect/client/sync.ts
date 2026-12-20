@@ -81,6 +81,7 @@ export async function signIn(code: string, captchaToken?: string): Promise<Sessi
       mode: "cloud",
       project: agent.project,
       enumerator: { id: agent.id, name: agent.name },
+      ...(agent.supervisor ? { role: "supervisor" as const } : {}),
       signedInAt: new Date().toISOString(),
     };
     await saveSession(session);

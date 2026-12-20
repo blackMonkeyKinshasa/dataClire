@@ -93,9 +93,11 @@ select throws_ok(
      values ('10000000-0000-4000-8000-000000000010', '40000000-0000-4000-8000-000000000040', current_setting('t.yann')::uuid) $$,
   '22023', null, 'un superviseur ne reçoit pas d''attribution');
 select lives_ok(
-  $$ insert into public.field_supervisions (org_id, supervisor_id, enumerator_id)
-     values ('10000000-0000-4000-8000-000000000010', current_setting('t.yann')::uuid, current_setting('t.zoe')::uuid) $$,
-  'Yann supervise Zoé');
+  $$ insert into public.survey_supervisors (org_id, survey_id, agent_id)
+     values ('10000000-0000-4000-8000-000000000010', '40000000-0000-4000-8000-000000000040', current_setting('t.yann')::uuid);
+     update public.survey_assignments set supervisor_id = current_setting('t.yann')::uuid
+     where survey_id = '40000000-0000-4000-8000-000000000040' and agent_id = current_setting('t.zoe')::uuid $$,
+  'Yann supervise Zoé dans cette enquête');
 select throws_ok($$ select code_hash from public.field_agents $$, '42501', null, 'empreinte du code jamais lisible');
 select throws_ok($$ select public_token from public.surveys $$, '42501', null, 'jeton public non lisible en direct');
 reset role;
@@ -179,7 +181,7 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub": "f2000000-0000-4000-8000-000000000002", "role": "authenticated", "is_anonymous": true}';
 select is((select role::text from public.claim_field_access(current_setting('t.yann_code'))), 'supervisor',
   'superviseur : accès par code');
-select is((select submissions::int from public.field_progress() where display_name = 'Zoé'), 4,
+select is((select submissions::int from public.field_my_teams() where enumerator_name = 'Zoé'), 4,
   'superviseur : nombre de fiches de son enquêteur');
 select is((select count(*)::int from public.field_assigned_surveys()), 0, 'superviseur : aucune saisie attribuée');
 select is(

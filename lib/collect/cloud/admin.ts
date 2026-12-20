@@ -13,7 +13,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/components/collect/admin-api";
 import { submissionElement } from "@/lib/collect/cloud/payload";
 import { checkForm, formSignature, UUID_RE, type SurveyForm } from "@/lib/collect/form";
-import type { EnumeratorInfo, OutgoingSubmission, Submission, SubmissionQuery, Survey, SurveyStatus } from "@/lib/collect/types";
+import type { EnumeratorInfo, OutgoingSubmission, Submission, SubmissionQuery, Survey, SurveyStatus, SurveyTeams } from "@/lib/collect/types";
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 
@@ -68,6 +68,7 @@ export function toApiError(error: PostgrestError | Error | { message?: string; c
     if (/vide/i.test(message)) return new ApiError("form_invalid", 422, [{ kind: "empty" }]);
     if (/publier une version|brouillon/i.test(message)) return new ApiError("not_published", 409);
     if (/Attribution/i.test(message)) return new ApiError("not_assignable", 409);
+    if (/Équipe/i.test(message)) return new ApiError("not_supervisor", 409);
   }
   if (code === "23514" || code === "22001") return new ApiError("too_large", 413);
   return new ApiError(code || "network", 500, message);
@@ -252,7 +253,18 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       status: "received" | "review";
       server_issues: Array<{ question: string; issue: string }>;
     };
-    const [loaded, names, pseudonyms] = await Promise.all([survey(id), agentNames(), agentPseudonyms()]);
+    const [loaded, names, pseudonyms, teams] = await Promise.all([
+      survey(id),
+      agentNames(),
+      agentPseudonyms(),
+      // Équipes (ADR 0019) ; absentes si la base ne les connaît pas encore.
+      supabase.from("survey_assignments").select("agent_id, supervisor_id").eq("survey_id", id).not("supervisor_id", "is", null),
+    ]);
+    const supervisorOf = teams.error
+      ? undefined
+      : Object.fromEntries(
+          ((teams.data ?? []) as Array<{ agent_id: string; supervisor_id: string }>).map((row) => [row.agent_id, pseudonyms[row.supervisor_id] ?? row.supervisor_id]),
+        );
     const rows: Row[] = [];
     for (let from = 0; ; from += PAGE) {
       const page = check(
@@ -289,6 +301,7 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"),
         [PUBLIC_SOURCE]: tr("Lien public", "Public link"),
       },
+      ...(supervisorOf && Object.keys(supervisorOf).length ? { supervisorOf } : {}),
       pseudonyms: {
         ...pseudonyms,
         [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"),
@@ -379,6 +392,100 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         .returns<AgentRow[]>(),
     );
     return { enumerators: rows.map(enumeratorFromRow) };
+  }
+
+  /** Superviseurs du projet ; `surveyIds` : les enquêtes qu'ils encadrent. */
+  async function listSupervisors() {
+    type Row = Omit<AgentRow, "survey_assignments"> & { survey_supervisors: { survey_id: string }[] };
+    const rows = check(
+      await supabase
+        .from("field_agents")
+        .select("id, display_name, pseudonym, phone, code_hint, revoked_at, last_seen_at, created_at, survey_supervisors(survey_id)")
+        .eq("project_id", projectId)
+        .eq("role", "supervisor")
+        .order("created_at", { ascending: true })
+        .returns<Row[]>(),
+    );
+    return { supervisors: rows.map((row) => enumeratorFromRow({ ...row, survey_assignments: row.survey_supervisors })) };
+  }
+
+  async function createSupervisor(body: { name?: string; phone?: string }) {
+    const name = (body.name ?? "").trim().slice(0, 120);
+    if (!name) throw new ApiError("missing_name", 400);
+    const created = check(
+      await supabase
+        .rpc("create_field_agent", {
+          p_project: projectId,
+          p_display_name: name,
+          p_role: "supervisor",
+          p_phone: body.phone?.trim().slice(0, 40) || null,
+        })
+        .single<{ agent_id: string; access_code: string }>(),
+    );
+    const { supervisors } = await listSupervisors();
+    return { enumerator: supervisors.find((item) => item.id === created.agent_id)!, code: created.access_code };
+  }
+
+  /** Équipes d'une enquête : superviseurs, rattachement des enquêteurs, fiches reçues. */
+  async function surveyTeams(surveyId: string): Promise<SurveyTeams> {
+    await survey(surveyId);
+    type SupRow = { agent_id: string; field_agents: { display_name: string; pseudonym: string | null; revoked_at: string | null } };
+    const [sups, members, progress] = await Promise.all([
+      supabase
+        .from("survey_supervisors")
+        .select("agent_id, field_agents!inner(display_name, pseudonym, revoked_at)")
+        .eq("survey_id", surveyId)
+        .order("assigned_at", { ascending: true })
+        .returns<SupRow[]>(),
+      supabase.from("survey_assignments").select("agent_id, supervisor_id").eq("survey_id", surveyId).returns<{ agent_id: string; supervisor_id: string | null }[]>(),
+      supabase.rpc("survey_team_progress", { p_survey: surveyId }),
+    ]);
+    if (sups.error?.code === "42P01" || progress.error?.code === "PGRST202") throw new ApiError("teams_unavailable", 501);
+    return {
+      supervisors: check(sups).map((row) => ({
+        id: row.agent_id,
+        name: row.field_agents.display_name,
+        pseudonym: row.field_agents.pseudonym ?? undefined,
+        active: !row.field_agents.revoked_at,
+      })),
+      members: check(members).map((row) => ({ agentId: row.agent_id, supervisorId: row.supervisor_id })),
+      progress: Object.fromEntries(
+        ((check(progress) ?? []) as Array<{ agent_id: string; submissions: number; review: number; last_received_at: string | null }>).map((row) => [
+          row.agent_id,
+          { submissions: Number(row.submissions), review: Number(row.review), lastReceivedAt: row.last_received_at ?? undefined },
+        ]),
+      ),
+    };
+  }
+
+  /**
+   * Composer les équipes : ajouter / retirer un superviseur de l'enquête, placer un
+   * enquêteur dans une équipe (il reçoit l'enquête s'il ne l'avait pas) ou l'en sortir.
+   */
+  async function updateTeams(surveyId: string, body: { action?: string; supervisorId?: string; enumeratorId?: string }) {
+    const target = await survey(surveyId);
+    const org = await projectOrg();
+    if (body.action === "add_supervisor" && body.supervisorId) {
+      check(await supabase.from("survey_supervisors").insert({ org_id: org, survey_id: target.id, agent_id: body.supervisorId }));
+    } else if (body.action === "remove_supervisor" && body.supervisorId) {
+      check(await supabase.from("survey_supervisors").delete().eq("survey_id", target.id).eq("agent_id", body.supervisorId));
+    } else if (body.action === "set_team" && body.enumeratorId) {
+      const supervisorId = body.supervisorId || null;
+      const updated = check(
+        await supabase
+          .from("survey_assignments")
+          .update({ supervisor_id: supervisorId })
+          .eq("survey_id", target.id)
+          .eq("agent_id", body.enumeratorId)
+          .select("agent_id"),
+      ) as unknown[];
+      if (!updated.length) {
+        check(await supabase.from("survey_assignments").insert({ org_id: org, survey_id: target.id, agent_id: body.enumeratorId, supervisor_id: supervisorId }));
+      }
+    } else {
+      throw new ApiError("bad_action", 400);
+    }
+    return surveyTeams(target.id);
   }
 
   /** Attribue / retire des enquêtes : seulement des enquêtes du projet. */
@@ -485,6 +592,13 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         result = method === "GET" ? { survey: await survey(parts[1]) } : await updateSurvey(parts[1], body);
       } else if (parts[0] === "surveys" && parts[2] === "publish") {
         result = await publish(parts[1]);
+      } else if (parts[0] === "surveys" && parts[2] === "teams") {
+        result = method === "GET" ? await surveyTeams(parts[1]) : await updateTeams(parts[1], body);
+      } else if (parts[0] === "supervisors" && parts.length === 1) {
+        result = method === "GET" ? await listSupervisors() : await createSupervisor(body);
+      } else if (parts[0] === "supervisors" && parts.length === 2) {
+        const { code } = await updateEnumerator(parts[1], { ...(body as object), surveyIds: undefined });
+        result = { enumerator: (await listSupervisors()).supervisors.find((item) => item.id === parts[1]), code };
       } else if (parts[0] === "surveys" && parts[2] === "submissions") {
         result = await surveyData(parts[1]);
       } else if (parts[0] === "enumerators" && parts.length === 1) {

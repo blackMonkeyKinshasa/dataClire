@@ -30,6 +30,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { RecordFiller } from "@/components/collect/field/record-filler";
 import { CorrectionFiller } from "@/components/collect/field/correction-filler";
 import { QrScanner } from "@/components/collect/field/qr-scanner";
+import { SupervisorHome } from "@/components/collect/field/supervisor-home";
 import { cleanAccessCode, codeFromHash } from "@/lib/collect/access-link";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { FieldHelp } from "@/components/ui/field-help";
@@ -304,6 +305,15 @@ export function FieldApp() {
     );
   }
   if (!session) return <SignIn onDone={() => sync()} pendingOnPhone={pending.length} linkCode={linkCode} />;
+  // Superviseur de terrain (ADR 0019) : suivi de ses équipes, pas de saisie.
+  if (session.role === "supervisor") {
+    return (
+      <>
+        <SupervisorHome session={session} online={online} onSignOut={() => void signOut()} header={<DisplayControls />} />
+        {confirmDialog}
+      </>
+    );
+  }
   if (screen.kind === "fill") {
     return (
       <RecordFiller

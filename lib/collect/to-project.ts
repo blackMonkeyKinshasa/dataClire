@@ -43,10 +43,13 @@ export function mergedQuestions(versions: SurveyVersion[]): Question[] {
   return ordered.map((name) => byName.get(name)!);
 }
 
-export function formCodebook(questions: Question[]): CodebookVariable[] {
+export function formCodebook(questions: Question[], withSupervisor = false): CodebookVariable[] {
   const meta: CodebookVariable[] = [
     { name: "_submission_id", label: "Identifiant de la fiche", type: "id", role: "ID", missingValues: [] },
     { name: "_enumerator", label: "Enquêteur (pseudonyme)", type: "categorical", role: "Other", missingValues: [] },
+    ...(withSupervisor
+      ? [{ name: "_supervisor", label: "Équipe : superviseur (pseudonyme)", type: "categorical", role: "Other", missingValues: [] } satisfies CodebookVariable]
+      : []),
     { name: "_submitted_at", label: "Fin de saisie", type: "date", role: "Other", missingValues: [] },
     { name: "_form_version", label: "Version du questionnaire", type: "categorical", role: "Other", missingValues: [] },
   ];
@@ -74,6 +77,11 @@ export function submissionsTable(
   submissions: Submission[],
   /** Pseudonymes des enquêteurs (ADR 0017) : jamais leur nom. */
   enumeratorNames: Record<string, string>,
+  /**
+   * Équipe de chaque enquêteur dans l'enquête (ADR 0019) : pseudonyme de son superviseur.
+   * Donnée → colonne `_supervisor` (vide pour un enquêteur sans superviseur).
+   */
+  supervisorOf?: Record<string, string>,
 ): ColumnarTable {
   const questions = Array.isArray(form) ? form : form.questions.filter((question) => question.type !== "note");
   const rows = submissions.map((submission, index) => {
@@ -90,6 +98,7 @@ export function submissionsTable(
     }
     row._submission_id = submission.id;
     row._enumerator = enumeratorNames[submission.enumeratorId] ?? submission.enumeratorId;
+    if (supervisorOf) row._supervisor = supervisorOf[submission.enumeratorId] ?? null;
     row._submitted_at = submission.completedAt.slice(0, 10);
     row._form_version = `v${submission.version}`;
     return row;
