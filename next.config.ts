@@ -48,7 +48,8 @@ function contentSecurityPolicy() {
     "default-src": ["'self'"],
     "script-src": scriptSrc,
     "style-src": ["'self'", "'unsafe-inline'", ...captcha, ...google, ...(vercelToolbar ? ["https://vercel.live"] : [])],
-    "img-src": ["'self'", "blob:", "data:", ...(vercelToolbar ? ["https://vercel.live", "https://vercel.com"] : [])],
+    // Logos d'organisation : bucket public de Supabase (ADR 0016).
+    "img-src": ["'self'", "blob:", "data:", ...supabaseOrigins().filter((origin) => origin.startsWith("http")), ...(vercelToolbar ? ["https://vercel.live", "https://vercel.com"] : [])],
     "font-src": ["'self'", "data:", ...(vercelToolbar ? ["https://vercel.live", "https://assets.vercel.com"] : [])],
     "connect-src": connectSrc,
     "frame-src": ["'self'", ...captcha, ...google, ...(vercelToolbar ? ["https://vercel.live"] : [])],

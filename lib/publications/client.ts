@@ -162,6 +162,19 @@ export async function listPublications(): Promise<PublicationSummary[]> {
   return (data ?? []) as PublicationSummary[];
 }
 
+/** Dernières publications grand public, pour la page d'accueil (lisibles sans compte). */
+export async function latestPublicPublications(limit = 3): Promise<PublicationSummary[]> {
+  const { data, error } = await createClient()
+    .from("publications")
+    .select(SUMMARY_COLUMNS)
+    .eq("status", "published")
+    .eq("visibility", "public")
+    .order("published_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data ?? []) as PublicationSummary[];
+}
+
 export async function listMyPublications(userId: string): Promise<PublicationSummary[]> {
   const supabase = createClient();
   const { data, error } = await supabase

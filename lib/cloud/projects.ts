@@ -20,6 +20,8 @@ export type CloudOrg = {
   defaultStorage: StorageMode;
   /** Organisation vérifiée par l'équipe DataClira (badge), sinon null. */
   verifiedAt: string | null;
+  /** Logo (bucket public « org-logos »), exigé pour demander la vérification. */
+  logoPath: string | null;
 };
 
 export type CloudContext = {
@@ -52,13 +54,13 @@ export async function loadCloudContext(): Promise<CloudContext | null> {
   const [members, profile] = await Promise.all([
     supabase
       .from("organization_members")
-      .select("role, organizations(id, name, kind, default_storage, verified_at)")
+      .select("role, organizations(id, name, kind, default_storage, verified_at, logo_path)")
       .eq("user_id", user.id),
     supabase.from("profiles").select("storage_preference, phone").eq("id", user.id).maybeSingle(),
   ]);
   if (members.error) throw members.error;
 
-  type Row = { role: CloudOrg["role"]; organizations: { id: string; name: string; kind: CloudOrg["kind"]; default_storage: StorageMode; verified_at: string | null } | null };
+  type Row = { role: CloudOrg["role"]; organizations: { id: string; name: string; kind: CloudOrg["kind"]; default_storage: StorageMode; verified_at: string | null; logo_path: string | null } | null };
   const orgs = ((members.data ?? []) as unknown as Row[])
     .filter((row) => row.organizations)
     .map((row) => ({
@@ -68,6 +70,7 @@ export async function loadCloudContext(): Promise<CloudContext | null> {
       role: row.role,
       defaultStorage: row.organizations!.default_storage,
       verifiedAt: row.organizations!.verified_at ?? null,
+      logoPath: row.organizations!.logo_path ?? null,
     }))
     // Organisations d'équipe d'abord : c'est là que se fait le travail partagé.
     .sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "team" ? -1 : 1));

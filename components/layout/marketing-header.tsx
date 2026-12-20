@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogIn, Menu } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
+import { SiteFooter } from "@/components/layout/site-footer";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -63,25 +64,31 @@ export function MarketingHeader() {
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <LanguageSwitch />
           <ThemeToggle />
-          <Button asChild tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} variant="ghost" size="sm" className="hidden sm:inline-flex">
-            <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
-          </Button>
           {signIn ? (
-            <Button asChild tip={tr("Connexion ou inscription, par code e-mail ou Google", "Sign in or sign up, by email code or Google")} variant="outline" size="sm">
-              <Link href="/login" aria-current={current("/login")}>
-                <LogIn className="size-4" aria-hidden />
-                <span className="max-sm:sr-only">{tr("Se connecter", "Sign in")}</span>
-              </Link>
-            </Button>
-          ) : null}
-          <Button asChild tip={tr("Ouvrir la liste de vos projets", "Open your project list")} size="sm">
-            <Link href="/app">
-              <span className="sm:hidden">{user ? tr("Studio", "Studio") : tr("Essayer", "Try it")}</span>
-              <span className="hidden sm:inline">
-                {user ? tr("Ouvrir le studio", "Open the studio") : tr("Essayer sans compte", "Try without an account")}
-              </span>
-            </Link>
-          </Button>
+            <>
+              <Button asChild tip={tr("Connexion par code e-mail ou Google", "Sign in with an email code or Google")} variant="ghost" size="sm">
+                <Link href="/login" aria-current={current("/login")}>
+                  <LogIn className="size-4" aria-hidden />
+                  <span className="max-sm:sr-only">{tr("Se connecter", "Sign in")}</span>
+                </Link>
+              </Button>
+              <Button asChild tip={tr("Compte gratuit : vos projets dans le cloud, le travail en équipe et la collecte terrain", "Free account: your projects in the cloud, teamwork and field collection")} size="sm" className="max-sm:hidden">
+                <Link href="/login">{tr("Créer un compte", "Create an account")}</Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button asChild tip={tr("Créer un projet à partir d'un fichier ou d'un serveur de collecte", "Create a project from a file or a data-collection server")} variant="ghost" size="sm" className="hidden sm:inline-flex">
+                <Link href="/app/onboarding">{tr("Nouveau projet", "New project")}</Link>
+              </Button>
+              <Button asChild tip={tr("Ouvrir la liste de vos projets", "Open your project list")} size="sm">
+                <Link href="/app">
+                  <span className="sm:hidden">{user ? tr("Studio", "Studio") : tr("Essayer", "Try it")}</span>
+                  <span className="hidden sm:inline">{user ? tr("Ouvrir le studio", "Open the studio") : tr("Essayer sans compte", "Try without an account")}</span>
+                </Link>
+              </Button>
+            </>
+          )}
           <nav aria-label={tr("Navigation principale", "Main navigation")} className="lg:hidden">
             <button
               type="button"
@@ -110,6 +117,20 @@ export function MarketingHeader() {
                   {tr("Nouveau projet", "New project")}
                 </Link>
               </li>
+              {signIn ? (
+                <>
+                  <li>
+                    <Link href="/login" onClick={close} className="flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-muted">
+                      {tr("Créer un compte", "Create an account")}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/app" onClick={close} className="flex min-h-11 items-center rounded-lg px-3 hover:bg-muted">
+                      {tr("Essayer sans compte", "Try without an account")}
+                    </Link>
+                  </li>
+                </>
+              ) : null}
             </ul>
           </nav>
         </div>
@@ -118,23 +139,7 @@ export function MarketingHeader() {
   );
 }
 
+/** Pied de page public : contenu réglé dans la console /admin (« Site public »). */
 export function MarketingFooter() {
-  return (
-    <footer className="border-t border-border py-10 text-sm text-muted-foreground">
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p>
-          © {new Date().getFullYear()} DataClira —{" "}
-          {tr("science ouverte, données maîtrisées.", "open science, data under your control.")}
-        </p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {isSaasEnabled() && <Link href="/pricing">{tr("Tarifs", "Pricing")}</Link>}
-          <Link href="/app">{tr("Studio local", "Local studio")}</Link>
-          <Link href="/publications">Publications</Link>
-          <Link href="/confidentialite">{tr("Confidentialité", "Privacy")}</Link>
-          <Link href="/conditions">{tr("Conditions", "Terms")}</Link>
-          <span>{tr("Sauvegarde navigateur · Open Science", "Saved in your browser · Open Science")}</span>
-        </div>
-      </div>
-    </footer>
-  );
+  return <SiteFooter />;
 }

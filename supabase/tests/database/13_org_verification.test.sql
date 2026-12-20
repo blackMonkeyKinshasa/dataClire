@@ -13,6 +13,9 @@ insert into public.platform_admins (user_id, role) values ('5a000000-0000-4000-8
 
 insert into public.organizations (id, kind, name, slug)
 values ('10000000-0000-4000-8000-000000000010', 'team', 'Labo Nutrition', 'labo-verification');
+-- Logo exigé pour demander la vérification (migration 20261221090000).
+update public.organizations set logo_path = '10000000-0000-4000-8000-000000000010/logo-1.png'
+where id = '10000000-0000-4000-8000-000000000010';
 insert into public.organization_members (org_id, user_id, role) values
   ('10000000-0000-4000-8000-000000000010', 'a0000000-0000-4000-8000-000000000001', 'owner'),
   ('10000000-0000-4000-8000-000000000010', 'b0000000-0000-4000-8000-000000000002', 'researcher');

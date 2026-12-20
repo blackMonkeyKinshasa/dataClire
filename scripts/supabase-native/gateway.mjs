@@ -198,6 +198,30 @@ async function storage(req, res) {
     return json(res, 200, { Key: `${bucket}/${name}`, Id: data[0]?.id });
   }
 
+  // Lecture publique : GET /object/public/{bucket}/{chemin}, sans RLS, pour un bucket public
+  // (comme Supabase Storage : l'URL publique ne demande aucun jeton).
+  if (parts[0] === "object" && parts[1] === "public" && ["GET", "HEAD"].includes(req.method)) {
+    const bucket = parts[2];
+    const name = parts.slice(3).join("/");
+    const response = await fetch(`${REST}/buckets?select=public&id=eq.${encodeURIComponent(bucket)}`, {
+      headers: { authorization: `Bearer ${process.env.ANON_KEY}`, apikey: process.env.ANON_KEY ?? "", "accept-profile": "storage" },
+    });
+    const rows = response.ok ? await response.json() : [];
+    const file = safePath(bucket, name);
+    if (!rows[0]?.public || !file) return json(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    try {
+      await fs.access(file);
+    } catch {
+      return json(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    }
+    const types = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", pdf: "application/pdf" };
+    res.statusCode = 200;
+    res.setHeader("content-type", types[name.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream");
+    res.setHeader("cache-control", "public, max-age=3600");
+    if (req.method === "HEAD") return res.end();
+    return createReadStream(file).pipe(res);
+  }
+
   // Lecture : GET /object/(authenticated/)?{bucket}/{chemin}
   if (parts[0] === "object" && ["GET", "HEAD"].includes(req.method)) {
     const rest_ = parts[1] === "authenticated" || parts[1] === "public" ? parts.slice(2) : parts.slice(1);

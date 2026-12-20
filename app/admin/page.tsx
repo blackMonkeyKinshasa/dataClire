@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { StatusPill, fmt } from "@/components/monitoring/ui";
 import { Tabs } from "@/components/ui/tabs";
+import { PlatformSite } from "@/components/monitoring/platform/site";
 import { PeriodPicker } from "@/components/monitoring/charts";
 import { RoleGuidePanel } from "@/components/monitoring/role-guide";
 import { fetchPlatformBundle, type Incident, type PlatformBundle } from "@/components/monitoring/platform/data";
@@ -188,7 +189,7 @@ function CodeForm({ onSubmit }: { onSubmit: (code: string) => Promise<unknown> }
   );
 }
 
-type TabKey = "health" | "growth" | "orgs" | "incidents" | "verifications" | "staff" | "roles";
+type TabKey = "health" | "growth" | "orgs" | "incidents" | "verifications" | "site" | "staff" | "roles";
 
 function Console({ onForbidden }: { onForbidden: () => void }) {
   const [period, setPeriod] = useState<Period>(30);
@@ -220,6 +221,7 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
     { key: "orgs" as const, label: tr("Organisations", "Organisations"), badge: d.saturation.near_quota.length || undefined },
     { key: "incidents" as const, label: tr("Incidents", "Incidents"), badge: bundle.incidents.length || undefined },
     { key: "verifications" as const, label: tr("Vérifications", "Verifications"), badge: d.verifications_pending || undefined },
+    { key: "site" as const, label: tr("Site public", "Public site") },
     { key: "staff" as const, label: tr("Équipe DataClira", "DataClira team") },
     { key: "roles" as const, label: tr("Rôles et droits", "Roles and rights") },
   ];
@@ -261,6 +263,8 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
           <Incidents incidents={bundle.incidents} onChange={load} canAct={canAct} />
         ) : tab === "verifications" ? (
           <VerificationReview />
+        ) : tab === "site" ? (
+          <PlatformSite canEdit={d.role === "superadmin"} />
         ) : tab === "staff" ? (
           <PlatformStaff bundle={bundle} onChanged={load} />
         ) : (

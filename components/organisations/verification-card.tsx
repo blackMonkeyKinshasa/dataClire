@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { VerifiedBadge } from "@/components/organisations/verified-badge";
+import { LogoField } from "@/components/organisations/logo-field";
 import type { CloudOrg } from "@/lib/cloud/projects";
 import { countryOptions } from "@/lib/countries";
 import { formatDateTime } from "@/lib/utils";
@@ -43,7 +44,7 @@ function Benefits() {
  * Vérification de l'organisation (propriétaires et administrateurs d'une équipe) :
  * état, motif d'un refus, formulaire de demande, et ce que la vérification apporte.
  */
-export function VerificationCard({ org }: { org: CloudOrg }) {
+export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoChange?: (path: string | null) => void }) {
   const ids = useId();
   const [requests, setRequests] = useState<VerificationRequest[] | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -147,13 +148,26 @@ export function VerificationCard({ org }: { org: CloudOrg }) {
             </p>
           )}
         </div>
-        {!verified && !pending && !formOpen && requests !== null ? (
+        {!verified && !pending && !formOpen && requests !== null && org.logoPath ? (
           <Button type="button" variant="accent" onClick={() => setFormOpen(true)}>
             <BadgeCheck className="size-4" />
             {tr("Demander la vérification", "Request verification")}
           </Button>
         ) : null}
       </div>
+
+      <div className="mt-4 border-t border-border pt-4">
+        <LogoField org={org} locked={verified || Boolean(pending)} onChange={(path) => onLogoChange?.(path)} />
+      </div>
+
+      {!verified && !pending && !org.logoPath && requests !== null ? (
+        <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-sm" role="status">
+          {tr(
+            "Ajoutez d'abord le logo de l'organisation : il est exigé pour demander la vérification, puis affiché sur la page d'accueil une fois l'organisation vérifiée.",
+            "Add the organisation's logo first: it is required to request verification, then shown on the home page once the organisation is verified.",
+          )}
+        </p>
+      ) : null}
 
       {!verified && !pending && !formOpen ? <Benefits /> : null}
 

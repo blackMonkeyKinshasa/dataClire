@@ -171,6 +171,8 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | --- | --- | --- |
 | `organizations.verified_at` | horodatage | Non nul = organisation vérifiée (badge). Écrit seulement par les fonctions d'examen ; remis à nul si l'organisation est renommée. |
 | `organization_verifications` | `org_id`, `requested_by`, `legal_name`, `category` (`ngo` / `university` / `research_institute` / `public_body` / `health_facility` / `company` / `other`), `country`, `registration_number`, `website`, `contact_email`, `contact_role`, `proof_url`, `description`, `status` (`pending` / `approved` / `rejected` / `withdrawn` / `revoked`), `review_note`, `reviewed_by`, `reviewed_at` | Lisible par les admins de l'organisation et l'équipe DataClira ; aucune écriture directe. Une demande en cours par organisation, 3 par semaine au plus ; refus et retrait toujours motivés. |
+| `site_settings` | une ligne : `tagline`, `contact_email`, `contact_phone`, `address`, `*_url` (site, LinkedIn, Facebook, X, YouTube, Instagram, GitHub, WhatsApp), `extra_links`, `show_partners`, `show_publications` | Lisible sans compte ; écrite par `platform_update_site_settings` (superadmin, aal2). ADR 0016. |
+| `user_activity_days` | `user_id`, `day` | Un jour actif par personne ; aucune lecture directe, écrit par `record_activity()`, purgé après 400 jours. ADR 0015. |
 | `publications.publisher_verified` | booléen | Recopié par la base (création, approbation, retrait, renommage), lisible sans compte. |
 
 ## 4. Fonctions appelables (RPC)
@@ -247,3 +249,5 @@ les anciennes clés JWT `anon` / `service_role` (Settings → API Keys) une fois
 vérifiée.
 Premier superadmin : `insert into public.platform_admins (user_id, role) values ('<uuid>', 'superadmin');`
 en SQL (service_role).
+
+`organizations.logo_path` (ADR 0016) : logo dans le bucket public `org-logos`, posé par `set_org_logo` ; exigé pour demander la vérification. `public_showcase()` liste sans compte les organisations vérifiées qui ont un logo.

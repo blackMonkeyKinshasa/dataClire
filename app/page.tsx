@@ -7,6 +7,7 @@ import {
   Database,
   FileCheck2,
   Globe,
+  LogIn,
   ShieldCheck,
   SlidersHorizontal,
   Upload,
@@ -15,6 +16,51 @@ import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { tr } from "@/lib/i18n";
+import { HomeShowcase } from "@/components/home/showcase";
+import { hasCloudAccount, isTrial } from "@/lib/auth/account";
+import { useAppStore } from "@/lib/store/app-store";
+
+/**
+ * Actions de l'accueil. Comptes activés : créer un compte ou se connecter d'abord, l'essai
+ * sans compte reste proposé en lien. Personne de connecté sans comptes : studio local.
+ */
+function HeroActions() {
+  const user = useAppStore((state) => state.user);
+  if (isTrial(user)) {
+    return (
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-3">
+          <Button asChild size="lg" variant="accent" tip={tr("Compte gratuit : projets dans le cloud, équipe, collecte terrain, publications", "Free account: cloud projects, team, field collection, publications")}>
+            <Link href="/login">{tr("Créer un compte gratuit", "Create a free account")}</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" tip={tr("Connexion par code e-mail ou Google", "Sign in with an email code or Google")}>
+            <Link href="/login">
+              <LogIn aria-hidden />
+              {tr("Se connecter", "Sign in")}
+            </Link>
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {tr("Juste pour voir ? ", "Just looking? ")}
+          <Link href="/app" className="font-semibold text-cyan-700 underline-offset-4 hover:underline dark:text-cyan-400">
+            {tr("Essayer sans compte", "Try without an account")}
+          </Link>
+          {tr(" : tout reste dans votre navigateur.", ": everything stays in your browser.")}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Button asChild tip={tr("Ouvrir la liste de vos projets", "Open your project list")} size="lg" variant="accent">
+        <Link href="/app">{hasCloudAccount(user) ? tr("Ouvrir le studio", "Open the studio") : tr("Essayer sans compte", "Try without an account")}</Link>
+      </Button>
+      <Button asChild tip={tr("Créer un projet à partir d'un fichier, de KoboToolbox ou d'ODK Central", "Create a project from a file, KoboToolbox or ODK Central")} size="lg" variant="outline">
+        <Link href="/app/onboarding">{tr("Importer des données", "Import data")}</Link>
+      </Button>
+    </div>
+  );
+}
 
 function modules() {
   return [
@@ -94,22 +140,15 @@ export default function HomePage() {
               </h1>
               <p className="max-w-xl text-lg leading-8 text-muted-foreground">
                 {tr(
-                  "DataClira collecte ou importe les données de votre étude, repère les erreurs de saisie, applique les contrôles et calculs propres à votre domaine, puis génère le rapport et le script reproductible. Sans compte : tout reste dans votre navigateur.",
-                  "DataClira collects or imports your study data, spots data-entry errors, applies the checks and calculations of your field, then produces the report and a reproducible script. No account: everything stays in your browser.",
+                  "DataClira collecte ou importe les données de votre étude, repère les erreurs de saisie, applique les contrôles et calculs propres à votre domaine, puis génère le rapport et le script reproductible. Avec un compte, travaillez en équipe, collectez sur le terrain et publiez vos rapports.",
+                  "DataClira collects or imports your study data, spots data-entry errors, applies the checks and calculations of your field, then produces the report and a reproducible script. With an account, work as a team, collect in the field and publish your reports.",
                 )}
               </p>
-              <div className="flex flex-wrap gap-3">
-                <Button asChild tip={tr("Ouvrir l'application tout de suite ; vos données restent sur cet ordinateur", "Open the app right away; your data stays on this computer")} size="lg" variant="accent">
-                  <Link href="/app">{tr("Essayer sans compte", "Try without an account")}</Link>
-                </Button>
-                <Button asChild tip={tr("Créer un projet à partir d'un fichier, de KoboToolbox ou d'ODK Central", "Create a project from a file, KoboToolbox or ODK Central")} size="lg" variant="outline">
-                  <Link href="/app/onboarding">{tr("Importer des données", "Import data")}</Link>
-                </Button>
-              </div>
+              <HeroActions />
               <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <ShieldCheck className="size-4 text-emerald-500" />{" "}
-                  {tr("Sauvegarde locale · pas de compte", "Saved locally · no account")}
+                  {tr("Vos données restent à vous", "Your data stays yours")}
                 </span>
                 <span className="flex items-center gap-1.5">
                   <Globe className="size-4 text-indigo-600 dark:text-indigo-400" aria-hidden /> CSV · Excel · KoboToolbox · ODK · {tr("collecte terrain", "field collection")}
@@ -185,6 +224,8 @@ export default function HomePage() {
             ))}
           </Card>
         </section>
+
+        <HomeShowcase />
       </main>
       <MarketingFooter />
     </div>

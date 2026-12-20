@@ -224,6 +224,23 @@ test("analyste invitée : rejoint l'espace et ne voit que sa part", async ({ bro
   await other.close();
 });
 
+test("nouvelle organisation : nom et logo facultatif dès la création", async () => {
+  const name = `Clinique Mbanza ${run}`;
+  await page.goto("/app/organisation");
+  await page.getByRole("button", { name: "Nouvelle organisation" }).click();
+  const form = page.getByRole("form", { name: "Nouvelle organisation" });
+  await form.getByLabel("Nom de l'organisation").fill(name);
+  await form.getByLabel("Logo (facultatif)").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA9UlEQVR4nO3bsQ3CAAwAQYJShOFYJbuEUWA4WiZAX2CJFHcDWNbLrZfteF747vrvBc5OoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAoV1atB7v0+NmnJ7vH4f4oKCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoChbGHupHvtRNyQUGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAof18cGXS9HphoAAAAASUVORK5CYII=", "base64") });
+  await form.getByRole("button", { name: "Créer l'organisation" }).click();
+  await expect(page.getByText(`Organisation « ${name} » créée.`)).toBeVisible();
+  await expect(page.getByText(name).first()).toBeVisible();
+  expect(sql(`select logo_path ~ '^[0-9a-f-]{36}/logo-[0-9]+\\.png$' from public.organizations where name = '${name}'`)).toBe("t");
+  await page.getByRole("tab", { name: "Réglages" }).click();
+  await expect(page.getByTestId("org-logo").getByRole("img", { name: `Logo de ${name}` })).toBeVisible();
+  await expect(page.getByTestId("org-logo").getByRole("button", { name: "Remplacer le logo" })).toBeVisible();
+  await expect(page.getByTestId("org-verification").getByRole("button", { name: "Demander la vérification" })).toBeVisible();
+});
+
 test("console /admin : signaux d'or, croissance, équipe DataClira", async () => {
   sql(`insert into public.platform_admins (user_id, role) select id, 'superadmin' from public.profiles where email = '${email}'`);
   await page.goto("/admin");

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label, Textarea } from "@/components/ui/input";
 import { VerifiedBadge } from "@/components/organisations/verified-badge";
+import { OrgLogo } from "@/components/organisations/logo-field";
+import { createClient } from "@/lib/supabase/client";
 import { countryName } from "@/lib/countries";
 import { formatDateTime } from "@/lib/utils";
 import { tr } from "@/lib/i18n";
@@ -133,7 +135,9 @@ export function VerificationReview() {
             <li key={item.id}>
               <Card className="space-y-3 p-4 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
+                  <div className="flex min-w-0 items-start gap-3">
+                  <ReviewLogo orgId={item.org_id} name={item.org_name} />
+                  <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 text-base font-semibold">
                       {item.legal_name}
                       {item.org_verified_at ? <VerifiedBadge /> : null}
@@ -141,6 +145,7 @@ export function VerificationReview() {
                     <p className="text-xs text-muted-foreground">
                       {tr(`Organisation « ${item.org_name} » · créée le ${formatDateTime(item.org_created_at)} · ${item.members} membre(s) · ${item.publications} publication(s)`, `Organisation “${item.org_name}” · created ${formatDateTime(item.org_created_at)} · ${item.members} member(s) · ${item.publications} publication(s)`)}
                     </p>
+                  </div>
                   </div>
                   <p className="text-xs text-muted-foreground">{tr(`Demande du ${formatDateTime(item.created_at)}`, `Requested ${formatDateTime(item.created_at)}`)}</p>
                 </div>
@@ -216,4 +221,19 @@ export function VerificationReview() {
       )}
     </section>
   );
+}
+
+/** Logo soumis avec la demande : l'équipe vérifie qu'il correspond bien à la structure. */
+function ReviewLogo({ orgId, name }: { orgId: string; name: string }) {
+  const [path, setPath] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void createClient()
+      .rpc("platform_org_logo", { p_org: orgId })
+      .then(({ data }) => live && setPath((data as string | null) ?? null));
+    return () => {
+      live = false;
+    };
+  }, [orgId]);
+  return <OrgLogo path={path} name={name} />;
 }

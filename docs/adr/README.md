@@ -21,5 +21,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0013](0013-publications.md) | Publications : instantané nettoyé, 90 % pour le public, lecture sans rien garder | Proposé |
 | [0014](0014-verification-des-organisations.md) | Vérification des organisations : examen humain, badge, mention sur les publications | Proposé |
 | [0015](0015-tableaux-de-bord.md) | Tableaux de bord par rôle : mesures, raisons, actions ; console de la plateforme | Proposé |
+| [0016](0016-site-public-et-logos.md) | Site public : pied de page réglable, logos d'organisation, vitrine de l'accueil | Proposé |
 
 Modèle : [template.md](template.md).

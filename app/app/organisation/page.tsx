@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { OrgField } from "@/components/monitoring/org/field";
 import { OrgTeam } from "@/components/monitoring/org/team";
 import { OrgUsage } from "@/components/monitoring/org/usage";
 import { MyInvitations } from "@/components/organisations/my-invitations";
+import { CreateOrgForm } from "@/components/organisations/create-org-form";
 import { VerificationCard } from "@/components/organisations/verification-card";
 import { VerifiedBadge } from "@/components/organisations/verified-badge";
 import { agentFlags, type Period } from "@/lib/monitoring/dashboard";
@@ -36,6 +37,7 @@ export default function OrganisationPage() {
   const [tab, setTab] = useState<TabKey>("overview");
   const [bundle, setBundle] = useState<OrgBundle | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [creating, setCreating] = useState(false);
 
   const loadOrgs = useCallback(async (select?: string) => {
     const context = await loadCloudContext().catch(() => null);
@@ -139,6 +141,10 @@ export default function OrganisationPage() {
               </select>
             </div>
           ) : null}
+          <Button variant="outline" onClick={() => setCreating((open) => !open)} aria-expanded={creating}>
+            <Plus aria-hidden />
+            {tr("Nouvelle organisation", "New organisation")}
+          </Button>
           <PeriodPicker value={period} onChange={setPeriod} />
           <Button variant="outline" size="icon" disabled={state === "loading"} onClick={() => void load()} aria-label={tr("Actualiser les chiffres", "Refresh the figures")} tip={tr("Actualiser les chiffres", "Refresh the figures")}>
             <RefreshCw className={state === "loading" ? "animate-spin motion-reduce:animate-none" : undefined} aria-hidden />
@@ -146,12 +152,32 @@ export default function OrganisationPage() {
         </div>
       </header>
 
+      {creating ? (
+        <CreateOrgForm
+          onCancel={() => setCreating(false)}
+          onCreated={(created) => {
+            setCreating(false);
+            setTab("overview");
+            void loadOrgs(created);
+          }}
+        />
+      ) : null}
+
+      {isAdmin && org?.kind === "team" && !org.logoPath && activeTab !== "settings" ? (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm" role="status">
+          <span>{tr("Ajoutez le logo de l'organisation : il est exigé pour la faire vérifier.", "Add the organisation's logo: it is required to get it verified.")}</span>
+          <Button size="sm" variant="ghost" onClick={() => setTab("settings")}>
+            {tr("Ajouter le logo", "Add the logo")}
+          </Button>
+        </p>
+      ) : null}
+
       <Tabs label={tr("Sections du tableau de bord", "Dashboard sections")} items={tabs} value={activeTab} onChange={setTab}>
         {activeTab === "roles" ? (
           <RoleGuidePanel groups={["organisation", "field"]} current={role} />
         ) : activeTab === "settings" && org ? (
           <div className="space-y-4">
-            <VerificationCard key={org.id} org={org} />
+            <VerificationCard key={org.id} org={org} onLogoChange={(path) => setOrgs((list) => list?.map((x) => (x.id === org.id ? { ...x, logoPath: path } : x)) ?? null)} />
             <DefaultStorage org={org} onSaved={(mode) => setOrgs((list) => list?.map((x) => (x.id === org.id ? { ...x, defaultStorage: mode } : x)) ?? null)} />
           </div>
         ) : !bundle ? (

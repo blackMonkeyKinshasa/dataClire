@@ -10,6 +10,8 @@ import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 
+/** Logo 96 × 96 px (PNG). */
+const LOGO_PNG = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAA9UlEQVR4nO3bsQ3CAAwAQYJShOFYJbuEUWA4WiZAX2CJFHcDWNbLrZfteF747vrvBc5OoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAgWBgkBBoCBQECgIFAQKAoV1atB7v0+NmnJ7vH4f4oKCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoChbGHupHvtRNyQUGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAoCBYGCQEGgIFAQKAgUBAof18cGXS9HphoAAAAASUVORK5CYII=";
 const DB = process.env.E2E_DB_URL ?? "postgresql://postgres@127.0.0.1:54322/postgres";
 const MAILPIT = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:54324";
 
@@ -91,6 +93,12 @@ test("le propriétaire d'une équipe demande la vérification", async () => {
   await page.getByRole("tab", { name: "Réglages" }).click();
   const card = page.getByTestId("org-verification");
   await expect(card.getByText("Mention spéciale sur toutes vos publications, même déjà en ligne")).toBeVisible();
+  // Sans logo, pas de demande possible (exigé par la base aussi).
+  await expect(card.getByText(/Ajoutez d'abord le logo de l'organisation/)).toBeVisible();
+  await expect(card.getByRole("button", { name: "Demander la vérification" })).toHaveCount(0);
+  await card.getByLabel("Logo de l'organisation").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(LOGO_PNG, "base64") });
+  await expect(page.getByText("Logo enregistré.")).toBeVisible();
+  await expect(card.getByRole("img", { name: `Logo de ${ORG}` })).toBeVisible();
   await card.getByRole("button", { name: "Demander la vérification" }).click();
   await card.getByLabel("Nom légal complet").fill(`${ORG} ASBL`);
   await card.getByLabel("Type de structure").selectOption("research_institute");
@@ -117,6 +125,7 @@ test("l'équipe DataClira examine et vérifie dans /admin", async () => {
   const review = page.getByTestId("verification-review");
   const request = review.getByRole("listitem").filter({ hasText: `${ORG} ASBL` });
   await expect(request).toBeVisible();
+  await expect(request.getByRole("img", { name: `Logo de ${ORG}` })).toBeVisible();
   await expect(request.getByText("Institut de recherche")).toBeVisible();
   await expect(request.getByRole("link", { name: "https://registre.example.org/institut" })).toHaveAttribute("rel", /noopener/);
   // Refus sans motif : impossible.
@@ -155,5 +164,41 @@ test("badge sur l'organisation, mention et filtre dans les publications", async 
   await expect(verifiedCard).toBeVisible();
   await verifiedCard.getByRole("link", { name: TITLE }).click();
   await expect(visitor.getByTestId("verified-publisher")).toContainText(`l'équipe DataClira a contrôlé l'identité de « ${ORG} »`);
+
+  // Accueil : logo de l'organisation vérifiée et dernières publications, inscription en avant.
+  await visitor.goto("/");
+  await expect(visitor.getByRole("link", { name: "Créer un compte gratuit" })).toHaveAttribute("href", "/login");
+  await expect(visitor.getByRole("main").getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/login");
+  const partners = visitor.getByRole("region", { name: "Ils travaillent avec DataClira" });
+  const logo = partners.getByRole("img", { name: `Logo de ${ORG}` });
+  await expect(logo).toBeVisible();
+  // Image réellement chargée (politique de sécurité du contenu comprise).
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(visitor.getByRole("region", { name: "Dernières publications" }).getByRole("link", { name: TITLE })).toBeVisible();
+  await visitor.close();
+});
+
+test("console : le pied de page public se règle dans « Site public »", async ({ browser }) => {
+  sql(`update public.platform_admins set role = 'superadmin' where user_id = (select id from public.profiles where email = '${email}')`);
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: "Site public" }).click();
+  await page.getByLabel("E-mail de contact").fill(`contact.${run}@example.org`);
+  await page.getByLabel("Téléphone").fill("+243 81 000 0000");
+  await page.getByLabel("LinkedIn").fill("https://www.linkedin.com/company/dataclira");
+  await page.getByRole("button", { name: "Ajouter un lien" }).click();
+  await page.getByLabel("Libellé 1").fill("Blog");
+  await page.getByLabel("Adresse 1").fill("https://blog.example.org");
+  await page.getByRole("button", { name: "Enregistrer et publier" }).click();
+  await expect(page.getByText("Pied de page enregistré : il est en ligne.")).toBeVisible();
+  expect(sql(`select contact_email from public.site_settings`)).toBe(`contact.${run}@example.org`);
+
+  const visitor = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await visitor.goto("/");
+  const footer = visitor.getByRole("contentinfo");
+  await expect(footer.getByRole("link", { name: `contact.${run}@example.org` })).toHaveAttribute("href", `mailto:contact.${run}@example.org`);
+  await expect(footer.getByRole("link", { name: "+243 81 000 0000" })).toHaveAttribute("href", "tel:+243810000000");
+  await expect(footer.getByRole("link", { name: "LinkedIn (nouvel onglet)" })).toHaveAttribute("href", "https://www.linkedin.com/company/dataclira");
+  await expect(footer.getByRole("link", { name: "Blog" })).toHaveAttribute("rel", /noopener/);
+  await expect(footer.getByRole("link", { name: "Conditions d'utilisation" })).toBeVisible();
   await visitor.close();
 });
