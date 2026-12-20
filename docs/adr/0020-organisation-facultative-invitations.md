@@ -62,7 +62,7 @@
 
 ## Mise en production
 
-- Migrations `20261225090000_survey_teams.sql` puis `20261226090000_org_people_invitations.sql`.
+- Migrations `20261225090000_survey_teams.sql` puis `20261226090000_org_people_invitations.sql` : appliquées sur clera_prod le 20/12/2026.
 - E-mail d'invitation : modèle « Invite user » du tableau de bord Supabase (Auth → Emails),
   contenu de `supabase/templates/invite.html` ; l'URL du site doit être dans les « Redirect
   URLs ». Sans ce modèle, l'e-mail part avec le texte par défaut de Supabase (le lien
