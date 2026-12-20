@@ -47,3 +47,9 @@ export async function removeOrgLogo(orgId: string, previous: string) {
   if (error) throw error;
   await supabase.storage.from("org-logos").remove([previous]);
 }
+
+/** Chemin du logo d'une organisation (`null` : pas de logo ou organisation illisible). */
+export async function orgLogoPath(orgId: string): Promise<string | null> {
+  const { data } = await createClient().from("organizations").select("logo_path").eq("id", orgId).maybeSingle();
+  return (data as { logo_path: string | null } | null)?.logo_path ?? null;
+}

@@ -176,6 +176,8 @@ export function reportPrintHtml(model: ReportModel) {
   p { margin: 0 0 8px; }
   .meta { color: ${MUTED}; margin: 0; }
   header { border-bottom: 2px solid #0f766e; padding-bottom: 10px; margin-bottom: 8px; }
+  header.with-logo { display: flex; gap: 16px; align-items: center; }
+  header .logo { max-height: 64px; max-width: 180px; object-fit: contain; flex: none; }
   section { break-inside: auto; }
   figure { margin: 6px 0 10px; break-inside: avoid; page-break-inside: avoid; }
   figure img { max-width: 100%; }
@@ -189,7 +191,11 @@ export function reportPrintHtml(model: ReportModel) {
   @media print { body { margin: 0; padding: 0; max-width: none; } }
 </style></head>
 <body>
-<header><h1>${esc(model.title)}</h1>${meta}</header>
+${
+  model.logo
+    ? `<header class="with-logo"><img class="logo" alt="${esc(tr("Logo", "Logo"))}" src="data:image/png;base64,${base64(model.logo.png)}"/><div><h1>${esc(model.title)}</h1>${meta}</div></header>`
+    : `<header><h1>${esc(model.title)}</h1>${meta}</header>`
+}
 ${model.sections.map(sectionHtml).join("\n")}
 <footer>${esc(model.footer ?? tr(`Généré avec ${APP_NAME} — traitement local, aucune donnée envoyée à un serveur.`, `Made with ${APP_NAME} — local processing, no data sent to a server.`))}</footer>
 </body></html>`;

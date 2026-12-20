@@ -1,6 +1,6 @@
 import { APP_NAME } from "@/lib/brand";
 import { formatNumber, tr } from "@/lib/i18n";
-import { categoryLabel, type Expense } from "@/lib/budget/budget";
+import { BUDGET_CATEGORIES, categoryLabel, type BudgetLine, type Expense } from "@/lib/budget/budget";
 import {
   formatDate,
   formatPercent,
@@ -13,7 +13,7 @@ import {
   type Tranche,
   portfolio,
 } from "@/lib/budget/finance";
-import type { ReportModel, ReportSection, ReportTable } from "@/lib/engine/report-export";
+import type { ReportImage, ReportModel, ReportSection, ReportTable } from "@/lib/engine/report-export";
 
 /**
  * Rapports de gestion financière (ADR 0021), au format commun des rapports
@@ -22,14 +22,21 @@ import type { ReportModel, ReportSection, ReportTable } from "@/lib/engine/repor
  * pour rester calculables dans Excel.
  */
 
-export type FinanceReportKind = "management" | "budget" | "cashflow" | "donor" | "journal";
+export type FinanceReportKind = "management" | "forecast" | "operations" | "budget" | "cashflow" | "donor" | "journal";
 
-export const FINANCE_REPORTS: FinanceReportKind[] = ["management", "budget", "cashflow", "donor", "journal"];
+export const FINANCE_REPORTS: FinanceReportKind[] = ["management", "forecast", "operations", "budget", "cashflow", "donor", "journal"];
+
+/** Rapports qui ne dépendent pas de la période choisie (le budget prévisionnel est le plan entier). */
+export const PERIODLESS_REPORTS: FinanceReportKind[] = ["forecast"];
 
 export function reportKindLabel(kind: FinanceReportKind | "portfolio"): string {
   switch (kind) {
     case "management":
       return tr("Rapport de gestion financière (complet)", "Financial management report (full)");
+    case "forecast":
+      return tr("Budget prévisionnel", "Budget forecast");
+    case "operations":
+      return tr("Apports et utilisations des fonds", "Funds received and used");
     case "budget":
       return tr("Suivi budgétaire : prévu et réalisé", "Budget monitoring: planned vs actual");
     case "cashflow":
@@ -49,6 +56,16 @@ export function reportKindHint(kind: FinanceReportKind | "portfolio"): string {
       return tr(
         "Pour la direction : synthèse, alertes et actions, exécution, financement, trésorerie, contrôle interne.",
         "For management: summary, alerts and actions, execution, funding, cash, internal control.",
+      );
+    case "forecast":
+      return tr(
+        "Le plan : postes avec quantités et coûts unitaires, total par catégorie, plan de financement et versements attendus.",
+        "The plan: items with quantities and unit costs, totals by category, funding plan and expected payments.",
+      );
+    case "operations":
+      return tr(
+        "Relevé de la période : solde d'ouverture, chaque apport reçu et chaque dépense payée, solde de clôture.",
+        "Statement for the period: opening balance, each payment received and each expense paid, closing balance.",
       );
     case "budget":
       return tr("Écarts par catégorie et par poste, sur la période et en cumul.", "Variances by category and item, for the period and cumulative.");
@@ -84,8 +101,15 @@ export type FinanceReportContext = {
   surveys: Record<string, string>;
   agents: Record<string, string>;
   receipts: Record<string, number>;
-  /** Rapport au bailleur : la source choisie. */
+  /** Rapport au bailleur : la source choisie ; apports et utilisations : filtre facultatif. */
   sourceId?: string | null;
+  /** Postes du budget (budget prévisionnel). */
+  lines?: BudgetLine[];
+  /** Dates du projet (budget prévisionnel). */
+  projectStart?: string | null;
+  projectEnd?: string | null;
+  /** Logo de l'organisation, en tête du document. */
+  logo?: ReportImage | null;
   /** Date de génération (AAAA-MM-JJ). */
   generatedOn: string;
 };
@@ -343,9 +367,9 @@ function tranchesTable(ctx: FinanceReportContext, onlySource?: string | null): R
     rows: list.map((tranche) => [
       names.get(tranche.funding_id) ?? "—",
       tranche.label || "—",
-      tranche.expected_on,
+      formatDate(tranche.expected_on),
       num(tranche.amount),
-      tranche.received_on && tranche.received_on <= ctx.analysis.asOf ? tranche.received_on : "—",
+      tranche.received_on && tranche.received_on <= ctx.analysis.asOf ? formatDate(tranche.received_on) : "—",
       tranche.received_amount != null && tranche.received_on && tranche.received_on <= ctx.analysis.asOf ? num(tranche.received_amount) : "—",
       tranche.received_on && tranche.received_on <= ctx.analysis.asOf
         ? tr("Reçu", "Received")
@@ -600,12 +624,352 @@ function donorSections(ctx: FinanceReportContext): ReportSection[] {
   ];
 }
 
+// ---------------------------------------------------------------------------
+// Budget prévisionnel
+// ---------------------------------------------------------------------------
+const cents = (value: number) => Math.round(value * 100);
+const sum = (values: number[]) => values.reduce((acc, value) => acc + cents(value), 0) / 100;
+
+function forecastSections(ctx: FinanceReportContext): ReportSection[] {
+  const a = ctx.analysis;
+  const c = a.currency;
+  const lines = ctx.lines ?? [];
+  const total = sum(lines.map((line) => line.amount));
+  const share = (value: number) => (total > 0 ? pct(value / total) : "—");
+  const sourceNames = new Map(ctx.sources.map((source) => [source.id, source.name]));
+  const surveyName = (line: BudgetLine) => (line.survey_id ? (ctx.surveys[line.survey_id] ?? "") : tr("Commun", "Shared"));
+  const period = (line: BudgetLine) => {
+    const start = line.starts_on ?? null;
+    const end = line.ends_on ?? null;
+    if (!start && !end) return tr("Durée du projet", "Project duration");
+    return `${start ? formatDate(start) : "…"} → ${end ? formatDate(end) : "…"}`;
+  };
+  const categories = BUDGET_CATEGORIES.map((category) => ({
+    category,
+    lines: lines.filter((line) => line.category === category).sort((x, y) => x.label.localeCompare(y.label)),
+  })).filter((group) => group.lines.length);
+  const agreed = sum(ctx.sources.map((source) => source.amount));
+  const gap = Math.max(0, cents(total) - cents(agreed)) / 100;
+
+  const presentation: ReportSection = {
+    id: "presentation",
+    title: tr("Présentation", "Overview"),
+    paragraphs: [
+      ctx.projectStart || ctx.projectEnd
+        ? tr(
+            `Projet ${ctx.projectName}, du ${ctx.projectStart ? formatDate(ctx.projectStart) : "…"} au ${ctx.projectEnd ? formatDate(ctx.projectEnd) : "…"}.`,
+            `Project ${ctx.projectName}, from ${ctx.projectStart ? formatDate(ctx.projectStart) : "…"} to ${ctx.projectEnd ? formatDate(ctx.projectEnd) : "…"}.`,
+          )
+        : tr(`Projet ${ctx.projectName} (dates du projet non saisies).`, `Project ${ctx.projectName} (project dates not entered).`),
+      lines.length
+        ? tr(
+            `Budget prévisionnel : ${moneyText(total, c)}, réparti en ${lines.length} poste(s) et ${categories.length} catégorie(s).`,
+            `Budget forecast: ${moneyText(total, c)}, across ${lines.length} item(s) and ${categories.length} category(ies).`,
+          )
+        : tr("Aucun poste n'est encore saisi dans le budget.", "No budget item has been entered yet."),
+      ctx.sources.length
+        ? gap > 0
+          ? tr(
+              `Financement accordé : ${moneyText(agreed, c)}. Besoin restant à financer : ${moneyText(gap, c)}.`,
+              `Funding agreed: ${moneyText(agreed, c)}. Still to be funded: ${moneyText(gap, c)}.`,
+            )
+          : tr(`Financement accordé : ${moneyText(agreed, c)}, qui couvre le budget.`, `Funding agreed: ${moneyText(agreed, c)}, which covers the budget.`)
+        : tr("Aucune source de financement n'est encore saisie.", "No funding source has been entered yet."),
+    ],
+  };
+
+  const summary: ReportSection = {
+    id: "forecast-categories",
+    title: tr("Récapitulatif par catégorie", "Summary by category"),
+    paragraphs: [],
+    table: categories.length
+      ? {
+          headers: [tr("Catégorie", "Category"), tr("Postes", "Items"), tr(`Montant (${c})`, `Amount (${c})`), tr("Part du budget", "Share of budget")],
+          rows: [
+            ...categories.map((group) => {
+              const amount = sum(group.lines.map((line) => line.amount));
+              return [categoryLabel(group.category), String(group.lines.length), num(amount), share(amount)];
+            }),
+            [tr("Total", "Total"), String(lines.length), num(total), total > 0 ? pct(1) : "—"],
+          ],
+        }
+      : undefined,
+    chart: categories.length
+      ? {
+          direction: "bar",
+          title: tr("Budget prévisionnel par catégorie", "Budget forecast by category"),
+          categories: categories.map((group) => categoryLabel(group.category)),
+          series: [{ name: tr("Prévu", "Planned"), values: categories.map((group) => sum(group.lines.map((line) => line.amount))) }],
+        }
+      : undefined,
+  };
+
+  const detail: ReportSection = {
+    id: "forecast-lines",
+    title: tr("Détail des postes", "Budget items"),
+    paragraphs: [
+      tr("Montant = quantité × coût unitaire. Un sous-total suit chaque catégorie.", "Amount = quantity × unit cost. A subtotal follows each category."),
+    ],
+    table: categories.length
+      ? {
+          headers: [
+            tr("Catégorie", "Category"),
+            tr("Poste", "Item"),
+            tr("Enquête", "Survey"),
+            tr("Quantité", "Quantity"),
+            tr(`Coût unitaire (${c})`, `Unit cost (${c})`),
+            tr(`Montant (${c})`, `Amount (${c})`),
+            tr("Source de financement", "Funding source"),
+            tr("Période", "Period"),
+          ],
+          rows: [
+            ...categories.flatMap((group) => [
+              ...group.lines.map((line) => [
+                categoryLabel(line.category),
+                line.notes ? `${line.label} (${line.notes})` : line.label,
+                surveyName(line),
+                formatNumber(line.quantity, { maximumFractionDigits: 2 }),
+                num(line.unit_cost),
+                num(line.amount),
+                line.funding_id ? (sourceNames.get(line.funding_id) ?? "—") : "—",
+                period(line),
+              ]),
+              [
+                tr(`Sous-total ${categoryLabel(group.category)}`, `Subtotal ${categoryLabel(group.category)}`),
+                "",
+                "",
+                "",
+                "",
+                num(sum(group.lines.map((line) => line.amount))),
+                "",
+                "",
+              ],
+            ]),
+            [tr("Total général", "Grand total"), "", "", "", "", num(total), "", ""],
+          ],
+        }
+      : undefined,
+  };
+
+  const funding: ReportSection = {
+    id: "forecast-funding",
+    title: tr("Plan de financement", "Funding plan"),
+    paragraphs: ctx.sources.length ? [] : [tr("Aucune source de financement saisie.", "No funding source recorded.")],
+    table: ctx.sources.length
+      ? {
+          headers: [
+            tr("Source", "Source"),
+            tr("Type", "Type"),
+            tr("Référence", "Reference"),
+            tr(`Montant accordé (${c})`, `Amount agreed (${c})`),
+            tr("Part du budget", "Share of budget"),
+          ],
+          rows: [
+            ...ctx.sources.map((source) => [source.name, fundingKindLabel(source.kind), source.reference ?? "—", num(source.amount), share(source.amount)]),
+            ...(gap > 0 ? [[tr("Besoin restant à financer", "Still to be funded"), "", "", num(gap), share(gap)]] : []),
+            [tr("Total", "Total"), "", "", num(agreed + gap), total > 0 ? share(agreed + gap) : "—"],
+          ],
+        }
+      : undefined,
+  };
+
+  const schedule: ReportSection[] = ctx.tranches.length
+    ? [{ id: "forecast-tranches", title: tr("Versements attendus", "Expected payments"), paragraphs: [], table: tranchesTable(ctx) }]
+    : [];
+  return [presentation, summary, detail, funding, ...schedule, signatureSection()];
+}
+
+// ---------------------------------------------------------------------------
+// Apports et utilisations des fonds
+// ---------------------------------------------------------------------------
+export type FundsOperation = {
+  date: string;
+  kind: "in" | "out";
+  label: string;
+  source: string;
+  category: string;
+  reference: string;
+  amount: number;
+};
+
+/**
+ * Relevé : solde d'ouverture (apports − dépenses payées avant la période), opérations de la
+ * période dans l'ordre des dates (apports avant dépenses le même jour), solde de clôture.
+ * Seules les dépenses payées sortent de la caisse ; les engagements sont rappelés à part.
+ */
+export function fundsOperations(ctx: FinanceReportContext) {
+  const a = ctx.analysis;
+  const only = ctx.sourceId || null;
+  const names = new Map(ctx.sources.map((source) => [source.id, source.name]));
+  const inflows = ctx.tranches
+    .filter((tranche) => tranche.received_on && tranche.received_amount != null && (!only || tranche.funding_id === only))
+    .map((tranche) => ({
+      date: tranche.received_on!,
+      kind: "in" as const,
+      label: tranche.label || tr("Versement reçu", "Payment received"),
+      source: names.get(tranche.funding_id) ?? "—",
+      category: "",
+      reference: tranche.reference ?? "",
+      amount: Number(tranche.received_amount),
+    }));
+  const outflows = ctx.expenses
+    .filter((expense) => (expense.status ?? "paid") === "paid" && (!only || expense.funding_id === only))
+    .map((expense) => ({
+      date: expense.spent_on,
+      kind: "out" as const,
+      label: expense.label,
+      source: expense.funding_id ? (names.get(expense.funding_id) ?? "—") : tr("Non imputée", "Not charged"),
+      category: categoryLabel(expense.category),
+      reference: expense.reference ?? "",
+      amount: Number(expense.amount),
+    }));
+  const all = [...inflows, ...outflows].filter((item) => item.date <= a.asOf);
+  const before = all.filter((item) => a.from && item.date < a.from);
+  const within = all
+    .filter((item) => !a.from || item.date >= a.from)
+    .sort((x, y) => x.date.localeCompare(y.date) || (x.kind === y.kind ? 0 : x.kind === "in" ? -1 : 1));
+  const net = (items: FundsOperation[]) => items.reduce((acc, item) => acc + (item.kind === "in" ? cents(item.amount) : -cents(item.amount)), 0);
+  const opening = net(before) / 100;
+  let running = cents(opening);
+  const rows = within.map((item) => {
+    running += item.kind === "in" ? cents(item.amount) : -cents(item.amount);
+    return { ...item, balance: running / 100 };
+  });
+  const received = sum(within.filter((item) => item.kind === "in").map((item) => item.amount));
+  const used = sum(within.filter((item) => item.kind === "out").map((item) => item.amount));
+  const committed = sum(
+    ctx.expenses
+      .filter((expense) => expense.status === "committed" && expense.spent_on <= a.asOf && (!only || expense.funding_id === only))
+      .map((expense) => expense.amount),
+  );
+  return { opening, received, used, closing: running / 100, committed, rows };
+}
+
+function operationsSections(ctx: FinanceReportContext): ReportSection[] {
+  const a = ctx.analysis;
+  const c = a.currency;
+  const ops = fundsOperations(ctx);
+  const source = ctx.sourceId ? ctx.sources.find((item) => item.id === ctx.sourceId) : null;
+  const startLabel = a.from ? formatDate(a.from) : tr("début du projet", "project start");
+  const byCategory = new Map<string, number>();
+  for (const row of ops.rows) if (row.kind === "out") byCategory.set(row.category, (byCategory.get(row.category) ?? 0) + cents(row.amount));
+  const bySource = new Map<string, { in: number; out: number }>();
+  for (const row of ops.rows) {
+    const entry = bySource.get(row.source) ?? { in: 0, out: 0 };
+    entry[row.kind] += cents(row.amount);
+    bySource.set(row.source, entry);
+  }
+  return [
+    {
+      id: "operations-summary",
+      title: tr("Situation des fonds", "Funds position"),
+      paragraphs: [
+        source
+          ? tr(`Fonds de la source « ${source.name} » seulement.`, `Funds from the source "${source.name}" only.`)
+          : tr("Toutes les sources de financement du projet.", "All the project's funding sources."),
+        tr(
+          "Apports : versements reçus des bailleurs et partenaires. Utilisations : dépenses payées. Les dépenses engagées mais pas encore payées ne sortent pas de la caisse.",
+          "Funds received: payments received from donors and partners. Funds used: expenses paid. Expenses committed but not yet paid have not left the cash.",
+        ),
+      ],
+      table: {
+        headers: [tr("Rubrique", "Item"), tr(`Montant (${c})`, `Amount (${c})`)],
+        rows: [
+          [tr(`Solde d'ouverture (${startLabel})`, `Opening balance (${startLabel})`), num(ops.opening)],
+          [tr("+ Apports reçus sur la période", "+ Funds received in the period"), num(ops.received)],
+          [tr("− Utilisations (dépenses payées) sur la période", "− Funds used (expenses paid) in the period"), num(ops.used)],
+          [tr(`= Solde de clôture (${formatDate(a.asOf)})`, `= Closing balance (${formatDate(a.asOf)})`), num(ops.closing)],
+          [tr("Dépenses engagées restant à payer", "Committed expenses still to pay"), num(ops.committed)],
+          [tr("Solde après paiement des engagements", "Balance after paying commitments"), num(ops.closing - ops.committed)],
+        ],
+      },
+    },
+    {
+      id: "operations-sources",
+      title: tr("Par source de financement", "By funding source"),
+      paragraphs: bySource.size ? [] : [tr("Aucune opération sur la période.", "No transaction in the period.")],
+      table: bySource.size
+        ? {
+            headers: [
+              tr("Source", "Source"),
+              tr(`Apports (${c})`, `Received (${c})`),
+              tr(`Utilisations (${c})`, `Used (${c})`),
+              tr(`Net (${c})`, `Net (${c})`),
+            ],
+            rows: [...bySource.entries()].map(([name, entry]) => [name, num(entry.in / 100), num(entry.out / 100), num((entry.in - entry.out) / 100)]),
+          }
+        : undefined,
+    },
+    {
+      id: "operations-categories",
+      title: tr("Utilisations par catégorie", "Funds used by category"),
+      paragraphs: byCategory.size ? [] : [tr("Aucune dépense payée sur la période.", "No expense paid in the period.")],
+      table: byCategory.size
+        ? {
+            headers: [tr("Catégorie", "Category"), tr(`Montant (${c})`, `Amount (${c})`), tr("Part", "Share")],
+            rows: [...byCategory.entries()].map(([category, value]) => [category, num(value / 100), ops.used > 0 ? pct(value / 100 / ops.used) : "—"]),
+          }
+        : undefined,
+    },
+    {
+      id: "operations-ledger",
+      title: tr("Détail des opérations", "Transactions"),
+      paragraphs: [
+        tr(
+          `${ops.rows.length} opération(s) ${periodText(a)}. Le solde est recalculé après chaque opération.`,
+          `${ops.rows.length} transaction(s) ${periodText(a)}. The balance is recomputed after each one.`,
+        ),
+      ],
+      table: {
+        headers: [
+          tr("Date", "Date"),
+          tr("Nature", "Type"),
+          tr("Libellé", "Label"),
+          tr("Source", "Source"),
+          tr("Catégorie", "Category"),
+          tr("N° de pièce", "Reference"),
+          tr(`Apport (${c})`, `In (${c})`),
+          tr(`Utilisation (${c})`, `Out (${c})`),
+          tr(`Solde (${c})`, `Balance (${c})`),
+        ],
+        rows: [
+          [a.from ? formatDate(a.from) : "—", tr("Solde d'ouverture", "Opening balance"), "", "", "", "", "", "", num(ops.opening)],
+          ...ops.rows.map((row) => [
+            formatDate(row.date),
+            row.kind === "in" ? tr("Apport", "In") : tr("Utilisation", "Out"),
+            row.label,
+            row.source,
+            row.category || "—",
+            row.reference || "—",
+            row.kind === "in" ? num(row.amount) : "",
+            row.kind === "out" ? num(row.amount) : "",
+            num(row.balance),
+          ]),
+          [formatDate(a.asOf), tr("Solde de clôture", "Closing balance"), "", "", "", "", num(ops.received), num(ops.used), num(ops.closing)],
+        ],
+      },
+    },
+    signatureSection(),
+  ];
+}
+
 export function financeReportModel(ctx: FinanceReportContext): ReportModel {
   const a = ctx.analysis;
   const source = ctx.kind === "donor" ? ctx.sources.find((item) => item.id === ctx.sourceId) : null;
-  const title = source ? `${reportKindLabel("donor")} — ${source.name}` : reportKindLabel(ctx.kind);
+  const filtered = ctx.kind === "operations" && ctx.sourceId ? ctx.sources.find((item) => item.id === ctx.sourceId) : null;
+  const title = source
+    ? `${reportKindLabel("donor")} — ${source.name}`
+    : filtered
+      ? `${reportKindLabel("operations")} — ${filtered.name}`
+      : reportKindLabel(ctx.kind);
   let sections: ReportSection[];
   switch (ctx.kind) {
+    case "forecast":
+      sections = forecastSections(ctx);
+      break;
+    case "operations":
+      sections = operationsSections(ctx);
+      break;
     case "budget":
       sections = [summarySection(ctx), categorySection(ctx), linesSection(ctx), alertsSection(ctx)];
       break;
@@ -638,9 +1002,10 @@ export function financeReportModel(ctx: FinanceReportContext): ReportModel {
   }
   return {
     title,
-    subtitle: `${ctx.projectName} · ${ctx.orgName} · ${periodText(a)} · ${tr("montants en", "amounts in")} ${a.currency}`,
+    subtitle: `${ctx.projectName} · ${ctx.orgName} · ${ctx.kind === "forecast" ? tr(`établi le ${formatDate(ctx.generatedOn)}`, `as of ${formatDate(ctx.generatedOn)}`) : periodText(a)} · ${tr("montants en", "amounts in")} ${a.currency}`,
     authors: tr(`Établi par ${ctx.author} le ${formatDate(ctx.generatedOn)}`, `Prepared by ${ctx.author} on ${formatDate(ctx.generatedOn)}`),
     sections,
+    ...(ctx.logo ? { logo: ctx.logo } : {}),
     footer: tr(
       `Généré avec ${APP_NAME} à partir du budget du projet — document de gestion interne.`,
       `Made with ${APP_NAME} from the project budget — internal management document.`,
@@ -648,7 +1013,14 @@ export function financeReportModel(ctx: FinanceReportContext): ReportModel {
   };
 }
 
-export function portfolioReportModel(input: { orgName: string; author: string; generatedOn: string; asOf: string; projects: PortfolioProject[] }): ReportModel {
+export function portfolioReportModel(input: {
+  orgName: string;
+  author: string;
+  generatedOn: string;
+  asOf: string;
+  projects: PortfolioProject[];
+  logo?: ReportImage | null;
+}): ReportModel {
   const { rows, totals } = portfolio(input.projects);
   const sections: ReportSection[] = [
     {
@@ -732,6 +1104,7 @@ export function portfolioReportModel(input: { orgName: string; author: string; g
     subtitle: `${input.orgName} · ${tr(`arrêté au ${formatDate(input.asOf)}`, `as of ${formatDate(input.asOf)}`)}`,
     authors: tr(`Établi par ${input.author} le ${formatDate(input.generatedOn)}`, `Prepared by ${input.author} on ${formatDate(input.generatedOn)}`),
     sections,
+    ...(input.logo ? { logo: input.logo } : {}),
     footer: tr(`Généré avec ${APP_NAME} — document de gestion interne.`, `Made with ${APP_NAME} — internal management document.`),
   };
 }

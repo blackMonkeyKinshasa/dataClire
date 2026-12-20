@@ -8,6 +8,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 
 const DB = process.env.E2E_DB_URL ?? "postgresql://postgres@127.0.0.1:54322/postgres";
@@ -15,6 +16,25 @@ const MAILPIT = process.env.E2E_MAILPIT_URL ?? "http://127.0.0.1:54324";
 
 test.skip(!process.env.E2E_SUPABASE_LOCAL, "Supabase local requis (E2E_SUPABASE_LOCAL=1)");
 test.describe.configure({ mode: "serial" });
+
+/** Petit logo PNG (dégradé) pour l'en-tête des rapports. */
+function logoPng(width = 120, height = 40) {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const rows = Buffer.alloc((width * 3 + 1) * height);
+  for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) rows.set([20, 120 + y * 2, 140 + x], y * (width * 3 + 1) + 1 + x * 3);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk("IHDR", header), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
 
 function sql(query: string) {
   return execFileSync("psql", [DB, "-v", "ON_ERROR_STOP=1", "-Atc", query], { encoding: "utf8" }).trim();
@@ -211,6 +231,35 @@ test("rapports : bailleur (Word), gestion complète (Excel), portefeuille", asyn
   expect(text).toContain("CONV-2027-014");
   expect(text).toContain("Paie mois 1");
   expect(text).not.toContain("Location véhicule"); // non imputée au bailleur
+  expect(text).not.toContain("word/media/logo.png");
+
+  // Logo choisi pour le rapport, puis budget prévisionnel (Word) et apports / utilisations.
+  await expect(page.getByText(/Aucun logo d'organisation/)).toBeVisible();
+  await page.getByLabel("Choisir un logo").setInputFiles({ name: "logo-labo.png", mimeType: "image/png", buffer: logoPng() });
+  await expect(page.getByRole("img", { name: "Logo du rapport" })).toBeVisible();
+  await expect(page.getByLabel(/Ajouter ce logo \(logo-labo\.png\)/)).toBeChecked();
+  await page.getByLabel(/^Budget prévisionnel/).check();
+  await expect(page.getByLabel("Période", { exact: true })).toHaveCount(0);
+  const [forecast] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).first().click()]);
+  expect(forecast.suggestedFilename()).toMatch(/^forecast-smart-kasai-/);
+  const forecastText = readFileSync((await forecast.path())!).toString("utf8");
+  expect(forecastText).toContain("word/media/logo.png");
+  expect(forecastText).toContain("Détail des postes");
+  expect(forecastText).toContain("Sous-total");
+  expect(forecastText).toContain("Plan de financement");
+
+  await page.getByLabel(/^Apports et utilisations des fonds/).check();
+  await page.getByLabel("Période", { exact: true }).selectOption("custom");
+  await page.getByLabel(/^Au \(date d'arrêté\)/).fill(new Date().toISOString().slice(0, 10));
+  await page.getByLabel("Source de financement", { exact: true }).selectOption({ label: "Fondation Santé Plus" });
+  const [operations] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Word" }).first().click()]);
+  const operationsText = readFileSync((await operations.path())!).toString("utf8");
+  expect(operationsText).toContain("Apports et utilisations des fonds — Fondation Santé Plus");
+  expect(operationsText).toContain("Solde de clôture");
+  expect(operationsText).toContain("Paie mois 1");
+  expect(operationsText).not.toContain("Location véhicule");
+  await page.screenshot({ path: "test-results/finance-rapports-logo.png", fullPage: true });
+  await page.getByLabel(/Ajouter ce logo/).uncheck();
 
   await page.getByLabel(/Rapport de gestion financière/).check();
   await page.getByLabel("Période", { exact: true }).selectOption("year");

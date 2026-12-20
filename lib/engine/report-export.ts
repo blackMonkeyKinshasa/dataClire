@@ -39,6 +39,8 @@ export type ReportModel = {
   sections: ReportSection[];
   /** Pied de page de la version imprimable (sinon : mention du traitement local). */
   footer?: string;
+  /** Logo de l'organisation, en tête du document (PDF et Word). */
+  logo?: ReportImage;
 };
 
 function xml(value: string) {
@@ -434,11 +436,14 @@ function wordTable(table: ReportTable) {
   </w:tbl><w:p/>`;
 }
 
-function wordImage(relId: string, image: ReportImage) {
-  const maxCx = 5486400;
+function wordImage(relId: string, image: ReportImage, maxCx = 5486400, maxCy = Number.POSITIVE_INFINITY) {
   const ratio = image.height / Math.max(1, image.width);
-  const cx = maxCx;
-  const cy = Math.round(maxCx * ratio);
+  let cx = maxCx;
+  let cy = Math.round(maxCx * ratio);
+  if (cy > maxCy) {
+    cy = maxCy;
+    cx = Math.round(maxCy / ratio);
+  }
   const docId = relId.replace(/\D/g, "") || "1";
   return `<w:p><w:pPr><w:keepNext/></w:pPr><w:r>
     <w:drawing>
@@ -498,6 +503,8 @@ export function reportDocx(model: ReportModel) {
   const charts = model.sections.filter((section) => section.chart);
   const images = model.sections.filter((section) => section.image && !section.chart);
   const body = [
+    // Logo : 1,5 cm de haut au plus, 5 cm de large au plus.
+    model.logo ? wordImage("rIdLogo900", model.logo, 1800000, 540000) : "",
     wordParagraph(model.title, "Title"),
     wordParagraph([model.subtitle, model.authors].filter(Boolean).join(" · ") || APP_NAME, "Subtitle"),
     ...model.sections.flatMap((section, index) => {
@@ -530,6 +537,7 @@ export function reportDocx(model: ReportModel) {
 
   const rels = [
     `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`,
+    ...(model.logo ? [`<Relationship Id="rIdLogo900" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>`] : []),
     ...images.map(
       (section) =>
         `<Relationship Id="rIdImg${model.sections.indexOf(section) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${section.id}.png"/>`,
@@ -584,6 +592,7 @@ export function reportDocx(model: ReportModel) {
       path: "word/_rels/document.xml.rels",
       data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`,
     },
+    ...(model.logo ? [{ path: "word/media/logo.png", data: model.logo.png }] : []),
     ...images.map((section) => ({ path: `word/media/${section.id}.png`, data: section.image!.png })),
     ...charts.flatMap((section, index) => [
       { path: `word/charts/chart${index + 1}.xml`, data: chartXml(section.chart!) },

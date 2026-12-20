@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { CheckCircle2, Download, FileSpreadsheet, FileText, Plus, Printer, Trash2, Undo2 } from "lucide-react";
+import { CheckCircle2, Download, FileSpreadsheet, FileText, ImagePlus, Plus, Printer, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import {
 import {
   FINANCE_REPORTS,
   financeReportModel,
+  PERIODLESS_REPORTS,
   levelLabel,
   portfolioReportModel,
   reportKindHint,
@@ -43,7 +44,9 @@ import {
   type ProjectBudget,
 } from "@/lib/budget/client";
 import { financeAnalysis } from "@/lib/budget/finance";
-import { reportDocx, reportXlsx, type ReportModel } from "@/lib/engine/report-export";
+import { reportDocx, reportXlsx, type ReportImage, type ReportModel } from "@/lib/engine/report-export";
+import { reportLogo, reportLogoFromUrl } from "@/lib/engine/report-logo";
+import { orgLogoPath, orgLogoUrl } from "@/lib/organisations/logo";
 import { printReportHtml, reportPrintHtml } from "@/lib/engine/report-print";
 import { formatNumber, tr } from "@/lib/i18n";
 import { cn, downloadBlob } from "@/lib/utils";
@@ -935,10 +938,43 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
   const [sourceId, setSourceId] = useState(data.sources[0]?.id ?? "");
   const [author, setAuthor] = useState("");
   const [busy, setBusy] = useState(false);
+  // Logo : celui de l'organisation par défaut, ou une image choisie pour ce rapport.
+  const [orgLogo, setOrgLogo] = useState<ReportImage | null>(null);
+  const [customLogo, setCustomLogo] = useState<{ image: ReportImage; name: string } | null>(null);
+  const [withLogo, setWithLogo] = useState(true);
+  const [operationsSource, setOperationsSource] = useState("");
 
   useEffect(() => {
     void currentUserName().then((name) => setAuthor(name ?? ""));
   }, []);
+
+  useEffect(() => {
+    let live = true;
+    void orgLogoPath(orgId)
+      .then((path) => reportLogoFromUrl(orgLogoUrl(path)))
+      .then((image) => {
+        if (live) setOrgLogo(image);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [orgId]);
+
+  const logo = withLogo ? (customLogo?.image ?? orgLogo) : null;
+
+  async function chooseLogo(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return toast.error(tr("Choisissez une image PNG, JPEG ou WebP.", "Choose a PNG, JPEG or WebP image."));
+    try {
+      setCustomLogo({ image: await reportLogo(file), name: file.name });
+      setWithLogo(true);
+    } catch {
+      toast.error(tr("Image illisible.", "Unreadable image."));
+    }
+  }
 
   const range = preset === "all" ? { from: null, to: now } : preset === "custom" ? { from: from || null, to: to || now } : presetRange(preset, now)!;
   const surveys = useMemo(() => Object.fromEntries(data.surveys.map((survey) => [survey.id, survey.title])), [data.surveys]);
@@ -973,7 +1009,11 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
       surveys,
       agents,
       receipts,
-      sourceId,
+      sourceId: kind === "operations" ? operationsSource || null : sourceId,
+      lines: data.lines,
+      projectStart: data.budget?.starts_on ?? null,
+      projectEnd: data.budget?.ends_on ?? null,
+      logo,
       generatedOn: now,
     });
   }
@@ -1025,7 +1065,7 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
         toast.error(tr("Aucun projet n'a de budget ouvert.", "No project has an open budget."));
         return null;
       }
-      return portfolioReportModel({ orgName, author: author || "—", generatedOn: now, asOf: now, projects: rows });
+      return portfolioReportModel({ orgName, author: author || "—", generatedOn: now, asOf: now, projects: rows, logo });
     } finally {
       setBusy(false);
     }
@@ -1037,6 +1077,7 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
   }
 
   const kinds = FINANCE_REPORTS.filter((item) => item !== "donor" || data.sources.length > 0);
+  const periodless = PERIODLESS_REPORTS.includes(kind);
   return (
     <div className="space-y-6">
       <section aria-labelledby={`${id}-title`} className="space-y-4 rounded-xl border border-border bg-card p-4">
@@ -1062,24 +1103,26 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
           ))}
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <Label htmlFor={`${id}-preset`}>{tr("Période", "Period")}</Label>
-            <select id={`${id}-preset`} value={preset} onChange={(event) => setPreset(event.target.value as Preset)} className={selectClass}>
-              <option value="all">{tr("Depuis le début (cumul à aujourd'hui)", "Since the start (cumulative to today)")}</option>
-              <option value="month">{tr("Mois précédent", "Previous month")}</option>
-              <option value="quarter">{tr("Trimestre précédent", "Previous quarter")}</option>
-              <option value="year">{tr("Année en cours", "Current year")}</option>
-              <option value="custom">{tr("Période choisie", "Custom period")}</option>
-            </select>
-          </div>
-          {preset === "custom" ? (
+          {periodless ? null : (
+            <div>
+              <Label htmlFor={`${id}-preset`}>{tr("Période", "Period")}</Label>
+              <select id={`${id}-preset`} value={preset} onChange={(event) => setPreset(event.target.value as Preset)} className={selectClass}>
+                <option value="all">{tr("Depuis le début (cumul à aujourd'hui)", "Since the start (cumulative to today)")}</option>
+                <option value="month">{tr("Mois précédent", "Previous month")}</option>
+                <option value="quarter">{tr("Trimestre précédent", "Previous quarter")}</option>
+                <option value="year">{tr("Année en cours", "Current year")}</option>
+                <option value="custom">{tr("Période choisie ou date d'arrêté", "Custom period or cut-off date")}</option>
+              </select>
+            </div>
+          )}
+          {!periodless && preset === "custom" ? (
             <>
               <div>
-                <Label htmlFor={`${id}-from`}>{tr("Du", "From")}</Label>
+                <Label htmlFor={`${id}-from`}>{tr("Du (vide : depuis le début)", "From (empty: since the start)")}</Label>
                 <Input id={`${id}-from`} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
               </div>
               <div>
-                <Label htmlFor={`${id}-to`}>{tr("Au", "To")}</Label>
+                <Label htmlFor={`${id}-to`}>{tr("Au (date d'arrêté)", "To (cut-off date)")}</Label>
                 <Input id={`${id}-to`} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
               </div>
             </>
@@ -1096,14 +1139,41 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
               </select>
             </div>
           ) : null}
+          {kind === "operations" && data.sources.length > 0 ? (
+            <div>
+              <Label htmlFor={`${id}-ops-source`}>{tr("Source de financement", "Funding source")}</Label>
+              <select id={`${id}-ops-source`} value={operationsSource} onChange={(event) => setOperationsSource(event.target.value)} className={selectClass}>
+                <option value="">{tr("Toutes les sources", "All sources")}</option>
+                {data.sources.map((source) => (
+                  <option key={source.id} value={source.id}>
+                    {source.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : null}
         </div>
+        <ReportLogoPicker
+          id={id}
+          logo={customLogo?.image ?? orgLogo}
+          custom={customLogo?.name ?? null}
+          enabled={withLogo}
+          onToggle={setWithLogo}
+          onChoose={(event) => void chooseLogo(event)}
+          onReset={() => setCustomLogo(null)}
+        />
         <p className="text-xs text-muted-foreground" aria-live="polite">
-          {range.from
+          {periodless
             ? tr(
-                `Du ${formatDate(range.from)} au ${formatDate(range.to)} : dépenses de la période et cumul à la fin de période.`,
-                `From ${formatDate(range.from)} to ${formatDate(range.to)}: period spend and cumulative to period end.`,
+                "Le budget prévisionnel présente le plan entier, quelle que soit la période.",
+                "The budget forecast shows the whole plan, whatever the period.",
               )
-            : tr(`Cumul au ${formatDate(range.to)}.`, `Cumulative to ${formatDate(range.to)}.`)}
+            : range.from
+              ? tr(
+                  `Du ${formatDate(range.from)} au ${formatDate(range.to)} : dépenses de la période et cumul à la fin de période.`,
+                  `From ${formatDate(range.from)} to ${formatDate(range.to)}: period spend and cumulative to period end.`,
+                )
+              : tr(`Cumul au ${formatDate(range.to)}.`, `Cumulative to ${formatDate(range.to)}.`)}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => exportAs("pdf", model, fileBase)}>
@@ -1138,5 +1208,70 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
         </div>
       </section>
     </div>
+  );
+}
+
+/** Logo en tête des rapports : celui de l'organisation, ou une image choisie pour ce rapport. */
+function ReportLogoPicker({
+  id,
+  logo,
+  custom,
+  enabled,
+  onToggle,
+  onChoose,
+  onReset,
+}: {
+  id: string;
+  logo: ReportImage | null;
+  custom: string | null;
+  enabled: boolean;
+  onToggle: (value: boolean) => void;
+  onChoose: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onReset: () => void;
+}) {
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!logo) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([logo.png.slice()], { type: "image/png" }));
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logo]);
+
+  return (
+    <fieldset className="flex flex-wrap items-center gap-3 rounded-lg border border-border p-3" aria-describedby={`${id}-logo-hint`}>
+      <legend className="px-1 text-sm font-semibold">{tr("Logo en tête du rapport", "Logo at the top of the report")}</legend>
+      {preview ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={preview} alt={tr("Logo du rapport", "Report logo")} className="h-12 max-w-40 rounded bg-white object-contain p-1" />
+      ) : null}
+      {logo ? (
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" className="size-4" checked={enabled} onChange={(event) => onToggle(event.target.checked)} />
+          {custom ? tr(`Ajouter ce logo (${custom})`, `Add this logo (${custom})`) : tr("Ajouter le logo de l'organisation", "Add the organisation's logo")}
+        </label>
+      ) : null}
+      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+        <ImagePlus className="size-4" aria-hidden />
+        {logo ? tr("Choisir une autre image", "Choose another image") : tr("Choisir un logo", "Choose a logo")}
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={onChoose} />
+      </label>
+      {custom ? (
+        <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={onReset}>
+          {tr("Revenir au logo de l'organisation", "Back to the organisation's logo")}
+        </Button>
+      ) : null}
+      <p id={`${id}-logo-hint`} className="w-full text-xs text-muted-foreground">
+        {logo
+          ? tr("Le logo apparaît en haut du PDF et du document Word.", "The logo appears at the top of the PDF and the Word document.")
+          : tr(
+              "Aucun logo d'organisation : ajoutez-le dans les réglages de l'organisation, ou choisissez une image pour ce rapport.",
+              "No organisation logo: add it in the organisation settings, or choose an image for this report.",
+            )}
+      </p>
+    </fieldset>
   );
 }

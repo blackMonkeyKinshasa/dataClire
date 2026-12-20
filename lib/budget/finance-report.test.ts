@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BudgetLine, Expense } from "./budget";
 import { financeAnalysis, type FundingSource, type Tranche } from "./finance";
-import { FINANCE_REPORTS, financeReportModel, portfolioReportModel } from "./finance-report";
+import { FINANCE_REPORTS, financeReportModel, fundsOperations, portfolioReportModel } from "./finance-report";
 import { reportDocx, reportXlsx } from "@/lib/engine/report-export";
 import { reportPrintHtml } from "@/lib/engine/report-print";
 
@@ -146,4 +146,46 @@ test("portefeuille", () => {
   });
   assert.equal(model.sections[1].table!.rows[0][0], "Enquête SMART");
   assert.ok(reportXlsx(model).size > 1000);
+});
+
+test("budget prévisionnel : postes, sous-totaux par catégorie, plan de financement", () => {
+  const model = financeReportModel({ ...ctx, kind: "forecast", lines, projectStart: "2027-01-01", projectEnd: "2027-06-30" });
+  assert.deepEqual(
+    model.sections.map((section) => section.id),
+    ["presentation", "forecast-categories", "forecast-lines", "forecast-funding", "forecast-tranches", "signatures"],
+  );
+  assert.doesNotMatch(model.subtitle, /du 01/, "pas de période : le plan entier");
+  const detail = model.sections.find((section) => section.id === "forecast-lines")!.table!;
+  assert.equal(detail.rows.length, 5, "2 postes + 2 sous-totaux + total général");
+  assert.equal(detail.rows.at(-1)![5].replace(/\s/g, ""), "7000,00");
+  const funding = model.sections.find((section) => section.id === "forecast-funding")!.table!;
+  assert.equal(funding.rows.length, 2, "accordé 10 000 ≥ prévu 7 000 : pas de besoin restant");
+});
+
+test("apports et utilisations : solde d'ouverture, opérations de la période, solde de clôture", () => {
+  const march = financeAnalysis({ settings, lines, expenses, sources, tranches }, { today: "2027-03-31", from: "2027-03-01", to: "2027-03-31" });
+  const ops = fundsOperations({ ...ctx, kind: "operations", analysis: march, sourceId: null });
+  assert.equal(ops.opening, 4000, "6 000 reçus − 2 000 payés avant mars");
+  assert.equal(ops.rows.length, 0, "la dépense de mars est seulement engagée");
+  assert.equal(ops.committed, 300);
+  assert.equal(ops.closing, 4000);
+  const all = financeAnalysis({ settings, lines, expenses, sources, tranches }, { today: "2027-03-31" });
+  const whole = fundsOperations({ ...ctx, kind: "operations", analysis: all, sourceId: "F" });
+  assert.deepEqual(
+    whole.rows.map((row) => [row.kind, row.balance]),
+    [
+      ["in", 6000],
+      ["out", 4000],
+    ],
+  );
+  const model = financeReportModel({ ...ctx, kind: "operations", analysis: all, sourceId: "F" });
+  assert.match(model.title, /Fondation Santé/);
+});
+
+test("logo en tête du PDF et du Word", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+  const model = financeReportModel({ ...ctx, kind: "forecast", lines, logo: { png, width: 300, height: 100 } });
+  assert.ok(model.logo);
+  assert.match(reportPrintHtml(model), /class="logo"[^>]*src="data:image\/png;base64,/);
+  assert.equal(financeReportModel({ ...ctx, kind: "forecast", lines }).logo, undefined);
 });
