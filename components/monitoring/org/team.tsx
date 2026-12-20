@@ -323,13 +323,24 @@ function InviteForm({ orgId, me, onInvited }: { orgId: string; me: OrgRole; onIn
       return;
     }
     setPending(true);
-    const { error } = await inviteMember(orgId, value, role);
+    const result = await inviteMember(orgId, value, role);
     setPending(false);
-    if (error) {
-      toast.error(teamError(error) ?? tr("Invitation refusée.", "Invitation refused."));
+    if ("error" in result) {
+      toast.error(result.message || (result.error === "network" ? tr("Pas de connexion, réessayez.", "No connection, try again.") : tr("Invitation refusée.", "Invitation refused.")));
       return;
     }
-    toast.success(tr(`Invitation enregistrée pour ${value} : elle la verra en se connectant (7 jours).`, `Invitation saved for ${value}: they will see it when signing in (7 days).`));
+    if (result.delivery === "notified") {
+      toast.success(tr(`${value} a déjà un compte : une notification lui demande d'accepter (7 jours).`, `${value} already has an account: a notification asks them to accept (7 days).`));
+    } else if (result.delivery === "emailed") {
+      toast.success(tr(`${value} n'a pas encore de compte : un lien d'inscription lui est envoyé par e-mail (7 jours).`, `${value} has no account yet: a sign-up link was emailed (7 days).`));
+    } else {
+      toast.warning(
+        tr(
+          `Invitation enregistrée, mais l'e-mail n'a pas pu partir : prévenez ${value}, l'invitation l'attend à sa connexion.`,
+          `Invitation saved, but the email could not be sent: let ${value} know, it awaits them when they sign in.`,
+        ),
+      );
+    }
     setEmail("");
     await onInvited();
   }
@@ -339,8 +350,8 @@ function InviteForm({ orgId, me, onInvited }: { orgId: string; me: OrgRole; onIn
       <h3 className="text-base font-semibold">{tr("Inviter une personne", "Invite someone")}</h3>
       <p className="mt-0.5 text-sm text-muted-foreground">
         {tr(
-          "Aucun e-mail n'est envoyé : prévenez la personne. Elle verra l'invitation en se connectant avec cette adresse et la rejoindra en un clic. Seul un propriétaire peut inviter un administrateur.",
-          "No email is sent: let them know. They will see the invitation when signing in with this address and join in one click. Only an owner can invite an admin.",
+          "Saisissez son adresse e-mail. Si la personne a déjà un compte DataClira, elle reçoit une notification à accepter ou refuser ; sinon, un lien d'inscription lui est envoyé par e-mail. Une personne peut faire partie de plusieurs organisations. Seul un propriétaire peut inviter un administrateur.",
+          "Enter their email address. If they already have a DataClira account, they get a notification to accept or decline; otherwise a sign-up link is emailed to them. A person can belong to several organisations. Only an owner can invite an admin.",
         )}
       </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">

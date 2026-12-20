@@ -25,5 +25,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0017](0017-equipe-assistance-budget-pseudonymes.md) | Droits par membre et rôles en lot, assistance (tickets), budget par projet, pseudonymes des enquêteurs | Proposé |
 | [0018](0018-notifications-jaime-partage.md) | Notifications centrales, « j'aime », enregistrements et partage des publications | Proposé |
 | [0019](0019-equipes-par-enquete.md) | Plusieurs superviseurs par enquête, chacun avec son équipe | Proposé |
+| [0020](0020-organisation-facultative-invitations.md) | Organisation facultative, invitations par e-mail, personnes de terrain de l'organisation | Proposé |
 
 Modèle : [template.md](template.md).

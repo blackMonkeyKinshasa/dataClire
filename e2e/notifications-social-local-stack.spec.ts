@@ -89,6 +89,7 @@ test("notifications : cloche, centre, filtres, ouverture et réglages", async ()
   await expect(rows.filter({ hasText: `Léa Bokungu aime « ${TITLE} »` })).toHaveCount(1);
   await expect(rows.filter({ hasText: `Léa Bokungu a commenté « ${TITLE} »` })).toContainText("Les cartes sont très claires.");
   await expect(rows.filter({ hasText: `Léa Bokungu a rejoint Labo Équateur ${run}` })).toContainText("Rôle : Lecteur");
+  await expect(panel).toHaveCSS("opacity", "1"); // fin de l'animation d'entrée avant de mesurer
   const box = await panel.boundingBox();
   expect(box?.x).toBeGreaterThanOrEqual(240); // juste à droite du menu fixe (248 px)
   await expect(panel).toHaveCSS("opacity", "1"); // fin de l'animation d'entrée

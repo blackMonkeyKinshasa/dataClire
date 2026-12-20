@@ -35,6 +35,17 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
   const [pending, setPending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const captcha = useRef<HCaptcha>(null);
+  // Lien d'invitation (e-mail) : /login?email=…&next=/app/organisation.
+  const [linkNext, setLinkNext] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const invited = params.get("email")?.trim().toLowerCase() ?? "";
+    // Lecture de l'adresse du lien après l'hydratation (le serveur ne la connaît pas).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(invited) && invited.length <= 254) setEmail(invited);
+    setLinkNext(params.get("next"));
+  }, []);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -127,7 +138,7 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
         return;
       }
       await applyAuthUser(data.user);
-      const target = safeNext(next);
+      const target = safeNext(next ?? linkNext);
       if (await needsOnboarding(supabase, data.user.id)) {
         toast.success(tr("Connecté. Complétez votre profil pour commencer.", "Signed in. Complete your profile to get started."));
         router.push(onboardingUrl(target));

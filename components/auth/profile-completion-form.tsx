@@ -154,7 +154,21 @@ export function ProfileCompletionForm({
         </div>
         <div>
           <Label htmlFor="institution">{tr("Institution / laboratoire", "Institution / laboratory")}</Label>
-          <Input id="institution" name="organization" autoComplete="organization" maxLength={200} value={values.institution} onChange={set("institution")} />
+          <Input
+            id="institution"
+            name="organization"
+            autoComplete="organization"
+            maxLength={200}
+            value={values.institution}
+            onChange={set("institution")}
+            aria-describedby="institution-hint"
+          />
+          <p id="institution-hint" className="mt-1 text-xs text-muted-foreground">
+            {tr(
+              "Facultatif, pour votre fiche. Aucune organisation n'est créée : vous travaillez d'abord dans votre espace personnel, et pourrez créer ou rejoindre une organisation plus tard.",
+              "Optional, for your profile. No organisation is created: you first work in your personal space, and can create or join an organisation later.",
+            )}
+          </p>
         </div>
         <div>
           <Label htmlFor="discipline">{tr("Discipline", "Field")}</Label>

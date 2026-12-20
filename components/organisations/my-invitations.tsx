@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { VerifiedBadge } from "@/components/organisations/verified-badge";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { roleLabel } from "@/lib/monitoring/roles";
+import { announceNotificationsChanged, NOTIFICATIONS_CHANGED } from "@/lib/notifications/notifications";
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 
@@ -23,26 +24,36 @@ export function MyInvitations({ onAccepted }: { onAccepted?: (orgId: string) => 
   useEffect(() => {
     if (!isCloudAuthEnabled()) return;
     let active = true;
-    createClient()
-      .rpc("my_invitations")
-      .then(({ data }) => {
-        if (active && Array.isArray(data)) setItems(data as Invitation[]);
-      });
+    const load = () =>
+      void createClient()
+        .rpc("my_invitations")
+        .then(({ data }) => {
+          if (active && Array.isArray(data)) setItems(data as Invitation[]);
+        });
+    load();
+    // Réponse donnée depuis le panneau des notifications : la liste se relit.
+    window.addEventListener(NOTIFICATIONS_CHANGED, load);
     return () => {
       active = false;
+      window.removeEventListener(NOTIFICATIONS_CHANGED, load);
     };
   }, []);
 
-  async function accept(invitation: Invitation) {
+  async function answer(invitation: Invitation, accept: boolean) {
     setBusy(invitation.id);
-    const { error } = await createClient().rpc("accept_invitation", { p_invitation: invitation.id });
+    const { error } = await createClient().rpc(accept ? "accept_invitation" : "decline_invitation", { p_invitation: invitation.id });
     setBusy(null);
+    setItems((list) => list.filter((item) => item.id !== invitation.id));
+    announceNotificationsChanged();
     if (error) {
       toast.error(tr("Invitation expirée ou retirée.", "Invitation expired or revoked."));
       return;
     }
+    if (!accept) {
+      toast.success(tr(`Invitation de ${invitation.org_name} refusée.`, `Invitation from ${invitation.org_name} declined.`));
+      return;
+    }
     toast.success(tr(`Vous avez rejoint ${invitation.org_name}.`, `You joined ${invitation.org_name}.`));
-    setItems((list) => list.filter((item) => item.id !== invitation.id));
     onAccepted?.(invitation.org_id);
   }
 
@@ -60,9 +71,14 @@ export function MyInvitations({ onAccepted }: { onAccepted?: (orgId: string) => 
               {invitation.invited_by ? <span className="block text-xs text-muted-foreground">{tr(`De la part de ${invitation.invited_by}`, `From ${invitation.invited_by}`)}</span> : null}
             </span>
           </p>
-          <Button size="sm" disabled={busy === invitation.id} onClick={() => void accept(invitation)}>
-            {busy === invitation.id ? tr("Un instant…", "One moment…") : tr("Rejoindre", "Join")}
-          </Button>
+          <span className="flex gap-2">
+            <Button size="sm" variant="outline" disabled={busy === invitation.id} onClick={() => void answer(invitation, false)}>
+              {tr("Refuser", "Decline")}
+            </Button>
+            <Button size="sm" disabled={busy === invitation.id} onClick={() => void answer(invitation, true)}>
+              {busy === invitation.id ? tr("Un instant…", "One moment…") : tr("Rejoindre", "Join")}
+            </Button>
+          </span>
         </div>
       ))}
     </section>

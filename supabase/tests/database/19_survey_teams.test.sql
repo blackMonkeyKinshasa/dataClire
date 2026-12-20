@@ -34,6 +34,8 @@ select set_config('t.other', agent_id::text, true)
 select set_config('t.ali', agent_id::text, true) from public.create_field_agent('20000000-0000-4000-8000-000000000020', 'Ali');
 select set_config('t.ben', agent_id::text, true) from public.create_field_agent('20000000-0000-4000-8000-000000000020', 'Ben');
 select set_config('t.cleo', agent_id::text, true) from public.create_field_agent('20000000-0000-4000-8000-000000000020', 'Cléo');
+-- Depuis l'ADR 0020, un superviseur d'un autre projet de l'organisation est accepté : Ugo est retiré.
+select public.revoke_field_agent(current_setting('t.other')::uuid);
 \o
 
 -- ---------------------------------------------------------------- deux superviseurs, une enquête
@@ -46,7 +48,7 @@ select throws_ok($$ insert into public.survey_supervisors (org_id, survey_id, ag
   '22023', null, 'un enquêteur n''est pas superviseur');
 select throws_ok($$ insert into public.survey_supervisors (org_id, survey_id, agent_id) values
   ('10000000-0000-4000-8000-000000000010', '40000000-0000-4000-8000-000000000040', current_setting('t.other')::uuid) $$,
-  '22023', null, 'superviseur d''un autre projet : refusé');
+  '22023', null, 'superviseur retiré : refusé');
 
 -- Équipes : Sam encadre Ali et Ben, Tia encadre Cléo.
 select lives_ok($$ insert into public.survey_assignments (org_id, survey_id, agent_id, supervisor_id) values

@@ -56,8 +56,8 @@ select is((select count(distinct pseudonym)::int from public.field_agents where 
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "d0000000-0000-4000-8000-000000000004", "role": "authenticated"}';
 select is((select count(*)::int from public.field_agents), 0, 'analyste : ne voit pas l''équipe de terrain (noms)');
-select is((select count(*)::int from public.project_agent_pseudonyms('20000000-0000-4000-8000-000000000020')), 3,
-  'analyste : lit les pseudonymes du projet');
+select is((select count(*)::int from public.project_agent_pseudonyms('20000000-0000-4000-8000-000000000020')), 4,
+  'analyste : lit les pseudonymes des personnes de l''organisation (ADR 0020)');
 select ok((select bool_and(pseudonym ~ '^(ENQ|SUP)-') from public.project_agent_pseudonyms('20000000-0000-4000-8000-000000000020')),
   'pseudonymes seulement, sans nom');
 set local request.jwt.claims to '{"sub": "e0000000-0000-4000-8000-000000000005", "role": "authenticated"}';
@@ -194,8 +194,12 @@ select throws_ok($$ insert into public.project_expenses (org_id, project_id, sur
   ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', '31000000-0000-4000-8000-000000000031', 'other', 'x', 1,
    'c0000000-0000-4000-8000-000000000003') $$, '22023', null, 'enquête d''un autre projet refusée');
 select throws_ok($$ insert into public.project_expenses (org_id, project_id, field_agent_id, category, label, amount, created_by) values
-  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', '42000000-0000-4000-8000-000000000042', 'salary', 'x', 1,
-   'c0000000-0000-4000-8000-000000000003') $$, '23503', null, 'enquêteur d''un autre projet refusé');
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'a9000000-0000-4000-8000-000000000099', 'salary', 'x', 1,
+   'c0000000-0000-4000-8000-000000000003') $$, '23503', null, 'personne de terrain inconnue de l''organisation refusée');
+-- ADR 0020 : les enquêteurs appartiennent à l'organisation, payables sur tous ses projets.
+select lives_ok($$ insert into public.project_expenses (org_id, project_id, field_agent_id, category, label, amount, created_by) values
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', '42000000-0000-4000-8000-000000000042', 'salary', 'Renfort', 1,
+   'c0000000-0000-4000-8000-000000000003') $$, 'enquêteur d''un autre projet de l''organisation accepté');
 select throws_ok($$ insert into public.project_expenses (org_id, project_id, category, label, amount, created_by) values
   ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'other', 'Négatif', -5, 'c0000000-0000-4000-8000-000000000003') $$,
   '23514', null, 'montant négatif refusé');
@@ -203,7 +207,7 @@ select throws_ok($$ insert into public.project_expenses (org_id, project_id, cat
   ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'other', 'Au nom d''un autre', 5, 'b0000000-0000-4000-8000-000000000002') $$,
   '42501', null, 'auteur usurpé refusé');
 reset role;
-select is((select count(*)::int from public.audit_logs where action = 'budget.expense_added'), 2, 'dépenses journalisées');
+select is((select count(*)::int from public.audit_logs where action = 'budget.expense_added'), 3, 'dépenses journalisées');
 select is((select (payload ->> 'amount')::numeric from public.audit_logs where action = 'budget.line_added'), 6000000.00, 'montant prévu journalisé');
 set local role authenticated;
 select lives_ok($$ update public.project_expenses set amount = 90000 where label = 'Carburant' $$, 'chercheur : corrige un montant');
@@ -223,7 +227,7 @@ select is((select count(*)::int from public.budget_lines), 0, 'lecteur : ne voit
 set local request.jwt.claims to '{"sub": "f0000000-0000-4000-8000-000000000006", "role": "authenticated"}';
 select is((select count(*)::int from public.project_budgets), 0, 'hors organisation : rien');
 set local request.jwt.claims to '{"sub": "b0000000-0000-4000-8000-000000000002", "role": "authenticated"}';
-select is((select count(*)::int from public.project_expenses), 1, 'administrateur : voit le budget');
+select is((select count(*)::int from public.project_expenses), 2, 'administrateur : voit le budget');
 
 -- Le budget est à part : supprimer l'enquête garde les dépenses, détachées.
 reset role;

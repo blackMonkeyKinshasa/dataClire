@@ -61,9 +61,11 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   // 2. Collecte : pas de mot de passe superviseur, on crée le projet de collecte.
   await page.goto("/app/collect");
   await expect(page.getByLabel("Mot de passe superviseur", { exact: true })).toHaveCount(0);
-  // Organisation proposée : celle saisie à l'inscription, créée avec le projet.
-  await expect(page.getByLabel("Organisation")).toHaveValue("__institution__");
-  await expect(page.getByLabel("Organisation").locator("option:checked")).toHaveText(`${institution} (nouvelle organisation)`);
+  // Aucune organisation imposée (ADR 0020) : l'espace personnel est proposé ; créer
+  // l'organisation saisie à l'inscription reste un choix, fait ici pour travailler en groupe.
+  await expect(page.getByLabel("Espace").locator("option:checked")).toHaveText("Espace personnel (vous seul)");
+  await page.getByLabel("Espace").selectOption("__institution__");
+  await expect(page.getByLabel("Espace").locator("option:checked")).toHaveText(`Créer l'organisation « ${institution} » (travail en groupe)`);
   await page.getByLabel("Nom du projet").fill(projectName);
   await page.getByRole("button", { name: "Créer le projet" }).click();
   await expect(page.getByText(`Projet : ${projectName} · ${institution}`)).toBeVisible();
@@ -114,7 +116,8 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await phone.getByLabel("Votre code d'accès").fill(code.toLowerCase());
   await phone.getByRole("button", { name: "Se connecter" }).click();
   await expect(phone.getByText(title)).toBeVisible();
-  await expect(phone.getByText(projectName)).toBeVisible();
+  // Le téléphone affiche l'organisation (ADR 0020 : les enquêteurs lui appartiennent).
+  await expect(phone.getByText(institution).first()).toBeVisible();
 
   await phoneContext.setOffline(true);
   await expect(phone.getByText("Hors ligne")).toBeVisible();

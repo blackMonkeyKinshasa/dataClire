@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
+import { LogOut, Plus, RefreshCw, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Tabs } from "@/components/ui/tabs";
 import { PeriodPicker } from "@/components/monitoring/charts";
 import { RoleGuidePanel } from "@/components/monitoring/role-guide";
@@ -21,6 +22,8 @@ import { VerifiedBadge } from "@/components/organisations/verified-badge";
 import { agentFlags, type Period } from "@/lib/monitoring/dashboard";
 import { roleLabel, type RoleKey } from "@/lib/monitoring/roles";
 import { loadCloudContext, setOrgDefaultStorage, type CloudOrg } from "@/lib/cloud/projects";
+import { ORGS_CHANGED } from "@/lib/cloud/orgs-events";
+import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 import type { StorageMode } from "@/types";
 
@@ -39,6 +42,7 @@ export default function OrganisationPage() {
   const [bundle, setBundle] = useState<OrgBundle | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [creating, setCreating] = useState(false);
+  const [confirmDialog, confirm] = useConfirm();
 
   const loadOrgs = useCallback(async (select?: string) => {
     const context = await loadCloudContext().catch(() => null);
@@ -53,7 +57,38 @@ export default function OrganisationPage() {
     // Chargement initial du contexte cloud (asynchrone, hors du rendu).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadOrgs();
+    // Invitation acceptée depuis le panneau des notifications : la liste change.
+    const reload = () => void loadOrgs();
+    window.addEventListener(ORGS_CHANGED, reload);
+    return () => window.removeEventListener(ORGS_CHANGED, reload);
   }, [loadOrgs]);
+
+  async function leave(target: CloudOrg) {
+    const ok = await confirm({
+      title: tr(`Quitter ${target.name} ?`, `Leave ${target.name}?`),
+      body: tr(
+        "Vous ne verrez plus ses projets, ses enquêtes ni ses publications internes. Ce que vous y avez fait reste à l'organisation. Pour revenir, il faudra une nouvelle invitation.",
+        "You will no longer see its projects, surveys or internal publications. What you did there stays with the organisation. Coming back needs a new invitation.",
+      ),
+      confirmLabel: tr("Quitter l'organisation", "Leave the organisation"),
+      destructive: true,
+    });
+    if (!ok) return;
+    const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    const { error } = await supabase.rpc("remove_member", { p_org: target.id, p_user: data.user?.id });
+    if (error) {
+      toast.error(
+        /propriétaire/.test(error.message)
+          ? tr("Vous êtes le seul propriétaire : nommez d'abord un autre propriétaire.", "You are the only owner: appoint another owner first.")
+          : tr("Impossible de quitter l'organisation.", "Could not leave the organisation."),
+      );
+      return;
+    }
+    toast.success(tr(`Vous avez quitté ${target.name}.`, `You left ${target.name}.`));
+    setOrgId("");
+    await loadOrgs();
+  }
 
   const org = orgs?.find((item) => item.id === orgId);
 
@@ -143,6 +178,12 @@ export default function OrganisationPage() {
               </select>
             </div>
           ) : null}
+          {org?.kind === "team" ? (
+            <Button variant="ghost" onClick={() => void leave(org)}>
+              <LogOut aria-hidden />
+              {tr("Quitter", "Leave")}
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={() => setCreating((open) => !open)} aria-expanded={creating}>
             <Plus aria-hidden />
             {tr("Nouvelle organisation", "New organisation")}
@@ -163,6 +204,25 @@ export default function OrganisationPage() {
             void loadOrgs(created);
           }}
         />
+      ) : null}
+
+      {!creating && orgs.every((item) => item.kind === "personal") ? (
+        <Card className="flex flex-wrap items-start gap-3 p-4" role="note" data-testid="solo-hint">
+          <Users className="mt-0.5 size-5 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden />
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-semibold">{tr("Vous travaillez seul : c'est votre espace personnel.", "You work alone: this is your personal space.")}</p>
+            <p className="mt-0.5 text-muted-foreground">
+              {tr(
+                "Une organisation n'est utile que pour travailler en groupe (membres, rôles, enquêteurs partagés). Créez-en une, ou acceptez une invitation : elle arrive dans vos notifications. Vous pouvez faire partie de plusieurs organisations.",
+                "An organisation is only needed to work as a group (members, roles, shared enumerators). Create one, or accept an invitation: it arrives in your notifications. You can belong to several organisations.",
+              )}
+            </p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+            <Plus aria-hidden />
+            {tr("Créer une organisation", "Create an organisation")}
+          </Button>
+        </Card>
       ) : null}
 
       {isAdmin && org?.kind === "team" && !org.logoPath && activeTab !== "settings" ? (
@@ -198,6 +258,7 @@ export default function OrganisationPage() {
           <OrgOverview bundle={bundle} />
         )}
       </Tabs>
+      {confirmDialog}
     </div>
   );
 }

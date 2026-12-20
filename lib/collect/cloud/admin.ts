@@ -40,11 +40,16 @@ type AgentRow = {
   revoked_at: string | null;
   last_seen_at: string | null;
   created_at: string;
+  /** Superviseur choisi par l'organisation (ADR 0020) ; absent avant la migration. */
+  supervisor_id?: string | null;
   survey_assignments: { survey_id: string }[];
 };
 
 const SURVEY_FULL = "id, org_id, title, description, status, draft, created_at, updated_at, survey_versions(version, definition, signature, published_at)";
-const AGENT_COLUMNS = "id, display_name, pseudonym, phone, code_hint, revoked_at, last_seen_at, created_at, survey_assignments(survey_id)";
+const AGENT_BASE = "id, display_name, pseudonym, phone, code_hint, revoked_at, last_seen_at, created_at";
+const AGENT_COLUMNS = `${AGENT_BASE}, supervisor_id, survey_assignments(survey_id)`;
+/** Avant la migration 20261226090000 : pas de colonne `supervisor_id`. */
+const AGENT_COLUMNS_V1 = `${AGENT_BASE}, survey_assignments(survey_id)`;
 const PAGE = 1000;
 const MAX_BATCH = 50;
 
@@ -109,6 +114,7 @@ export function enumeratorFromRow(row: AgentRow): EnumeratorInfo {
     createdAt: row.created_at,
     codeHint: row.code_hint ?? "",
     lastSeenAt: row.last_seen_at ?? undefined,
+    ...(row.supervisor_id !== undefined ? { supervisorId: row.supervisor_id } : {}),
   };
 }
 
@@ -129,10 +135,16 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     return surveyFromRow(row);
   }
 
-  async function projectOrg(): Promise<string> {
-    const row = check(await supabase.from("research_projects").select("org_id").eq("id", projectId).maybeSingle<{ org_id: string }>());
-    if (!row) throw new ApiError("not_found", 404);
-    return row.org_id;
+  let orgOfProject: Promise<string> | null = null;
+  function projectOrg(): Promise<string> {
+    orgOfProject ??= (async () => {
+      const row = check(await supabase.from("research_projects").select("org_id").eq("id", projectId).maybeSingle<{ org_id: string }>());
+      if (!row) throw new ApiError("not_found", 404);
+      return row.org_id;
+    })();
+    // Un échec (réseau) n'est pas gardé : l'appel suivant réessaie.
+    orgOfProject.catch(() => (orgOfProject = null));
+    return orgOfProject;
   }
 
   async function listSurveys() {
@@ -221,9 +233,23 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     return { survey: await survey(id), problems: [] };
   }
 
+  /** Personnes de terrain de l'organisation du projet (ADR 0020 : elles appartiennent à l'organisation). */
+  async function agentsQuery(role?: "enumerator" | "supervisor", id?: string) {
+    const org = await projectOrg();
+    const run = (columns: string) => {
+      let query = supabase.from("field_agents").select(columns).eq("org_id", org);
+      if (role) query = query.eq("role", role);
+      if (id) query = query.eq("id", id);
+      return query.order("created_at", { ascending: true }).returns<AgentRow[]>();
+    };
+    const first = await run(AGENT_COLUMNS);
+    return first.error?.code === "42703" ? run(AGENT_COLUMNS_V1) : first;
+  }
+
   async function agentNames() {
+    const org = await projectOrg();
     const rows = check(
-      await supabase.from("field_agents").select("id, display_name").eq("project_id", projectId).returns<{ id: string; display_name: string }[]>(),
+      await supabase.from("field_agents").select("id, display_name").eq("org_id", org).returns<{ id: string; display_name: string }[]>(),
     );
     return Object.fromEntries(rows.map((row) => [row.id, row.display_name]));
   }
@@ -374,34 +400,25 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
   }
 
   async function enumerator(id: string) {
-    const row = check(
-      await supabase.from("field_agents").select(AGENT_COLUMNS).eq("id", id).eq("project_id", projectId).maybeSingle<AgentRow>(),
-    );
+    const row = check(await agentsQuery(undefined, id))[0];
     if (!row) throw new ApiError("not_found", 404);
     return enumeratorFromRow(row);
   }
 
   async function listEnumerators() {
-    const rows = check(
-      await supabase
-        .from("field_agents")
-        .select(AGENT_COLUMNS)
-        .eq("project_id", projectId)
-        .eq("role", "enumerator")
-        .order("created_at", { ascending: true })
-        .returns<AgentRow[]>(),
-    );
+    const rows = check(await agentsQuery("enumerator"));
     return { enumerators: rows.map(enumeratorFromRow) };
   }
 
-  /** Superviseurs du projet ; `surveyIds` : les enquêtes qu'ils encadrent. */
+  /** Superviseurs de l'organisation ; `surveyIds` : les enquêtes qu'ils encadrent. */
   async function listSupervisors() {
     type Row = Omit<AgentRow, "survey_assignments"> & { survey_supervisors: { survey_id: string }[] };
+    const org = await projectOrg();
     const rows = check(
       await supabase
         .from("field_agents")
-        .select("id, display_name, pseudonym, phone, code_hint, revoked_at, last_seen_at, created_at, survey_supervisors(survey_id)")
-        .eq("project_id", projectId)
+        .select(`${AGENT_BASE}, survey_supervisors(survey_id)`)
+        .eq("org_id", org)
         .eq("role", "supervisor")
         .order("created_at", { ascending: true })
         .returns<Row[]>(),
@@ -494,7 +511,8 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     const known = new Set(surveys.map((item) => item.id));
     const target = new Set(wanted.filter((id) => known.has(id)));
     const add = [...target].filter((id) => !current.includes(id));
-    const remove = current.filter((id) => !target.has(id));
+    // Seulement les enquêtes de ce projet : celles des autres projets de l'organisation restent.
+    const remove = current.filter((id) => known.has(id) && !target.has(id));
     if (add.length) {
       const org = await projectOrg();
       check(await supabase.from("survey_assignments").insert(add.map((survey_id) => ({ org_id: org, survey_id, agent_id: agentId }))));
@@ -516,12 +534,17 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     return { enumerator: await enumerator(created.agent_id), code: created.access_code };
   }
 
-  async function updateEnumerator(id: string, patch: { name?: string; phone?: string; surveyIds?: string[]; active?: boolean; newCode?: boolean }) {
+  async function updateEnumerator(
+    id: string,
+    patch: { name?: string; phone?: string; surveyIds?: string[]; active?: boolean; newCode?: boolean; supervisorId?: string | null },
+  ) {
     const before = await enumerator(id);
     let code: string | undefined;
     const changes: Record<string, unknown> = {};
     if (typeof patch.name === "string" && patch.name.trim()) changes.display_name = patch.name.trim().slice(0, 120);
     if (typeof patch.phone === "string") changes.phone = patch.phone.trim().slice(0, 40) || null;
+    // Équipe d'organisation : la base l'applique aux enquêtes non clôturées du superviseur.
+    if (patch.supervisorId !== undefined) changes.supervisor_id = patch.supervisorId || null;
     if (Object.keys(changes).length) check(await supabase.from("field_agents").update(changes).eq("id", id));
     if (patch.active === false && before.active) {
       check(await supabase.rpc("revoke_field_agent", { p_agent: id }));
@@ -544,7 +567,7 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     const enumeratorId = typeof data.enumerator?.id === "string" ? data.enumerator.id : "";
     if (!UUID_RE.test(enumeratorId)) throw new ApiError("unknown_enumerator", 404);
     const agent = check(
-      await supabase.from("field_agents").select("id, display_name").eq("id", enumeratorId).eq("project_id", projectId).maybeSingle<{ id: string; display_name: string }>(),
+      await supabase.from("field_agents").select("id, display_name").eq("id", enumeratorId).eq("org_id", await projectOrg()).maybeSingle<{ id: string; display_name: string }>(),
     );
     if (!agent) throw new ApiError("unknown_enumerator", 404);
 
@@ -597,7 +620,7 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       } else if (parts[0] === "supervisors" && parts.length === 1) {
         result = method === "GET" ? await listSupervisors() : await createSupervisor(body);
       } else if (parts[0] === "supervisors" && parts.length === 2) {
-        const { code } = await updateEnumerator(parts[1], { ...(body as object), surveyIds: undefined });
+        const { code } = await updateEnumerator(parts[1], { ...(body as object), surveyIds: undefined, supervisorId: undefined });
         result = { enumerator: (await listSupervisors()).supervisors.find((item) => item.id === parts[1]), code };
       } else if (parts[0] === "surveys" && parts[2] === "submissions") {
         result = await surveyData(parts[1]);

@@ -193,7 +193,7 @@ test("propriétaire : équipe, invitation, changement de rôle", async () => {
   await page.getByLabel("Adresse e-mail").fill(invited);
   await page.getByLabel("Rôle", { exact: true }).selectOption({ label: "Analyste" });
   await page.getByRole("button", { name: "Inviter" }).click();
-  await expect(page.getByText(`Invitation enregistrée pour ${invited}`)).toBeVisible();
+  await expect(page.getByText(`${invited} n'a pas encore de compte : un lien d'inscription lui est envoyé par e-mail`)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Invitations en attente" })).toBeVisible();
   await expect(page.getByText(invited, { exact: true })).toBeVisible();
 

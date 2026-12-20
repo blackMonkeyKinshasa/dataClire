@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { apiErrorMessage } from "@/components/collect/admin-api";
-import { useAdminApi } from "@/components/collect/collect-api";
+import { useAdminApi, useCollectMode } from "@/components/collect/collect-api";
 import { useLiveReload } from "@/components/collect/use-live-reload";
 import { useSurveys } from "@/components/collect/surveys-card";
 import { CollapsibleCard } from "@/components/ui/collapsible";
@@ -25,8 +25,9 @@ type Kind = "enumerators" | "supervisors";
 
 /**
  * Gestion des personnes de terrain : création, code d'accès (montré une fois), accès.
- * Enquêteurs : enquêtes attribuées. Superviseurs (mode cloud, ADR 0019) : leurs équipes
- * se composent enquête par enquête, dans l'onglet « Équipes » de l'enquête.
+ * Enquêteurs : enquêtes attribuées. En mode cloud (ADR 0020), enquêteurs et superviseurs
+ * appartiennent à l'organisation : chaque enquêteur a son superviseur, choisi ici ; il le
+ * suit dans les enquêtes que ce superviseur encadre (onglet « Équipes » pour ajuster).
  */
 export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
   const adminApi = useAdminApi();
@@ -40,17 +41,24 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
   const [shownCode, setShownCode] = useState<{ name: string; code: string } | null>(null);
   const origin = useSyncExternalStore(noop, () => window.location.origin, () => "");
   const [confirmDialog, confirm] = useConfirm();
+  const cloud = useCollectMode() === "cloud";
+  // Superviseurs de l'organisation, pour choisir celui de chaque enquêteur (cloud seulement).
+  const [leads, setLeads] = useState<EnumeratorInfo[]>([]);
 
   const load = useCallback(
     async (quiet: boolean) => {
       try {
         const result = await adminApi<{ enumerators?: EnumeratorInfo[]; supervisors?: EnumeratorInfo[] }>(kind);
         setList((supervisors ? result.supervisors : result.enumerators) ?? []);
+        if (cloud && !supervisors) {
+          const found = await adminApi<{ supervisors?: EnumeratorInfo[] }>("supervisors").catch(() => null);
+          setLeads(found?.supervisors ?? []);
+        }
       } catch (error) {
         if (!quiet) toast.error(apiErrorMessage(error));
       }
     },
-    [adminApi, kind, supervisors],
+    [adminApi, kind, supervisors, cloud],
   );
   const reload = useCallback(() => load(false), [load]);
   // Dernière connexion des enquêteurs, accès changés ailleurs : à jour sans recharger.
@@ -121,6 +129,19 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
     await patch(enumerator, { active: !enumerator.active });
   }
 
+  async function chooseSupervisor(enumerator: EnumeratorInfo, supervisorId: string) {
+    const lead = leads.find((item) => item.id === supervisorId);
+    await patch(enumerator, { supervisorId: supervisorId || null });
+    toast.success(
+      lead
+        ? tr(
+            `${enumerator.name} rejoint l'équipe de ${lead.name}, dans les enquêtes en cours qu'il ou elle encadre.`,
+            `${enumerator.name} joins ${lead.name}'s team, in the ongoing surveys they lead.`,
+          )
+        : tr(`${enumerator.name} n'a plus de superviseur.`, `${enumerator.name} no longer has a supervisor.`),
+    );
+  }
+
   function toggleSurvey(enumerator: EnumeratorInfo, surveyId: string) {
     const surveyIds = enumerator.surveyIds.includes(surveyId)
       ? enumerator.surveyIds.filter((id) => id !== surveyId)
@@ -147,8 +168,16 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
       {supervisors && (
         <p className="text-sm text-muted-foreground">
           {tr(
-            "Une enquête peut avoir plusieurs superviseurs, chacun avec son équipe d'enquêteurs. Créez-les ici, puis composez les équipes dans l'onglet « Équipes » de chaque enquête. Sur son téléphone, le superviseur suit les envois de son équipe.",
-            "A survey can have several supervisors, each with their own team of enumerators. Create them here, then build the teams in each survey's “Teams” tab. On their phone, the supervisor follows their team's submissions.",
+            "Ils appartiennent à l'organisation. Choisissez le superviseur de chaque enquêteur dans la liste des enquêteurs : l'enquêteur le suit dans les enquêtes que ce superviseur encadre. Une enquête peut avoir plusieurs superviseurs (onglet « Équipes » de l'enquête). Sur son téléphone, le superviseur suit les envois de son équipe.",
+            "They belong to the organisation. Choose each enumerator's supervisor in the enumerators list: the enumerator follows them in the surveys that supervisor leads. A survey can have several supervisors (the survey's “Teams” tab). On their phone, the supervisor follows their team's submissions.",
+          )}
+        </p>
+      )}
+      {!supervisors && cloud && (
+        <p className="text-sm text-muted-foreground">
+          {tr(
+            "Les enquêteurs appartiennent à l'organisation : ils peuvent travailler sur tous ses projets. Ici, cochez les enquêtes de ce projet.",
+            "Enumerators belong to the organisation: they can work on all its projects. Here, tick this project's surveys.",
           )}
         </p>
       )}
@@ -279,13 +308,37 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
                   </Button>
                 </span>
               </div>
+              {!supervisors && cloud && enumerator.supervisorId !== undefined && (leads.length > 0 || enumerator.supervisorId) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor={`lead-${enumerator.id}`} className="text-xs font-semibold text-muted-foreground">
+                    {tr(`Superviseur de ${enumerator.name}`, `${enumerator.name}'s supervisor`)}
+                  </label>
+                  <select
+                    id={`lead-${enumerator.id}`}
+                    value={enumerator.supervisorId ?? ""}
+                    onChange={(event) => void chooseSupervisor(enumerator, event.target.value)}
+                    disabled={!enumerator.active}
+                    className="h-9 min-w-48 rounded-lg border border-border bg-background px-2 text-sm pointer-coarse:h-11"
+                  >
+                    <option value="">{tr("Aucun superviseur", "No supervisor")}</option>
+                    {leads
+                      .filter((lead) => lead.active || lead.id === enumerator.supervisorId)
+                      .map((lead) => (
+                        <option key={lead.id} value={lead.id}>
+                          {lead.name}
+                          {lead.pseudonym ? ` · ${lead.pseudonym}` : ""}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
               {!supervisors && surveys && surveys.length > 0 && (
                 <details className="group">
                   <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-xs font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
                     <ChevronDown className="size-3.5 motion-safe:transition-transform group-open:rotate-180" aria-hidden />
                     {tr(
-                      `Enquêtes attribuées : ${enumerator.surveyIds.length} sur ${surveys.length}`,
-                      `Assigned surveys: ${enumerator.surveyIds.length} of ${surveys.length}`,
+                      `Enquêtes attribuées : ${surveys.filter((survey) => enumerator.surveyIds.includes(survey.id)).length} sur ${surveys.length}`,
+                      `Assigned surveys: ${surveys.filter((survey) => enumerator.surveyIds.includes(survey.id)).length} of ${surveys.length}`,
                     )}
                   </summary>
                   <fieldset className="flex flex-wrap gap-x-4 gap-y-1 pt-1">

@@ -35,6 +35,8 @@ const num = (value: unknown) => Number(value ?? 0);
 
 export async function loadProjectBudget(project: string): Promise<ProjectBudget | null> {
   const supabase = createClient();
+  // Personnes de terrain : celles de l'organisation du projet (ADR 0020), payables sur tous ses projets.
+  const { data: owner } = await supabase.from("research_projects").select("org_id").eq("id", project).maybeSingle<{ org_id: string }>();
   const [budget, lines, expenses, surveys, agents, receipts] = await Promise.all([
     supabase.from("project_budgets").select("currency, notes").eq("project_id", project).maybeSingle(),
     supabase.from("budget_lines").select("id, survey_id, category, label, quantity, unit_cost, amount, notes").eq("project_id", project).order("created_at").limit(2000),
@@ -45,7 +47,11 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
       .order("spent_on", { ascending: false })
       .limit(10000),
     supabase.from("surveys").select("id, title").eq("project_id", project).order("created_at"),
-    supabase.from("field_agents").select("id, display_name, pseudonym, role").eq("project_id", project).order("display_name"),
+    supabase
+      .from("field_agents")
+      .select("id, display_name, pseudonym, role")
+      .eq("org_id", owner?.org_id ?? "00000000-0000-0000-0000-000000000000")
+      .order("display_name"),
     supabase
       .from("expense_receipts")
       .select("id, expense_id, storage_path, file_name, mime_type, size_bytes, created_at")

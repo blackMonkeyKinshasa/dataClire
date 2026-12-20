@@ -22,7 +22,7 @@
     rattacher qu'à un superviseur de **cette** enquête, et un enquêteur appartient à
     **une seule** équipe par enquête. Retirer un superviseur laisse ses enquêteurs sur
     l'enquête, « sans superviseur » (`on delete set null (supervisor_id)`).
-  - Droits : `can_manage_field` (owner, admin, manager) pour composer les équipes.
+  - Droits : `can_manage_field` (rôle researcher ou plus) pour composer les équipes.
 - **Chercheur** : carte « Superviseurs de terrain » (code d'accès comme un enquêteur,
   pseudonyme `SUP-XXXX`) et onglet « Équipes » dans chaque enquête : ajouter un
   superviseur, ajouter ou déplacer un enquêteur, nombre de fiches et « à vérifier » par

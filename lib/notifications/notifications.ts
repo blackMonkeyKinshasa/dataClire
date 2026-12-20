@@ -18,6 +18,8 @@ export type NotificationKind =
   | "org.role_changed"
   | "org.removed"
   | "org.verification"
+  | "org.invitation"
+  | "org.invitation_declined"
   | "support.reply"
   | "support.status"
   | "collect.query_answered";
@@ -47,10 +49,14 @@ export const NOTIFICATION_SETTINGS: { kind: NotificationKind; group: Notificatio
   { kind: "org.role_changed", group: "organisation" },
   { kind: "org.removed", group: "organisation" },
   { kind: "org.verification", group: "organisation" },
+  { kind: "org.invitation_declined", group: "organisation" },
   { kind: "support.reply", group: "support" },
   { kind: "support.status", group: "support" },
   { kind: "collect.query_answered", group: "collect" },
 ];
+
+/** Invitation à rejoindre une organisation : toujours reçue (pas de réglage), à accepter ou refuser. */
+export const INVITATION_KIND = "org.invitation";
 
 export function groupOf(kind: string): NotificationGroup {
   return NOTIFICATION_SETTINGS.find((item) => item.kind === kind)?.group ?? "organisation";
@@ -94,6 +100,8 @@ export function settingLabel(kind: NotificationKind): string {
       return tr("je suis retiré d'une organisation", "I am removed from an organisation");
     case "org.verification":
       return tr("la vérification de l'organisation est décidée (administrateurs)", "the organisation's verification is decided (admins)");
+    case "org.invitation_declined":
+      return tr("une personne refuse mon invitation (administrateurs)", "someone declines my invitation (admins)");
     case "support.reply":
       return tr("l'équipe DataClira répond à ma demande", "the DataClira team answers my request");
     case "support.status":
@@ -182,6 +190,16 @@ export function notificationText(item: Pick<AppNotification, "kind" | "data" | "
         detail: text(data.note) || undefined,
       };
     }
+    case "org.invitation":
+      return {
+        title: tr(`${org} vous invite à rejoindre l'organisation`, `${org} invites you to join the organisation`),
+        detail: tr(
+          `Comme ${roleLabel(text(data.role)).toLowerCase()}${text(data.by) ? `, de la part de ${text(data.by)}` : ""}.`,
+          `As ${roleLabel(text(data.role)).toLowerCase()}${text(data.by) ? `, from ${text(data.by)}` : ""}.`,
+        ),
+      };
+    case "org.invitation_declined":
+      return { title: tr(`${text(data.email)} a refusé de rejoindre ${org}`, `${text(data.email)} declined to join ${org}`) };
     case "support.reply":
       return {
         title:
@@ -251,6 +269,12 @@ export async function markRead(ids?: string[]) {
 
 export async function deleteNotification(id: string) {
   const { error } = await createClient().from("notifications").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** Réponse à une invitation reçue en notification ; la base retire la notification. */
+export async function answerInvitation(invitation: string, accept: boolean) {
+  const { error } = await createClient().rpc(accept ? "accept_invitation" : "decline_invitation", { p_invitation: invitation });
   if (error) throw error;
 }
 

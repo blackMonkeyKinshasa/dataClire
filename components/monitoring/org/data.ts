@@ -116,8 +116,23 @@ export function teamError(error: { message?: string; code?: string } | null): st
   return error.message?.replace(/^.*?:\s*/, "") || error.code || "Erreur";
 }
 
-export async function inviteMember(org: string, email: string, role: OrgRole) {
-  return createClient().rpc("invite_member", { p_org: org, p_email: email, p_role: role });
+export type InviteResult = { delivery: "notified" | "emailed" | "saved"; reason?: string } | { error: string; message?: string };
+
+/**
+ * Invitation par e-mail (route serveur) : notification si la personne a un compte, sinon
+ * lien d'inscription envoyé par e-mail.
+ */
+export async function inviteMember(org: string, email: string, role: OrgRole): Promise<InviteResult> {
+  try {
+    const response = await fetch("/api/organisations/invitations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orgId: org, email, role }),
+    });
+    return (await response.json()) as InviteResult;
+  } catch {
+    return { error: "network" };
+  }
 }
 
 export async function changeRole(org: string, user: string, role: OrgRole) {

@@ -21,11 +21,12 @@ export function orgSlug(name: string) {
 }
 
 /**
- * Organisation proposée pour un nouveau projet : celle saisie à l'inscription
- * (institution du profil). Déjà membre d'une organisation de ce nom : elle ; sinon, la
- * créer ; sans institution : la première organisation.
+ * Espace proposé pour un nouveau projet (ADR 0020 : aucune organisation imposée).
+ * L'organisation au nom de l'institution saisie à l'inscription si la personne en est
+ * membre ; sinon sa première organisation d'équipe ; sinon son espace personnel.
+ * Créer l'organisation de l'institution reste un choix, jamais la valeur par défaut.
  */
-export function suggestedOrg(orgs: Pick<CloudOrg, "id" | "name">[], institution: string) {
-  if (!institution) return orgs[0]?.id ?? "";
-  return orgs.find((org) => sameName(org.name, institution))?.id ?? NEW_ORG;
+export function suggestedOrg(orgs: Pick<CloudOrg, "id" | "name" | "kind">[], institution: string) {
+  const named = institution ? orgs.find((org) => org.kind === "team" && sameName(org.name, institution)) : undefined;
+  return (named ?? orgs.find((org) => org.kind === "team") ?? orgs.find((org) => org.kind === "personal") ?? orgs[0])?.id ?? "";
 }

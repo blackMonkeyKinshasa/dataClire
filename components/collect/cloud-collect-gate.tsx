@@ -174,6 +174,7 @@ function ProjectPicker({
   const [choice, setChoice] = useState(projects[0]?.id ?? "");
   const [name, setName] = useState("");
   const [orgId, setOrgId] = useState(() => suggestedOrg(orgs, institution));
+  // Créer l'organisation de l'institution : proposé, jamais imposé (ADR 0020).
   const offerInstitution = Boolean(institution) && !orgs.some((org) => sameName(org.name, institution));
   const [busy, setBusy] = useState(false);
 
@@ -274,22 +275,22 @@ function ProjectPicker({
           </div>
           {(orgs.length > 1 || offerInstitution) && (
             <div>
-              <Label htmlFor="collect-project-org">{tr("Organisation", "Organisation")}</Label>
+              <Label htmlFor="collect-project-org">{tr("Espace", "Space")}</Label>
               <select id="collect-project-org" className={selectClass} value={orgId} onChange={(event) => setOrgId(event.target.value)}>
-                {offerInstitution && (
-                  <option value={NEW_ORG}>{tr(`${institution} (nouvelle organisation)`, `${institution} (new organisation)`)}</option>
-                )}
                 {orgs.map((org) => (
                   <option key={org.id} value={org.id}>
-                    {org.name}
+                    {org.kind === "personal" ? tr("Espace personnel (vous seul)", "Personal space (only you)") : org.name}
                   </option>
                 ))}
+                {offerInstitution && (
+                  <option value={NEW_ORG}>{tr(`Créer l'organisation « ${institution} » (travail en groupe)`, `Create the “${institution}” organisation (group work)`)}</option>
+                )}
               </select>
               {orgId === NEW_ORG && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {tr(
-                    "Proposée d'après votre inscription : elle sera créée, avec vous comme propriétaire, pour y inviter votre équipe.",
-                    "Suggested from your sign-up: it will be created, with you as owner, so you can invite your team.",
+                    "Facultatif : elle sera créée, avec vous comme propriétaire, pour y inviter des collègues par e-mail. Seul, l'espace personnel suffit.",
+                    "Optional: it will be created, with you as owner, so you can invite colleagues by email. Alone, the personal space is enough.",
                   )}
                 </p>
               )}

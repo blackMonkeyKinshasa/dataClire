@@ -37,6 +37,11 @@ async function pick(select: Locator, text: string) {
   await select.selectOption(value ?? "");
 }
 
+/** Texte complet de l'option qui commence par `text` (les options portent aussi le pseudonyme). */
+async function optionLabel(page: Page, label: string, text: string) {
+  return (await page.getByLabel(label).locator("option").filter({ hasText: new RegExp(`^${text}`) }).first().innerText()).trim();
+}
+
 async function addAgent(page: Page, kind: "enumerators" | "supervisors", name: string) {
   const label = kind === "supervisors" ? "Nom du superviseur" : "Nom de l'enquêteur";
   await page.getByLabel(label).fill(name);
@@ -94,6 +99,14 @@ test("deux superviseurs sur une enquête, chacun avec son équipe, suivie sur so
     "enumerator:ENQ-,enumerator:ENQ-,enumerator:ENQ-,supervisor:SUP-,supervisor:SUP-",
   );
 
+  // L'organisation choisit le superviseur de chaque enquêteur (ADR 0020) : Ali avec Sam, Cléo avec Tia.
+  await page.reload();
+  await page.getByLabel("Superviseur de Ali").selectOption({ label: await optionLabel(page, "Superviseur de Ali", "Sam") });
+  await expect(page.getByText("Ali rejoint l'équipe de Sam")).toBeVisible();
+  await page.getByLabel("Superviseur de Cléo").selectOption({ label: await optionLabel(page, "Superviseur de Cléo", "Tia") });
+  await expect(page.getByLabel("Superviseur de Cléo").locator("option:checked")).toHaveText(/^Tia/);
+  await page.screenshot({ path: "test-results/survey-teams-org.png", fullPage: true });
+
   // Onglet « Équipes » : Sam et Tia sur la même enquête.
   await page.goto(surveyUrl);
   await page.getByRole("tab", { name: "Équipes" }).click();
@@ -108,11 +121,11 @@ test("deux superviseurs sur une enquête, chacun avec son équipe, suivie sur so
   const tia = panel.getByRole("region", { name: "Équipe de Tia" });
   await expect(tia).toBeVisible();
 
-  // Composer les équipes : Ali et Ben chez Sam, Cléo chez Tia ; puis Ben passe chez Tia.
-  await pick(sam.getByLabel("Ajouter un enquêteur à l'équipe de Sam"), "Ali");
+  // Sam et Tia amènent leur équipe d'organisation ; Ben est ajouté à la main chez Sam, puis passe chez Tia.
   await expect(sam.getByTestId("team-member")).toHaveCount(1);
+  await expect(sam.getByTestId("team-member")).toContainText("Ali");
+  await expect(tia.getByTestId("team-member")).toContainText("Cléo");
   await pick(sam.getByLabel("Ajouter un enquêteur à l'équipe de Sam"), "Ben");
-  await pick(tia.getByLabel("Ajouter un enquêteur à l'équipe de Tia"), "Cléo");
   await expect(sam.getByTestId("team-member")).toHaveCount(2);
   await expect(page.getByTestId("no-team")).toHaveCount(0);
   await pick(sam.getByLabel("Équipe de Ben"), "Équipe de Tia");

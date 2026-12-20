@@ -47,12 +47,14 @@ test("erreurs Postgres → codes de l'interface", () => {
   assert.equal(toApiError({ message: "TypeError: Failed to fetch" }).code, "network");
 });
 
-test("organisation proposée : celle de l'inscription", async () => {
-  const { NEW_ORG, orgSlug, suggestedOrg } = await import("@/lib/collect/cloud/orgs");
-  const orgs = [{ id: "p", name: "Espace personnel" }, { id: "t", name: "INRB" }];
-  assert.equal(suggestedOrg(orgs, "inrb"), "t");
-  assert.equal(suggestedOrg(orgs, "Université de Kinshasa"), NEW_ORG);
-  assert.equal(suggestedOrg(orgs, ""), "p");
+test("espace proposé : jamais une organisation à créer d'office (ADR 0020)", async () => {
+  const { orgSlug, suggestedOrg } = await import("@/lib/collect/cloud/orgs");
+  const personal = { id: "p", name: "Espace personnel", kind: "personal" as const };
+  const team = { id: "t", name: "INRB", kind: "team" as const };
+  assert.equal(suggestedOrg([personal, team], "inrb"), "t");
+  assert.equal(suggestedOrg([personal, team], "Université de Kinshasa"), "t");
+  assert.equal(suggestedOrg([personal], "Université de Kinshasa"), "p", "seul : l'espace personnel, pas d'organisation créée");
+  assert.equal(suggestedOrg([personal], ""), "p");
   assert.match(orgSlug("Université de Kinshasa — Labo"), /^universite-de-kinshasa-labo-[0-9a-f]{6}$/);
   assert.match(orgSlug("—"), /^org-[0-9a-f]{6}$/);
 });

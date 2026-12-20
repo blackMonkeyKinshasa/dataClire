@@ -7,8 +7,11 @@ import { toast } from "sonner";
 import { Modal } from "@/components/ui/modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { tr } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
 import {
   announceNotificationsChanged,
+  answerInvitation,
+  INVITATION_KIND,
   dayBucket,
   deleteNotification,
   groupLabel,
@@ -25,6 +28,7 @@ import {
   type AppNotification,
   type NotificationGroup,
 } from "@/lib/notifications/notifications";
+import { ORGS_CHANGED } from "@/lib/cloud/orgs-events";
 import { cn } from "@/lib/utils";
 
 const GROUP_ICON: Record<NotificationGroup, LucideIcon> = {
@@ -185,6 +189,22 @@ export function NotificationFeed({ compact = false, onNavigate }: { compact?: bo
     } else setItems((list) => list?.map((entry) => (entry.id === item.id ? { ...entry, read_at: new Date().toISOString() } : entry)) ?? null);
   }
 
+  async function answer(item: AppNotification, accept: boolean) {
+    const invitation = typeof item.data?.invitation === "string" ? item.data.invitation : item.subject_id;
+    const org = typeof item.data?.org === "string" ? item.data.org : "";
+    if (!invitation) return;
+    try {
+      await answerInvitation(invitation, accept);
+      toast.success(accept ? tr(`Vous avez rejoint ${org}.`, `You joined ${org}.`) : tr(`Invitation de ${org} refusée.`, `Invitation from ${org} declined.`));
+      if (accept) window.dispatchEvent(new Event(ORGS_CHANGED));
+    } catch {
+      toast.error(tr("Invitation expirée ou retirée.", "Invitation expired or withdrawn."));
+    }
+    // Réponse donnée (ou invitation plus valable) : la base a retiré la notification.
+    await refresh();
+    announceNotificationsChanged();
+  }
+
   async function remove(item: AppNotification) {
     try {
       await deleteNotification(item.id);
@@ -267,7 +287,13 @@ export function NotificationFeed({ compact = false, onNavigate }: { compact?: bo
             </h3>
             <ul className={cn(!compact && "overflow-hidden rounded-xl border border-border bg-card", compact && "border-y border-border")}>
               {list.map((item) => (
-                <NotificationRow key={item.id} item={item} onOpen={() => void open(item)} onRemove={() => void remove(item)} />
+                <NotificationRow
+                  key={item.id}
+                  item={item}
+                  onOpen={() => void open(item)}
+                  onRemove={() => void remove(item)}
+                  onAnswer={item.kind === INVITATION_KIND ? (accept) => void answer(item, accept) : undefined}
+                />
               ))}
             </ul>
           </section>
@@ -277,7 +303,18 @@ export function NotificationFeed({ compact = false, onNavigate }: { compact?: bo
   );
 }
 
-function NotificationRow({ item, onOpen, onRemove }: { item: AppNotification; onOpen: () => void; onRemove: () => void }) {
+function NotificationRow({
+  item,
+  onOpen,
+  onRemove,
+  onAnswer,
+}: {
+  item: AppNotification;
+  onOpen: () => void;
+  onRemove: () => void;
+  onAnswer?: (accept: boolean) => void;
+}) {
+  const [answering, setAnswering] = useState(false);
   const group = groupOf(item.kind);
   const Icon = GROUP_ICON[group];
   const { title, detail } = notificationText(item);
@@ -306,6 +343,32 @@ function NotificationRow({ item, onOpen, onRemove }: { item: AppNotification; on
           <span className={unread ? "font-semibold" : undefined}>{title}</span>
         </button>
         {detail && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{detail}</p>}
+        {onAnswer && (
+          <div className="relative z-10 mt-2 flex flex-wrap gap-2" role="group" aria-label={tr(`Répondre : ${title}`, `Answer: ${title}`)}>
+            <Button
+              size="sm"
+              variant="accent"
+              disabled={answering}
+              onClick={() => {
+                setAnswering(true);
+                onAnswer(true);
+              }}
+            >
+              {tr("Accepter", "Accept")}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={answering}
+              onClick={() => {
+                setAnswering(true);
+                onAnswer(false);
+              }}
+            >
+              {tr("Refuser", "Decline")}
+            </Button>
+          </div>
+        )}
         <p className="mt-1 text-xs text-muted-foreground">
           <time dateTime={item.created_at}>{timeAgo(item.created_at)}</time>
           {" · "}

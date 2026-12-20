@@ -35,6 +35,8 @@ export interface EnumeratorInfo {
   /** Deux derniers caractères du code, pour l'aider à le retrouver. */
   codeHint: string;
   lastSeenAt?: string;
+  /** Superviseur choisi par l'organisation (collecte cloud, ADR 0020) ; null = aucun. */
+  supervisorId?: string | null;
 }
 
 /**

@@ -105,7 +105,7 @@ contrôlés par l'API Storage, chemins par la RLS.
 | --- | --- | --- |
 | `surveys` | `org_id`, `project_id`, `title`, `status` (`draft` / `open` / `closed`), `draft` (questionnaire), `public_enabled`, `public_token`, `public_max_submissions`, `public_closes_at` | Pas d'ouverture sans version ; pas de retour au brouillon. Jeton non lisible en direct. |
 | `survey_versions` | `survey_id`, `version`, `definition`, `signature`, `published_at` | **Immuable** : mise en cache sans fin sur le téléphone. |
-| `field_agents` | `project_id`, `role` (`enumerator` / `supervisor`), `display_name`, `phone`, `code_hash`, `code_hint`, `revoked_at`, `last_seen_at`, `pseudonym` | **Pas membre de l'organisation.** Code jamais stocké en clair. `pseudonym` (`ENQ-XXXX` / `SUP-XXXX`, ADR 0017) : tiré par la base, unique dans le projet, jamais modifié ; seul repris dans les données importées. |
+| `field_agents` | `org_id`, `project_id` (projet d'origine, facultatif depuis l'ADR 0020), `supervisor_id` (superviseur choisi par l'organisation), `role` (`enumerator` / `supervisor`), `display_name`, `phone`, `code_hash`, `code_hint`, `revoked_at`, `last_seen_at`, `pseudonym` | **Pas membre de l'organisation.** Code jamais stocké en clair. `pseudonym` (`ENQ-XXXX` / `SUP-XXXX`, ADR 0017) : tiré par la base, unique dans l'organisation, jamais modifié ; seul repris dans les données importées. |
 | `field_agent_sessions` | `user_id` (session Supabase), `agent_id` | Supprimées au retrait d'accès ou au nouveau code. |
 | `field_access_attempts` | `user_id`, `succeeded`, `at` | 8 échecs / session / 15 min ; 500 échecs / 15 min au total. |
 | `survey_assignments` | `survey_id`, `agent_id`, `supervisor_id` | Enquêteur actif du même projet (trigger). `supervisor_id` = son équipe dans l'enquête (ADR 0019), clé composite vers `survey_supervisors` ; null = sans superviseur. |
@@ -199,8 +199,8 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 
 | Domaine | Fonction | Rôle minimal |
 | --- | --- | --- |
-| Organisation | `create_team_organization`, `invite_member`, `revoke_invitation`, `accept_invitation`, `change_member_role`, `remove_member`, `set_ai_policy` | voir `tenancy.sql` |
-| Collecte (chercheur) | `publish_survey_version`, `set_survey_public_access`, `create_field_agent`, `renew_field_agent_code`, `revoke_field_agent` | researcher |
+| Organisation | `create_team_organization`, `invite_member`, `revoke_invitation`, `accept_invitation`, `decline_invitation`, `invitation_has_account` (admin), `change_member_role`, `remove_member`, `set_ai_policy` | voir `tenancy.sql` |
+| Collecte (chercheur) | `publish_survey_version`, `set_survey_public_access`, `create_field_agent`, `create_org_field_agent`, `renew_field_agent_code`, `revoke_field_agent` | researcher |
 | Équipes d'enquête | `survey_team_progress` (fiches et « à vérifier » par enquêteur) | owner / admin / manager |
 | Collecte (téléphone) | `claim_field_access`, `field_assigned_surveys`, `field_my_teams` (superviseur), `receive_submissions` | session liée par code |
 | Corrections (chercheur) | `create_submission_query` (analyst ; choisir un autre enquêteur : researcher), `update_submission_query` (`reassign`, `accept`, `reopen`, `cancel` : researcher ; son auteur peut annuler) | analyst / researcher |
