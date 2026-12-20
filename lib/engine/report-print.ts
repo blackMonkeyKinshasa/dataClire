@@ -191,7 +191,7 @@ export function reportPrintHtml(model: ReportModel) {
 <body>
 <header><h1>${esc(model.title)}</h1>${meta}</header>
 ${model.sections.map(sectionHtml).join("\n")}
-<footer>${esc(tr(`Généré avec ${APP_NAME} — traitement local, aucune donnée envoyée à un serveur.`, `Made with ${APP_NAME} — local processing, no data sent to a server.`))}</footer>
+<footer>${esc(model.footer ?? tr(`Généré avec ${APP_NAME} — traitement local, aucune donnée envoyée à un serveur.`, `Made with ${APP_NAME} — local processing, no data sent to a server.`))}</footer>
 </body></html>`;
 }
 

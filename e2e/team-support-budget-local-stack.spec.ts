@@ -145,6 +145,8 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   await page.getByLabel("Devise du projet").selectOption("CDF");
   await page.getByRole("button", { name: "Ouvrir le budget" }).click();
   await expect(page.getByText("Budget ouvert.")).toBeVisible();
+  // Gestion financière (ADR 0021) : prévisions et dépenses sont sous « Budget et dépenses ».
+  await page.getByRole("tablist", { name: "Gestion financière du projet" }).getByRole("tab", { name: "Budget et dépenses" }).click();
 
   const line = page.getByRole("form", { name: "Ajouter une prévision" });
   await line.getByLabel("Poste").fill("Enquêteurs : 2 × 10 jours");

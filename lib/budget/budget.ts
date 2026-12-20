@@ -73,7 +73,13 @@ export type BudgetLine = {
   unit_cost: number;
   amount: number;
   notes: string;
+  /** Gestion financière (ADR 0021) : source de financement et période de décaissement. */
+  funding_id?: string | null;
+  starts_on?: string | null;
+  ends_on?: string | null;
 };
+
+export type ExpenseStatus = "committed" | "paid";
 
 export type Expense = {
   id: string;
@@ -87,6 +93,12 @@ export type Expense = {
   payee: string | null;
   reference: string | null;
   notes: string;
+  /** ADR 0021 : source, engagée (commande, contrat) ou payée, approbation. */
+  funding_id?: string | null;
+  status?: ExpenseStatus;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  created_by?: string | null;
 };
 
 export type Part = { key: string; label: string; planned: number; spent: number };

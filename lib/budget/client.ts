@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
-import { RECEIPT_TYPES, type BudgetCategory, type BudgetLine, type Expense, type Receipt } from "@/lib/budget/budget";
+import { RECEIPT_TYPES, type BudgetCategory, type BudgetLine, type Expense, type ExpenseStatus, type Receipt } from "@/lib/budget/budget";
+import type { FundingKind, FundingSource, Tranche } from "@/lib/budget/finance";
 import { tr } from "@/lib/i18n";
 
 /**
@@ -10,7 +11,11 @@ import { tr } from "@/lib/i18n";
 export type BudgetProject = { id: string; name: string };
 export type BudgetAgent = { id: string; name: string; pseudonym: string | null; role: "enumerator" | "supervisor" };
 export type ProjectBudget = {
-  budget: { currency: string; notes: string } | null;
+  budget: { currency: string; notes: string; starts_on: string | null; ends_on: string | null; approval_threshold: number | null } | null;
+  /** Gestion financière disponible sur ce serveur (migration 20261227090000). */
+  finance: boolean;
+  sources: FundingSource[];
+  tranches: Tranche[];
   lines: BudgetLine[];
   expenses: Expense[];
   receipts: Receipt[];
@@ -37,15 +42,27 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
   const supabase = createClient();
   // Personnes de terrain : celles de l'organisation du projet (ADR 0020), payables sur tous ses projets.
   const { data: owner } = await supabase.from("research_projects").select("org_id").eq("id", project).maybeSingle<{ org_id: string }>();
-  const [budget, lines, expenses, surveys, agents, receipts] = await Promise.all([
-    supabase.from("project_budgets").select("currency, notes").eq("project_id", project).maybeSingle(),
-    supabase.from("budget_lines").select("id, survey_id, category, label, quantity, unit_cost, amount, notes").eq("project_id", project).order("created_at").limit(2000),
-    supabase
-      .from("project_expenses")
-      .select("id, survey_id, line_id, field_agent_id, category, label, amount, spent_on, payee, reference, notes")
-      .eq("project_id", project)
-      .order("spent_on", { ascending: false })
-      .limit(10000),
+  const FIN_BUDGET = "currency, notes, starts_on, ends_on, approval_threshold";
+  const FIN_LINE = "id, survey_id, category, label, quantity, unit_cost, amount, notes, funding_id, starts_on, ends_on";
+  const FIN_EXPENSE = "id, survey_id, line_id, field_agent_id, category, label, amount, spent_on, payee, reference, notes, funding_id, status, approved_by, approved_at, created_by";
+  const read = (budgetCols: string, lineCols: string, expenseCols: string) =>
+    Promise.all([
+      supabase.from("project_budgets").select(budgetCols).eq("project_id", project).maybeSingle(),
+      supabase.from("budget_lines").select(lineCols).eq("project_id", project).order("created_at").limit(2000),
+      supabase.from("project_expenses").select(expenseCols).eq("project_id", project).order("spent_on", { ascending: false }).limit(10000),
+    ]);
+  let finance = true;
+  let [budget, lines, expenses] = await read(FIN_BUDGET, FIN_LINE, FIN_EXPENSE);
+  // Serveur sans la migration financière : budget de l'ADR 0017 seul.
+  if ([budget.error, lines.error, expenses.error].some((error) => error?.code === "42703" || error?.code === "PGRST204")) {
+    finance = false;
+    [budget, lines, expenses] = await read(
+      "currency, notes",
+      "id, survey_id, category, label, quantity, unit_cost, amount, notes",
+      "id, survey_id, line_id, field_agent_id, category, label, amount, spent_on, payee, reference, notes",
+    );
+  }
+  const [surveys, agents, receipts, sources, tranches] = await Promise.all([
     supabase.from("surveys").select("id, title").eq("project_id", project).order("created_at"),
     supabase
       .from("field_agents")
@@ -58,12 +75,35 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
       .eq("project_id", project)
       .order("created_at")
       .limit(20000),
+    finance
+      ? supabase.from("funding_sources").select("id, name, kind, reference, amount, indirect_rate, notes").eq("project_id", project).order("created_at")
+      : Promise.resolve({ data: [], error: null }),
+    finance
+      ? supabase
+          .from("funding_tranches")
+          .select("id, funding_id, label, expected_on, amount, received_on, received_amount, reference, notes")
+          .eq("project_id", project)
+          .order("expected_on")
+          .limit(2000)
+      : Promise.resolve({ data: [], error: null }),
   ]);
   if (budget.error || lines.error || expenses.error) return null;
+  const b = budget.data as Record<string, unknown> | null;
   return {
-    budget: budget.data ? { currency: budget.data.currency as string, notes: (budget.data.notes as string) ?? "" } : null,
-    lines: (lines.data ?? []).map((row) => ({ ...(row as BudgetLine), quantity: num(row.quantity), unit_cost: num(row.unit_cost), amount: num(row.amount) })),
-    expenses: (expenses.data ?? []).map((row) => ({ ...(row as Expense), amount: num(row.amount) })),
+    budget: b
+      ? {
+          currency: b.currency as string,
+          notes: (b.notes as string) ?? "",
+          starts_on: (b.starts_on as string | null) ?? null,
+          ends_on: (b.ends_on as string | null) ?? null,
+          approval_threshold: b.approval_threshold == null ? null : num(b.approval_threshold),
+        }
+      : null,
+    finance,
+    sources: ((sources.data ?? []) as FundingSource[]).map((row) => ({ ...row, amount: num(row.amount), indirect_rate: num(row.indirect_rate) })),
+    tranches: ((tranches.data ?? []) as Tranche[]).map((row) => ({ ...row, amount: num(row.amount), received_amount: row.received_amount == null ? null : num(row.received_amount) })),
+    lines: ((lines.data ?? []) as unknown as BudgetLine[]).map((row) => ({ ...row, quantity: num(row.quantity), unit_cost: num(row.unit_cost), amount: num(row.amount) })),
+    expenses: ((expenses.data ?? []) as unknown as Expense[]).map((row) => ({ ...row, amount: num(row.amount) })),
     // Serveur sans la migration des pièces : liste vide, le reste du budget fonctionne.
     receipts: receipts.error ? [] : ((receipts.data ?? []) as Receipt[]).map((row) => ({ ...row, size_bytes: num(row.size_bytes) })),
     surveys: (surveys.data ?? []) as Array<{ id: string; title: string }>,
@@ -80,6 +120,68 @@ export async function openBudget(org: string, project: string, currency: string)
   return createClient().from("project_budgets").insert({ org_id: org, project_id: project, currency });
 }
 
+export async function setBudgetSettings(
+  project: string,
+  settings: { starts_on: string | null; ends_on: string | null; approval_threshold: number | null },
+): Promise<Result> {
+  return createClient().from("project_budgets").update(settings).eq("project_id", project);
+}
+
+export async function addFundingSource(
+  org: string,
+  project: string,
+  source: { name: string; kind: FundingKind; reference: string | null; amount: number; indirect_rate: number; notes?: string },
+): Promise<Result> {
+  return createClient()
+    .from("funding_sources")
+    .insert({ org_id: org, project_id: project, ...source, notes: source.notes ?? "", created_by: await me() });
+}
+
+export async function deleteFundingSource(id: string): Promise<Result> {
+  return createClient().from("funding_sources").delete().eq("id", id);
+}
+
+export async function addTranche(
+  org: string,
+  project: string,
+  tranche: { funding_id: string; label: string; expected_on: string; amount: number; received_on: string | null; received_amount: number | null; reference: string | null },
+): Promise<Result> {
+  return createClient()
+    .from("funding_tranches")
+    .insert({ org_id: org, project_id: project, ...tranche, created_by: await me() });
+}
+
+export async function receiveTranche(id: string, received: { received_on: string; received_amount: number; reference: string | null } | null): Promise<Result> {
+  const patch = received ?? { received_on: null, received_amount: null };
+  return createClient().from("funding_tranches").update(patch).eq("id", id);
+}
+
+export async function deleteTranche(id: string): Promise<Result> {
+  return createClient().from("funding_tranches").delete().eq("id", id);
+}
+
+export async function setExpenseStatus(id: string, status: ExpenseStatus): Promise<Result> {
+  return createClient().from("project_expenses").update({ status }).eq("id", id);
+}
+
+export async function approveExpense(id: string): Promise<Result> {
+  return createClient().rpc("approve_expense", { p_expense: id });
+}
+
+/** Nom de la personne connectée, pour la mention « Établi par » des rapports. */
+export async function currentUserName(): Promise<string | null> {
+  const supabase = createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return null;
+  const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", data.user.id).maybeSingle<{ full_name: string | null }>();
+  return profile?.full_name || data.user.email || null;
+}
+
+/** Identifiant de la personne connectée (séparation des tâches : pas d'approbation de sa propre saisie). */
+export async function currentUserId(): Promise<string | null> {
+  return me();
+}
+
 export async function setBudgetCurrency(project: string, currency: string): Promise<Result> {
   return createClient().from("project_budgets").update({ currency }).eq("project_id", project);
 }
@@ -92,7 +194,17 @@ async function me(): Promise<string | null> {
 export async function addBudgetLine(
   org: string,
   project: string,
-  line: { category: BudgetCategory; label: string; quantity: number; unit_cost: number; survey_id: string | null; notes?: string },
+  line: {
+    category: BudgetCategory;
+    label: string;
+    quantity: number;
+    unit_cost: number;
+    survey_id: string | null;
+    notes?: string;
+    funding_id?: string | null;
+    starts_on?: string | null;
+    ends_on?: string | null;
+  },
 ): Promise<Result> {
   return createClient()
     .from("budget_lines")
@@ -106,7 +218,7 @@ export async function deleteBudgetLine(id: string): Promise<Result> {
 export async function addExpense(
   org: string,
   project: string,
-  expense: Omit<Expense, "id" | "notes"> & { notes?: string },
+  expense: Omit<Expense, "id" | "notes" | "approved_by" | "approved_at" | "created_by"> & { notes?: string },
 ): Promise<Result & { id?: string }> {
   const { data, error } = await createClient()
     .from("project_expenses")
@@ -158,6 +270,8 @@ export async function deleteReceipt(receipt: Receipt): Promise<Result> {
 /** Message lisible pour une erreur d'écriture du budget. */
 export function budgetError(error: { message?: string; code?: string } | null): string {
   if (!error) return "";
+  if (error.code === "42501" && error.message?.includes("Séparation")) return tr("Séparation des tâches : une autre personne doit approuver la dépense que vous avez saisie.", "Segregation of duties: someone else must approve an expense you recorded.");
+  if (error.code === "42501" && error.message?.includes("Approbation")) return tr("Approbation réservée aux administrateurs et propriétaires.", "Approval is for admins and owners only.");
   if (error.code === "42501") return tr("Réservé aux chercheurs, administrateurs et propriétaires du projet.", "Project researchers, admins and owners only.");
   if (error.code === "23514") return tr("Valeur refusée : vérifiez le montant, la date et les libellés.", "Value refused: check the amount, date and labels.");
   if (error.code === "23503") return tr("Enquêteur ou ligne de budget d'un autre projet.", "Enumerator or budget line from another project.");

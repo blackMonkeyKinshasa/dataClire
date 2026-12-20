@@ -238,7 +238,7 @@ export default function OrganisationPage() {
         {activeTab === "roles" ? (
           <RoleGuidePanel groups={["organisation", "field"]} current={role} />
         ) : activeTab === "budget" && org ? (
-          <OrgBudget key={org.id} orgId={org.id} />
+          <OrgBudget key={org.id} orgId={org.id} orgName={org.name} isAdmin={isAdmin} />
         ) : activeTab === "settings" && org ? (
           <div className="space-y-4">
             <VerificationCard key={org.id} org={org} onLogoChange={(path) => setOrgs((list) => list?.map((x) => (x.id === org.id ? { ...x, logoPath: path } : x)) ?? null)} />

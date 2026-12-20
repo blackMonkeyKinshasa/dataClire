@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { AlertTriangle, Download, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, Download, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -9,6 +9,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChartCard, EmptyChart, Kpi, KpiStrip, RankBars } from "@/components/monitoring/charts";
 import { StatusPill } from "@/components/monitoring/ui";
+import { Tabs } from "@/components/ui/tabs";
+import { FinancePilot, FundingPanel, PlanningPanel, ReportsPanel, today } from "@/components/monitoring/org/finance";
+import { financeAnalysis } from "@/lib/budget/finance";
 import { attachReceipts, ReceiptsPanel, ReceiptsToggle } from "@/components/monitoring/org/budget-receipts";
 import {
   BUDGET_CATEGORIES,
@@ -24,12 +27,16 @@ import {
   RECEIPTS_PER_EXPENSE,
   receiptProblem,
   type BudgetCategory,
+  type ExpenseStatus,
   type Part,
 } from "@/lib/budget/budget";
 import {
   addBudgetLine,
   addExpense,
+  approveExpense,
   budgetError,
+  currentUserId,
+  setExpenseStatus,
   budgetProjects,
   deleteBudgetLine,
   deleteExpense,
@@ -48,7 +55,7 @@ const selectClass = "h-11 w-full rounded-lg border border-border bg-background p
  * Budget par projet (ADR 0017) : prévisions et dépenses, salaires compris, dans des tables
  * à part des enquêtes. Récapitulatif par catégorie, enquête, mois et agent (pseudonyme).
  */
-export function OrgBudget({ orgId }: { orgId: string }) {
+export function OrgBudget({ orgId, orgName = "", isAdmin = false }: { orgId: string; orgName?: string; isAdmin?: boolean }) {
   const id = useId();
   const [projects, setProjects] = useState<BudgetProject[] | null>(null);
   const [projectId, setProjectId] = useState("");
@@ -102,9 +109,95 @@ export function OrgBudget({ orgId }: { orgId: string }) {
       ) : !data.budget ? (
         <OpenBudget orgId={orgId} projectId={projectId} onOpened={load} />
       ) : (
-        <BudgetView orgId={orgId} projectId={projectId} data={data} onChanged={load} />
+        <FinanceTabs
+          orgId={orgId}
+          orgName={orgName}
+          projectId={projectId}
+          projectName={projects.find((project) => project.id === projectId)?.name ?? ""}
+          isAdmin={isAdmin}
+          data={data}
+          onChanged={load}
+        />
       )}
     </div>
+  );
+}
+
+type FinanceTab = "pilot" | "budget" | "funding" | "planning" | "reports";
+
+/**
+ * Gestion financière (ADR 0021) : pilotage (alertes et actions), budget et dépenses,
+ * financement, planification et rapports. Sans la migration financière sur le serveur,
+ * seul le budget de l'ADR 0017 s'affiche.
+ */
+function FinanceTabs({
+  orgId,
+  orgName,
+  projectId,
+  projectName,
+  isAdmin,
+  data,
+  onChanged,
+}: {
+  orgId: string;
+  orgName: string;
+  projectId: string;
+  projectName: string;
+  isAdmin: boolean;
+  data: ProjectBudget;
+  onChanged: () => Promise<void>;
+}) {
+  const [tab, setTab] = useState<FinanceTab>("pilot");
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => {
+    void currentUserId().then(setMe);
+  }, []);
+  const currency = data.budget!.currency;
+  const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
+  const analysis = useMemo(
+    () =>
+      financeAnalysis(
+        {
+          settings: data.budget!,
+          lines: data.lines,
+          expenses: data.expenses,
+          sources: data.sources,
+          tranches: data.tranches,
+          withReceipt: new Set(data.receipts.map((receipt) => receipt.expense_id)),
+        },
+        { today: today() },
+      ),
+    [data],
+  );
+
+  if (!data.finance) return <BudgetView orgId={orgId} projectId={projectId} data={data} onChanged={onChanged} isAdmin={isAdmin} me={me} />;
+
+  const pending = analysis.alerts.filter((alert) => alert.level !== "info").length;
+  return (
+    <Tabs<FinanceTab>
+      label={tr("Gestion financière du projet", "Project financial management")}
+      value={tab}
+      onChange={setTab}
+      items={[
+        { key: "pilot", label: tr("Pilotage", "Overview"), badge: pending || undefined },
+        { key: "budget", label: tr("Budget et dépenses", "Budget and expenses") },
+        { key: "funding", label: tr("Financement", "Funding"), badge: data.sources.length || undefined },
+        { key: "planning", label: tr("Planification", "Planning") },
+        { key: "reports", label: tr("Rapports", "Reports") },
+      ]}
+    >
+      {tab === "pilot" ? (
+        <FinancePilot analysis={analysis} money={money} />
+      ) : tab === "budget" ? (
+        <BudgetView orgId={orgId} projectId={projectId} data={data} onChanged={onChanged} isAdmin={isAdmin} me={me} />
+      ) : tab === "funding" ? (
+        <FundingPanel orgId={orgId} projectId={projectId} data={data} analysis={analysis} money={money} onChanged={onChanged} />
+      ) : tab === "planning" ? (
+        <PlanningPanel key={projectId} projectId={projectId} data={data} analysis={analysis} money={money} onChanged={onChanged} />
+      ) : (
+        <ReportsPanel orgId={orgId} orgName={orgName} projectName={projectName} data={data} />
+      )}
+    </Tabs>
   );
 }
 
@@ -151,7 +244,21 @@ function OpenBudget({ orgId, projectId, onOpened }: { orgId: string; projectId: 
   );
 }
 
-function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; projectId: string; data: ProjectBudget; onChanged: () => Promise<void> }) {
+function BudgetView({
+  orgId,
+  projectId,
+  data,
+  onChanged,
+  isAdmin,
+  me,
+}: {
+  orgId: string;
+  projectId: string;
+  data: ProjectBudget;
+  onChanged: () => Promise<void>;
+  isAdmin: boolean;
+  me: string | null;
+}) {
   const id = useId();
   const currency = data.budget!.currency;
   const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
@@ -200,6 +307,32 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
     const { error } = kind === "line" ? await deleteBudgetLine(rowId) : await deleteExpense(rowId, data.receipts);
     if (error) return toast.error(budgetError(error));
     toast.success(tr("Supprimé.", "Deleted."));
+    await onChanged();
+  }
+
+  const threshold = data.budget!.approval_threshold;
+  const sourceNames = useMemo(() => Object.fromEntries(data.sources.map((source) => [source.id, source.name])), [data.sources]);
+
+  async function markPaid(expenseId: string, status: ExpenseStatus) {
+    const { error } = await setExpenseStatus(expenseId, status);
+    if (error) return toast.error(budgetError(error));
+    toast.success(status === "paid" ? tr("Dépense marquée payée.", "Expense marked paid.") : tr("Dépense repassée en engagée.", "Expense back to committed."));
+    await onChanged();
+  }
+
+  async function approve(expenseId: string, label: string) {
+    const ok = await confirm({
+      title: tr("Approuver cette dépense ?", "Approve this expense?"),
+      body: tr(
+        `Vous attestez avoir vérifié « ${label} » et ses justificatifs. L'approbation est journalisée ; toute modification du montant l'annulera.`,
+        `You confirm you checked “${label}” and its receipts. The approval is logged; any change to the amount cancels it.`,
+      ),
+      confirmLabel: tr("Approuver", "Approve"),
+    });
+    if (!ok) return;
+    const { error } = await approveExpense(expenseId);
+    if (error) return toast.error(budgetError(error));
+    toast.success(tr("Dépense approuvée.", "Expense approved."));
     await onChanged();
   }
 
@@ -304,8 +437,10 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
                   <th scope="col" className="px-4 py-2 font-semibold">{tr("Poste", "Item")}</th>
                   <th scope="col" className="px-3 py-2 font-semibold">{tr("Catégorie", "Category")}</th>
                   <th scope="col" className="px-3 py-2 font-semibold">{tr("Enquête", "Survey")}</th>
+                  {data.finance ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Source · période", "Source · period")}</th> : null}
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Quantité × coût", "Quantity × cost")}</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Montant", "Amount")}</th>
+                  {data.finance ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Statut", "Status")}</th> : null}
                   <th scope="col" className="px-3 py-2 font-semibold">{tr("Justificatifs", "Receipts")}</th>
                   <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
                 </tr>
@@ -316,6 +451,11 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
                     <td className="px-4 py-2">{line.label}</td>
                     <td className="px-3 py-2">{categoryLabel(line.category)}</td>
                     <td className="px-3 py-2 text-muted-foreground">{line.survey_id ? (surveyNames[line.survey_id] ?? "—") : tr("Commun", "Shared")}</td>
+                    {data.finance ? (
+                      <td className="px-3 py-2 text-xs text-muted-foreground">
+                        {[line.funding_id ? sourceNames[line.funding_id] : tr("Sans source", "No source"), line.starts_on ? `${line.starts_on} → ${line.ends_on ?? "…"}` : tr("période du projet", "project period")].join(" · ")}
+                      </td>
+                    ) : null}
                     <td className="px-3 py-2 text-right tabular-nums">{formatNumber(line.quantity)} × {money(line.unit_cost)}</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(line.amount)}</td>
                     <td className="px-4 py-2 text-right">
@@ -374,7 +514,21 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
                     <td className="px-3 py-2">{categoryLabel(expense.category)}</td>
                     <td className="px-3 py-2 text-muted-foreground">{expense.survey_id ? (surveyNames[expense.survey_id] ?? "—") : tr("Commun", "Shared")}</td>
                     <td className="px-3 py-2 font-mono text-xs">{expense.field_agent_id ? (agentLabels[expense.field_agent_id] ?? "—") : ""}</td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(expense.amount)}</td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                      {money(expense.amount)}
+                      {expense.funding_id && sourceNames[expense.funding_id] ? <span className="block text-xs font-normal text-muted-foreground">{sourceNames[expense.funding_id]}</span> : null}
+                    </td>
+                    {data.finance ? (
+                      <td className="px-3 py-2">
+                        <ExpenseStatusCell
+                          expense={expense}
+                          threshold={threshold}
+                          canApprove={isAdmin && !!me && expense.created_by !== me}
+                          onPaid={() => void markPaid(expense.id, "paid")}
+                          onApprove={() => void approve(expense.id, expense.label)}
+                        />
+                      </td>
+                    ) : null}
                     <td className="px-3 py-2">
                       <ReceiptsToggle
                         count={receiptsByExpense[expense.id]?.length ?? 0}
@@ -392,7 +546,7 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
                   </tr>
                   {receiptsOf === expense.id && (
                     <tr id={`${id}-receipts-${expense.id}`} className="border-b border-border last:border-0">
-                      <td colSpan={8} className="px-4 pb-3">
+                      <td colSpan={9} className="px-4 pb-3">
                         <ReceiptsPanel
                           target={{ org: orgId, project: projectId, expense: expense.id }}
                           label={expense.label}
@@ -413,6 +567,50 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
         )}
       </section>
       {confirmDialog}
+    </div>
+  );
+}
+
+function ExpenseStatusCell({
+  expense,
+  threshold,
+  canApprove,
+  onPaid,
+  onApprove,
+}: {
+  expense: ProjectBudget["expenses"][number];
+  threshold: number | null;
+  canApprove: boolean;
+  onPaid: () => void;
+  onApprove: () => void;
+}) {
+  const committed = (expense.status ?? "paid") === "committed";
+  const needsApproval = threshold != null && expense.amount >= threshold;
+  return (
+    <div className="flex flex-col items-start gap-1 text-xs">
+      {committed ? (
+        <>
+          <StatusPill status="info" label={tr("Engagée", "Committed")} />
+          <Button size="sm" variant="outline" onClick={onPaid} aria-label={tr(`Marquer payée : ${expense.label}`, `Mark paid: ${expense.label}`)}>
+            <CheckCircle2 aria-hidden />
+            {tr("Payée", "Paid")}
+          </Button>
+        </>
+      ) : (
+        <span className="text-muted-foreground">{tr("Payée", "Paid")}</span>
+      )}
+      {expense.approved_at ? (
+        <StatusPill status="ok" label={tr("Approuvée", "Approved")} />
+      ) : needsApproval ? (
+        canApprove ? (
+          <Button size="sm" variant="outline" onClick={onApprove} aria-label={tr(`Approuver : ${expense.label}`, `Approve: ${expense.label}`)}>
+            <BadgeCheck aria-hidden />
+            {tr("Approuver", "Approve")}
+          </Button>
+        ) : (
+          <StatusPill status="warning" label={tr("À approuver", "To approve")} />
+        )
+      ) : null}
     </div>
   );
 }
@@ -458,6 +656,17 @@ function SurveySelect({ id, data, value, onChange }: { id: string; data: Project
   );
 }
 
+function SourceSelect({ id, data, value, onChange, emptyLabel }: { id: string; data: ProjectBudget; value: string; onChange: (value: string) => void; emptyLabel?: string }) {
+  return (
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
+      <option value="">{emptyLabel ?? tr("Aucune source", "No source")}</option>
+      {data.sources.map((source) => (
+        <option key={source.id} value={source.id}>{source.name}</option>
+      ))}
+    </select>
+  );
+}
+
 function CategorySelect({ id, value, onChange }: { id: string; value: BudgetCategory; onChange: (value: BudgetCategory) => void }) {
   return (
     <select id={id} value={value} onChange={(event) => onChange(event.target.value as BudgetCategory)} className={selectClass}>
@@ -475,6 +684,9 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
   const [quantity, setQuantity] = useState("1");
   const [unitCost, setUnitCost] = useState("");
   const [survey, setSurvey] = useState("");
+  const [source, setSource] = useState("");
+  const [startsOn, setStartsOn] = useState("");
+  const [endsOn, setEndsOn] = useState("");
   const [pending, setPending] = useState(false);
   const q = parseAmount(quantity);
   const cost = parseAmount(unitCost);
@@ -483,7 +695,9 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
     event.preventDefault();
     if (!label.trim() || q == null || q <= 0 || cost == null) return toast.error(tr("Renseignez le poste, une quantité et un coût unitaire.", "Fill in the item, a quantity and a unit cost."));
     setPending(true);
-    const { error } = await addBudgetLine(orgId, projectId, { category, label: label.trim(), quantity: q, unit_cost: cost, survey_id: survey || null });
+    if (startsOn && endsOn && endsOn < startsOn) return toast.error(tr("La fin de la période précède son début.", "The period ends before it starts."));
+    const finance = data.finance ? { funding_id: source || null, starts_on: startsOn || null, ends_on: endsOn || startsOn || null } : {};
+    const { error } = await addBudgetLine(orgId, projectId, { category, label: label.trim(), quantity: q, unit_cost: cost, survey_id: survey || null, ...finance });
     setPending(false);
     if (error) return toast.error(budgetError(error));
     setLabel("");
@@ -517,6 +731,25 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
           <Label htmlFor={`${id}-cost`}>{tr("Coût unitaire", "Unit cost")}</Label>
           <Input id={`${id}-cost`} inputMode="decimal" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
         </div>
+        {data.finance ? (
+          <>
+            <div className="lg:col-span-2">
+              <Label htmlFor={`${id}-source`}>{tr("Financé par", "Funded by")}</Label>
+              <SourceSelect id={`${id}-source`} data={data} value={source} onChange={setSource} />
+            </div>
+            <div>
+              <Label htmlFor={`${id}-start`}>{tr("Décaissé à partir du", "Disbursed from")}</Label>
+              <Input id={`${id}-start`} type="date" value={startsOn} onChange={(event) => setStartsOn(event.target.value)} aria-describedby={`${id}-period-hint`} />
+            </div>
+            <div>
+              <Label htmlFor={`${id}-end`}>{tr("Jusqu'au", "Until")}</Label>
+              <Input id={`${id}-end`} type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} aria-describedby={`${id}-period-hint`} />
+            </div>
+            <p id={`${id}-period-hint`} className="self-end pb-1 text-xs text-muted-foreground lg:col-span-2">
+              {tr("Sans dates, le montant est réparti sur toute la durée du projet.", "Without dates, the amount is spread over the whole project.")}
+            </p>
+          </>
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -542,6 +775,8 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
   const [agent, setAgent] = useState("");
   const [payee, setPayee] = useState("");
   const [reference, setReference] = useState("");
+  const [source, setSource] = useState("");
+  const [status, setStatus] = useState<ExpenseStatus>("paid");
   const [files, setFiles] = useState<File[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
@@ -561,6 +796,7 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
       field_agent_id: agent || null,
       payee: payee.trim() || null,
       reference: reference.trim() || null,
+      ...(data.finance ? { funding_id: source || (line ? (data.lines.find((item) => item.id === line)?.funding_id ?? null) : null), status } : {}),
     });
     if (error || !created) {
       setPending(false);
@@ -633,6 +869,24 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
           <Label htmlFor={`${id}-ref`}>{tr("N° de pièce (facultatif)", "Receipt no. (optional)")}</Label>
           <Input id={`${id}-ref`} maxLength={80} value={reference} onChange={(event) => setReference(event.target.value)} />
         </div>
+        {data.finance ? (
+          <>
+            <div>
+              <Label htmlFor={`${id}-source`}>{tr("Imputée à", "Charged to")}</Label>
+              <SourceSelect id={`${id}-source`} data={data} value={source} onChange={setSource} emptyLabel={tr("Source de la prévision, sinon aucune", "Planned item's source, else none")} />
+            </div>
+            <div>
+              <Label htmlFor={`${id}-status`}>{tr("Statut", "Status")}</Label>
+              <select id={`${id}-status`} value={status} onChange={(event) => setStatus(event.target.value as ExpenseStatus)} className={selectClass} aria-describedby={`${id}-status-hint`}>
+                <option value="paid">{tr("Payée", "Paid")}</option>
+                <option value="committed">{tr("Engagée (commande, contrat, à payer)", "Committed (order, contract, to pay)")}</option>
+              </select>
+            </div>
+            <p id={`${id}-status-hint`} className="self-end pb-1 text-xs text-muted-foreground sm:col-span-2">
+              {tr("Une dépense engagée réserve le budget sans sortir de trésorerie, jusqu'à son paiement.", "A committed expense reserves budget without leaving cash, until it is paid.")}
+            </p>
+          </>
+        ) : null}
         <div className="sm:col-span-2 lg:col-span-4">
           <Label htmlFor={`${id}-files`}>{tr("Pièces justificatives (facultatif)", "Receipts (optional)")}</Label>
           <input

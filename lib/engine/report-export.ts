@@ -37,6 +37,8 @@ export type ReportModel = {
   subtitle: string;
   authors: string;
   sections: ReportSection[];
+  /** Pied de page de la version imprimable (sinon : mention du traitement local). */
+  footer?: string;
 };
 
 function xml(value: string) {

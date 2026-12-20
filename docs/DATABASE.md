@@ -183,9 +183,11 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `support_tickets` | `number`, `created_by`, `org_id`, `kind` (`bug` / `feature` / `chart` / `question` / `account` / `other`), `title`, `body`, `page`, `status` (`open` / `in_progress` / `waiting` / `resolved` / `closed`), `priority`, `assigned_to`, `awaiting_staff` | Lu par l'auteur et l'équipe DataClira (`observer`) ; aucune écriture directe. 10 tickets par jour et par personne. |
 | `support_ticket_messages` | `ticket_id`, `author_id`, `from_staff`, `internal`, `body` | Notes internes (`internal`) jamais lues par l'auteur ; 60 réponses par heure. |
 | `project_budgets` | `project_id` (clé), `org_id`, `currency` (ISO 4217), `notes` | Un budget par projet, à part des enquêtes. |
-| `budget_lines` | `project_id`, `category` (salaires, per diem, transport…), `label`, `quantity`, `unit_cost`, `amount` (calculé), `survey_id` | Prévisions. |
-| `project_expenses` | `project_id`, `category`, `label`, `amount`, `spent_on`, `payee`, `reference`, `line_id`, `survey_id`, `field_agent_id` | Dépenses réelles. Budget lu et écrit par researcher et plus ; chaque changement entre dans `audit_logs` (`budget.*`). |
+| `budget_lines` | `project_id`, `category` (salaires, per diem, transport…), `label`, `quantity`, `unit_cost`, `amount` (calculé), `survey_id` | Prévisions ; depuis l'ADR 0021 : `funding_id`, `starts_on` / `ends_on` (période de décaissement). `project_budgets` reçoit `starts_on`, `ends_on`, `approval_threshold`. |
+| `project_expenses` | `project_id`, `category`, `label`, `amount`, `spent_on`, `payee`, `reference`, `line_id`, `survey_id`, `field_agent_id` | Dépenses réelles ; depuis l'ADR 0021 : `funding_id`, `status` (engagée / payée), `approved_by` / `approved_at` (par `approve_expense`, jamais par la personne qui a saisi). Budget lu et écrit par researcher et plus ; chaque changement entre dans `audit_logs` (`budget.*`). |
 | `expense_receipts` | `expense_id`, `storage_path`, `file_name`, `mime_type`, `size_bytes`, `uploaded_by` | Pièces justificatives d'une dépense (10 au plus, 10 Mo, PDF/JPEG/PNG/WebP) ; fichiers dans le bucket privé `budget-receipts`. Lecture researcher et plus ; écriture seulement par `add_expense_receipt` / `delete_expense_receipt` (`20261224090000_budget_receipts.sql`). |
+| `funding_sources` | `project_id`, `name`, `kind` (grant, contract, own_funds, loan, in_kind, other), `reference`, `amount`, `indirect_rate` | Sources de financement du projet (ADR 0021). |
+| `funding_tranches` | `funding_id`, `label`, `expected_on`, `amount`, `received_on`, `received_amount`, `reference` | Échéancier des versements, puis réception. |
 
 ### 3.10 Notifications et réactions — `20261223090000_notifications_social.sql` (ADR 0018)
 
