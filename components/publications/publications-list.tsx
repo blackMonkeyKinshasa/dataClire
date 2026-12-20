@@ -210,7 +210,7 @@ export function PublicationsList() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={tr("Titre, auteur, organisation, discipline…", "Title, author, organisation, discipline…")}
                 enterKeyHint="search"
-                className="min-h-10 w-full rounded-xl border border-border bg-background pr-3 pl-9 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
+                className="min-h-10 w-full rounded-xl border border-input bg-card pr-3 pl-9 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
               />
             </label>
             {tab !== "mine" && (

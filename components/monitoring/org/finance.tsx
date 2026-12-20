@@ -48,7 +48,7 @@ import { printReportHtml, reportPrintHtml } from "@/lib/engine/report-print";
 import { formatNumber, tr } from "@/lib/i18n";
 import { cn, downloadBlob } from "@/lib/utils";
 
-const selectClass = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm";
+const selectClass = "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm";
 const GRID = "var(--border)";
 const tick = { fontSize: 11, fill: "var(--muted-foreground)" };
 

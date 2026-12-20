@@ -197,6 +197,12 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `notification_preferences` | `user_id`, `muted` (types coupés) | Écrite par `set_notification_muted` (liste fermée). |
 | `publication_likes`, `publication_saves` | `publication_id`, `user_id`, `created_at` | Chacun ne lit que ses lignes ; compteurs par `publication_social` (sans compte : publications grand public). |
 
+### 3.11 Signalements de terrain — `20261228090000_field_reports.sql` (ADR 0022)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `field_reports` | `survey_id`, `agent_id` (auteur), `supervisor_id` (superviseur de l'équipe au moment de l'envoi), `client_id` (créé par le téléphone, unique par auteur), `kind` (refusal, absent, access, safety, questionnaire, equipment, other), `message`, `status` (open / seen / resolved), `handled_note`, `handled_by_agent` / `handled_by`, `handled_at` | Écrite par les fonctions seulement ; lue par analyst et plus. 50 signalements par jour et par personne. Notification `collect.field_report` aux chercheurs. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -207,6 +213,8 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Collecte (téléphone) | `claim_field_access`, `field_assigned_surveys`, `field_my_teams` (superviseur), `receive_submissions` | session liée par code |
 | Corrections (chercheur) | `create_submission_query` (analyst ; choisir un autre enquêteur : researcher), `update_submission_query` (`reassign`, `accept`, `reopen`, `cancel` : researcher ; son auteur peut annuler) | analyst / researcher |
 | Corrections (téléphone) | `field_open_queries`, `answer_submission_query` | session liée par code |
+| Signalements (téléphone) | `field_report`, `field_my_reports` ; superviseur : `field_team_activity` (signalements et demandes de correction de son équipe, sans les valeurs), `field_handle_report` | session liée par code |
+| Signalements (chercheur) | `handle_field_report` (vu, réglé, rouvert) | researcher |
 | Lien public | `public_survey`, `submit_public` | session anonyme (captcha) |
 | Données | `freeze_version`, `review_transformation` | researcher |
 | Tâches | `enqueue_job` (analyst ; researcher pour `ingest`, `execute`, `sync`, `ai`), `cancel_job` | analyst |

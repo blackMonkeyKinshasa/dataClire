@@ -22,7 +22,7 @@ import type { Project, ReportBlock, ReportKpi, ReportKpiKind } from "@/types";
 
 type VariableStat = "mean" | "median" | "share" | "filled";
 
-const selectClass = "h-9 min-w-0 max-w-full rounded-lg border border-input bg-background px-2 text-xs";
+const selectClass = "h-9 min-w-0 max-w-full rounded-lg border border-input bg-card px-2 text-xs";
 
 /**
  * Choix des chiffres du bloc « Indicateurs » : cases à cocher pour les indicateurs

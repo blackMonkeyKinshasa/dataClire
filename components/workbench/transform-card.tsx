@@ -22,7 +22,7 @@ import type { ColumnTransform, Project, TransformOp } from "@/types";
 
 type Condition = "all" | "gt" | "lt";
 
-const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm";
+const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm";
 
 /**
  * Transformer une colonne entière depuis l'application : conversion d'unités

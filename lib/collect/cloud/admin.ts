@@ -13,7 +13,7 @@ import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/components/collect/admin-api";
 import { submissionElement } from "@/lib/collect/cloud/payload";
 import { checkForm, formSignature, UUID_RE, type SurveyForm } from "@/lib/collect/form";
-import type { EnumeratorInfo, OutgoingSubmission, Submission, SubmissionQuery, Survey, SurveyStatus, SurveyTeams } from "@/lib/collect/types";
+import type { EnumeratorInfo, OutgoingSubmission, Submission, SubmissionQuery, Survey, SurveyFieldReport, SurveyStatus, SurveyTeams } from "@/lib/collect/types";
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 
@@ -557,6 +557,58 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     return { enumerator: await enumerator(id), code };
   }
 
+  /** Signalements du terrain d'une enquête (ADR 0022), avec le nom de qui les a envoyés. */
+  async function surveyReports(surveyId: string): Promise<{ reports: SurveyFieldReport[] }> {
+    await survey(surveyId);
+    type Row = {
+      id: string;
+      agent_id: string;
+      supervisor_id: string | null;
+      kind: string;
+      message: string;
+      status: "open" | "seen" | "resolved";
+      handled_note: string;
+      handled_at: string | null;
+      handled_by_agent: string | null;
+      created_at: string;
+    };
+    const result = await supabase
+      .from("field_reports")
+      .select("id, agent_id, supervisor_id, kind, message, status, handled_note, handled_at, handled_by_agent, created_at")
+      .eq("survey_id", surveyId)
+      .order("created_at", { ascending: false })
+      .limit(500)
+      .returns<Row[]>();
+    if (result.error?.code === "42P01" || result.error?.code === "PGRST205") throw new ApiError("reports_unavailable", 501);
+    const rows = check(result);
+    const ids = [...new Set(rows.flatMap((row) => [row.agent_id, row.supervisor_id, row.handled_by_agent]).filter((id): id is string => !!id))];
+    const agents = ids.length
+      ? check(await supabase.from("field_agents").select("id, display_name, pseudonym").in("id", ids).returns<{ id: string; display_name: string; pseudonym: string | null }[]>())
+      : [];
+    const name = new Map(agents.map((agent) => [agent.id, agent]));
+    return {
+      reports: rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        message: row.message,
+        status: row.status,
+        note: row.handled_note,
+        createdAt: row.created_at,
+        handledAt: row.handled_at ?? undefined,
+        agentName: name.get(row.agent_id)?.display_name ?? "?",
+        agentPseudonym: name.get(row.agent_id)?.pseudonym ?? undefined,
+        supervisorName: row.supervisor_id ? name.get(row.supervisor_id)?.display_name : undefined,
+        handledBySupervisor: row.handled_by_agent ? name.get(row.handled_by_agent)?.display_name : undefined,
+      })),
+    };
+  }
+
+  async function handleReport(surveyId: string, body: { id?: string; status?: string; note?: string }) {
+    if (!body.id || !UUID_RE.test(body.id)) throw new ApiError("not_found", 404);
+    check(await supabase.rpc("handle_field_report", { p_report: body.id, p_status: body.status ?? "", p_note: body.note ?? "" }));
+    return surveyReports(surveyId);
+  }
+
   /**
    * Import d'une sauvegarde de téléphone : mêmes contrôles qu'un envoi (empreinte
    * vérifiée par la base). Les fiches déjà reçues sont reconnues ici, avant l'envoi.
@@ -617,6 +669,8 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         result = await publish(parts[1]);
       } else if (parts[0] === "surveys" && parts[2] === "teams") {
         result = method === "GET" ? await surveyTeams(parts[1]) : await updateTeams(parts[1], body);
+      } else if (parts[0] === "surveys" && parts[2] === "reports") {
+        result = method === "GET" ? await surveyReports(parts[1]) : await handleReport(parts[1], body);
       } else if (parts[0] === "supervisors" && parts.length === 1) {
         result = method === "GET" ? await listSupervisors() : await createSupervisor(body);
       } else if (parts[0] === "supervisors" && parts.length === 2) {

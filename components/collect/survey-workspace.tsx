@@ -11,6 +11,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi, useCollectMode } from "@/components/collect/collect-api";
 import { TeamsPanel } from "@/components/collect/teams-panel";
+import { ReportsPanel } from "@/components/collect/reports-panel";
 import { FormEditor, problemMessage } from "@/components/collect/form-editor";
 import { ImportQuestionsDialog } from "@/components/collect/import-questions-dialog";
 import { statusLabel, statusTone } from "@/components/collect/surveys-card";
@@ -20,7 +21,7 @@ import type { Survey, SurveyStatus } from "@/lib/collect/types";
 import { tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
 
-type Tab = "form" | "data" | "teams";
+type Tab = "form" | "data" | "teams" | "reports";
 
 export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
   const adminApi = useAdminApi();
@@ -249,7 +250,12 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
             [
               ["form", tr(`Questionnaire (${draft.questions.length})`, `Questionnaire (${draft.questions.length})`)],
               ["data", tr("Données reçues", "Received data")],
-              ...(cloud ? [["teams", tr("Équipes", "Teams")]] : []),
+              ...(cloud
+                ? [
+                    ["teams", tr("Équipes", "Teams")],
+                    ["reports", tr("Signalements", "Reports")],
+                  ]
+                : []),
             ] as Array<[Tab, string]>
           ).map(([id, label]) => (
             <button
@@ -282,6 +288,8 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
         <FormEditor form={draft} onChange={changeDraft} problems={problems} readOnlyNames={publishedNames} />
       ) : tab === "teams" ? (
         <TeamsPanel surveyId={surveyId} />
+      ) : tab === "reports" ? (
+        <ReportsPanel surveyId={surveyId} />
       ) : (
         <SubmissionsPanel surveyId={surveyId} />
       )}

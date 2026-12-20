@@ -194,7 +194,7 @@ function NewTicketForm({ orgs, onCreated }: { orgs: CloudOrg[]; onCreated: () =>
         {orgs.length ? (
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-org`}>{tr("Organisation concernée (facultatif)", "Organisation concerned (optional)")}</Label>
-            <select id={`${id}-org`} value={org} onChange={(event) => setOrg(event.target.value)} className="h-11 max-w-xs rounded-lg border border-border bg-background px-3 text-sm">
+            <select id={`${id}-org`} value={org} onChange={(event) => setOrg(event.target.value)} className="h-11 max-w-xs rounded-lg border border-input bg-card px-3 text-sm">
               <option value="">{tr("Aucune", "None")}</option>
               {orgs.map((item) => (
                 <option key={item.id} value={item.id}>{item.name}</option>

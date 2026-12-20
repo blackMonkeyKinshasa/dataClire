@@ -5,6 +5,7 @@ import { CloudOff, Loader2, LogOut, RefreshCw, ShieldCheck, Wifi } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FieldReportsPanel, TeamActivityPanel } from "@/components/collect/field/field-reports";
 import { cloudMyTeams, type SupervisedSurvey } from "@/lib/collect/client/cloud";
 import type { Session } from "@/lib/collect/client/db";
 import { tr } from "@/lib/i18n";
@@ -88,6 +89,8 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
         </Button>
       </Card>
 
+      <TeamActivityPanel refreshKey={at} />
+
       {surveys && surveys.length === 0 && (
         <EmptyState
           compact
@@ -156,10 +159,19 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
         );
       })}
 
+      {surveys && surveys.length > 0 && (
+        <FieldReportsPanel
+          agentId={session.enumerator.id}
+          online={online}
+          supervisor
+          surveys={surveys.filter((survey) => survey.status !== "draft").map((survey) => ({ surveyId: survey.surveyId, title: survey.title }))}
+        />
+      )}
+
       <p className="text-xs text-muted-foreground">
         {tr(
-          "Vous voyez seulement le nombre de fiches de votre équipe, jamais les réponses. Les corrections passent par le chercheur.",
-          "You only see your team's record counts, never the answers. Corrections go through the researcher.",
+          "Vous voyez le nombre de fiches, les signalements et les demandes de correction de votre équipe, jamais les réponses. Les corrections passent par le chercheur.",
+          "You see your team's record counts, reports and correction requests, never the answers. Corrections go through the researcher.",
         )}
       </p>
       <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>

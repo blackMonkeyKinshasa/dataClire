@@ -98,7 +98,7 @@ export function CorrectionFiller({ initial, onExit, onSaved }: { initial: LocalQ
           const value = question.name in query.corrections ? query.corrections[question.name] : original;
           const changed = question.name in query.corrections;
           return (
-            <div key={question.name} className="space-y-2">
+            <div key={question.name} className="space-y-2 rounded-xl border border-l-4 border-question-border border-l-question-accent bg-question p-4" data-testid="question-card">
               <QuestionBadges question={question} />
               <h2 id={`field-${question.name}-label`} className="text-lg font-semibold leading-snug">
                 <label htmlFor={`field-${question.name}`}>{question.label}</label>
@@ -132,7 +132,7 @@ export function CorrectionFiller({ initial, onExit, onSaved }: { initial: LocalQ
             id="correction-note"
             aria-describedby="correction-note-hint"
             maxLength={1000}
-            className="box-border block min-h-24 w-full min-w-0 max-w-full resize-y rounded-lg border border-input bg-background px-4 py-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="box-border block min-h-24 w-full min-w-0 max-w-full resize-y rounded-lg border border-input bg-card px-4 py-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             value={query.note}
             onChange={(event) => void persist({ ...query, note: event.target.value, status: "todo", updatedAt: new Date().toISOString() })}
           />

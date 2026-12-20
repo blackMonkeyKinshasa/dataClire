@@ -184,7 +184,7 @@ test("console : le pied de page public se règle dans « Site public »", async 
   await page.getByRole("tab", { name: "Site public" }).click();
   await page.getByLabel("E-mail de contact").fill(`contact.${run}@example.org`);
   await page.getByLabel("Téléphone").fill("+243 81 000 0000");
-  await page.getByLabel("LinkedIn").fill("https://www.linkedin.com/company/dataclira");
+  await page.getByRole("textbox", { name: "LinkedIn" }).fill("https://www.linkedin.com/company/dataclira");
   await page.getByRole("button", { name: "Ajouter un lien" }).click();
   await page.getByLabel("Libellé 1").fill("Blog");
   await page.getByLabel("Adresse 1").fill("https://blog.example.org");

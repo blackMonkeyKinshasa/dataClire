@@ -221,7 +221,7 @@ export function RulesPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <select
                   aria-label={tr(`Action de ${rule.name}`, `Action for ${rule.name}`)}
-                  className="h-10 rounded-lg border border-input bg-background px-2 text-xs"
+                  className="h-10 rounded-lg border border-input bg-card px-2 text-xs"
                   value={rule.action}
                   onChange={(e) => onChange(setRuleAction(project, rule.id, e.target.value as RuleAction))}
                 >

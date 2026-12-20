@@ -11,8 +11,13 @@
   /* Mode clair adouci : fond gris-bleu, cartes cassées (pas de blanc pur qui éblouit). */
   --background: #e9edf2;
   --foreground: #1b2433;
-  --card: #f5f7fa;
+  /* Cartes nettement plus claires que le fond, bordure visible (ombre légère en plus). */
+  --card: #fbfcfd;
   --card-foreground: #1b2433;
+  /* Cartes de question (enquêtes) : teinte cyan, liseré d'accent 3.3:1 sur le fond. */
+  --question: #e6f5f9;
+  --question-border: #8fcfdf;
+  --question-accent: #0891b2;
   --popover: #f8fafc;
   --popover-foreground: #1b2433;
   --primary: #0891b2;
@@ -29,8 +34,8 @@
   --success: #059669;
   --warning: #d97706;
   --estimate: #0f766e;
-  --border: #d4dbe4;
-  --input: #c9d2dd;
+  --border: #c5ceda;
+  --input: #7d899b;
   --ring: #06b6d4;
   /* Arrondis sobres : 12 px au plus (cartes), 8–10 px pour boutons et champs. */
   --radius: 8px;
@@ -48,8 +53,11 @@
   color-scheme: dark;
   --background: #020617;
   --foreground: #f1f5f9;
-  --card: #0f172a;
+  --card: #101b30;
   --card-foreground: #f8fafc;
+  --question: #0a2733;
+  --question-border: #1f6a7e;
+  --question-accent: #22d3ee;
   --popover: #0f172a;
   --popover-foreground: #f8fafc;
   --primary: #06b6d4;
@@ -64,8 +72,8 @@
   --success: #34d399;
   --warning: #fbbf24;
   --estimate: #2dd4bf;
-  --border: #1e293b;
-  --input: #1e293b;
+  --border: #2a3850;
+  --input: #64748b;
   --ring: #22d3ee;
   --header: rgba(15, 23, 42, 0.82);
   --sidebar: #0a1120;
@@ -81,6 +89,9 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-question: var(--question);
+  --color-question-border: var(--question-border);
+  --color-question-accent: var(--question-accent);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -150,8 +161,12 @@
   --radius-3xl: 12px;
 }
 
-* {
-  border-color: var(--border);
+/* Dans la couche « base » : hors couche, cette règle écraserait toutes les couleurs de
+   bordure des utilitaires (cyan, ambre, rose… tout devenait gris). */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 }
 
 html,

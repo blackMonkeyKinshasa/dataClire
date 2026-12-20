@@ -15,7 +15,7 @@ import { tr } from "@/lib/i18n";
 import { formatDateTime } from "@/lib/utils";
 
 const fieldClass =
-  "box-border block w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "box-border block w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Enquêteurs actifs du projet (vide si l'utilisateur ne gère pas l'équipe de terrain). */
 export function useActiveEnumerators(enabled: boolean) {

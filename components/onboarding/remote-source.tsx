@@ -118,7 +118,7 @@ export function RemoteSource({
           </LabelWithHelp>
           <select
             id="remote-server"
-            className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
             value={preset}
             disabled={disabled || loading}
             onChange={(event) => {
@@ -239,7 +239,7 @@ export function RemoteSource({
           </LabelWithHelp>
           <select
             id="remote-form"
-            className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
             value={formId}
             disabled={disabled}
             onChange={(event) => pickForm(event.target.value)}

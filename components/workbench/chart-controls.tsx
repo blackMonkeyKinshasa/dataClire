@@ -12,7 +12,7 @@ import { chartSlots, listSlot, slotOptions, type SlotSpec } from "@/lib/engine/r
 import { tr } from "@/lib/i18n";
 import type { Project, ReportBlock } from "@/types";
 
-const selectClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-xs";
+const selectClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-xs";
 
 function SlotSelect({ project, block, slot, onChange }: { project: Project; block: ReportBlock; slot: SlotSpec; onChange: (patch: Partial<ReportBlock>) => void }) {
   const id = useId();
@@ -68,7 +68,7 @@ function VariableChecklist({ project, block, onChange }: { project: Project; blo
       ? tr(`Toutes les variables (${options.length})`, `All variables (${options.length})`)
       : tr(`${chosen.size} variable(s) cochée(s)`, `${chosen.size} variable(s) ticked`);
   return (
-    <details className="col-span-full rounded-lg border border-border bg-background px-3 py-1 text-xs" open={block.kind === "correlation" && chosen.size < 2}>
+    <details className="col-span-full rounded-lg border border-input bg-card px-3 py-1 text-xs" open={block.kind === "correlation" && chosen.size < 2}>
       <summary className="min-h-9 cursor-pointer py-2 font-semibold">
         {tr("Variables du graphique", "Chart variables")} · <span className="font-normal text-muted-foreground">{summary}</span>
       </summary>
@@ -83,7 +83,7 @@ function VariableChecklist({ project, block, onChange }: { project: Project; blo
             <label htmlFor={filterId} className="sr-only">
               {tr("Filtrer les variables", "Filter variables")}
             </label>
-            <input id={filterId} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={tr("Filtrer…", "Filter…")} className="h-9 w-full rounded-lg border border-input bg-background px-2" />
+            <input id={filterId} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder={tr("Filtrer…", "Filter…")} className="h-9 w-full rounded-lg border border-input bg-card px-2" />
           </div>
           {block.kind === "completeness" && (
             <button type="button" className="min-h-9 rounded-lg border border-border px-2 font-semibold hover:bg-muted" onClick={() => onChange({ variables: [] })}>

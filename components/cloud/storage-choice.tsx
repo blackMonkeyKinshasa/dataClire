@@ -104,7 +104,7 @@ export function StorageChoice({ onChange }: { onChange: (value: StorageSelection
             id={`${id}-org`}
             value={orgId}
             onChange={(event) => update("cloud", event.target.value)}
-            className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+            className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
           >
             {writable.map((org) => (
               <option key={org.id} value={org.id}>

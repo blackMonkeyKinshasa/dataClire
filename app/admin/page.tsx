@@ -383,7 +383,7 @@ function Incidents({ incidents, onChange, canAct }: { incidents: Incident[]; onC
               id={`${id}-sev`}
               value={severity}
               onChange={(e) => setSeverity(e.target.value)}
-              className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm"
+              className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
             >
               <option value="minor">{tr("Mineure", "Minor")}</option>
               <option value="major">{tr("Majeure", "Major")}</option>

@@ -502,7 +502,7 @@ export function DerivedCard({
                 <label className="ml-auto inline-flex items-center gap-2 text-muted-foreground">
                   {tr("Méthode", "Method")}
                   <select
-                    className="h-8 rounded-lg border border-input bg-background px-2 text-xs text-foreground"
+                    className="h-8 rounded-lg border border-input bg-card px-2 text-xs text-foreground"
                     aria-label={tr(`Méthode de calcul de ${item.name}`, `Calculation method of ${item.name}`)}
                     {...tipProps(HELP.derived.whoMethod)}
                     value={item.zscoreMethod ?? "who"}

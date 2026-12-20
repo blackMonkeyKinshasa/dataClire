@@ -318,7 +318,7 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
                     value={enumerator.supervisorId ?? ""}
                     onChange={(event) => void chooseSupervisor(enumerator, event.target.value)}
                     disabled={!enumerator.active}
-                    className="h-9 min-w-48 rounded-lg border border-border bg-background px-2 text-sm pointer-coarse:h-11"
+                    className="h-9 min-w-48 rounded-lg border border-input bg-card px-2 text-sm pointer-coarse:h-11"
                   >
                     <option value="">{tr("Aucun superviseur", "No supervisor")}</option>
                     {leads

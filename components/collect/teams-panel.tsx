@@ -14,7 +14,7 @@ import type { EnumeratorInfo, SurveyTeams } from "@/lib/collect/types";
 import { tr } from "@/lib/i18n";
 import { cn, formatDateTime, formatNumber } from "@/lib/utils";
 
-const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm pointer-coarse:h-11";
+const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm pointer-coarse:h-11";
 const NO_TEAM = "";
 
 type Loaded = { teams: SurveyTeams; enumerators: EnumeratorInfo[]; supervisors: EnumeratorInfo[] };

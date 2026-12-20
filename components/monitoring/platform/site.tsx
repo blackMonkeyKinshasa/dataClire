@@ -130,7 +130,7 @@ export function PlatformSite({ canEdit }: { canEdit: boolean }) {
                 maxLength={300}
                 value={settings.address ?? ""}
                 onChange={(e) => set("address", e.target.value)}
-                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                className="w-full rounded-lg border border-input bg-card px-3 py-2 text-sm"
               />
             </div>
           </Card>

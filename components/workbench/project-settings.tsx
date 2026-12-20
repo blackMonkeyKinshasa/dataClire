@@ -108,7 +108,7 @@ function ProjectSettingsDialog({ project, onClose }: { project: Project; onClose
             </LabelWithHelp>
             <select
               id={`${ids}-type`}
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
               value={researchType}
               onChange={(e) => pickType(e.target.value as ResearchType)}
               aria-describedby={`${ids}-type-hint`}

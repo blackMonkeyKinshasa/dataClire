@@ -202,3 +202,83 @@ export async function cloudAnswerQuery(id: string, corrections: Answers, note: s
   if (error) failure(error);
   return data === "answered" ? "answered" : "closed";
 }
+
+/* -------------------------------------------------------------------------- */
+/* Signalements de terrain et activité de l'équipe (ADR 0022)                 */
+/* -------------------------------------------------------------------------- */
+
+export const FIELD_REPORT_KINDS = ["refusal", "absent", "access", "safety", "questionnaire", "equipment", "other"] as const;
+export type FieldReportKind = (typeof FIELD_REPORT_KINDS)[number];
+export type FieldReportStatus = "open" | "seen" | "resolved";
+
+/** Signalement tel que la base le renvoie au téléphone. */
+export interface FieldReport {
+  id: string;
+  clientId?: string;
+  surveyId: string;
+  surveyTitle: string;
+  agentName?: string;
+  agentPseudonym?: string | null;
+  kind: FieldReportKind;
+  message: string;
+  status: FieldReportStatus;
+  note: string;
+  createdAt: string;
+  handledAt: string | null;
+}
+
+/** Demande de correction vue par le superviseur : libellés des questions, jamais les valeurs. */
+export interface TeamQuery {
+  id: string;
+  surveyId: string;
+  surveyTitle: string;
+  agentName: string | null;
+  agentPseudonym: string | null;
+  message: string;
+  status: "open" | "answered" | "accepted" | "cancelled";
+  note: string;
+  questions: string[];
+  createdAt: string;
+  answeredAt: string | null;
+  resolvedAt: string | null;
+}
+
+export interface TeamActivity {
+  reports: FieldReport[];
+  queries: TeamQuery[];
+}
+
+/** Envoie un signalement ; un renvoi avec le même `clientId` ne crée rien de plus. */
+export async function cloudSendReport(report: { clientId: string; surveyId: string; kind: FieldReportKind; message: string }): Promise<string> {
+  const { data, error } = await fieldClient().rpc("field_report", {
+    p_client: report.clientId,
+    p_survey: report.surveyId,
+    p_kind: report.kind,
+    p_message: report.message,
+  });
+  if (error) failure(error);
+  return data as string;
+}
+
+/** Signalements envoyés par la personne connectée (30 derniers jours). */
+export async function cloudMyReports(): Promise<FieldReport[]> {
+  const { data, error } = await fieldClient().rpc("field_my_reports");
+  if (missingFunction(error)) return [];
+  if (error) failure(error);
+  return (data ?? []) as FieldReport[];
+}
+
+/** Superviseur : signalements et demandes de correction de ses équipes. */
+export async function cloudTeamActivity(): Promise<TeamActivity> {
+  const { data, error } = await fieldClient().rpc("field_team_activity");
+  if (missingFunction(error)) return { reports: [], queries: [] };
+  if (error) failure(error);
+  const value = (data ?? {}) as Partial<TeamActivity>;
+  return { reports: value.reports ?? [], queries: value.queries ?? [] };
+}
+
+/** Superviseur : signalement « vu » ou « réglé », avec une note facultative. */
+export async function cloudHandleReport(id: string, status: "seen" | "resolved", note = ""): Promise<void> {
+  const { error } = await fieldClient().rpc("field_handle_report", { p_report: id, p_status: status, p_note: note });
+  if (error) failure(error);
+}

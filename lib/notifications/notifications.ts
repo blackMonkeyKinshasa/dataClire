@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { numberLocale, tr } from "@/lib/i18n";
 import { roleLabel } from "@/lib/monitoring/roles";
+import { reportKindLabel } from "@/lib/collect/field-reports";
 
 /**
  * Notifications centrales (ADR 0018) : la base les écrit (triggers), l'interface les met
@@ -22,7 +23,8 @@ export type NotificationKind =
   | "org.invitation_declined"
   | "support.reply"
   | "support.status"
-  | "collect.query_answered";
+  | "collect.query_answered"
+  | "collect.field_report";
 
 export type AppNotification = {
   id: string;
@@ -53,6 +55,7 @@ export const NOTIFICATION_SETTINGS: { kind: NotificationKind; group: Notificatio
   { kind: "support.reply", group: "support" },
   { kind: "support.status", group: "support" },
   { kind: "collect.query_answered", group: "collect" },
+  { kind: "collect.field_report", group: "collect" },
 ];
 
 /** Invitation à rejoindre une organisation : toujours reçue (pas de réglage), à accepter ou refuser. */
@@ -106,6 +109,8 @@ export function settingLabel(kind: NotificationKind): string {
       return tr("l'équipe DataClira répond à ma demande", "the DataClira team answers my request");
     case "support.status":
       return tr("ma demande change d'état", "my request changes status");
+    case "collect.field_report":
+      return tr("le terrain envoie un signalement (refus, absence, accès…)", "the field sends a report (refusal, absence, access…)");
     default:
       return tr("un enquêteur répond à une demande de correction", "an enumerator answers a correction request");
   }
@@ -215,6 +220,14 @@ export function notificationText(item: Pick<AppNotification, "kind" | "data" | "
           item.count > 1
             ? tr(`${item.count} corrections à valider dans « ${text(data.survey)} »`, `${item.count} corrections to review in “${text(data.survey)}”`)
             : tr(`Une correction est à valider dans « ${text(data.survey)} »`, `A correction is waiting for review in “${text(data.survey)}”`),
+      };
+    case "collect.field_report":
+      return {
+        title:
+          item.count > 1
+            ? tr(`${item.count} signalements du terrain dans « ${text(data.survey)} »`, `${item.count} field reports in “${text(data.survey)}”`)
+            : tr(`Signalement du terrain dans « ${text(data.survey)} »`, `Field report in “${text(data.survey)}”`),
+        detail: reportKindLabel(text(data.kind)),
       };
     default:
       return { title: tr("Nouvelle activité", "New activity") };

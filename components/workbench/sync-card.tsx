@@ -15,7 +15,7 @@ import { formatDateTime } from "@/lib/utils";
 import type { Project, RemoteLink } from "@/types";
 
 const INTERVALS = [5, 15, 30, 60];
-const selectClass = "h-10 rounded-lg border border-input bg-background px-2 text-sm";
+const selectClass = "h-10 rounded-lg border border-input bg-card px-2 text-sm";
 
 function providerName(link: RemoteLink) {
   return link.provider === "odk" ? "ODK Central" : "KoboToolbox";

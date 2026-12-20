@@ -63,7 +63,7 @@ export function EdaPanel({ project }: { project: Project }) {
               </p>
             ) : (
               <select
-                className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
+                className="h-9 rounded-lg border border-input bg-card px-2 text-xs"
                 value={numeric}
                 onChange={(e) => setNumeric(e.target.value)}
                 aria-label={tr("Variable numérique", "Numeric variable")}
@@ -111,7 +111,7 @@ export function EdaPanel({ project }: { project: Project }) {
         >
           <div className="flex flex-wrap items-start gap-3">
             <select
-              className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
+              className="h-9 rounded-lg border border-input bg-card px-2 text-xs"
               value={rowVar}
               onChange={(e) => setRowVar(e.target.value)}
               aria-label={tr("Variable catégorielle", "Categorical variable")}
@@ -151,7 +151,7 @@ export function EdaPanel({ project }: { project: Project }) {
           <div className="flex flex-wrap items-start gap-3">
             <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
               <select
-                className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
+                className="h-9 rounded-lg border border-input bg-card px-2 text-xs"
                 value={rowVar}
                 onChange={(e) => setRowVar(e.target.value)}
                 aria-label={tr("Variable en lignes", "Row variable")}
@@ -163,7 +163,7 @@ export function EdaPanel({ project }: { project: Project }) {
                 ))}
               </select>
               <select
-                className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
+                className="h-9 rounded-lg border border-input bg-card px-2 text-xs"
                 value={colVar}
                 onChange={(e) => setColVar(e.target.value)}
                 aria-label={tr("Variable en colonnes", "Column variable")}

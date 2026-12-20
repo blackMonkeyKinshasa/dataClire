@@ -49,7 +49,7 @@ import {
 import { formatNumber, tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const selectClass = "h-11 w-full rounded-lg border border-border bg-background px-3 text-sm";
+const selectClass = "h-11 w-full rounded-lg border border-input bg-card px-3 text-sm";
 
 /**
  * Budget par projet (ADR 0017) : prévisions et dépenses, salaires compris, dans des tables

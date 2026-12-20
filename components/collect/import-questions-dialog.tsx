@@ -235,7 +235,7 @@ export function ImportQuestionsDialog({
               surveys && (
                 <select
                   id={`${ids}-survey`}
-                  className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                  className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
                   defaultValue=""
                   disabled={busy}
                   onChange={(event) => {
@@ -267,7 +267,7 @@ export function ImportQuestionsDialog({
             ) : (
               <select
                 id={`${ids}-project`}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
                 defaultValue=""
                 disabled={busy}
                 onChange={(event) => {

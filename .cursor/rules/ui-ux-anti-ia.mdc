@@ -10,7 +10,7 @@ Tu conçois l’interface de **DataClira** : un atelier de données pour cherche
 
 ## Identité verrouillée (ne pas remplacer)
 
-- **Fonds** : clair adouci `#e9edf2` (cartes `#f5f7fa`, jamais de blanc pur qui éblouit) / sombre `#020617`. Menu latéral `bg-sidebar`. Cartes `bg-card`, bordures `border-border`
+- **Fonds** : clair adouci `#e9edf2` (cartes `#fbfcfd` avec bordure `#c5ceda` et ombre légère, jamais de blanc pur qui éblouit) / sombre `#020617` (cartes `#101b30`). Une carte doit se détacher du fond : jamais `bg-background` pour un bloc posé sur le fond. Champs `bg-card` + `border-input` (3:1). Cartes de question des enquêtes : `bg-question`, `border-question-border`, liseré gauche `border-l-4 border-l-question-accent`. Menu latéral `bg-sidebar`. Cartes `bg-card`, bordures `border-border`
 - **Accents** : cyan primaire (`#0891b2` / `#06b6d4`) → indigo (`#4f46e5` / `#6366f1`)
 - **Statuts** : émeraude succès, ambre attention, rose danger — jamais une seule couleur pour un état
 - **Typo** : Geist Sans + Geist Mono (variables `--font-geist-*`). Inter, Poppins, Roboto interdits

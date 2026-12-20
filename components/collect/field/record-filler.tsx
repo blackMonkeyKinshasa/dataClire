@@ -209,7 +209,8 @@ export function RecordFiller({
           </dl>
         </div>
       ) : question ? (
-        <div className="min-w-0 flex-1 space-y-4 p-4">
+        <div className="min-w-0 flex-1 p-4">
+          <div className="space-y-4 rounded-xl border border-l-4 border-question-border border-l-question-accent bg-question p-4" data-testid="question-card">
           <p className="text-xs font-semibold text-muted-foreground">
             {tr(`Question ${position + 1} sur ${visible.length}`, `Question ${position + 1} of ${visible.length}`)}
           </p>
@@ -235,6 +236,7 @@ export function RecordFiller({
               {error}
             </p>
           )}
+          </div>
         </div>
       ) : null}
 

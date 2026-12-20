@@ -274,7 +274,7 @@ function MemberRow({
               id={id}
               value={member.role}
               onChange={(event) => onRole(member, event.target.value as OrgRole)}
-              className="h-9 rounded-lg border border-border bg-background px-2 text-sm pointer-coarse:h-11"
+              className="h-9 rounded-lg border border-input bg-card px-2 text-sm pointer-coarse:h-11"
             >
               {(options.includes(member.role) ? options : [member.role, ...options]).map((role) => (
                 <option key={role} value={role}>{roleLabel(role)}</option>
@@ -361,7 +361,7 @@ function InviteForm({ orgId, me, onInvited }: { orgId: string; me: OrgRole; onIn
         </div>
         <div>
           <Label htmlFor={`${id}-role`}>{tr("Rôle", "Role")}</Label>
-          <select id={`${id}-role`} value={role} onChange={(event) => setRole(event.target.value as OrgRole)} className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm">
+          <select id={`${id}-role`} value={role} onChange={(event) => setRole(event.target.value as OrgRole)} className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm">
             {roles.map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
           </select>
         </div>
@@ -425,7 +425,7 @@ function BulkBar({ me, count, onApply, onClear }: { me: OrgRole; count: number; 
       </span>
       <span className="ml-auto flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="text-muted-foreground">{tr("Nouveau rôle", "New role")}</label>
-        <select id={id} value={role} onChange={(event) => setRole(event.target.value as OrgRole)} className="h-11 rounded-lg border border-border bg-background px-2 text-sm">
+        <select id={id} value={role} onChange={(event) => setRole(event.target.value as OrgRole)} className="h-11 rounded-lg border border-input bg-card px-2 text-sm">
           {roles.map((item) => (
             <option key={item} value={item}>{roleLabel(item)}</option>
           ))}

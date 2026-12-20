@@ -209,7 +209,7 @@ export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoC
           </div>
           <div>
             <Label htmlFor={`${ids}-category`}>{tr("Type de structure", "Type of institution")}</Label>
-            <select id={`${ids}-category`} name="category" required defaultValue={last?.category ?? ""} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">
+            <select id={`${ids}-category`} name="category" required defaultValue={last?.category ?? ""} className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm">
               <option value="" disabled>
                 {tr("Choisir…", "Choose…")}
               </option>
@@ -222,7 +222,7 @@ export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoC
           </div>
           <div>
             <Label htmlFor={`${ids}-country`}>{tr("Pays d'enregistrement", "Country of registration")}</Label>
-            <select id={`${ids}-country`} name="country" required defaultValue={last?.country ?? ""} className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">
+            <select id={`${ids}-country`} name="country" required defaultValue={last?.country ?? ""} className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm">
               <option value="" disabled>
                 {tr("Choisir un pays…", "Choose a country…")}
               </option>

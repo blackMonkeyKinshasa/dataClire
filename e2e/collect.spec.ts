@@ -50,6 +50,11 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   await age.getByLabel("Minimum").fill("6");
   await age.getByLabel("Maximum").fill("59");
   await expect(page.getByText("Brouillon enregistré")).toBeVisible();
+  // Cartes de question colorées : elles se détachent du fond de la page.
+  const rowBg = await age.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const pageBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(rowBg).not.toBe(pageBg);
+  await page.screenshot({ path: "test-results/collect-editeur-questions.png", fullPage: true });
 
   await page.getByRole("button", { name: "Publier la version 1" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Publier", exact: true }).click();
@@ -86,6 +91,8 @@ test("superviseur → enquêteur hors ligne → synchronisation → import", asy
   // Contraintes affichées en badges au-dessus de la question.
   await expect(phone.getByRole("list", { name: "Contraintes de la question" })).toContainText("Entre 6 et 59");
   await expect(phone.getByRole("list", { name: "Contraintes de la question" })).toContainText("Nombre entier");
+  await expect(phone.getByTestId("question-card")).toBeVisible();
+  await phone.screenshot({ path: "test-results/collect-telephone-question.png" });
   await phone.getByLabel("Âge en mois").fill("70");
   await phone.getByRole("button", { name: "Suivante" }).click();
   await expect(phone.getByText("Valeur trop grande (maximum 59).")).toBeVisible();

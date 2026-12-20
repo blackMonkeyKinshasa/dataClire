@@ -116,3 +116,18 @@ export interface SubmissionAck {
   /** Raison d'un refus (la fiche reste alors sur le téléphone). */
   reason?: string;
 }
+
+/** Signalement du terrain vu par le chercheur (ADR 0022). */
+export interface SurveyFieldReport {
+  id: string;
+  kind: string;
+  message: string;
+  status: "open" | "seen" | "resolved";
+  note: string;
+  createdAt: string;
+  handledAt?: string;
+  agentName: string;
+  agentPseudonym?: string;
+  supervisorName?: string;
+  handledBySupervisor?: string;
+}

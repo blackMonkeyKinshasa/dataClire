@@ -213,7 +213,7 @@ function ShareDialog({ publication, onClose }: { publication: Target; onClose: (
               value={url}
               data-autofocus
               onFocus={(event) => event.currentTarget.select()}
-              className="min-h-11 w-full rounded-lg border border-border bg-background px-3 font-mono text-xs"
+              className="min-h-11 w-full rounded-lg border border-input bg-card px-3 font-mono text-xs"
             />
           </label>
           <Button type="button" onClick={() => void copy()}>

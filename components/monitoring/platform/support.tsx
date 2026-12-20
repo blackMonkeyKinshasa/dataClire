@@ -163,7 +163,7 @@ export function PlatformSupport({ canAct, onCount }: { canAct: boolean; onCount?
                             id={`${id}-${ticket.id}-status`}
                             value={ticket.status}
                             onChange={(event) => void update(ticket, { status: event.target.value as TicketStatus }, tr("État mis à jour.", "Status updated."))}
-                            className="h-11 rounded-lg border border-border bg-background px-3 text-sm"
+                            className="h-11 rounded-lg border border-input bg-card px-3 text-sm"
                           >
                             {TICKET_STATUSES.map((status) => (
                               <option key={status} value={status}>{statusLabel(status)}</option>
@@ -176,7 +176,7 @@ export function PlatformSupport({ canAct, onCount }: { canAct: boolean; onCount?
                             id={`${id}-${ticket.id}-priority`}
                             value={ticket.priority}
                             onChange={(event) => void update(ticket, { priority: event.target.value as TicketPriority }, tr("Priorité mise à jour.", "Priority updated."))}
-                            className="h-11 rounded-lg border border-border bg-background px-3 text-sm"
+                            className="h-11 rounded-lg border border-input bg-card px-3 text-sm"
                           >
                             {TICKET_PRIORITIES.map((priority) => (
                               <option key={priority} value={priority}>{priorityLabel(priority)}</option>

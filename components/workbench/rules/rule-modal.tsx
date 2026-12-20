@@ -194,7 +194,7 @@ export function RuleModal({
             </LabelWithHelp>
             <select
               id="action"
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
               value={action}
               onChange={(e) => setAction(e.target.value as RuleAction)}
             >

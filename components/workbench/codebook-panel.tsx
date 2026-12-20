@@ -437,7 +437,7 @@ export function CodebookPanel({
                 </th>
                 <td className="px-4 py-3">
                   <input
-                    className="h-9 w-full rounded-lg border border-input bg-background px-2"
+                    className="h-9 w-full rounded-lg border border-input bg-card px-2"
                     aria-labelledby={`${colId("label")} ${rowId(index)}`}
                     value={variable.label}
                     onChange={(e) => update(variable.name, { label: e.target.value })}
@@ -445,7 +445,7 @@ export function CodebookPanel({
                 </td>
                 <td className="px-4 py-3">
                   <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
+                    className="h-9 rounded-lg border border-input bg-card px-2"
                     aria-labelledby={`${colId("type")} ${rowId(index)}`}
                     value={variable.type}
                     onChange={(e) => update(variable.name, { type: e.target.value as VariableType })}
@@ -459,7 +459,7 @@ export function CodebookPanel({
                 </td>
                 <td className="px-4 py-3">
                   <select
-                    className="h-9 rounded-lg border border-input bg-background px-2"
+                    className="h-9 rounded-lg border border-input bg-card px-2"
                     aria-labelledby={`${colId("role")} ${rowId(index)}`}
                     value={variable.role}
                     {...tipProps(VARIABLE_ROLE_HELP[variable.role])}
@@ -477,7 +477,7 @@ export function CodebookPanel({
                     <div className="flex gap-1">
                       <input
                         type="number"
-                        className="h-9 w-16 rounded-lg border border-input bg-background px-2 font-mono"
+                        className="h-9 w-16 rounded-lg border border-input bg-card px-2 font-mono"
                         aria-label={tr(`Minimum de ${variable.name}`, `Minimum of ${variable.name}`)}
                         value={variable.min ?? ""}
                         onChange={(e) =>
@@ -488,7 +488,7 @@ export function CodebookPanel({
                       />
                       <input
                         type="number"
-                        className="h-9 w-16 rounded-lg border border-input bg-background px-2 font-mono"
+                        className="h-9 w-16 rounded-lg border border-input bg-card px-2 font-mono"
                         aria-label={tr(`Maximum de ${variable.name}`, `Maximum of ${variable.name}`)}
                         value={variable.max ?? ""}
                         onChange={(e) =>
@@ -504,7 +504,7 @@ export function CodebookPanel({
                 </td>
                 <td className="px-4 py-3">
                   <input
-                    className="h-9 w-40 rounded-lg border border-input bg-background px-2 font-mono text-amber-700 dark:text-amber-400"
+                    className="h-9 w-40 rounded-lg border border-input bg-card px-2 font-mono text-amber-700 dark:text-amber-400"
                     aria-labelledby={`${colId("sentinels")} ${rowId(index)}`}
                     value={variable.missingValues.join(", ")}
                     onChange={(e) =>

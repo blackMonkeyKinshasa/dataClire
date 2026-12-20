@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       className={cn(
         // Fond plein : pas de flou décoratif (règle UI) ni de coût de peinture sous la grille.
-        "min-w-0 rounded-xl border border-border bg-card text-card-foreground",
+        "min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-sm shadow-slate-900/5",
         className,
       )}
       {...props}

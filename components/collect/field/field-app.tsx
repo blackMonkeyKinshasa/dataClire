@@ -31,6 +31,7 @@ import { RecordFiller } from "@/components/collect/field/record-filler";
 import { CorrectionFiller } from "@/components/collect/field/correction-filler";
 import { QrScanner } from "@/components/collect/field/qr-scanner";
 import { SupervisorHome } from "@/components/collect/field/supervisor-home";
+import { FieldReportsPanel } from "@/components/collect/field/field-reports";
 import { cleanAccessCode, codeFromHash } from "@/lib/collect/access-link";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { FieldHelp } from "@/components/ui/field-help";
@@ -437,6 +438,14 @@ export function FieldApp() {
             ))}
           </ul>
         </PhoneSection>
+      )}
+
+      {session.mode === "cloud" && forms.length > 0 && (
+        <FieldReportsPanel
+          agentId={session.enumerator.id}
+          online={online}
+          surveys={forms.filter((form) => form.status !== "draft").map((form) => ({ surveyId: form.surveyId, title: form.title }))}
+        />
       )}
 
       <PhoneSection id="forms" title={tr("Questionnaires", "Questionnaires")} count={forms.length}>

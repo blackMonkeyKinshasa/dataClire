@@ -27,5 +27,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0019](0019-equipes-par-enquete.md) | Plusieurs superviseurs par enquête, chacun avec son équipe | Proposé |
 | [0020](0020-organisation-facultative-invitations.md) | Organisation facultative, invitations par e-mail, personnes de terrain de l'organisation | Proposé |
 | [0021](0021-gestion-financiere.md) | Gestion financière : financement, trésorerie, planification, contrôle interne, rapports | Proposé |
+| [0022](0022-signalements-de-terrain.md) | Signalements de terrain et information du superviseur | Proposé |
 
 Modèle : [template.md](template.md).

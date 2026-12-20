@@ -88,7 +88,7 @@ export function PlatformStaff({ bundle, onChanged }: { bundle: PlatformBundle; o
                         aria-label={tr(`Rôle de ${member.email}`, `Role of ${member.email}`)}
                         value={member.role}
                         onChange={(event) => void apply(member.email, event.target.value as PlatformRole)}
-                        className="h-9 rounded-lg border border-border bg-background px-2 text-sm pointer-coarse:h-11"
+                        className="h-9 rounded-lg border border-input bg-card px-2 text-sm pointer-coarse:h-11"
                       >
                         {ROLES.map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
                       </select>
@@ -126,7 +126,7 @@ export function PlatformStaff({ bundle, onChanged }: { bundle: PlatformBundle; o
             </div>
             <div>
               <Label htmlFor={`${id}-role`}>{tr("Rôle", "Role")}</Label>
-              <select id={`${id}-role`} value={role} onChange={(event) => setRole(event.target.value as PlatformRole)} className="mt-1 h-11 w-full rounded-lg border border-border bg-background px-3 text-sm">
+              <select id={`${id}-role`} value={role} onChange={(event) => setRole(event.target.value as PlatformRole)} className="mt-1 h-11 w-full rounded-lg border border-input bg-card px-3 text-sm">
                 {ROLES.map((option) => <option key={option} value={option}>{roleLabel(option)}</option>)}
               </select>
             </div>

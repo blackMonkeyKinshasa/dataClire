@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 // box-border + min-w-0/max-w-full : un champ ne dépasse jamais la largeur de l'écran
 // (Safari iOS donne aux textarea et champs date une largeur propre qui élargissait la page).
 const inputClass =
-  "box-border block h-14 w-full min-w-0 max-w-full rounded-lg border border-input bg-background px-4 text-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "box-border block h-14 w-full min-w-0 max-w-full rounded-lg border border-input bg-card px-4 text-lg text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Saisie d'une réponse, pensée pour le doigt (grandes cibles, clavier adapté). */
 export function QuestionInput({
@@ -83,7 +83,7 @@ export function QuestionInput({
                 key={choice.value}
                 className={cn(
                   "flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-4 text-base",
-                  checked ? "border-cyan-600 bg-cyan-500/10 font-semibold" : "border-border bg-background",
+                  checked ? "border-cyan-600 bg-cyan-500/15 font-semibold" : "border-input bg-card",
                 )}
               >
                 <input
@@ -115,7 +115,7 @@ export function QuestionInput({
                 key={choice.value}
                 className={cn(
                   "flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border px-4 text-base",
-                  checked ? "border-cyan-600 bg-cyan-500/10 font-semibold" : "border-border bg-background",
+                  checked ? "border-cyan-600 bg-cyan-500/15 font-semibold" : "border-input bg-card",
                 )}
               >
                 <input

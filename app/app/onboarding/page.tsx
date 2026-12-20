@@ -402,7 +402,7 @@ function OnboardingForm() {
             </LabelWithHelp>
             <select
               id="research-type"
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
               value={researchType}
               onChange={(e) => pickResearchType(e.target.value as ResearchType)}
               disabled={busy}

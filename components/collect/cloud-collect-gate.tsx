@@ -156,7 +156,7 @@ export function CloudCollectGate({
   );
 }
 
-const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm";
+const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-card px-2 text-sm";
 
 function ProjectPicker({
   orgs,

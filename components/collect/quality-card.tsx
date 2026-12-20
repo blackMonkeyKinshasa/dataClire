@@ -184,7 +184,7 @@ export function QualityCard({
                 <label className="text-xs">
                   <span className="sr-only">{tr("Filtrer par question", "Filter by question")}</span>
                   <select
-                    className="h-9 rounded-lg border border-input bg-background px-2 text-xs"
+                    className="h-9 rounded-lg border border-input bg-card px-2 text-xs"
                     value={issueQuestion}
                     onChange={(event) => {
                       setIssueQuestion(event.target.value);

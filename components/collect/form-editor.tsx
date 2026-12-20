@@ -182,7 +182,7 @@ export function FormEditor({
           <Label htmlFor="add-question-type">{tr("Type de la nouvelle question", "Type of the new question")}</Label>
           <select
             id="add-question-type"
-            className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
             value={addType}
             onChange={(e) => setAddType(e.target.value as QuestionType)}
           >
@@ -233,7 +233,10 @@ function QuestionRow({
   const numeric = question.type === "integer" || question.type === "decimal";
   const select = question.type === "select_one" || question.type === "select_multiple";
   return (
-    <li className={cn("rounded-xl border bg-background", problems.length ? "border-amber-500/60" : "border-border")} data-testid="question-row">
+    <li
+      className={cn("rounded-xl border border-l-4 bg-question", problems.length ? "border-amber-500/70 border-l-amber-500" : "border-question-border border-l-question-accent")}
+      data-testid="question-row"
+    >
       <div className="flex items-center gap-2 p-2 pl-3">
         <button
           type="button"
@@ -268,7 +271,7 @@ function QuestionRow({
         </ul>
       )}
       {open && (
-        <div id={`${id}-body`} className="grid gap-3 border-t border-border p-4 sm:grid-cols-2">
+        <div id={`${id}-body`} className="grid gap-3 border-t border-question-border p-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Label htmlFor={`${id}-label`}>{tr("Texte de la question", "Question text")}</Label>
             <Input id={`${id}-label`} value={question.label} onChange={(e) => onChange({ label: e.target.value })} placeholder={tr("ex. Périmètre brachial (PB)", "e.g. Mid-upper arm circumference")} />
@@ -293,7 +296,7 @@ function QuestionRow({
             <Label htmlFor={`${id}-type`}>{tr("Type", "Type")}</Label>
             <select
               id={`${id}-type`}
-              className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
               value={question.type}
               onChange={(e) => {
                 const type = e.target.value as QuestionType;
@@ -328,7 +331,7 @@ function QuestionRow({
               <Label htmlFor={`${id}-role`}>{tr("Rôle de la variable", "Variable role")}</Label>
               <select
                 id={`${id}-role`}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
                 value={question.role ?? "Other"}
                 onChange={(e) => onChange({ role: e.target.value as VariableRoleHint })}
               >
@@ -436,7 +439,7 @@ function ConditionEditor({ question, earlier, onChange }: { question: Question; 
           <div key={index} className="flex flex-wrap items-center gap-2">
             <select
               aria-label={tr("Question de référence", "Reference question")}
-              className="h-10 min-w-40 flex-1 rounded-lg border border-input bg-background px-2 text-sm"
+              className="h-10 min-w-40 flex-1 rounded-lg border border-input bg-card px-2 text-sm"
               value={condition.question}
               onChange={(e) => set(index, { question: e.target.value })}
             >
@@ -448,7 +451,7 @@ function ConditionEditor({ question, earlier, onChange }: { question: Question; 
             </select>
             <select
               aria-label={tr("Comparaison", "Comparison")}
-              className="h-10 rounded-lg border border-input bg-background px-2 text-sm"
+              className="h-10 rounded-lg border border-input bg-card px-2 text-sm"
               value={condition.op}
               onChange={(e) => set(index, { op: e.target.value as ConditionOp })}
             >
@@ -462,7 +465,7 @@ function ConditionEditor({ question, earlier, onChange }: { question: Question; 
               (source?.choices?.length ? (
                 <select
                   aria-label={tr("Valeur", "Value")}
-                  className="h-10 min-w-32 rounded-lg border border-input bg-background px-2 text-sm"
+                  className="h-10 min-w-32 rounded-lg border border-input bg-card px-2 text-sm"
                   value={condition.value ?? ""}
                   onChange={(e) => set(index, { value: e.target.value })}
                 >
