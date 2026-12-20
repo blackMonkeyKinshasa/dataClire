@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetSummary, expensesCsv, lineAmount, parseAmount, type BudgetLine, type Expense } from "./budget";
+import { budgetSummary, expensesCsv, expensesWithoutReceipt, formatBytes, lineAmount, parseAmount, receiptProblem, type BudgetLine, type Expense, type Receipt } from "./budget";
 
 const line = (patch: Partial<BudgetLine>): BudgetLine => ({
   id: "l",
@@ -84,10 +84,28 @@ test("export CSV : pseudonyme de l'agent, formules neutralisées", () => {
     "CDF",
     { s1: "Ménages" },
     { a1: "ENQ-K7M4" },
+    { e: 2 },
   );
   const [header, row] = csv.split("\n");
+  assert.ok(header.includes("Justificatifs joints"));
+  assert.ok(row.includes(";2;"));
   assert.ok(header.includes("CDF"));
   assert.ok(row.includes("ENQ-K7M4"));
   assert.ok(row.includes(`"'=HYPERLINK(""x"")"`));
   assert.ok(row.includes("10.00"));
+});
+
+test("pièces justificatives : formats, taille, nombre", () => {
+  assert.equal(receiptProblem({ type: "application/pdf", size: 52_000 }), null);
+  assert.equal(receiptProblem({ type: "image/jpeg", size: 2_000_000 }, 9), null);
+  assert.match(receiptProblem({ type: "image/svg+xml", size: 10 }) ?? "", /Format refusé/);
+  assert.match(receiptProblem({ type: "application/pdf", size: 11 * 1024 * 1024 }) ?? "", /10 Mo/);
+  assert.match(receiptProblem({ type: "application/pdf", size: 0 }) ?? "", /vide/);
+  assert.match(receiptProblem({ type: "image/png", size: 10 }, 10) ?? "", /Dix pièces/);
+  assert.equal(formatBytes(512), "512 o");
+  assert.equal(formatBytes(52_000), "51 Ko");
+  assert.equal(formatBytes(2_621_440), "2,5 Mo");
+  const receipt = (expense_id: string): Receipt => ({ id: "r", expense_id, storage_path: "p", file_name: "f", mime_type: "application/pdf", size_bytes: 1, created_at: "" });
+  const list = [expense({ amount: 1 }), { ...expense({ amount: 2 }), id: "e2" }];
+  assert.deepEqual(expensesWithoutReceipt(list, [receipt("e")]).map((item) => item.id), ["e2"]);
 });

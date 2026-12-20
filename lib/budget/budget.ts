@@ -193,7 +193,13 @@ function csvCell(value: unknown): string {
 }
 
 /** Récapitulatif des dépenses en CSV (séparateur « ; », lisible par Excel en français). */
-export function expensesCsv(expenses: Expense[], currency: string, surveys: Record<string, string>, agents: Record<string, string>): string {
+export function expensesCsv(
+  expenses: Expense[],
+  currency: string,
+  surveys: Record<string, string>,
+  agents: Record<string, string>,
+  receipts: Record<string, number> = {},
+): string {
   const header = [
     tr("Date", "Date"),
     tr("Catégorie", "Category"),
@@ -202,7 +208,8 @@ export function expensesCsv(expenses: Expense[], currency: string, surveys: Reco
     tr("Enquête", "Survey"),
     tr("Agent (pseudonyme)", "Agent (pseudonym)"),
     tr("Bénéficiaire", "Payee"),
-    tr("Pièce", "Reference"),
+    tr("N° de pièce", "Reference"),
+    tr("Justificatifs joints", "Attached receipts"),
     tr("Note", "Note"),
   ];
   const rows = [...expenses]
@@ -216,7 +223,46 @@ export function expensesCsv(expenses: Expense[], currency: string, surveys: Reco
       expense.field_agent_id ? (agents[expense.field_agent_id] ?? "") : "",
       expense.payee ?? "",
       expense.reference ?? "",
+      String(receipts[expense.id] ?? 0),
       expense.notes,
     ]);
   return [header, ...rows].map((row) => row.map(csvCell).join(";")).join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Pièces justificatives (migration 20261224090000_budget_receipts.sql)
+// ---------------------------------------------------------------------------
+
+export type Receipt = { id: string; expense_id: string; storage_path: string; file_name: string; mime_type: string; size_bytes: number; created_at: string };
+
+export const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
+export const RECEIPTS_PER_EXPENSE = 10;
+export const RECEIPT_TYPES: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+/** Pour le sélecteur de fichiers (appareil photo du téléphone compris). */
+export const RECEIPT_ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp";
+
+/** Raison du refus d'un fichier, ou null s'il est accepté. */
+export function receiptProblem(file: { type: string; size: number }, alreadyAttached = 0): string | null {
+  if (!RECEIPT_TYPES[file.type]) return tr("Format refusé : PDF, JPEG, PNG ou WebP.", "Format refused: PDF, JPEG, PNG or WebP.");
+  if (file.size <= 0) return tr("Fichier vide.", "Empty file.");
+  if (file.size > RECEIPT_MAX_BYTES) return tr("Fichier trop lourd : 10 Mo au plus.", "File too large: 10 MB at most.");
+  if (alreadyAttached >= RECEIPTS_PER_EXPENSE) return tr("Dix pièces au plus par dépense.", "Ten receipts at most per expense.");
+  return null;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} o`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} Ko`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`;
+}
+
+/** Dépenses sans aucun justificatif (pour l'alerte du récapitulatif). */
+export function expensesWithoutReceipt(expenses: Expense[], receipts: Receipt[]): Expense[] {
+  const covered = new Set(receipts.map((receipt) => receipt.expense_id));
+  return expenses.filter((expense) => !covered.has(expense.id));
 }

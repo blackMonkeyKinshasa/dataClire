@@ -169,8 +169,37 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   await expense.getByLabel("Libellé").fill("Carburant moto");
   await expense.getByLabel("Montant (CDF)").fill("80 000");
   await expense.getByLabel("Catégorie").selectOption({ label: "Transport et carburant" });
+  // Justificatif joint dès l'enregistrement de la dépense.
+  await expense.getByLabel("Pièces justificatives (facultatif)").setInputFiles({
+    name: "facture-station.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+  });
+  await expect(expense.getByText("1 fichier(s) : facture-station.pdf")).toBeVisible();
   await expense.getByRole("button", { name: "Enregistrer la dépense" }).click();
+  await expect(page.getByText("Dépense enregistrée avec 1 justificatif(s).")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Carburant moto" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Justificatifs de Carburant moto : 1" })).toBeVisible();
+  await expect(page.getByTestId("missing-receipts")).toContainText("1 dépense(s)");
+
+  // Pièce ajoutée après coup, ouverte (adresse signée), puis retirée.
+  await page.getByRole("button", { name: "Justificatifs de Salaire semaine 1 : 0" }).click();
+  const panel = page.getByTestId("receipts-panel");
+  await panel.getByLabel("Ajouter une pièce").setInputFiles({ name: "recu-salaire.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") });
+  await expect(page.getByText("1 pièce(s) jointe(s).")).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Pièces jointes" }).getByText("recu-salaire.png")).toBeVisible();
+  await expect(page.getByTestId("missing-receipts")).toHaveCount(0);
+  const [tab] = await Promise.all([page.waitForEvent("popup"), panel.getByRole("button", { name: "Ouvrir recu-salaire.png" }).click()]);
+  await tab.waitForURL(/\/storage\/v1\/object\/sign\/budget-receipts\//);
+  await tab.close();
+  await page.screenshot({ path: "test-results/budget-receipts.png", fullPage: true });
+  await panel.getByRole("button", { name: "Retirer recu-salaire.png" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Retirer" }).click();
+  await expect(page.getByText("Pièce retirée.")).toBeVisible();
+  await expect(panel.getByText("Aucune pièce", { exact: false })).toBeVisible();
+  await panel.getByRole("button", { name: "Fermer les justificatifs" }).click();
+  expect(sql(`select count(*) from public.expense_receipts where project_id = '${projectId}'`)).toBe("1");
+  expect(sql(`select count(*) from storage.objects where bucket_id = 'budget-receipts' and name like '${orgId}/${projectId}/%'`)).toBe("1");
 
   const kpis = page.getByRole("region", { name: "Chiffres clés du budget" });
   await expect(kpis.getByText(/76 % du prévu/)).toBeVisible();
@@ -187,9 +216,11 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   expect(csv).toContain(pseudonym);
   expect(csv).not.toContain("Patrick");
   expect(csv).toContain("Montant (CDF)");
+  expect(csv).toContain("Justificatifs joints");
 
   expect(sql(`select count(*) from public.project_expenses where project_id = '${projectId}'`)).toBe("2");
-  expect(sql(`select count(*) from public.audit_logs where org_id = '${orgId}' and action like 'budget.%'`)).toBe("3");
+  expect(sql(`select count(*) from public.audit_logs where org_id = '${orgId}' and action like 'budget.%'`)).toBe("6");
+  expect(sql(`select count(*) from public.audit_logs where org_id = '${orgId}' and action like 'budget.receipt_%'`)).toBe("3");
   // Le budget est à part des enquêtes : aucune fiche, aucune colonne d'enquête touchée.
   expect(sql(`select count(*) from public.submissions where project_id = '${projectId}'`)).toBe("0");
 });

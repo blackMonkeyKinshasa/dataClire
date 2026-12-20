@@ -5,10 +5,11 @@
 // Stockage : chaque opération passe par PostgREST AVEC le jeton de l'utilisateur, donc
 // par les politiques RLS de storage.objects (comme Supabase Storage) ; les octets sont
 // écrits sur le disque. Ce n'est pas Supabase Storage : seules les opérations dont
-// l'application a besoin existent (envoi, lecture, liste, suppression).
+// l'application a besoin existent (envoi, lecture, URL signée, liste, suppression).
 import http from "node:http";
 import { promises as fs, createReadStream } from "node:fs";
 import path from "node:path";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const PORT = Number(process.env.GATEWAY_PORT ?? 54321);
 const AUTH = process.env.AUTH_URL ?? "http://127.0.0.1:9999";
@@ -16,6 +17,13 @@ const REST = process.env.REST_URL ?? "http://127.0.0.1:3001";
 const FILES = process.env.STORAGE_DIR ?? path.resolve(".supabase-native/storage");
 const TEMPLATES = process.env.TEMPLATES_DIR ?? path.resolve("supabase/templates");
 const ANON_KEY = process.env.ANON_KEY ?? "";
+// Clé des URL signées : propre à ce processus (une URL signée meurt au redémarrage).
+const SIGNING_KEY = randomBytes(32);
+const FILE_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", pdf: "application/pdf", csv: "text/csv" };
+
+function signature(payload) {
+  return createHmac("sha256", SIGNING_KEY).update(payload).digest("base64url");
+}
 
 function cors(req, res) {
   res.setHeader("Access-Control-Allow-Origin", req.headers.origin ?? "*");
@@ -157,6 +165,47 @@ async function storage(req, res) {
     if (status >= 300) return json(res, status, { error: "delete_failed", message: JSON.stringify(data) });
     for (const row of data) await fs.rm(safePath(bucket, row.name), { force: true });
     return json(res, 200, data);
+  }
+
+  // URL signée : POST /object/sign/{bucket}/{chemin} { expiresIn } — seulement si la RLS
+  // laisse l'appelant lire l'objet ; GET /object/sign/{bucket}/{chemin}?token=… le sert
+  // ensuite sans jeton d'utilisateur, jusqu'à expiration (comme Supabase Storage).
+  if (parts[0] === "object" && parts[1] === "sign" && req.method === "POST") {
+    const bucket = parts[2];
+    const name = parts.slice(3).join("/");
+    safePath(bucket, name);
+    const body = JSON.parse((await readBody(req)).toString() || "{}");
+    const { status, data } = await rest("GET", `?select=id&bucket_id=eq.${bucket}&name=eq.${encodeURIComponent(name)}`, token);
+    if (status >= 300 || !data?.length) return json(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    const payload = Buffer.from(JSON.stringify({ b: bucket, n: name, e: Date.now() + Math.min(Number(body.expiresIn) || 60, 604800) * 1000 })).toString("base64url");
+    const signed = `${payload}.${signature(payload)}`;
+    return json(res, 200, { signedURL: `/object/sign/${bucket}/${name.split("/").map(encodeURIComponent).join("/")}?token=${signed}` });
+  }
+  if (parts[0] === "object" && parts[1] === "sign" && ["GET", "HEAD"].includes(req.method)) {
+    const bucket = parts[2];
+    const name = parts.slice(3).join("/");
+    const [payload = "", mac = ""] = (url.searchParams.get("token") ?? "").split(".");
+    const expected = Buffer.from(signature(payload));
+    const given = Buffer.from(mac);
+    let claim = null;
+    if (given.length === expected.length && timingSafeEqual(given, expected)) {
+      claim = JSON.parse(Buffer.from(payload, "base64url").toString());
+    }
+    if (!claim || claim.b !== bucket || claim.n !== name || claim.e < Date.now()) {
+      return json(res, 400, { statusCode: "400", error: "InvalidSignature", message: "Invalid or expired signature" });
+    }
+    const file = safePath(bucket, name);
+    try {
+      await fs.access(file);
+    } catch {
+      return json(res, 400, { statusCode: "404", error: "not_found", message: "Object not found" });
+    }
+    res.statusCode = 200;
+    res.setHeader("content-type", FILE_TYPES[name.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream");
+    const download = url.searchParams.get("download");
+    if (download !== null) res.setHeader("content-disposition", `attachment; filename="${(download || path.basename(name)).replace(/["\\\r\n]/g, "")}"`);
+    if (req.method === "HEAD") return res.end();
+    return createReadStream(file).pipe(res);
   }
 
   // Envoi : POST|PUT /object/{bucket}/{chemin}

@@ -62,3 +62,23 @@
   remplace par les pseudonymes.
 - Migration `20261222090000_team_support_budget.sql` (82 tests pgTAP) **à appliquer en
   production avant le déploiement** : le code lit `field_agents.pseudonym`.
+
+## Addendum (20/12) : pièces justificatives
+
+- Chaque dépense peut porter jusqu'à **dix pièces** (facture, reçu, bon de caisse) :
+  PDF, JPEG, PNG ou WebP, **10 Mo au plus**. Elles se joignent dans le formulaire de
+  dépense ou plus tard depuis la colonne « Justificatifs » ; un bandeau signale les
+  dépenses sans pièce et l'export CSV en donne le nombre.
+- Fichiers dans le bucket **privé** `budget-receipts`, chemin
+  `{org}/{projet}/{dépense}/{uuid}.{ext}` ; les politiques de `storage.objects` passent
+  par `can_access_receipt_path` (même règle que le budget : researcher et plus).
+  La ligne `expense_receipts` n'est créée que par `add_expense_receipt`, qui vérifie que
+  l'objet existe et lit son type et sa taille dans le stockage (pas dans le navigateur).
+- Ouverture par **URL signée de 5 minutes** : aucun lien durable ne circule.
+- Ajout et retrait entrent dans `audit_logs` (`budget.receipt_added`,
+  `budget.receipt_removed`). Supprimer une dépense retire d'abord ses fichiers, puis la
+  ligne (cascade). Si le navigateur échoue entre l'envoi et l'enregistrement, un fichier
+  orphelin peut rester dans le bucket : il n'est lisible par personne d'autre que l'équipe
+  budget du projet.
+- Migration `20261224090000_budget_receipts.sql` (20 tests pgTAP), à appliquer après les
+  deux précédentes.

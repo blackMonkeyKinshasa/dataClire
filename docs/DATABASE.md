@@ -184,6 +184,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `project_budgets` | `project_id` (clé), `org_id`, `currency` (ISO 4217), `notes` | Un budget par projet, à part des enquêtes. |
 | `budget_lines` | `project_id`, `category` (salaires, per diem, transport…), `label`, `quantity`, `unit_cost`, `amount` (calculé), `survey_id` | Prévisions. |
 | `project_expenses` | `project_id`, `category`, `label`, `amount`, `spent_on`, `payee`, `reference`, `line_id`, `survey_id`, `field_agent_id` | Dépenses réelles. Budget lu et écrit par researcher et plus ; chaque changement entre dans `audit_logs` (`budget.*`). |
+| `expense_receipts` | `expense_id`, `storage_path`, `file_name`, `mime_type`, `size_bytes`, `uploaded_by` | Pièces justificatives d'une dépense (10 au plus, 10 Mo, PDF/JPEG/PNG/WebP) ; fichiers dans le bucket privé `budget-receipts`. Lecture researcher et plus ; écriture seulement par `add_expense_receipt` / `delete_expense_receipt` (`20261224090000_budget_receipts.sql`). |
 
 ### 3.10 Notifications et réactions — `20261223090000_notifications_social.sql` (ADR 0018)
 

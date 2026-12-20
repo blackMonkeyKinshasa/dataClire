@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { AlertTriangle, Download, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChartCard, EmptyChart, Kpi, KpiStrip, RankBars } from "@/components/monitoring/charts";
 import { StatusPill } from "@/components/monitoring/ui";
+import { attachReceipts, ReceiptsPanel, ReceiptsToggle } from "@/components/monitoring/org/budget-receipts";
 import {
   BUDGET_CATEGORIES,
   COMMON_CURRENCIES,
@@ -18,6 +19,10 @@ import {
   formatMoney,
   lineAmount,
   parseAmount,
+  expensesWithoutReceipt,
+  RECEIPT_ACCEPT,
+  RECEIPTS_PER_EXPENSE,
+  receiptProblem,
   type BudgetCategory,
   type Part,
 } from "@/lib/budget/budget";
@@ -155,6 +160,13 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
   const agentLabels = useMemo(() => Object.fromEntries(data.agents.map((agent) => [agent.id, agent.pseudonym ?? agent.name])), [data.agents]);
   const summary = useMemo(() => budgetSummary(data.lines, data.expenses, surveyNames, agentLabels), [data, surveyNames, agentLabels]);
   const [confirmDialog, confirm] = useConfirm();
+  const [receiptsOf, setReceiptsOf] = useState<string | null>(null);
+  const receiptsByExpense = useMemo(() => {
+    const map: Record<string, ProjectBudget["receipts"]> = {};
+    for (const receipt of data.receipts) (map[receipt.expense_id] ??= []).push(receipt);
+    return map;
+  }, [data.receipts]);
+  const missingReceipts = useMemo(() => expensesWithoutReceipt(data.expenses, data.receipts), [data.expenses, data.receipts]);
 
   async function changeCurrency(next: string) {
     const ok = await confirm({
@@ -174,19 +186,26 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
   async function remove(kind: "line" | "expense", rowId: string, label: string) {
     const ok = await confirm({
       title: kind === "line" ? tr("Supprimer cette prévision ?", "Delete this planned item?") : tr("Supprimer cette dépense ?", "Delete this expense?"),
-      body: tr(`« ${label} » sera supprimée. La suppression est journalisée.`, `“${label}” will be deleted. The deletion is logged.`),
+      body:
+        kind === "expense" && receiptsByExpense[rowId]?.length
+          ? tr(
+              `« ${label} » et ses ${receiptsByExpense[rowId].length} justificatif(s) seront supprimés. La suppression est journalisée.`,
+              `“${label}” and its ${receiptsByExpense[rowId].length} receipt(s) will be deleted. The deletion is logged.`,
+            )
+          : tr(`« ${label} » sera supprimée. La suppression est journalisée.`, `“${label}” will be deleted. The deletion is logged.`),
       confirmLabel: tr("Supprimer", "Delete"),
       destructive: true,
     });
     if (!ok) return;
-    const { error } = kind === "line" ? await deleteBudgetLine(rowId) : await deleteExpense(rowId);
+    const { error } = kind === "line" ? await deleteBudgetLine(rowId) : await deleteExpense(rowId, data.receipts);
     if (error) return toast.error(budgetError(error));
     toast.success(tr("Supprimé.", "Deleted."));
     await onChanged();
   }
 
   function download() {
-    const csv = expensesCsv(data.expenses, currency, surveyNames, agentLabels);
+    const counts = Object.fromEntries(Object.entries(receiptsByExpense).map(([expense, list]) => [expense, list.length]));
+    const csv = expensesCsv(data.expenses, currency, surveyNames, agentLabels, counts);
     const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -216,7 +235,7 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
         />
       </KpiStrip>
 
-      {summary.overruns.length || summary.unplanned.length ? (
+      {summary.overruns.length || summary.unplanned.length || missingReceipts.length ? (
         <div className="space-y-1 rounded-xl border border-border bg-card px-4 py-3 text-sm" role="status">
           {summary.overruns.length ? (
             <p className="flex items-start gap-2">
@@ -233,6 +252,18 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
               <span>
                 <span className="font-semibold">{tr("Dépenses sans prévision : ", "Unplanned spend: ")}</span>
                 {summary.unplanned.map(categoryLabel).join(", ")}
+              </span>
+            </p>
+          ) : null}
+          {missingReceipts.length ? (
+            <p className="flex items-start gap-2" data-testid="missing-receipts">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+              <span>
+                <span className="font-semibold">{tr("Sans justificatif : ", "No receipt: ")}</span>
+                {tr(
+                  `${missingReceipts.length} dépense(s) pour ${money(missingReceipts.reduce((total, item) => total + item.amount, 0))}`,
+                  `${missingReceipts.length} expense(s) totalling ${money(missingReceipts.reduce((total, item) => total + item.amount, 0))}`,
+                )}
               </span>
             </p>
           ) : null}
@@ -275,6 +306,7 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
                   <th scope="col" className="px-3 py-2 font-semibold">{tr("Enquête", "Survey")}</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Quantité × coût", "Quantity × cost")}</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Montant", "Amount")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Justificatifs", "Receipts")}</th>
                   <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
                 </tr>
               </thead>
@@ -330,7 +362,8 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
               </thead>
               <tbody>
                 {data.expenses.map((expense) => (
-                  <tr key={expense.id} className="border-b border-border last:border-0">
+                  <Fragment key={expense.id}>
+                  <tr className="border-b border-border last:border-0">
                     <td className="px-4 py-2 whitespace-nowrap tabular-nums">{expense.spent_on}</td>
                     <td className="px-3 py-2">
                       {expense.label}
@@ -342,12 +375,35 @@ function BudgetView({ orgId, projectId, data, onChanged }: { orgId: string; proj
                     <td className="px-3 py-2 text-muted-foreground">{expense.survey_id ? (surveyNames[expense.survey_id] ?? "—") : tr("Commun", "Shared")}</td>
                     <td className="px-3 py-2 font-mono text-xs">{expense.field_agent_id ? (agentLabels[expense.field_agent_id] ?? "—") : ""}</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(expense.amount)}</td>
+                    <td className="px-3 py-2">
+                      <ReceiptsToggle
+                        count={receiptsByExpense[expense.id]?.length ?? 0}
+                        open={receiptsOf === expense.id}
+                        label={expense.label}
+                        controls={`${id}-receipts-${expense.id}`}
+                        onToggle={() => setReceiptsOf(receiptsOf === expense.id ? null : expense.id)}
+                      />
+                    </td>
                     <td className="px-4 py-2 text-right">
                       <Button size="sm" variant="ghost" onClick={() => void remove("expense", expense.id, expense.label)} aria-label={tr(`Supprimer ${expense.label}`, `Delete ${expense.label}`)}>
                         <Trash2 aria-hidden />
                       </Button>
                     </td>
                   </tr>
+                  {receiptsOf === expense.id && (
+                    <tr id={`${id}-receipts-${expense.id}`} className="border-b border-border last:border-0">
+                      <td colSpan={8} className="px-4 pb-3">
+                        <ReceiptsPanel
+                          target={{ org: orgId, project: projectId, expense: expense.id }}
+                          label={expense.label}
+                          receipts={receiptsByExpense[expense.id] ?? []}
+                          onChanged={onChanged}
+                          onClose={() => setReceiptsOf(null)}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
@@ -486,6 +542,8 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
   const [agent, setAgent] = useState("");
   const [payee, setPayee] = useState("");
   const [reference, setReference] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -493,7 +551,7 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
     const value = parseAmount(amount);
     if (!label.trim() || value == null || value <= 0) return toast.error(tr("Renseignez un libellé et un montant positif.", "Fill in a label and a positive amount."));
     setPending(true);
-    const { error } = await addExpense(orgId, projectId, {
+    const { error, id: created } = await addExpense(orgId, projectId, {
       category,
       label: label.trim(),
       amount: value,
@@ -504,13 +562,24 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
       payee: payee.trim() || null,
       reference: reference.trim() || null,
     });
-    setPending(false);
-    if (error) return toast.error(budgetError(error));
+    if (error || !created) {
+      setPending(false);
+      return toast.error(budgetError(error));
+    }
+    const chosen = files;
     setLabel("");
     setAmount("");
     setPayee("");
     setReference("");
-    toast.success(tr("Dépense enregistrée.", "Expense recorded."));
+    setFiles([]);
+    if (fileInput.current) fileInput.current.value = "";
+    const attached = chosen.length ? await attachReceipts({ org: orgId, project: projectId, expense: created }, chosen, 0) : 0;
+    setPending(false);
+    toast.success(
+      attached
+        ? tr(`Dépense enregistrée avec ${attached} justificatif(s).`, `Expense recorded with ${attached} receipt(s).`)
+        : tr("Dépense enregistrée.", "Expense recorded."),
+    );
     await onAdded();
   }
 
@@ -563,6 +632,29 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
         <div>
           <Label htmlFor={`${id}-ref`}>{tr("N° de pièce (facultatif)", "Receipt no. (optional)")}</Label>
           <Input id={`${id}-ref`} maxLength={80} value={reference} onChange={(event) => setReference(event.target.value)} />
+        </div>
+        <div className="sm:col-span-2 lg:col-span-4">
+          <Label htmlFor={`${id}-files`}>{tr("Pièces justificatives (facultatif)", "Receipts (optional)")}</Label>
+          <input
+            ref={fileInput}
+            id={`${id}-files`}
+            type="file"
+            multiple
+            accept={RECEIPT_ACCEPT}
+            aria-describedby={`${id}-files-hint`}
+            onChange={(event) => {
+              const picked = [...(event.target.files ?? [])];
+              const refused = picked.map((file) => [file, receiptProblem(file)] as const).filter(([, problem]) => problem);
+              for (const [file, problem] of refused) toast.error(`${file.name} : ${problem}`);
+              setFiles(picked.filter((file) => !receiptProblem(file)).slice(0, RECEIPTS_PER_EXPENSE));
+            }}
+            className="mt-1 block w-full text-sm file:mr-3 file:min-h-10 file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:text-sm file:font-semibold hover:file:bg-muted"
+          />
+          <p id={`${id}-files-hint`} className="mt-1 text-xs text-muted-foreground">
+            {files.length
+              ? tr(`${files.length} fichier(s) : ${files.map((file) => file.name).join(", ")}`, `${files.length} file(s): ${files.map((file) => file.name).join(", ")}`)
+              : tr("Facture, reçu ou photo du bon de caisse · PDF, JPEG, PNG, WebP · 10 Mo au plus, 10 pièces", "Invoice, receipt or photo of the cash voucher · PDF, JPEG, PNG, WebP · 10 MB max, 10 files")}
+          </p>
         </div>
       </div>
       <div className="flex justify-end">
