@@ -203,6 +203,14 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | --- | --- | --- |
 | `field_reports` | `survey_id`, `agent_id` (auteur), `supervisor_id` (superviseur de l'équipe au moment de l'envoi), `client_id` (créé par le téléphone, unique par auteur), `kind` (refusal, absent, access, safety, questionnaire, equipment, other), `message`, `status` (open / seen / resolved), `handled_note`, `handled_by_agent` / `handled_by`, `handled_at` | Écrite par les fonctions seulement ; lue par analyst et plus. 50 signalements par jour et par personne. Notification `collect.field_report` aux chercheurs. |
 
+### 3.12 Missions de terrain — `20261229090000_field_missions.sql` (ADR 0023)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `field_missions` | `agent_id` (superviseur actif de l'organisation), `survey_id`, `title`, `place`, `starts_on` / `ends_on`, `budget` (enveloppe), `line_id`, `funding_id`, `status` (open / closed), `returned_amount`, `closing_note`, `closed_at`, `closed_by` | researcher et plus (`can_manage_field`). Statut et solde changés par les fonctions seulement. Pas de suppression avec des dépenses acceptées. |
+| `mission_advances` | `mission_id`, `amount`, `given_on`, `method` (cash, mobile_money, bank, other), `reference` | Pas d'avance sur une mission clôturée. |
+| `mission_expenses` | `mission_id`, `agent_id`, `client_id` (unique par superviseur), `spent_on`, `category`, `label`, `amount`, `payee`, `status` (submitted / accepted / rejected), `review_note`, `reviewed_by`, `expense_id` (dépense du projet créée à l'acceptation) | Écrite par le téléphone via les fonctions ; 100 par jour. Notification `budget.mission_expense`. Journal `budget.mission_*`. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -215,6 +223,8 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Corrections (téléphone) | `field_open_queries`, `answer_submission_query` | session liée par code |
 | Signalements (téléphone) | `field_report`, `field_my_reports` ; superviseur : `field_team_activity` (signalements et demandes de correction de son équipe, sans les valeurs), `field_handle_report` | session liée par code |
 | Signalements (chercheur) | `handle_field_report` (vu, réglé, rouvert) | researcher |
+| Missions (chercheur) | `review_mission_expense` (accepter → dépense payée du projet ; refuser avec motif), `close_mission`, `reopen_mission` | researcher |
+| Missions (téléphone) | `field_my_missions`, `field_mission_expense`, `field_withdraw_mission_expense` | session liée par code (superviseur) |
 | Lien public | `public_survey`, `submit_public` | session anonyme (captcha) |
 | Données | `freeze_version`, `review_transformation` | researcher |
 | Tâches | `enqueue_job` (analyst ; researcher pour `ingest`, `execute`, `sync`, `ai`), `cancel_job` | analyst |

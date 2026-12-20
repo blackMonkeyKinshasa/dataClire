@@ -5,6 +5,7 @@ import { CloudOff, Loader2, LogOut, RefreshCw, ShieldCheck, Wifi } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FieldMissionsPanel } from "@/components/collect/field/field-missions";
 import { FieldReportsPanel, TeamActivityPanel } from "@/components/collect/field/field-reports";
 import { cloudMyTeams, type SupervisedSurvey } from "@/lib/collect/client/cloud";
 import type { Session } from "@/lib/collect/client/db";
@@ -90,6 +91,8 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
       </Card>
 
       <TeamActivityPanel refreshKey={at} />
+
+      <FieldMissionsPanel agentId={session.enumerator.id} online={online} refreshKey={at} />
 
       {surveys && surveys.length === 0 && (
         <EmptyState

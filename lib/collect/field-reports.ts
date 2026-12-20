@@ -6,6 +6,7 @@
  * si l'envoi est répété après une coupure.
  */
 import type { FieldReportKind, FieldReportStatus } from "@/lib/collect/client/cloud";
+import { createOutbox, type KeyValue } from "@/lib/collect/outbox";
 import { tr } from "@/lib/i18n";
 
 export function reportKindLabel(kind: FieldReportKind | string): string {
@@ -52,58 +53,16 @@ export interface PendingReport {
   createdAt: string;
 }
 
-type KeyValue = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const outbox = createOutbox<PendingReport>("dataclira-field-reports");
 
-const key = (agentId: string) => `dataclira-field-reports:${agentId}`;
-
-export function pendingReports(agentId: string, storage: KeyValue | undefined = globalThis.localStorage): PendingReport[] {
-  try {
-    const value = JSON.parse(storage?.getItem(key(agentId)) ?? "[]");
-    return Array.isArray(value) ? (value as PendingReport[]) : [];
-  } catch {
-    return [];
-  }
+export function pendingReports(agentId: string, storage?: KeyValue): PendingReport[] {
+  return outbox.list(agentId, storage);
 }
 
-function save(agentId: string, items: PendingReport[], storage: KeyValue | undefined) {
-  if (!storage) return;
-  if (items.length) storage.setItem(key(agentId), JSON.stringify(items));
-  else storage.removeItem(key(agentId));
+export function queueReport(agentId: string, report: PendingReport, storage?: KeyValue) {
+  outbox.add(agentId, report, storage);
 }
 
-export function queueReport(agentId: string, report: PendingReport, storage: KeyValue | undefined = globalThis.localStorage) {
-  const items = pendingReports(agentId, storage).filter((item) => item.clientId !== report.clientId);
-  save(agentId, [...items, report], storage);
-}
-
-/**
- * Envoie la file dans l'ordre. Réseau absent : on s'arrête et tout reste. Refus de la
- * base (enquête retirée, message invalide) : le signalement est retiré et rapporté.
- */
-export async function flushReports(
-  agentId: string,
-  send: (report: PendingReport) => Promise<unknown>,
-  storage: KeyValue | undefined = globalThis.localStorage,
-): Promise<{ sent: number; rejected: PendingReport[]; offline: boolean }> {
-  const items = pendingReports(agentId, storage);
-  const rejected: PendingReport[] = [];
-  let sent = 0;
-  let offline = false;
-  const left: PendingReport[] = [];
-  for (const [index, item] of items.entries()) {
-    try {
-      await send(item);
-      sent += 1;
-    } catch (error) {
-      const code = error instanceof Error ? error.message : "";
-      if (code === "network" || code === "too_many_attempts") {
-        offline = code === "network";
-        left.push(...items.slice(index));
-        break;
-      }
-      rejected.push(item);
-    }
-  }
-  save(agentId, left, storage);
-  return { sent, rejected, offline };
+export function flushReports(agentId: string, send: (report: PendingReport) => Promise<unknown>, storage?: KeyValue) {
+  return outbox.flush(agentId, send, storage);
 }

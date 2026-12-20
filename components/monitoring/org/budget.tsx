@@ -10,6 +10,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChartCard, EmptyChart, Kpi, KpiStrip, RankBars } from "@/components/monitoring/charts";
 import { StatusPill } from "@/components/monitoring/ui";
 import { Tabs } from "@/components/ui/tabs";
+import { MissionsPanel } from "@/components/monitoring/org/missions";
 import { FinancePilot, FundingPanel, PlanningPanel, ReportsPanel, today } from "@/components/monitoring/org/finance";
 import { financeAnalysis } from "@/lib/budget/finance";
 import { attachReceipts, ReceiptsPanel, ReceiptsToggle } from "@/components/monitoring/org/budget-receipts";
@@ -123,7 +124,7 @@ export function OrgBudget({ orgId, orgName = "", isAdmin = false }: { orgId: str
   );
 }
 
-type FinanceTab = "pilot" | "budget" | "funding" | "planning" | "reports";
+type FinanceTab = "pilot" | "budget" | "funding" | "missions" | "planning" | "reports";
 
 /**
  * Gestion financière (ADR 0021) : pilotage (alertes et actions), budget et dépenses,
@@ -182,6 +183,7 @@ function FinanceTabs({
         { key: "pilot", label: tr("Pilotage", "Overview"), badge: pending || undefined },
         { key: "budget", label: tr("Budget et dépenses", "Budget and expenses") },
         { key: "funding", label: tr("Financement", "Funding"), badge: data.sources.length || undefined },
+        { key: "missions", label: tr("Missions terrain", "Field missions") },
         { key: "planning", label: tr("Planification", "Planning") },
         { key: "reports", label: tr("Rapports", "Reports") },
       ]}
@@ -192,6 +194,8 @@ function FinanceTabs({
         <BudgetView orgId={orgId} projectId={projectId} data={data} onChanged={onChanged} isAdmin={isAdmin} me={me} />
       ) : tab === "funding" ? (
         <FundingPanel orgId={orgId} projectId={projectId} data={data} analysis={analysis} money={money} onChanged={onChanged} />
+      ) : tab === "missions" ? (
+        <MissionsPanel key={projectId} orgId={orgId} projectId={projectId} data={data} money={money} today={today()} onChanged={onChanged} />
       ) : tab === "planning" ? (
         <PlanningPanel key={projectId} projectId={projectId} data={data} analysis={analysis} money={money} onChanged={onChanged} />
       ) : (

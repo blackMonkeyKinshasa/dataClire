@@ -282,3 +282,82 @@ export async function cloudHandleReport(id: string, status: "seen" | "resolved",
   const { error } = await fieldClient().rpc("field_handle_report", { p_report: id, p_status: status, p_note: note });
   if (error) failure(error);
 }
+
+// ---------------------------------------------------------------------------
+// Missions de terrain du superviseur (ADR 0023)
+// ---------------------------------------------------------------------------
+
+export interface FieldMissionExpense {
+  id: string;
+  clientId: string;
+  spentOn: string;
+  category: string;
+  label: string;
+  amount: number;
+  payee: string;
+  status: "submitted" | "accepted" | "rejected";
+  /** Motif du refus ou remarque du chercheur. */
+  note: string;
+  createdAt: string;
+}
+
+export interface FieldMission {
+  id: string;
+  title: string;
+  place: string;
+  project: string;
+  surveyTitle: string | null;
+  startsOn: string;
+  endsOn: string;
+  budget: number;
+  status: "open" | "closed";
+  currency: string;
+  returned: number;
+  closingNote: string;
+  advanced: number;
+  expenses: FieldMissionExpense[];
+}
+
+/** Missions confiées au superviseur connecté (ouvertes, ou clôturées depuis moins de 90 jours). */
+export async function cloudMyMissions(): Promise<FieldMission[]> {
+  const { data, error } = await fieldClient().rpc("field_my_missions");
+  if (missingFunction(error)) return [];
+  if (error) failure(error);
+  return ((data ?? []) as FieldMission[]).map((mission) => ({
+    ...mission,
+    budget: Number(mission.budget),
+    returned: Number(mission.returned),
+    advanced: Number(mission.advanced),
+    expenses: (mission.expenses ?? []).map((expense) => ({ ...expense, amount: Number(expense.amount) })),
+  }));
+}
+
+/** Déclare une dépense de mission ; le renvoi avec le même clientId est sans effet. */
+export async function cloudMissionExpense(expense: {
+  clientId: string;
+  missionId: string;
+  spentOn: string;
+  category: string;
+  label: string;
+  amount: number;
+  payee: string;
+}): Promise<string> {
+  const { data, error } = await fieldClient().rpc("field_mission_expense", {
+    p_client: expense.clientId,
+    p_mission: expense.missionId,
+    p_spent_on: expense.spentOn,
+    p_category: expense.category,
+    p_label: expense.label,
+    p_amount: expense.amount,
+    p_payee: expense.payee,
+  });
+  if (error) failure(error);
+  return data as string;
+}
+
+/** Retire une dépense pas encore examinée. */
+export async function cloudWithdrawMissionExpense(id: string): Promise<boolean> {
+  const { data, error } = await fieldClient().rpc("field_withdraw_mission_expense", { p_expense: id });
+  if (error) failure(error);
+  return data === "withdrawn";
+}

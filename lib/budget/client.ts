@@ -272,6 +272,13 @@ export function budgetError(error: { message?: string; code?: string } | null): 
   if (!error) return "";
   if (error.code === "42501" && error.message?.includes("Séparation")) return tr("Séparation des tâches : une autre personne doit approuver la dépense que vous avez saisie.", "Segregation of duties: someone else must approve an expense you recorded.");
   if (error.code === "42501" && error.message?.includes("Approbation")) return tr("Approbation réservée aux administrateurs et propriétaires.", "Approval is for admins and owners only.");
+  const message = error.message ?? "";
+  if (message.includes("pending_expenses")) return tr("Examinez d'abord toutes les dépenses déclarées avant de clôturer.", "Review every declared expense before closing.");
+  if (message.includes("reason_required")) return tr("Indiquez le motif du refus : le superviseur le verra.", "Give the reason for refusing: the supervisor will see it.");
+  if (message.includes("already_reviewed")) return tr("Cette dépense a déjà été examinée.", "This expense was already reviewed.");
+  if (message.includes("mission_closed") || message.includes("Mission clôturée")) return tr("Mission clôturée : rouvrez-la d'abord.", "Mission closed: reopen it first.");
+  if (message.includes("dépenses acceptées")) return tr("Cette mission a des dépenses acceptées : clôturez-la au lieu de la supprimer.", "This mission has accepted expenses: close it instead of deleting it.");
+  if (message.includes("superviseur actif")) return tr("Choisissez un superviseur actif de l'organisation.", "Choose an active supervisor of the organisation.");
   if (error.code === "42501") return tr("Réservé aux chercheurs, administrateurs et propriétaires du projet.", "Project researchers, admins and owners only.");
   if (error.code === "23514") return tr("Valeur refusée : vérifiez le montant, la date et les libellés.", "Value refused: check the amount, date and labels.");
   if (error.code === "23503") return tr("Enquêteur ou ligne de budget d'un autre projet.", "Enumerator or budget line from another project.");

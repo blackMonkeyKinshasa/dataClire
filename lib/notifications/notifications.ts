@@ -24,7 +24,8 @@ export type NotificationKind =
   | "support.reply"
   | "support.status"
   | "collect.query_answered"
-  | "collect.field_report";
+  | "collect.field_report"
+  | "budget.mission_expense";
 
 export type AppNotification = {
   id: string;
@@ -56,6 +57,7 @@ export const NOTIFICATION_SETTINGS: { kind: NotificationKind; group: Notificatio
   { kind: "support.status", group: "support" },
   { kind: "collect.query_answered", group: "collect" },
   { kind: "collect.field_report", group: "collect" },
+  { kind: "budget.mission_expense", group: "collect" },
 ];
 
 /** Invitation à rejoindre une organisation : toujours reçue (pas de réglage), à accepter ou refuser. */
@@ -109,6 +111,8 @@ export function settingLabel(kind: NotificationKind): string {
       return tr("l'équipe DataClira répond à ma demande", "the DataClira team answers my request");
     case "support.status":
       return tr("ma demande change d'état", "my request changes status");
+    case "budget.mission_expense":
+      return tr("un superviseur déclare une dépense de mission", "a supervisor declares a mission expense");
     case "collect.field_report":
       return tr("le terrain envoie un signalement (refus, absence, accès…)", "the field sends a report (refusal, absence, access…)");
     default:
@@ -228,6 +232,13 @@ export function notificationText(item: Pick<AppNotification, "kind" | "data" | "
             ? tr(`${item.count} signalements du terrain dans « ${text(data.survey)} »`, `${item.count} field reports in “${text(data.survey)}”`)
             : tr(`Signalement du terrain dans « ${text(data.survey)} »`, `Field report in “${text(data.survey)}”`),
         detail: reportKindLabel(text(data.kind)),
+      };
+    case "budget.mission_expense":
+      return {
+        title:
+          item.count > 1
+            ? tr(`${item.count} dépenses à examiner pour la mission « ${text(data.mission)} »`, `${item.count} expenses to review for the mission “${text(data.mission)}”`)
+            : tr(`Dépense à examiner pour la mission « ${text(data.mission)} »`, `Expense to review for the mission “${text(data.mission)}”`),
       };
     default:
       return { title: tr("Nouvelle activité", "New activity") };
