@@ -45,6 +45,7 @@ import { isTrial } from "@/lib/auth/account";
 import { IncidentBanner } from "@/components/monitoring/incident-banner";
 import { ErrorReporter } from "@/components/monitoring/error-reporter";
 import { ActivityPing } from "@/components/monitoring/activity-ping";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 const SIDEBAR_KEY = SIDEBAR_STORAGE_KEY;
 /** Événement interne à l'onglet (non persisté). */
@@ -281,6 +282,7 @@ function SidebarContent({
         <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className={cn("min-w-0 overflow-hidden", !collapsed && "flex-1")} onClick={onNavigate}>
           <Logo compact={collapsed} badge={false} />
         </Link>
+        <NotificationBell onNavigate={onNavigate} className={cn(!onToggleCollapse && "mr-10")} />
         {onToggleCollapse && (
           <Button type="button" variant="ghost" size="icon" className="size-9 shrink-0" onClick={onToggleCollapse} aria-expanded={!collapsed} aria-label={toggleLabel} tip={toggleLabel}>
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
@@ -419,6 +421,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Logo compact />
         </Link>
         {step && <span className="ml-1 min-w-0 truncate text-sm font-semibold">{step}</span>}
+        <NotificationBell className="ml-auto" />
       </header>
       {/* <dialog> modal (guide « navigation-drawer ») : page inerte, Échap, focus rendu
           au bouton Menu ; un appui sur la zone assombrie ferme le tiroir. */}

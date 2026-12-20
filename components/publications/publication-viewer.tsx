@@ -6,6 +6,8 @@ import { ArrowLeft, BadgeCheck, Download, ExternalLink, LogIn, MessageSquare, Re
 import { VerifiedBadge } from "@/components/organisations/verified-badge";
 import { toast } from "sonner";
 import { PublicationBadges, PublicationsShell } from "@/components/publications/publications-list";
+import { PublicationActions } from "@/components/publications/publication-actions";
+import { publicationSocial, type PublicationSocial } from "@/lib/publications/social";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Label, Textarea } from "@/components/ui/input";
@@ -35,6 +37,15 @@ export function PublicationViewer({ id }: { id: string }) {
   // Sans Supabase (mode local seul) : rien à afficher.
   const [publication, setPublication] = useState<PublicationDetail | null | undefined>(() => (isSupabaseConfigured() ? undefined : null));
   const userId = useSignedInUser();
+  const [social, setSocial] = useState<PublicationSocial | undefined>(undefined);
+
+  // Compteurs et état « j'aime / enregistrée » : relus quand la session est connue.
+  useEffect(() => {
+    if (!isSupabaseConfigured() || userId === undefined) return;
+    publicationSocial([id])
+      .then((map) => setSocial(map[id]))
+      .catch(() => undefined);
+  }, [id, userId]);
 
   useEffect(() => {
     if (!isSupabaseConfigured()) return;
@@ -94,6 +105,9 @@ export function PublicationViewer({ id }: { id: string }) {
             </p>
           )}
           {publication.summary && <p className="max-w-3xl whitespace-pre-line leading-relaxed">{publication.summary}</p>}
+          <div className="border-y border-border py-1.5">
+            <PublicationActions publication={publication} social={social} signedIn={Boolean(userId)} onChange={setSocial} />
+          </div>
         </header>
 
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -310,7 +324,7 @@ function Comments({ publication, userId }: { publication: PublicationDetail; use
   const count = threads.length;
 
   return (
-    <section aria-labelledby={`${ids}-title`} className="max-w-3xl space-y-4" data-testid="publication-comments">
+    <section id="comments" aria-labelledby={`${ids}-title`} className="max-w-3xl scroll-mt-6 space-y-4" data-testid="publication-comments">
       <h2 id={`${ids}-title`} className="flex items-center gap-2 text-lg font-semibold">
         <MessageSquare className="size-5" aria-hidden />
         {tr("Commentaires", "Comments")}

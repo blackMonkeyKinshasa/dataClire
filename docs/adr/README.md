@@ -23,5 +23,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0015](0015-tableaux-de-bord.md) | Tableaux de bord par rôle : mesures, raisons, actions ; console de la plateforme | Proposé |
 | [0016](0016-site-public-et-logos.md) | Site public : pied de page réglable, logos d'organisation, vitrine de l'accueil | Proposé |
 | [0017](0017-equipe-assistance-budget-pseudonymes.md) | Droits par membre et rôles en lot, assistance (tickets), budget par projet, pseudonymes des enquêteurs | Proposé |
+| [0018](0018-notifications-jaime-partage.md) | Notifications centrales, « j'aime », enregistrements et partage des publications | Proposé |
 
 Modèle : [template.md](template.md).

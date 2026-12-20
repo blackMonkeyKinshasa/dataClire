@@ -23,9 +23,11 @@ import { searchPublications } from "@/lib/publications/search";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PublicationActions } from "@/components/publications/publication-actions";
+import { publicationSocial, savedPublicationIds, type PublicationSocial } from "@/lib/publications/social";
 import { VerifiedBadge } from "@/components/organisations/verified-badge";
 
-type Tab = "public" | "internal" | "mine";
+type Tab = "public" | "internal" | "saved" | "mine";
 
 /**
  * Visiteur de passage : en-tête du site. Utilisateur de l'application (profil sur cet
@@ -69,10 +71,15 @@ export function PublicationBadges({ publication }: { publication: PublicationSum
 async function fetchAll() {
   try {
     const context = isCloudAuthEnabled() ? await loadCloudContext().catch(() => null) : null;
-    const [all, own] = await Promise.all([listPublications(), context ? listMyPublications(context.userId) : Promise.resolve([])]);
-    return { all, own, failed: false, member: context ? { userId: context.userId } : null };
+    const [all, own, saved] = await Promise.all([
+      listPublications(),
+      context ? listMyPublications(context.userId) : Promise.resolve([]),
+      context ? savedPublicationIds().catch(() => [] as string[]) : Promise.resolve([] as string[]),
+    ]);
+    const social = await publicationSocial(all.map((item) => item.id)).catch(() => ({}) as Record<string, PublicationSocial>);
+    return { all, own, saved, social, failed: false, member: context ? { userId: context.userId } : null };
   } catch {
-    return { all: [] as PublicationSummary[], own: [] as PublicationSummary[], failed: true, member: null };
+    return { all: [] as PublicationSummary[], own: [] as PublicationSummary[], saved: [] as string[], social: {} as Record<string, PublicationSocial>, failed: true, member: null };
   }
 }
 
@@ -86,11 +93,15 @@ export function PublicationsList() {
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [query, setQuery] = useState("");
   const [confirmDialog, confirm] = useConfirm();
+  const [social, setSocial] = useState<Record<string, PublicationSocial>>({});
+  const [savedOrder, setSavedOrder] = useState<string[]>([]);
 
   const apply = useCallback((result: Awaited<ReturnType<typeof fetchAll>>) => {
     setMember(result.member);
     setItems(result.all);
     setMine(result.own);
+    setSocial(result.social);
+    setSavedOrder(result.saved);
     setFailed(result.failed);
   }, []);
 
@@ -120,16 +131,25 @@ export function PublicationsList() {
 
   const publicItems = (items ?? []).filter((item) => item.visibility === "public");
   const internalItems = (items ?? []).filter((item) => item.visibility === "internal");
+  // Enregistrées : dans l'ordre d'enregistrement (la plus récente d'abord) ; le bouton
+  // « Enregistrer » d'une carte l'ajoute ou la retire tout de suite.
+  const savedItems = [
+    ...savedOrder.filter((id) => social[id]?.saved !== false),
+    ...Object.keys(social).filter((id) => social[id]?.saved && !savedOrder.includes(id)),
+  ]
+    .map((id) => (items ?? []).find((item) => item.id === id))
+    .filter((item): item is PublicationSummary => Boolean(item));
   const tabs: { id: Tab; label: string; count: number }[] = [
     { id: "public", label: tr("Grand public", "Public"), count: publicItems.length },
     ...(member
       ? [
           { id: "internal" as const, label: tr("Mes équipes", "My teams"), count: internalItems.length },
+          { id: "saved" as const, label: tr("Enregistrées", "Saved"), count: savedItems.length },
           { id: "mine" as const, label: tr("Mes publications", "My publications"), count: mine.length },
         ]
       : []),
   ];
-  const inTab = tab === "public" ? publicItems : tab === "internal" ? internalItems : mine;
+  const inTab = tab === "public" ? publicItems : tab === "internal" ? internalItems : tab === "saved" ? savedItems : mine;
   const filtered = verifiedOnly && tab !== "mine" ? inTab.filter((item) => item.publisher_verified) : inTab;
   const searching = query.trim() !== "";
   const shown = searching ? searchPublications(filtered, query) : filtered;
@@ -233,6 +253,8 @@ export function PublicationsList() {
                   title={
                     tab === "mine"
                       ? tr("Vous n'avez encore rien publié", "You haven't published anything yet")
+                      : tab === "saved" && !searching
+                      ? tr("Aucune publication enregistrée", "No saved publication")
                       : searching && filtered.length
                         ? tr(`Aucune publication ne correspond à « ${query.trim()} »`, `No publication matches “${query.trim()}”`)
                         : verifiedOnly && inTab.length
@@ -244,6 +266,8 @@ export function PublicationsList() {
                       ? tr("Essayez moins de mots, ou une autre orthographe.", "Try fewer words, or another spelling.")
                       : tab === "mine"
                       ? tr("Ouvrez un projet nettoyé et choisissez « Publier ».", "Open a cleaned project and choose “Publish”.")
+                      : tab === "saved"
+                      ? tr("Le bouton « Enregistrer » d'une publication la garde ici pour plus tard.", "A publication's “Save” button keeps it here for later.")
                       : tr("Les travaux publiés par les chercheurs apparaîtront ici.", "Work published by researchers will show up here.")
                   }
                 />
@@ -254,6 +278,9 @@ export function PublicationsList() {
                   <li key={publication.id}>
                     <PublicationCard
                       publication={publication}
+                      social={social[publication.id]}
+                      signedIn={Boolean(member)}
+                      onSocial={(next) => setSocial((current) => ({ ...current, [publication.id]: next }))}
                       onWithdraw={
                         tab === "mine" && publication.status === "published" ? () => void withdraw(publication) : undefined
                       }
@@ -270,7 +297,19 @@ export function PublicationsList() {
   );
 }
 
-function PublicationCard({ publication, onWithdraw }: { publication: PublicationSummary; onWithdraw?: () => void }) {
+function PublicationCard({
+  publication,
+  onWithdraw,
+  social,
+  signedIn,
+  onSocial,
+}: {
+  publication: PublicationSummary;
+  onWithdraw?: () => void;
+  social?: PublicationSocial;
+  signedIn: boolean;
+  onSocial: (next: PublicationSocial) => void;
+}) {
   const live = publication.status === "published";
   return (
     <Card className="flex h-full flex-col gap-3 p-5">
@@ -319,6 +358,18 @@ function PublicationCard({ publication, onWithdraw }: { publication: Publication
           <dd className="inline font-mono">{publication.completeness ?? 0} %</dd>
         </div>
       </dl>
+      {live && (
+        <div className="border-t border-border pt-2">
+          <PublicationActions
+            compact
+            publication={publication}
+            social={social}
+            signedIn={signedIn}
+            onChange={onSocial}
+            commentsHref={`/publications/${publication.id}#comments`}
+          />
+        </div>
+      )}
       {onWithdraw && (
         <div>
           <Button type="button" size="sm" variant="outline" onClick={onWithdraw} tip={tr("Retirer définitivement cette publication", "Permanently withdraw this publication")}>

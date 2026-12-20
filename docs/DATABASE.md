@@ -185,6 +185,14 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `budget_lines` | `project_id`, `category` (salaires, per diem, transport…), `label`, `quantity`, `unit_cost`, `amount` (calculé), `survey_id` | Prévisions. |
 | `project_expenses` | `project_id`, `category`, `label`, `amount`, `spent_on`, `payee`, `reference`, `line_id`, `survey_id`, `field_agent_id` | Dépenses réelles. Budget lu et écrit par researcher et plus ; chaque changement entre dans `audit_logs` (`budget.*`). |
 
+### 3.10 Notifications et réactions — `20261223090000_notifications_social.sql` (ADR 0018)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `notifications` | `user_id`, `org_id`, `kind` (`publication.comment`, `org.role_changed`…), `subject_id`, `data`, `link`, `actor_id`, `count`, `read_at` | Écrites par les triggers seulement (`notify`, non exécutable par l'API) ; regroupées par sujet tant qu'elles ne sont pas lues. Lues et effacées par leur destinataire. Purge : lues > 90 jours, toutes > 1 an. |
+| `notification_preferences` | `user_id`, `muted` (types coupés) | Écrite par `set_notification_muted` (liste fermée). |
+| `publication_likes`, `publication_saves` | `publication_id`, `user_id`, `created_at` | Chacun ne lit que ses lignes ; compteurs par `publication_social` (sans compte : publications grand public). |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -205,6 +213,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Publications | `withdraw_publication` (auteur ou admin), `can_read_publication`, `can_moderate_publication`, `can_reply_publication_comment` | connecté / visiteur |
 | Vérification | `request_org_verification`, `withdraw_org_verification` (admin de l'organisation) ; `platform_org_verifications` (observer), `platform_review_org_verification`, `platform_revoke_org_verification` (support) | voir ADR 0014 |
 | Équipe et assistance | `change_member_roles` (admin ; rôles en lot, tout ou rien), `project_agent_pseudonyms` (analyst) ; `create_support_ticket`, `reply_support_ticket`, `close_my_support_ticket`, `support_ticket_thread` (connecté) ; `platform_support_tickets` (observer), `platform_update_ticket` (support) | voir ADR 0017 |
+| Notifications et réactions | `unread_notification_count`, `mark_notifications_read`, `set_notification_muted`, `toggle_publication_like`, `toggle_publication_save`, `my_saved_publications` (connecté, vrai compte) ; `publication_social` (aussi sans compte) ; `purge_notifications` (service_role) | voir ADR 0018 |
 | Tous | `active_incidents` (bandeau), `report_client_event` (erreurs du navigateur, 30 / heure) | connecté |
 | Tâches planifiées | `record_db_health`, `purge_monitoring` (pg_cron si présent, sinon planificateur externe) | service_role |
 
