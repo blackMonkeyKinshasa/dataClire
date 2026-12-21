@@ -87,5 +87,5 @@ exports, changements de rôle, changements de politique IA, téléchargements de
 - **21/12/2026** — [ADR 0029](adr/0029-controle-de-securite-decembre-2026.md) : attaques
   extérieures et intérieures, force brute, charge normale et en pic, sur base locale.
   Deux failles corrigées (redirection ouverte après connexion ; blocage global de la
-  connexion des téléphones). À faire en production : vérifier les limites d'Auth et
-  activer le CAPTCHA.
+  connexion des téléphones). hCaptcha activé en production le même jour ; reste à
+  vérifier les limites d'Auth.

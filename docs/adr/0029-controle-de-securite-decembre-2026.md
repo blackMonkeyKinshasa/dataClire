@@ -51,8 +51,9 @@ clera_prod aurait gêné les utilisateurs réels.
 - **Limites d'Auth en production** : la base locale n'applique pas les limites de
   `supabase/config.toml` (40 sessions anonymes de suite acceptées, 40 mauvais codes
   e-mail sans blocage). À vérifier dans le tableau de bord Supabase de clera_prod
-  (Authentication → Rate limits) et activer le CAPTCHA (hCaptcha, déjà pris en charge par
-  l'application via `NEXT_PUBLIC_HCAPTCHA_SITE_KEY`).
+  (Authentication → Rate limits). Le CAPTCHA (hCaptcha) est activé en production depuis le
+  21/12/2026 : clé de site `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` sur Vercel, clé secrète dans
+  Supabase (Authentication → Attack Protection).
 - **Limites de débit des routes Next en mémoire** : chaque instance Vercel a son
   compteur ; contre une attaque répartie, compter sur la protection de Vercel (pare-feu,
   « Attack Challenge Mode »).
