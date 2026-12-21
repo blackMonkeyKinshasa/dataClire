@@ -12,6 +12,7 @@ import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi, useCollectMode } from "@/components/collect/collect-api";
 import { TeamsPanel } from "@/components/collect/teams-panel";
 import { ReportsPanel } from "@/components/collect/reports-panel";
+import { ZonesPanel } from "@/components/collect/zones-panel";
 import { FormEditor, problemMessage } from "@/components/collect/form-editor";
 import { ImportQuestionsDialog } from "@/components/collect/import-questions-dialog";
 import { statusLabel, statusTone } from "@/components/collect/surveys-card";
@@ -21,7 +22,7 @@ import type { Survey, SurveyStatus } from "@/lib/collect/types";
 import { tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
 
-type Tab = "form" | "data" | "teams" | "reports";
+type Tab = "form" | "data" | "teams" | "zones" | "reports";
 
 export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
   const adminApi = useAdminApi();
@@ -253,6 +254,7 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
               ...(cloud
                 ? [
                     ["teams", tr("Équipes", "Teams")],
+                    ["zones", tr("Zones", "Areas")],
                     ["reports", tr("Signalements", "Reports")],
                   ]
                 : []),
@@ -288,6 +290,8 @@ export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
         <FormEditor form={draft} onChange={changeDraft} problems={problems} readOnlyNames={publishedNames} />
       ) : tab === "teams" ? (
         <TeamsPanel surveyId={surveyId} />
+      ) : tab === "zones" ? (
+        <ZonesPanel surveyId={surveyId} questions={draft.questions} />
       ) : tab === "reports" ? (
         <ReportsPanel surveyId={surveyId} />
       ) : (

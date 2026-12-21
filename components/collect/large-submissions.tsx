@@ -61,7 +61,11 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
   const enumerators = useActiveEnumerators(queriesOn);
   const queryMap = useMemo(() => queriesBySubmission(data.queries ?? []), [data.queries]);
   const allNames = useMemo(() => ({ ...data.enumerators, ...names }), [data.enumerators, names]);
-  const expected = expectedCount(summary, filter);
+  // Zone ou échantillon (ADR 0032) : le total exact n'est pas dans la synthèse ; l'import
+  // s'arrête alors de lui-même à IMPORT_MAX.
+  const approximate = Boolean(filter.zone || filter.sample);
+  const expected = approximate ? 0 : expectedCount(summary, filter);
+  const [zoneInput, setZoneInput] = useState("");
 
   const loadFirst = useCallback(async () => {
     setLoading(true);
@@ -108,7 +112,7 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
   }
 
   async function importIntoProject() {
-    if (expected > IMPORT_MAX) {
+    if (!approximate && expected > IMPORT_MAX) {
       toast.error(
         tr(
           `${formatNumber(expected)} fiches : trop pour le navigateur (${formatNumber(IMPORT_MAX)} au plus). Choisissez un enquêteur ou un statut.`,
@@ -127,7 +131,15 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
         collected.push(...page.submissions);
         before = page.next;
         setImporting({ done: collected.length, total: Math.max(expected, collected.length) });
-      } while (before !== undefined && !cancelImport.current);
+      } while (before !== undefined && !cancelImport.current && collected.length < IMPORT_MAX);
+      if (before !== undefined && collected.length >= IMPORT_MAX && !cancelImport.current) {
+        toast.warning(
+          tr(
+            `Import limité aux ${formatNumber(IMPORT_MAX)} fiches les plus récentes : choisissez une zone plus petite ou un échantillon.`,
+            `Import limited to the ${formatNumber(IMPORT_MAX)} most recent records: choose a smaller area or a sample.`,
+          ),
+        );
+      }
       if (cancelImport.current) {
         toast.info(tr("Import annulé.", "Import cancelled."));
         return;
@@ -248,7 +260,7 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
       )}
 
       <Card className="space-y-3 p-4">
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-end">
           <div className="space-y-1">
             <label className="block text-xs font-medium" htmlFor={`${ids}-agent`}>
               {tr("Enquêteur", "Enumerator")}
@@ -282,10 +294,52 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
               <option value="revised">{tr("Corrigées et renvoyées", "Corrected and resent")}</option>
             </select>
           </div>
+          <form
+            className="space-y-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const zone = zoneInput.trim().replace(/^\/+|\/+$/g, "");
+              setFilter((current) => ({ ...current, zone: zone || undefined }));
+            }}
+          >
+            <label className="block text-xs font-medium" htmlFor={`${ids}-zone`}>
+              {tr("Zone (codes)", "Area (codes)")}
+            </label>
+            <input
+              id={`${ids}-zone`}
+              className={selectClass}
+              value={zoneInput}
+              placeholder={tr("ex. KN/LIM", "e.g. KN/LIM")}
+              pattern="[A-Za-z0-9.\-]+(/[A-Za-z0-9.\-]+)*"
+              title={tr("Codes des niveaux séparés par « / », ex. KN/LIM", "Level codes separated by “/”, e.g. KN/LIM")}
+              onChange={(event) => setZoneInput(event.target.value)}
+              onBlur={(event) => event.currentTarget.form?.requestSubmit()}
+              autoComplete="off"
+            />
+          </form>
+          <div className="space-y-1">
+            <label className="block text-xs font-medium" htmlFor={`${ids}-sample`}>
+              {tr("Échantillon", "Sample")}
+            </label>
+            <select
+              id={`${ids}-sample`}
+              className={selectClass}
+              value={filter.sample ?? ""}
+              onChange={(event) => setFilter((current) => ({ ...current, sample: Number(event.target.value) || undefined }))}
+            >
+              <option value="">{tr("Toutes les fiches", "All records")}</option>
+              <option value="1">1 %</option>
+              <option value="5">5 %</option>
+              <option value="10">10 %</option>
+              <option value="25">25 %</option>
+            </select>
+          </div>
           {importing ? (
             <Button type="button" variant="outline" className="min-h-11" onClick={() => (cancelImport.current = true)}>
               <Loader2 className="size-4 animate-spin" />
-              {tr(`Lecture : ${formatNumber(importing.done)} / ${formatNumber(importing.total)} · Annuler`, `Reading: ${formatNumber(importing.done)} / ${formatNumber(importing.total)} · Cancel`)}
+              {approximate
+                ? tr(`Lecture : ${formatNumber(importing.done)} · Annuler`, `Reading: ${formatNumber(importing.done)} · Cancel`)
+                : tr(`Lecture : ${formatNumber(importing.done)} / ${formatNumber(importing.total)} · Annuler`, `Reading: ${formatNumber(importing.done)} / ${formatNumber(importing.total)} · Cancel`)}
             </Button>
           ) : (
             <Button
@@ -293,15 +347,17 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
               variant="accent"
               className="min-h-11"
               onClick={() => void importIntoProject()}
-              disabled={!expected}
+              disabled={!approximate && !expected}
               tip={tr("Créer un projet DataClira avec les fiches de ce filtre et le dictionnaire du questionnaire", "Create a DataClira project with the records of this filter and the questionnaire dictionary")}
             >
               <DatabaseZap className="size-4" />
-              {tr(`Importer ${formatNumber(expected)} fiche(s)`, `Import ${formatNumber(expected)} record(s)`)}
+              {approximate
+                ? tr("Importer cette sélection", "Import this selection")
+                : tr(`Importer ${formatNumber(expected)} fiche(s)`, `Import ${formatNumber(expected)} record(s)`)}
             </Button>
           )}
         </div>
-        {expected > IMPORT_MAX && (
+        {!approximate && expected > IMPORT_MAX && (
           <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300" role="status">
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             {tr(
@@ -316,7 +372,9 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
         <Card className="overflow-x-auto">
           <table className="w-full text-left text-xs" data-testid="records-table">
             <caption className="px-4 pt-3 text-left text-xs text-muted-foreground">
-              {tr(`${formatNumber(rows.length)} fiche(s) affichée(s) sur ${formatNumber(expected)}, plus récentes d'abord`, `${formatNumber(rows.length)} record(s) shown of ${formatNumber(expected)}, newest first`)}
+              {approximate
+                ? tr(`${formatNumber(rows.length)} fiche(s) affichée(s), plus récentes d'abord`, `${formatNumber(rows.length)} record(s) shown, newest first`)
+                : tr(`${formatNumber(rows.length)} fiche(s) affichée(s) sur ${formatNumber(expected)}, plus récentes d'abord`, `${formatNumber(rows.length)} record(s) shown of ${formatNumber(expected)}, newest first`)}
             </caption>
             <thead className="border-b border-border text-muted-foreground">
               <tr>

@@ -122,3 +122,10 @@ describe("collecte : questionnaire", () => {
     assert.deepEqual(table.names, ["child_id", "age_mois", "pb_mm", "sexe", "_submission_id", "_enumerator", "_submitted_at", "_form_version"]);
   });
 });
+
+it("zone de la fiche (_zone) : gardée par cleanAnswers, jamais « question inconnue »", () => {
+  const form = { questions: [{ id: "q1", name: "chef", type: "text" as const, label: "Chef", required: false }] };
+  const answers = { chef: "Mbala", _zone: "zone-1", autre: "x" };
+  assert.deepEqual(cleanAnswers(form, answers), { _zone: "zone-1", chef: "Mbala" });
+  assert.deepEqual(checkSubmission(form, answers), [{ question: "autre", issue: "unknown_question" }]);
+});

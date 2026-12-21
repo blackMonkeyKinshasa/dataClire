@@ -257,6 +257,18 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 
 Lectures réécrites sur la synthèse : `quota_issues`, `survey_team_progress`, `field_assigned_surveys`, `field_my_teams`, `org_dashboard` (500 agents au plus + `agents_total`), `platform_dashboard`, `org_alerts`.
 
+### 3.19 Recensement : zones — `20270105090000_census.sql` (ADR 0032)
+
+| Objet | Colonnes / règles | Notes |
+| --- | --- | --- |
+| `project_geo_levels` | `project_id`, `levels` (1 à 6 noms) | Noms des niveaux du découpage. |
+| `geo_zones` | `project_id`, `parent_id`, `level`, `code` (`[A-Za-z0-9.-]`), `name`, `path` (codes séparés par « / »), `expected`, `lat`, `lng` ; unique (projet, chemin) | Lecture : qui lit le projet. Écriture : `import_geo_zones`, `clear_geo_zones` (chercheur). |
+| `survey_zone_assignments` | `survey_id`, `zone_id`, `agent_id` | Zone confiée (couvre ses sous-zones). Écriture : `set_zone_assignment` (chercheur). |
+| `submissions` (+) | `zone_id`, `zone_path`, `sample_bucket` (0–99, généré) | Rangées à la réception d'après `answers._zone` ; index (enquête, chemin) et (enquête, échantillon). |
+| `zone_stats` | `survey_id`, `zone_id`, `received`, `review`, `last_received_at` | Tenue par déclencheur. Lecture : qui lit les données. |
+
+Indices « à vérifier » ajoutés : `unknown_zone`, `zone_not_assigned` (question `_zone`).
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -265,6 +277,9 @@ Lectures réécrites sur la synthèse : `quota_issues`, `survey_team_progress`, 
 | Collecte (chercheur) | `publish_survey_version`, `set_survey_public_access`, `create_field_agent`, `create_org_field_agent`, `renew_field_agent_code`, `revoke_field_agent` | researcher |
 | Équipes d'enquête | `survey_team_progress` (fiches et « à vérifier » par enquêteur) | owner / admin / manager |
 | Grand volume | `survey_submission_summary` (totaux, 500 personnes de terrain les plus actives, 90 derniers jours), `project_submission_counts` | qui lit les données |
+| Recensement | `import_geo_zones`, `clear_geo_zones`, `set_zone_assignment` | chercheur du projet |
+| Recensement | `zone_coverage` (un niveau), `household_duplicates` (zone ou enquête ≤ 200 000 fiches), `zone_label` | qui lit les données |
+| Recensement (téléphone) | `field_my_zones` | personne de terrain (ses zones) |
 | Quotas | `set_field_quota` (chercheur : tous ; superviseur de terrain : enquêteurs de son équipe) | researcher / session liée par code |
 | Collecte (téléphone) | `claim_field_access`, `field_assigned_surveys`, `field_my_teams` (superviseur), `receive_submissions` | session liée par code |
 | Corrections (chercheur) | `create_submission_query` (analyst ; choisir un autre enquêteur : researcher), `update_submission_query` (`reassign`, `accept`, `reopen`, `cancel` : researcher ; son auteur peut annuler) | analyst / researcher |

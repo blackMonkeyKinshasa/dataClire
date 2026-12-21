@@ -17,6 +17,7 @@ import type { EnumeratorInfo, OutgoingSubmission, Submission, SubmissionQuery, S
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 import { parseRecordsQuery, toSummary, type RecordsPage } from "@/lib/collect/large";
+import { toCoverage, ZONES_BATCH, type ZoneRow } from "@/lib/collect/census";
 
 export type AdminInit = { method?: string; body?: unknown };
 
@@ -54,7 +55,10 @@ const AGENT_COLUMNS_V1 = `${AGENT_BASE}, survey_assignments(survey_id)`;
 const PAGE = 1000;
 const MAX_BATCH = 50;
 
-const SUBMISSION_COLUMNS = "id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues, revision, revised_at";
+const BASE_COLUMNS = "id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues, revision, revised_at";
+/** Avec la zone (ADR 0032) ; sans, tant que la base ne la connaît pas (colonne absente). */
+const SUBMISSION_COLUMNS = `${BASE_COLUMNS}, zone_path`;
+const missingColumn = (error: { code?: string } | null) => error?.code === "42703" || error?.code === "PGRST204";
 type SubmissionRow = {
   id: string;
   survey_id: string;
@@ -70,6 +74,7 @@ type SubmissionRow = {
   server_issues: Array<{ question: string; issue: string }>;
   revision?: number | null;
   revised_at?: string | null;
+  zone_path?: string | null;
 };
 
 function toSubmission(row: SubmissionRow): Submission {
@@ -86,6 +91,7 @@ function toSubmission(row: SubmissionRow): Submission {
     status: row.status === "review" ? "review" : "ok",
     ...(row.server_issues?.length ? { issues: row.server_issues } : {}),
     ...(row.revision && row.revision > 1 ? { revision: row.revision, revisedAt: row.revised_at ?? undefined } : {}),
+    ...(row.zone_path ? { zonePath: row.zone_path } : {}),
   };
 }
 
@@ -112,7 +118,10 @@ export function toApiError(error: PostgrestError | Error | { message?: string; c
     if (/publier une version|brouillon/i.test(message)) return new ApiError("not_published", 409);
     if (/Attribution/i.test(message)) return new ApiError("not_assignable", 409);
     if (/Équipe/i.test(message)) return new ApiError("not_supervisor", 409);
+    // Zones du recensement (ADR 0032) : le message de la base dit quelle ligne ne va pas.
+    if (/zone|Niveaux/i.test(message)) return new ApiError("zones_invalid", 422, message);
   }
+  if (code === "55000") return new ApiError("zones_in_use", 409);
   if (code === "23514" || code === "22001") return new ApiError("too_large", 413);
   return new ApiError(code || "network", 500, message);
 }
@@ -333,16 +342,15 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
           ((teams.data ?? []) as Array<{ agent_id: string; supervisor_id: string }>).map((row) => [row.agent_id, pseudonyms[row.supervisor_id] ?? row.supervisor_id]),
         );
     const rows: SubmissionRow[] = [];
+    let columns = SUBMISSION_COLUMNS;
     for (let from = 0; ; from += PAGE) {
-      const page = check(
-        await supabase
-          .from("submissions")
-          .select(SUBMISSION_COLUMNS)
-          .eq("survey_id", id)
-          .order("seq", { ascending: true })
-          .range(from, from + PAGE - 1)
-          .returns<SubmissionRow[]>(),
-      );
+      const read = () => supabase.from("submissions").select(columns).eq("survey_id", id).order("seq", { ascending: true }).range(from, from + PAGE - 1).returns<SubmissionRow[]>();
+      let result = await read();
+      if (missingColumn(result.error)) {
+        columns = BASE_COLUMNS;
+        result = await read();
+      }
+      const page = check(result);
       rows.push(...page);
       if (page.length < PAGE) break;
     }
@@ -403,12 +411,16 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
   /** Une page de fiches, plus récentes d'abord, filtrée par la base (index dédiés). */
   async function surveyRecords(id: string, query: string): Promise<RecordsPage & { enumerators: Record<string, string> }> {
     const { filter, before, limit } = parseRecordsQuery(query);
-    let request = supabase.from("submissions").select(`${SUBMISSION_COLUMNS}, seq`).eq("survey_id", id);
+    const zoned = !filter.zone && !filter.sample ? await zoneColumnKnown() : true;
+    let request = supabase.from("submissions").select(`${zoned ? SUBMISSION_COLUMNS : BASE_COLUMNS}, seq`).eq("survey_id", id);
     if (filter.agent === PUBLIC_SOURCE) request = request.is("agent_id", null).eq("source", "public");
     else if (filter.agent === MEMBER_SOURCE) request = request.is("agent_id", null).eq("source", "member");
     else if (filter.agent) request = request.eq("agent_id", filter.agent);
     if (filter.status === "review") request = request.eq("status", "review");
     if (filter.status === "revised") request = request.gt("revision", 1);
+    // Zone (ADR 0032) : la zone et ses sous-zones (chemin déjà vérifié : lettres, chiffres, « . », « - », « / »).
+    if (filter.zone) request = request.or(`zone_path.eq.${filter.zone},zone_path.like.${filter.zone}/*`);
+    if (filter.sample) request = request.lt("sample_bucket", filter.sample);
     if (before !== undefined) request = request.lt("seq", before);
     const rows = check(await request.order("seq", { ascending: false }).limit(limit).returns<Array<SubmissionRow & { seq: number }>>());
     const ids = [...new Set(rows.map((row) => row.agent_id).filter((value): value is string => Boolean(value)))];
@@ -417,6 +429,108 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       ...(rows.length === limit ? { next: rows[rows.length - 1].seq } : {}),
       enumerators: await agentNamesFor(ids),
     };
+  }
+
+  // ---------------------------------------------------------------- recensement (ADR 0032)
+  const censusMissing = (error: { code?: string } | null) => error?.code === "PGRST202" || error?.code === "42883";
+
+  /** Couverture d'un niveau (premier niveau si `parent` est vide). */
+  async function zoneCoverage(surveyId: string, query: string) {
+    await survey(surveyId);
+    const parent = new URLSearchParams(query).get("parent") || null;
+    const result = await supabase.rpc("zone_coverage", { p_survey: surveyId, p_parent: parent });
+    if (censusMissing(result.error)) throw new ApiError("census_unavailable", 501);
+    return { coverage: toCoverage(check(result) as Parameters<typeof toCoverage>[0]) };
+  }
+
+  /** Import des zones par lots (5 000 lignes par appel). */
+  async function importZones(surveyId: string, body: { levels?: string[]; rows?: ZoneRow[] }) {
+    await survey(surveyId);
+    const rows = body.rows ?? [];
+    let last: { zones: number; created: number } = { zones: 0, created: 0 };
+    let created = 0;
+    for (let start = 0; start < Math.max(rows.length, 1); start += ZONES_BATCH) {
+      const result = await supabase.rpc("import_geo_zones", { p_project: projectId, p_levels: body.levels ?? [], p_rows: rows.slice(start, start + ZONES_BATCH) });
+      if (censusMissing(result.error)) throw new ApiError("census_unavailable", 501);
+      last = check(result) as typeof last;
+      created += Number(last.created);
+    }
+    return { zones: Number(last.zones), created };
+  }
+
+  async function clearZones(surveyId: string) {
+    await survey(surveyId);
+    check(await supabase.rpc("clear_geo_zones", { p_project: projectId }));
+    return { ok: true };
+  }
+
+  /** Zones confiées, et personnes de terrain de l'enquête. */
+  async function zoneAssignments(surveyId: string) {
+    await survey(surveyId);
+    type Row = { zone_id: string; agent_id: string; geo_zones: { path: string; name: string } };
+    const [assigned, members] = await Promise.all([
+      supabase.from("survey_zone_assignments").select("zone_id, agent_id, geo_zones!inner(path, name)").eq("survey_id", surveyId).returns<Row[]>(),
+      supabase
+        .from("survey_assignments")
+        .select("agent_id, field_agents!inner(display_name, revoked_at)")
+        .eq("survey_id", surveyId)
+        .returns<Array<{ agent_id: string; field_agents: { display_name: string; revoked_at: string | null } }>>(),
+    ]);
+    if (assigned.error?.code === "42P01" || assigned.error?.code === "PGRST205") throw new ApiError("census_unavailable", 501);
+    return {
+      assignments: check(assigned).map((row) => ({ zoneId: row.zone_id, agentId: row.agent_id, path: row.geo_zones.path, name: row.geo_zones.name })),
+      agents: check(members)
+        .filter((row) => !row.field_agents.revoked_at)
+        .map((row) => ({ id: row.agent_id, name: row.field_agents.display_name }))
+        .toSorted((a, b) => a.name.localeCompare(b.name)),
+    };
+  }
+
+  async function setZoneAssignment(surveyId: string, body: { zoneId?: string; agentId?: string; assigned?: boolean }) {
+    check(await supabase.rpc("set_zone_assignment", { p_survey: surveyId, p_zone: body.zoneId, p_agent: body.agentId, p_assigned: body.assigned !== false }));
+    return zoneAssignments(surveyId);
+  }
+
+  /** Doublons de ménages d'une zone (ou de l'enquête si elle n'est pas trop grande). */
+  async function householdDuplicates(surveyId: string, query: string) {
+    await survey(surveyId);
+    const params = new URLSearchParams(query);
+    const meters = Number(params.get("meters") || 15);
+    const keys = (params.get("keys") ?? "").split(",").filter(Boolean).slice(0, 5);
+    const result = await supabase.rpc("household_duplicates", {
+      p_survey: surveyId,
+      p_zone: params.get("zone") || null,
+      p_gps: params.get("gps") || null,
+      p_keys: keys,
+      p_meters: Number.isInteger(meters) ? meters : 15,
+      p_limit: 500,
+    });
+    if (censusMissing(result.error)) throw new ApiError("census_unavailable", 501);
+    if (result.error?.code === "54000") throw new ApiError("census_zone_required", 400);
+    type Row = { a_id: string; b_id: string; reason: "gps" | "keys"; distance_m: number | null; zone_path: string | null; a_agent: string | null; b_agent: string | null; a_received_at: string; b_received_at: string };
+    const rows = check(result) as Row[];
+    const ids = [...new Set(rows.flatMap((row) => [row.a_agent, row.b_agent]).filter((value): value is string => Boolean(value)))];
+    return {
+      pairs: rows.map((row) => ({
+        a: row.a_id,
+        b: row.b_id,
+        reason: row.reason,
+        ...(row.distance_m !== null ? { distance: Number(row.distance_m) } : {}),
+        ...(row.zone_path ? { zonePath: row.zone_path } : {}),
+        aAgent: row.a_agent ?? undefined,
+        bAgent: row.b_agent ?? undefined,
+        aReceivedAt: row.a_received_at,
+        bReceivedAt: row.b_received_at,
+      })),
+      enumerators: await agentNamesFor(ids),
+    };
+  }
+
+  /** La base connaît-elle la zone des fiches (migration du recensement) ? Vérifié une fois. */
+  let zoneColumn: Promise<boolean> | undefined;
+  function zoneColumnKnown() {
+    zoneColumn ??= Promise.resolve(supabase.from("submissions").select("zone_path").limit(0)).then((result) => !missingColumn(result.error));
+    return zoneColumn;
   }
 
   /** Noms de quelques personnes de terrain (par paquets : l'URL reste courte). */
@@ -791,6 +905,12 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         result = await surveySummary(parts[1]);
       } else if (parts[0] === "surveys" && parts[2] === "records") {
         result = await surveyRecords(parts[1], query);
+      } else if (parts[0] === "surveys" && parts[2] === "zones" && parts[3] === "assignments") {
+        result = method === "GET" ? await zoneAssignments(parts[1]) : await setZoneAssignment(parts[1], body);
+      } else if (parts[0] === "surveys" && parts[2] === "zones" && parts[3] === "duplicates") {
+        result = await householdDuplicates(parts[1], query);
+      } else if (parts[0] === "surveys" && parts[2] === "zones") {
+        result = method === "GET" ? await zoneCoverage(parts[1], query) : method === "DELETE" ? await clearZones(parts[1]) : await importZones(parts[1], body);
       } else if (parts[0] === "enumerators" && parts.length === 1) {
         result = method === "GET" ? await listEnumerators() : await createEnumerator(body);
       } else if (parts[0] === "enumerators" && parts.length === 2) {

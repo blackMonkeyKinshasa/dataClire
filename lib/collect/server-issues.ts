@@ -16,6 +16,10 @@ export function serverIssueLabel(issue: { question: string; issue: string }): st
       return tr("version du questionnaire inconnue", "unknown questionnaire version");
     case "survey_closed":
       return tr("reçue après la fermeture de l'enquête", "received after the survey was closed");
+    case "unknown_zone":
+      return tr("zone inconnue du découpage", "area not in the census areas");
+    case "zone_not_assigned":
+      return tr("zone hors du territoire de l'enquêteur", "area outside the enumerator's territory");
     case "not_assigned":
       return tr("enquête plus attribuée à l'enquêteur", "survey no longer assigned to the enumerator");
     default:

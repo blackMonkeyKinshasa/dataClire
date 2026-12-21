@@ -32,7 +32,12 @@ export function apiErrorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : "network";
   // Quotas : le message de la base dit déjà ce qui reste à répartir.
   if (code === "quota" && error instanceof ApiError && typeof error.details === "string") return `${error.details}.`;
+  if (code === "zones_invalid" && error instanceof ApiError && typeof error.details === "string") return `${error.details}.`;
   const messages: Record<string, () => string> = {
+    census_unavailable: () =>
+      tr("Les zones de recensement ne sont pas encore activées sur ce serveur (migration à appliquer).", "Census areas are not enabled on this server yet (migration pending)."),
+    census_zone_required: () => tr("Enquête trop grande : choisissez d'abord une zone.", "Survey too large: choose an area first."),
+    zones_in_use: () => tr("Des fiches sont déjà rangées dans ces zones : impossible de les effacer.", "Records are already filed in these areas: they cannot be cleared."),
     network: () => tr("Serveur injoignable. Vérifiez que l'application tourne et votre connexion.", "Server unreachable. Check the app is running and your connection."),
     unauthorized: () => tr("Session expirée : reconnectez-vous.", "Session expired: sign in again."),
     wrong_password: () => tr("Mot de passe incorrect.", "Wrong password."),

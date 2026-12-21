@@ -246,7 +246,7 @@ export function checkSubmission(form: SurveyForm, answers: Answers): SubmissionI
   const issues: SubmissionIssue[] = [];
   const known = new Set(form.questions.map((question) => question.name));
   for (const name of Object.keys(answers)) {
-    if (!known.has(name)) issues.push({ question: name, issue: "unknown_question" });
+    if (!known.has(name) && name !== ZONE_KEY) issues.push({ question: name, issue: "unknown_question" });
   }
   for (const question of form.questions) {
     if (!isRelevant(form, question, answers)) continue;
@@ -256,9 +256,17 @@ export function checkSubmission(form: SurveyForm, answers: Answers): SubmissionI
   return issues;
 }
 
+/**
+ * Zone de la fiche (recensement, ADR 0032) : rangée dans les réponses sous cette clé
+ * réservée (un nom de question commence toujours par une lettre), donc protégée par
+ * l'empreinte. La base la vérifie à la réception.
+ */
+export const ZONE_KEY = "_zone";
+
 /** Ne garde que les réponses des questions affichées (une réponse devenue cachée est effacée). */
 export function cleanAnswers(form: SurveyForm, answers: Answers): Answers {
   const out: Answers = {};
+  if (typeof answers[ZONE_KEY] === "string" && answers[ZONE_KEY]) out[ZONE_KEY] = answers[ZONE_KEY];
   for (const question of visibleQuestions(form, answers)) {
     if (question.type === "note") continue;
     const value = answers[question.name];

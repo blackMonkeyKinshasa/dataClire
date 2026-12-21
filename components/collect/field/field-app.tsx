@@ -38,7 +38,8 @@ import { FieldReportsPanel } from "@/components/collect/field/field-reports";
 import { cleanAccessCode, codeFromHash } from "@/lib/collect/access-link";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { FieldHelp } from "@/components/ui/field-help";
-import { newSubmissionId } from "@/lib/collect/form";
+import { newSubmissionId, ZONE_KEY } from "@/lib/collect/form";
+import { ZonePicker } from "@/components/collect/field/zone-picker";
 import {
   allQueries,
   allRecords,
@@ -66,7 +67,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 type Screen =
   | { kind: "home" }
   | { kind: "fill"; form: AssignedForm; record: LocalRecord }
-  | { kind: "correct"; query: LocalQuery };
+  | { kind: "correct"; query: LocalQuery }
+  | { kind: "zone"; form: AssignedForm };
 
 const AUTO_SYNC_MS = 60_000;
 
@@ -210,8 +212,13 @@ export function FieldApp() {
     void reload();
   }, [reload]);
 
-  async function startRecord(form: AssignedForm) {
+  async function startRecord(form: AssignedForm, zoneId?: string) {
     if (!session) return;
+    // Recensement (ADR 0032) : la zone se choisit avant la première question.
+    if (form.zones?.length && !zoneId) {
+      setScreen({ kind: "zone", form });
+      return;
+    }
     // Quota (ADR 0030) : fiches reçues + celles du téléphone pas encore confirmées.
     const waiting = records.filter(
       (record) => record.surveyId === form.surveyId && record.enumeratorId === session.enumerator.id && record.status !== "sent" && !record.sentVersion,
@@ -233,7 +240,7 @@ export function FieldApp() {
       id: newSubmissionId(),
       surveyId: form.surveyId,
       version: form.version,
-      answers: {},
+      answers: zoneId ? { [ZONE_KEY]: zoneId } : {},
       startedAt: now,
       updatedAt: now,
       status: "draft",
@@ -390,6 +397,10 @@ export function FieldApp() {
         onCancelCorrection={(record) => void cancelRecordCorrection(record)}
       />
     );
+  }
+
+  if (screen.kind === "zone") {
+    return <ZonePicker form={screen.form} onBack={() => setScreen({ kind: "home" })} onPick={(zoneId) => void startRecord(screen.form, zoneId)} />;
   }
 
   if (screen.kind === "correct") {
@@ -770,7 +781,9 @@ function RecordGroup({
 }
 
 function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, renderNote }: RecordRowOptions & { record: LocalRecord; surveyTitle?: string }) {
-  const preview = Object.values(record.answers)
+  const preview = Object.entries(record.answers)
+    .filter(([key]) => key !== ZONE_KEY)
+    .map(([, value]) => value)
     .filter((value) => typeof value === "string" || typeof value === "number")
     .slice(0, 2)
     .join(" · ");
@@ -793,7 +806,7 @@ function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, rend
           {tr("Réessayer", "Retry")}
         </Button>
       )}
-      {onDiscard && !Object.keys(record.answers).length && (
+      {onDiscard && !Object.keys(record.answers).some((key) => key !== ZONE_KEY) && (
         <Button type="button" variant="ghost" size="sm" aria-label={tr("Abandonner ce brouillon vide", "Discard this empty draft")} onClick={() => onDiscard(record)}>
           <Trash2 className="size-4" />
         </Button>

@@ -34,3 +34,11 @@ test("synthèse : sources sans enquêteur nommées, nombres convertis", () => {
   assert.equal(expectedCount(summary, { agent: "_public" }), 2);
   assert.deepEqual(toSummary(null, "_m", "_p"), { total: 0, review: 0, revised: 0, agents: 0, byAgent: [], byDay: [] });
 });
+
+test("filtres zone et échantillon : bornés", () => {
+  const path = recordsPath("s", { zone: "KN/LIM", sample: 5 });
+  assert.equal(path, "surveys/s/records?zone=KN%2FLIM&sample=5&limit=50");
+  assert.deepEqual(parseRecordsQuery(path.split("?")[1]).filter, { zone: "KN/LIM", sample: 5 });
+  assert.deepEqual(parseRecordsQuery("zone=KN,x&sample=100").filter, {});
+  assert.deepEqual(parseRecordsQuery("zone=a%2F%2Fb&sample=0").filter, {});
+});

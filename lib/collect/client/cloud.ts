@@ -71,8 +71,16 @@ export async function cloudSessionValid(agentId: string) {
 /** Questionnaires attribués ; les définitions déjà sur le téléphone ne sont pas relues. */
 export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]> {
   const supabase = fieldClient();
-  const { data, error } = await supabase.rpc("field_assigned_surveys");
+  const [{ data, error }, zonesResult] = await Promise.all([supabase.rpc("field_assigned_surveys"), supabase.rpc("field_my_zones")]);
   if (error) failure(error);
+  // Zones (ADR 0032) : absentes tant que la base ne les connaît pas.
+  if (zonesResult.error && zonesResult.error.code !== "PGRST202" && zonesResult.error.code !== "42883") failure(zonesResult.error);
+  const zonesBySurvey = new Map<string, Array<{ id: string; path: string; label: string }>>();
+  for (const zone of (zonesResult.data ?? []) as Array<{ survey_id: string; zone_id: string; path: string; label: string | null }>) {
+    const list = zonesBySurvey.get(zone.survey_id) ?? [];
+    list.push({ id: zone.zone_id, path: zone.path, label: zone.label ?? zone.path });
+    zonesBySurvey.set(zone.survey_id, list);
+  }
   type Row = {
     survey_id: string;
     title: string;
@@ -110,6 +118,7 @@ export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]
       status: row.status,
       ...(row.quota ? { quota: row.quota } : {}),
       ...(row.received !== undefined && row.received !== null ? { received: Number(row.received) } : {}),
+      ...(zonesBySurvey.has(row.survey_id) ? { zones: zonesBySurvey.get(row.survey_id)!.toSorted((a, b) => a.label.localeCompare(b.label)) } : {}),
     };
   });
 }

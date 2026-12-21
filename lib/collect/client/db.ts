@@ -9,6 +9,7 @@
  * - le navigateur est prié de rendre le stockage « persistant » (pas de nettoyage
  *   automatique quand le téléphone manque de place).
  */
+import { ZONE_KEY } from "@/lib/collect/form";
 import type { Answers, Question } from "@/lib/collect/form";
 import type { AssignedForm } from "@/lib/collect/types";
 
@@ -221,7 +222,8 @@ export async function deleteSentRecords(ids: string[]) {
 /** Brouillon jamais commencé (aucune réponse) : peut être abandonné. */
 export async function discardEmptyDraft(id: string) {
   const record = await getRecord(id);
-  if (!record || record.status !== "draft" || Object.keys(record.answers).length) return false;
+  // La zone choisie en ouvrant la fiche ne compte pas comme une réponse.
+  if (!record || record.status !== "draft" || Object.keys(record.answers).some((key) => key !== ZONE_KEY)) return false;
   await run("records", "readwrite", (s) => s.delete(id));
   return true;
 }

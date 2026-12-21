@@ -67,6 +67,8 @@ export interface Submission {
   /** Révision (ADR 0030) : 1 à la réception, +1 à chaque correction renvoyée par l'enquêteur. */
   revision?: number;
   revisedAt?: string;
+  /** Zone de la fiche (recensement, ADR 0032) : chemin de codes, ex. « KN/LIM/03 ». */
+  zonePath?: string;
 }
 
 export type QueryStatus = "open" | "answered" | "accepted" | "cancelled";
@@ -105,6 +107,11 @@ export interface AssignedForm {
   quota?: number;
   /** Fiches déjà reçues par le serveur pour cet enquêteur (mode cloud). */
   received?: number;
+  /**
+   * Zones où l'enquêteur saisit (recensement, ADR 0032) : les plus fines sous les zones
+   * qui lui sont confiées. Absent ou vide : la fiche n'a pas de zone.
+   */
+  zones?: Array<{ id: string; path: string; label: string }>;
 }
 
 /** Fiche envoyée par le téléphone. */
