@@ -16,6 +16,7 @@ import { checkForm, formSignature, UUID_RE, type SurveyForm } from "@/lib/collec
 import type { EnumeratorInfo, OutgoingSubmission, Submission, SubmissionQuery, Survey, SurveyFieldReport, SurveyStatus, SurveyTeams } from "@/lib/collect/types";
 import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
+import { parseRecordsQuery, toSummary, type RecordsPage } from "@/lib/collect/large";
 
 export type AdminInit = { method?: string; body?: unknown };
 
@@ -52,6 +53,41 @@ const AGENT_COLUMNS = `${AGENT_BASE}, supervisor_id, survey_assignments(survey_i
 const AGENT_COLUMNS_V1 = `${AGENT_BASE}, survey_assignments(survey_id)`;
 const PAGE = 1000;
 const MAX_BATCH = 50;
+
+const SUBMISSION_COLUMNS = "id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues, revision, revised_at";
+type SubmissionRow = {
+  id: string;
+  survey_id: string;
+  version: number;
+  agent_id: string | null;
+  source: "agent" | "member" | "public";
+  answers: Submission["answers"];
+  started_at: string | null;
+  completed_at: string | null;
+  received_at: string;
+  checksum: string;
+  status: "received" | "review";
+  server_issues: Array<{ question: string; issue: string }>;
+  revision?: number | null;
+  revised_at?: string | null;
+};
+
+function toSubmission(row: SubmissionRow): Submission {
+  return {
+    id: row.id,
+    surveyId: row.survey_id,
+    version: row.version,
+    enumeratorId: row.agent_id ?? (row.source === "public" ? PUBLIC_SOURCE : MEMBER_SOURCE),
+    answers: row.answers,
+    startedAt: row.started_at ?? "",
+    completedAt: row.completed_at ?? "",
+    receivedAt: row.received_at,
+    checksum: row.checksum,
+    status: row.status === "review" ? "review" : "ok",
+    ...(row.server_issues?.length ? { issues: row.server_issues } : {}),
+    ...(row.revision && row.revision > 1 ? { revision: row.revision, revisedAt: row.revised_at ?? undefined } : {}),
+  };
+}
 
 /** Identifiant d'enquêteur des fiches sans enquêteur (import de sauvegarde, lien public). */
 export const MEMBER_SOURCE = "_member";
@@ -152,16 +188,16 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
   async function listSurveys() {
     type Row = Omit<SurveyRow, "survey_versions"> & {
       survey_versions: Pick<VersionRow, "version" | "signature">[];
-      submissions: { count: number }[];
     };
     const rows = check(
       await supabase
         .from("surveys")
-        .select("id, org_id, title, description, status, draft, created_at, updated_at, survey_versions(version, signature), submissions(count)")
+        .select("id, org_id, title, description, status, draft, created_at, updated_at, survey_versions(version, signature)")
         .eq("project_id", projectId)
         .order("updated_at", { ascending: false })
         .returns<Row[]>(),
     );
+    const counts = await submissionCounts(rows.map((row) => row.id));
     return {
       surveys: rows.map((row) => ({
         id: row.id,
@@ -170,11 +206,28 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         status: row.status,
         version: row.survey_versions.reduce((max, item) => Math.max(max, item.version), 0),
         questions: row.draft?.questions?.length ?? 0,
-        submissions: row.submissions[0]?.count ?? 0,
+        submissions: counts.get(row.id) ?? 0,
         updatedAt: row.updated_at,
         hasDraftChanges: draftDiffers(row.draft ?? { questions: [] }, row.survey_versions),
       })),
     };
+  }
+
+  /**
+   * Fiches par enquête : synthèse de la base (ADR 0031) ; avant la migration, comptage
+   * direct (une requête par enquête, comme avant).
+   */
+  async function submissionCounts(ids: string[]): Promise<Map<string, number>> {
+    const { data, error } = await supabase.rpc("project_submission_counts", { p_project: projectId });
+    if (!error) return new Map(((data ?? []) as Array<{ survey_id: string; received: number }>).map((row) => [row.survey_id, Number(row.received)]));
+    if (error.code !== "PGRST202" && error.code !== "42883") throw error;
+    const entries = await Promise.all(
+      ids.map(async (id) => {
+        const { count } = await supabase.from("submissions").select("id", { count: "exact", head: true }).eq("survey_id", id);
+        return [id, count ?? 0] as const;
+      }),
+    );
+    return new Map(entries);
   }
 
   async function createSurvey(body: { title?: string; description?: string }) {
@@ -267,22 +320,6 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
   }
 
   async function surveyData(id: string) {
-    type Row = {
-      id: string;
-      survey_id: string;
-      version: number;
-      agent_id: string | null;
-      source: "agent" | "member" | "public";
-      answers: Submission["answers"];
-      started_at: string | null;
-      completed_at: string | null;
-      received_at: string;
-      checksum: string;
-      status: "received" | "review";
-      server_issues: Array<{ question: string; issue: string }>;
-      revision?: number | null;
-      revised_at?: string | null;
-    };
     const [loaded, names, pseudonyms, teams] = await Promise.all([
       survey(id),
       agentNames(),
@@ -295,34 +332,21 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       : Object.fromEntries(
           ((teams.data ?? []) as Array<{ agent_id: string; supervisor_id: string }>).map((row) => [row.agent_id, pseudonyms[row.supervisor_id] ?? row.supervisor_id]),
         );
-    const rows: Row[] = [];
+    const rows: SubmissionRow[] = [];
     for (let from = 0; ; from += PAGE) {
       const page = check(
         await supabase
           .from("submissions")
-          .select("id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues, revision, revised_at")
+          .select(SUBMISSION_COLUMNS)
           .eq("survey_id", id)
           .order("seq", { ascending: true })
           .range(from, from + PAGE - 1)
-          .returns<Row[]>(),
+          .returns<SubmissionRow[]>(),
       );
       rows.push(...page);
       if (page.length < PAGE) break;
     }
-    const submissions: Submission[] = rows.map((row) => ({
-      id: row.id,
-      surveyId: row.survey_id,
-      version: row.version,
-      enumeratorId: row.agent_id ?? (row.source === "public" ? PUBLIC_SOURCE : MEMBER_SOURCE),
-      answers: row.answers,
-      startedAt: row.started_at ?? "",
-      completedAt: row.completed_at ?? "",
-      receivedAt: row.received_at,
-      checksum: row.checksum,
-      status: row.status === "review" ? "review" : "ok",
-      ...(row.server_issues?.length ? { issues: row.server_issues } : {}),
-      ...(row.revision && row.revision > 1 ? { revision: row.revision, revisedAt: row.revised_at ?? undefined } : {}),
-    }));
+    const submissions = rows.map(toSubmission);
     return {
       survey: loaded,
       submissions,
@@ -339,6 +363,76 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         [PUBLIC_SOURCE]: tr("Lien public", "Public link"),
       },
     };
+  }
+
+  /**
+   * Mode grand volume (ADR 0031) : synthèse de l'enquête lue sur `submission_stats`.
+   * `null` si la base ne la connaît pas encore (avant la migration) : l'écran charge alors
+   * toutes les fiches comme avant.
+   */
+  async function surveySummary(id: string) {
+    const { data, error } = await supabase.rpc("survey_submission_summary", { p_survey: id });
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883") return { summary: null };
+      throw error;
+    }
+    const summary = toSummary(data, MEMBER_SOURCE, PUBLIC_SOURCE);
+    const ids = summary.byAgent.map((item) => item.enumeratorId).filter((value) => UUID_RE.test(value));
+    const [loaded, names, pseudonyms, teams, queries] = await Promise.all([
+      survey(id),
+      agentNamesFor(ids),
+      agentPseudonyms(),
+      supabase.from("survey_assignments").select("agent_id, supervisor_id").eq("survey_id", id).not("supervisor_id", "is", null).limit(PAGE),
+      surveyQueries(id),
+    ]);
+    const supervisorOf = teams.error
+      ? undefined
+      : Object.fromEntries(
+          ((teams.data ?? []) as Array<{ agent_id: string; supervisor_id: string }>).map((row) => [row.agent_id, pseudonyms[row.supervisor_id] ?? row.supervisor_id]),
+        );
+    return {
+      summary,
+      survey: loaded,
+      queries,
+      enumerators: { ...names, [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"), [PUBLIC_SOURCE]: tr("Lien public", "Public link") },
+      ...(supervisorOf && Object.keys(supervisorOf).length ? { supervisorOf } : {}),
+      pseudonyms: { ...pseudonyms, [MEMBER_SOURCE]: tr("Import (sauvegarde)", "Import (backup)"), [PUBLIC_SOURCE]: tr("Lien public", "Public link") },
+    };
+  }
+
+  /** Une page de fiches, plus récentes d'abord, filtrée par la base (index dédiés). */
+  async function surveyRecords(id: string, query: string): Promise<RecordsPage & { enumerators: Record<string, string> }> {
+    const { filter, before, limit } = parseRecordsQuery(query);
+    let request = supabase.from("submissions").select(`${SUBMISSION_COLUMNS}, seq`).eq("survey_id", id);
+    if (filter.agent === PUBLIC_SOURCE) request = request.is("agent_id", null).eq("source", "public");
+    else if (filter.agent === MEMBER_SOURCE) request = request.is("agent_id", null).eq("source", "member");
+    else if (filter.agent) request = request.eq("agent_id", filter.agent);
+    if (filter.status === "review") request = request.eq("status", "review");
+    if (filter.status === "revised") request = request.gt("revision", 1);
+    if (before !== undefined) request = request.lt("seq", before);
+    const rows = check(await request.order("seq", { ascending: false }).limit(limit).returns<Array<SubmissionRow & { seq: number }>>());
+    const ids = [...new Set(rows.map((row) => row.agent_id).filter((value): value is string => Boolean(value)))];
+    return {
+      submissions: rows.map(toSubmission),
+      ...(rows.length === limit ? { next: rows[rows.length - 1].seq } : {}),
+      enumerators: await agentNamesFor(ids),
+    };
+  }
+
+  /** Noms de quelques personnes de terrain (par paquets : l'URL reste courte). */
+  async function agentNamesFor(ids: string[]): Promise<Record<string, string>> {
+    const names: Record<string, string> = {};
+    for (let start = 0; start < ids.length; start += 150) {
+      const rows = check(
+        await supabase
+          .from("field_agents")
+          .select("id, display_name")
+          .in("id", ids.slice(start, start + 150))
+          .returns<{ id: string; display_name: string }[]>(),
+      );
+      for (const row of rows) names[row.id] = row.display_name;
+    }
+    return names;
   }
 
   /** Demandes de correction de l'enquête ; `undefined` si la base ne les connaît pas encore. */
@@ -672,7 +766,8 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
   return async function call<T>(path: string, init: AdminInit = {}): Promise<T> {
     const method = (init.method ?? (init.body ? "POST" : "GET")).toUpperCase();
     const body = (init.body ?? {}) as Record<string, never>;
-    const parts = path.split("/").filter(Boolean);
+    const [route, query = ""] = path.split("?");
+    const parts = route.split("/").filter(Boolean);
     let result: unknown;
     try {
       if (parts[0] === "surveys" && parts.length === 1) {
@@ -692,6 +787,10 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         result = { enumerator: (await listSupervisors()).supervisors.find((item) => item.id === parts[1]), code };
       } else if (parts[0] === "surveys" && parts[2] === "submissions") {
         result = await surveyData(parts[1]);
+      } else if (parts[0] === "surveys" && parts[2] === "summary") {
+        result = await surveySummary(parts[1]);
+      } else if (parts[0] === "surveys" && parts[2] === "records") {
+        result = await surveyRecords(parts[1], query);
       } else if (parts[0] === "enumerators" && parts.length === 1) {
         result = method === "GET" ? await listEnumerators() : await createEnumerator(body);
       } else if (parts[0] === "enumerators" && parts.length === 2) {

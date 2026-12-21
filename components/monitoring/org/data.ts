@@ -67,6 +67,8 @@ export type OrgDashboard = {
   };
   surveys: SurveyProgress[];
   agents?: Agent[];
+  /** Agents actifs (non révoqués) et ceux qui ont envoyé sur la période (ADR 0031) ; `agents` n'en liste que 500. */
+  agents_total?: { agents: number; active: number };
   team?: {
     members: number;
     max_members: number | null;

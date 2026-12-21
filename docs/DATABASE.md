@@ -246,6 +246,17 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `submission_revisions` | `submission_id`, `revision`, copie de l'ancienne version (`payload`, `answers`, `checksum`, `status`, `server_issues`…), `replaced_at` | Écrite par `ingest_submission` seulement ; lue par qui lit les données. 20 au plus par fiche. |
 | `ingest_submission` | fiche au-delà du quota reçue avec `over_quota` / `team_over_quota` | Jamais refusée pour quota. |
 
+### 3.18 Mode grand volume — `20270104090000_high_volume.sql` (ADR 0031)
+
+| Objet | Colonnes / règles | Notes |
+| --- | --- | --- |
+| `submission_stats` | `survey_id`, `org_id`, `project_id`, `agent_id` (null : membre ou lien public), `source`, `day` (UTC), `received`, `review`, `revised`, `timed`, `first_received_at`, `last_received_at` ; unique (enquête, agent, source, jour) | Tenue par déclencheur sur `submissions` (insert, correction, suppression). Lecture : qui lit les données. Jamais écrite à la main. |
+| `collect_signal_gate` | `project_id`, `last_at` | Un signal temps réel « fiches » toutes les 3 s au plus par projet. Interne. |
+| Index de `submissions` | (enquête, agent, ordre), à vérifier, corrigées | Pages de 50 filtrées par la base. |
+| Compression | lz4 sur `payload` et `answers` | Fiches et versions archivées. |
+
+Lectures réécrites sur la synthèse : `quota_issues`, `survey_team_progress`, `field_assigned_surveys`, `field_my_teams`, `org_dashboard` (500 agents au plus + `agents_total`), `platform_dashboard`, `org_alerts`.
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -253,6 +264,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Organisation | `create_team_organization`, `invite_member`, `revoke_invitation`, `accept_invitation`, `decline_invitation`, `invitation_has_account` (admin), `change_member_role`, `remove_member`, `set_ai_policy` | voir `tenancy.sql` |
 | Collecte (chercheur) | `publish_survey_version`, `set_survey_public_access`, `create_field_agent`, `create_org_field_agent`, `renew_field_agent_code`, `revoke_field_agent` | researcher |
 | Équipes d'enquête | `survey_team_progress` (fiches et « à vérifier » par enquêteur) | owner / admin / manager |
+| Grand volume | `survey_submission_summary` (totaux, 500 personnes de terrain les plus actives, 90 derniers jours), `project_submission_counts` | qui lit les données |
 | Quotas | `set_field_quota` (chercheur : tous ; superviseur de terrain : enquêteurs de son équipe) | researcher / session liée par code |
 | Collecte (téléphone) | `claim_field_access`, `field_assigned_surveys`, `field_my_teams` (superviseur), `receive_submissions` | session liée par code |
 | Corrections (chercheur) | `create_submission_query` (analyst ; choisir un autre enquêteur : researcher), `update_submission_query` (`reassign`, `accept`, `reopen`, `cancel` : researcher ; son auteur peut annuler) | analyst / researcher |

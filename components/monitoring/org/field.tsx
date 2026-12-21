@@ -55,7 +55,7 @@ export function OrgField({ bundle }: { bundle: OrgBundle }) {
       <KpiStrip label={tr("Chiffres clés du terrain", "Field key figures")}>
         <Kpi
           label={tr("Agents actifs sur la période", "Agents active in the period")}
-          value={fmt.of(active.length, agents.length)}
+          value={d.agents_total ? fmt.of(d.agents_total.active, d.agents_total.agents) : fmt.of(active.length, agents.length)}
           hint={tr(`${fmt.n(avgActive(current))} actifs par jour en moyenne`, `${fmt.n(avgActive(current))} active per day on average`)}
           delta={delta(avgActive(current), avgActive(previous))}
           periodLabel={vsLabel(d.days)}

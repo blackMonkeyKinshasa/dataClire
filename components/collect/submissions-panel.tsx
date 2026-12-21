@@ -21,6 +21,8 @@ import { serverIssueLabel } from "@/lib/collect/server-issues";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn, formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LargeSubmissions, type LargeData } from "@/components/collect/large-submissions";
+import { LARGE_SURVEY, type SurveySummary } from "@/lib/collect/large";
 
 interface Data {
   survey: Survey;
@@ -40,6 +42,8 @@ const PREVIEW_ROWS = 50;
 export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   const adminApi = useAdminApi();
   const [data, setData] = useState<Data | null>(null);
+  // Grande enquête (mode cloud, ADR 0031) : synthèse et pages, jamais tout en mémoire.
+  const [large, setLarge] = useState<LargeData | null>(null);
   const [loading, setLoading] = useState(false);
   const createProject = useAppStore((state) => state.createProject);
   const router = useRouter();
@@ -52,6 +56,18 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
     async (quiet: boolean) => {
       if (!quiet) setLoading(true);
       try {
+        if (mode === "cloud") {
+          const head = await adminApi<{ summary: SurveySummary | null } & Partial<LargeData>>(`surveys/${surveyId}/summary`);
+          if (head.summary && head.summary.total > LARGE_SURVEY) {
+            const added = count.current === null ? 0 : head.summary.total - count.current;
+            if (quiet && added > 0) toast.info(tr(`${formatNumber(added)} nouvelle(s) fiche(s) reçue(s).`, `${formatNumber(added)} new record(s) received.`));
+            count.current = head.summary.total;
+            setLarge(head as LargeData);
+            setData(null);
+            return;
+          }
+          setLarge(null);
+        }
         const next = await adminApi<Data>(`surveys/${surveyId}/submissions`);
         const added = count.current === null ? 0 : next.submissions.length - count.current;
         if (quiet && added > 0) toast.info(tr(`${added} nouvelle(s) fiche(s) reçue(s).`, `${added} new record(s) received.`));
@@ -68,7 +84,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
         if (!quiet) setLoading(false);
       }
     },
-    [adminApi, surveyId],
+    [adminApi, surveyId, mode],
   );
   const load = useCallback(() => fetchData(false), [fetchData]);
   // Fiches qui arrivent pendant que la page est ouverte : ajoutées sans recharger.
@@ -122,6 +138,10 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
     }
     toast.success(tr(`${formatNumber(table.rowCount)} fiche(s) importées dans un nouveau projet.`, `${formatNumber(table.rowCount)} record(s) imported into a new project.`));
     router.push(`/app/projects/${result.project.id}`);
+  }
+
+  if (large) {
+    return <LargeSubmissions surveyId={surveyId} data={large} onReload={() => fetchData(true)} />;
   }
 
   if (!data) {
