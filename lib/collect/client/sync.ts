@@ -8,10 +8,13 @@
  *   réception du serveur (écrit sur son disque). Coupure en plein envoi = on renvoie,
  *   le serveur reconnaît la fiche (même identifiant, même empreinte) : aucun doublon.
  * - Une fiche refusée reste sur le téléphone avec la raison.
+ * - Une fiche déjà confirmée peut être renvoyée, telle quelle ou corrigée (ADR 0030) :
+ *   même identifiant, donc jamais de doublon côté serveur.
  * - Session expirée ou accès retiré : les fiches restent, l'enquêteur se reconnecte.
  * - Un seul envoi à la fois (verrou), même si plusieurs déclencheurs arrivent.
  */
 import { submissionChecksum } from "@/lib/collect/form";
+import { unchangedCorrection } from "@/lib/collect/client/resend";
 import {
   allQueries,
   allRecords,
@@ -117,6 +120,11 @@ export async function refreshForms(session: Session): Promise<{ forms: AssignedF
 
 /** Termine une fiche : empreinte calculée et figée, prête à partir. */
 export function finalise(record: LocalRecord): LocalRecord {
+  // Correction d'une fiche envoyée sans rien changer : même empreinte, aucune révision.
+  if (unchangedCorrection(record)) {
+    const sent = record.sentVersion!;
+    return { ...record, status: "ready", completedAt: sent.completedAt, checksum: sent.checksum, updatedAt: new Date().toISOString(), lastError: undefined };
+  }
   const completedAt = new Date().toISOString();
   const checksum = submissionChecksum({
     id: record.id,
@@ -188,11 +196,23 @@ async function doSync(send: boolean): Promise<SyncOutcome> {
         } else {
           if (ack.status === "review") review += 1;
           sent += 1;
-          await putRecord({ ...record, status: "sent", sentAt: new Date().toISOString(), serverStatus: ack.status, attempts: record.attempts + 1, lastError: undefined });
+          await putRecord({
+            ...record,
+            status: "sent",
+            sentAt: new Date().toISOString(),
+            serverStatus: ack.status,
+            attempts: record.attempts + 1,
+            lastError: undefined,
+            // Révision confirmée par le serveur ; la version mise de côté n'a plus d'usage.
+            revision: ack.revision ?? record.revision ?? 1,
+            sentVersion: undefined,
+          });
         }
       }
     }
     if (session.mode === "cloud") {
+      // Fiches reçues : le compteur du quota (ADR 0030) suit l'envoi qui vient d'avoir lieu.
+      if (sent > 0) await refreshForms(session);
       if (send) corrected = await sendCorrections(session);
       newQueries = await refreshQueries(session);
     }

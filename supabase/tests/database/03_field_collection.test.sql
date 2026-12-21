@@ -150,7 +150,7 @@ select results_eq(
        pg_temp.fiche('50000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000040', 1, '{"age":24}'),
        pg_temp.fiche('50000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000040', 1, '{"age":25}')
      ))) r $$,
-  $$ values ('duplicate'), ('rejected') $$, 'renvoi identique : duplicate ; même id, autre contenu : refusé');
+  $$ values ('duplicate'), ('review') $$, 'renvoi identique : duplicate ; même id, contenu corrigé : révision à vérifier (ADR 0030)');
 select is(
   public.receive_submissions(jsonb_build_array(
     pg_temp.fiche('50000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000040', 1, '{"age":24}')
@@ -196,7 +196,7 @@ set local request.jwt.claims to '{"sub": "e0000000-0000-4000-8000-000000000005",
 select is((select count(*)::int from public.submissions), 5, 'analyst : lit les fiches du projet');
 select results_eq(
   $$ select status::text from public.submissions order by seq $$,
-  $$ values ('received'), ('review'), ('received'), ('received'), ('review') $$,
+  $$ values ('review'), ('review'), ('received'), ('received'), ('review') $$,
   'statuts fixés par la base, ordre de réception conservé');
 select is((select count(*)::int from public.submissions where seq > 3), 2, 'import incrémental par seq');
 select throws_ok($$ update public.submissions set status = 'received' $$, '42501', null, 'fiches jamais modifiées');

@@ -7,7 +7,9 @@ import { Badge, Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldMissionsPanel } from "@/components/collect/field/field-missions";
 import { FieldReportsPanel, TeamActivityPanel } from "@/components/collect/field/field-reports";
-import { cloudMyTeams, type SupervisedSurvey } from "@/lib/collect/client/cloud";
+import { QuotaEditor, QuotaProgress } from "@/components/collect/quota-progress";
+import { cloudMyTeams, cloudSetQuota, type SupervisedSurvey } from "@/lib/collect/client/cloud";
+import { teamQuotaRoom } from "@/lib/collect/quota";
 import type { Session } from "@/lib/collect/client/db";
 import { tr } from "@/lib/i18n";
 import { cn, formatDateTime, formatNumber } from "@/lib/utils";
@@ -119,6 +121,7 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
                 {survey.status === "closed" ? tr(" · enquête fermée", " · survey closed") : ""}
               </p>
             </div>
+            <QuotaProgress count={total} quota={survey.teamQuota} label={tr("Quota de l'équipe", "Team quota")} />
             {survey.members.length === 0 ? (
               <p className="text-sm text-muted-foreground">{tr("Équipe vide pour l'instant.", "Team empty for now.")}</p>
             ) : (
@@ -126,7 +129,7 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
                 {survey.members.map((member) => {
                   const quiet = survey.status === "open" && member.active && (!member.lastReceivedAt || now - Date.parse(member.lastReceivedAt) > QUIET_MS);
                   return (
-                    <li key={member.id} className="flex items-start gap-3 py-2.5" data-testid="supervised-member">
+                    <li key={member.id} className="flex flex-wrap items-start gap-3 py-2.5" data-testid="supervised-member">
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                           {member.name}
@@ -153,6 +156,21 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
                         <span className="block text-lg font-semibold tabular-nums">{formatNumber(member.submissions)}</span>
                         <span className="text-xs text-muted-foreground">{tr("fiche(s)", "record(s)")}</span>
                       </p>
+                      <div className="basis-full space-y-2">
+                        <QuotaProgress count={member.submissions} quota={member.quota} label={tr("Son quota", "Their quota")} />
+                        {survey.status !== "closed" && (
+                          <QuotaEditor
+                            quota={member.quota}
+                            label={member.name}
+                            room={teamQuotaRoom(survey.teamQuota, survey.members, member.id)}
+                            disabled={!online}
+                            onSave={async (quota) => {
+                              await cloudSetQuota(survey.surveyId, member.id, quota);
+                              await refresh();
+                            }}
+                          />
+                        )}
+                      </div>
                     </li>
                   );
                 })}
@@ -173,8 +191,8 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
 
       <p className="text-xs text-muted-foreground">
         {tr(
-          "Vous voyez le nombre de fiches, les signalements et les demandes de correction de votre équipe, jamais les réponses. Les corrections passent par le chercheur.",
-          "You see your team's record counts, reports and correction requests, never the answers. Corrections go through the researcher.",
+          "Vous voyez le nombre de fiches, les signalements et les demandes de correction de votre équipe, jamais les réponses. Vous répartissez le quota de l'équipe entre vos enquêteurs ; les corrections passent par le chercheur.",
+          "You see your team's record counts, reports and correction requests, never the answers. You share the team quota among your enumerators; corrections go through the researcher.",
         )}
       </p>
       <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>

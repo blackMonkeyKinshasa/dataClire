@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, ListChecks, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FilePenLine, ListChecks, Lock, RotateCcw, Send, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import {
@@ -29,11 +29,20 @@ export function RecordFiller({
   initial,
   onExit,
   onFinished,
+  onResend,
+  onCorrect,
+  onCancelCorrection,
 }: {
   form: AssignedForm;
   initial: LocalRecord;
   onExit: () => void;
   onFinished: (record: LocalRecord) => void;
+  /** Fiche envoyée : la renvoyer telle quelle (ADR 0030). */
+  onResend?: (record: LocalRecord) => void;
+  /** Fiche envoyée : la rouvrir pour la corriger, puis la renvoyer. */
+  onCorrect?: (record: LocalRecord) => void;
+  /** Correction en cours : revenir à la version confirmée par le serveur. */
+  onCancelCorrection?: (record: LocalRecord) => void;
 }) {
   const [record, setRecord] = useState(initial);
   const [position, setPosition] = useState(Math.max(0, initial.position ?? 0));
@@ -153,6 +162,23 @@ export function RecordFiller({
           )}
           {saveError && <span className="ml-2 font-semibold text-rose-700 dark:text-rose-400">{tr("Écriture impossible sur le téléphone !", "Cannot write on the phone!")}</span>}
         </p>
+        {record.sentVersion && !readOnly && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs" data-testid="correction-banner">
+            <FilePenLine className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
+            <span className="min-w-0 flex-1">
+              {tr(
+                "Correction d'une fiche déjà envoyée : elle remplacera la version reçue (pas de doublon).",
+                "Correcting a record already sent: it will replace the received version (no duplicate).",
+              )}
+            </span>
+            {onCancelCorrection && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => onCancelCorrection(record)}>
+                <Undo2 className="size-4" />
+                {tr("Annuler la correction", "Cancel the correction")}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
       {showList ? (
@@ -182,12 +208,37 @@ export function RecordFiller({
           <h2 className="text-xl font-semibold">{readOnly ? tr("Fiche envoyée", "Record sent") : tr("Fin de la fiche", "End of the record")}</h2>
           <p className="text-sm text-muted-foreground">
             {readOnly
-              ? tr("Cette fiche a été reçue par le serveur. Elle ne peut plus être modifiée.", "This record was received by the server. It can no longer be changed.")
+              ? tr(
+                  "Cette fiche a été reçue par le serveur. En cas d'erreur ou d'anomalie, vous pouvez la renvoyer telle quelle, ou la corriger puis la renvoyer : le serveur garde une seule fiche et conserve l'ancienne version.",
+                  "This record was received by the server. In case of error or anomaly, you can send it again as is, or correct it then send it again: the server keeps a single record and preserves the old version.",
+                )
               : tr(
                   "Vérifiez les réponses avec « Questions » si besoin, puis terminez. La fiche ne part que lorsque vous appuyez sur « Envoyer » : vous pouvez encore la rouvrir et la corriger. Elle reste sur le téléphone jusqu'à la confirmation du serveur.",
                   "Check answers with “Questions” if needed, then finish. The record is only sent when you tap “Send”: you can still reopen and fix it. It stays on the phone until the server confirms.",
                 )}
           </p>
+          {readOnly && (record.revision ?? 1) > 1 && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <RotateCcw className="size-3.5" aria-hidden />
+              {tr(`Corrigée et renvoyée : version ${record.revision} sur le serveur.`, `Corrected and sent again: version ${record.revision} on the server.`)}
+            </p>
+          )}
+          {readOnly && (onResend || onCorrect) && (
+            <div className="flex flex-wrap gap-2" data-testid="resend-actions">
+              {onCorrect && (
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => onCorrect(record)}>
+                  <FilePenLine className="size-4" />
+                  {tr("Corriger puis renvoyer", "Correct then send again")}
+                </Button>
+              )}
+              {onResend && (
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => onResend(record)}>
+                  <Send className="size-4" />
+                  {tr("Renvoyer telle quelle", "Send again as is")}
+                </Button>
+              )}
+            </div>
+          )}
           <dl className="divide-y divide-border rounded-lg border border-border text-sm">
             {answerable.map((item) => {
               const value = record.answers[item.name];

@@ -348,7 +348,7 @@ export async function receiveSubmissions(enumerator: EnumeratorRecord, batch: un
   if (!Array.isArray(batch) || batch.length > MAX_BATCH) throw new CollectError("bad_batch");
   const store = getCollectStore();
   const acks: SubmissionAck[] = [];
-  const bySurvey = new Map<string, Submission[]>();
+  const bySurvey = new Map<string, Array<{ submission: Submission; ack: SubmissionAck }>>();
   const surveys = new Map<string, Survey | null>();
 
   for (const item of batch as OutgoingSubmission[]) {
@@ -397,25 +397,30 @@ export async function receiveSubmissions(enumerator: EnumeratorRecord, batch: un
       status: issues.length ? "review" : "ok",
       ...(issues.length ? { issues } : {}),
     };
+    const ack: SubmissionAck = { id, status: issues.length ? "review" : "stored" };
     const list = bySurvey.get(surveyId) ?? [];
-    list.push(submission);
+    list.push({ submission, ack });
     bySurvey.set(surveyId, list);
-    acks.push({ id, status: issues.length ? "review" : "stored" });
+    acks.push(ack);
   }
 
-  for (const [surveyId, submissions] of bySurvey) {
-    const stored = await store.appendSubmissions(surveyId, submissions);
-    for (const submission of submissions) {
-      const result = stored.get(submission.id);
-      const ack = acks.find((entry) => entry.id === submission.id)!;
-      if (result?.existed) {
-        // Déjà reçue : même contenu → simple confirmation ; contenu différent → conflit.
-        if (result.checksum === submission.checksum) {
-          ack.status = "duplicate";
-        } else {
-          ack.status = "rejected";
-          ack.reason = "conflict";
-        }
+  for (const [surveyId, entries] of bySurvey) {
+    const stored = await store.appendSubmissions(
+      surveyId,
+      entries.map((entry) => entry.submission),
+    );
+    for (const [index, { ack }] of entries.entries()) {
+      const result = stored[index];
+      // Déjà reçue : même contenu → simple confirmation ; correction de son auteur →
+      // révision de la même fiche, à vérifier ; autre auteur → conflit (ADR 0030).
+      if (result?.outcome === "duplicate") {
+        ack.status = "duplicate";
+      } else if (result?.outcome === "revised") {
+        ack.status = "review";
+        ack.revision = result.revision;
+      } else if (result && result.outcome !== "stored") {
+        ack.status = "rejected";
+        ack.reason = result.outcome;
       }
     }
   }

@@ -47,8 +47,31 @@ export interface CollectStore {
   saveEnumerators(list: EnumeratorRecord[]): Promise<void>;
   listSubmissions(surveyId: string): Promise<Submission[]>;
   countSubmissions(surveyId: string): Promise<number>;
-  /** Ajoute les fiches nouvelles ; renvoie, pour chaque id, s'il existait déjà (et son empreinte). */
-  appendSubmissions(surveyId: string, submissions: Submission[]): Promise<Map<string, { existed: boolean; checksum: string }>>;
+  /**
+   * Ajoute les fiches nouvelles et les corrections (ADR 0030) ; renvoie, pour chaque fiche
+   * (dans l'ordre reçu) :
+   * « stored » (nouvelle), « duplicate » (contenu déjà reçu, actuel ou ancien),
+   * « revised » (correction de son auteur : nouvelle révision de la même fiche),
+   * « conflict » (autre auteur) ou « too_many_revisions ».
+   */
+  appendSubmissions(surveyId: string, submissions: Submission[]): Promise<AppendResult[]>;
+}
+
+export type AppendResult =
+  | { outcome: "stored" | "duplicate" | "conflict" | "too_many_revisions" }
+  | { outcome: "revised"; revision: number };
+
+/** Une fiche se corrige au plus 20 fois (révision 21 au plus), comme dans Supabase. */
+export const MAX_REVISION = 21;
+
+/** Ce que le serveur garde en mémoire pour chaque fiche reçue. */
+interface IndexEntry {
+  /** Empreintes de toutes les versions reçues (renvoi d'une ancienne version = déjà reçue). */
+  checksums: Set<string>;
+  enumeratorId: string;
+  revision: number;
+  receivedAt: string;
+  issues: Array<{ question: string; issue: string }>;
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -73,8 +96,8 @@ class FileQueue {
 
 export class FileStore implements CollectStore {
   private queue = new FileQueue();
-  /** Index des fiches déjà reçues, par enquête (id → empreinte). */
-  private index = new Map<string, Map<string, string>>();
+  /** Index des fiches déjà reçues, par enquête. */
+  private index = new Map<string, Map<string, IndexEntry>>();
 
   constructor(private readonly root: string) {}
 
@@ -168,7 +191,8 @@ export class FileStore implements CollectStore {
     return this.file("submissions", `${surveyId}.jsonl`);
   }
 
-  private async readSubmissions(surveyId: string): Promise<Submission[]> {
+  /** Toutes les lignes du fichier, corrections comprises, dans l'ordre d'écriture. */
+  private async readLines(surveyId: string): Promise<Submission[]> {
     let text = "";
     try {
       text = await fs.readFile(this.submissionsFile(surveyId), "utf8");
@@ -189,10 +213,37 @@ export class FileStore implements CollectStore {
     return out;
   }
 
+  /** Fiches dans l'ordre de première réception, chacune dans sa dernière révision. */
+  private async readSubmissions(surveyId: string): Promise<Submission[]> {
+    const latest = new Map<string, Submission>();
+    for (const line of await this.readLines(surveyId)) {
+      const known = latest.get(line.id);
+      // Une correction prend la place de la fiche, sans changer sa date de réception.
+      latest.set(line.id, known ? { ...line, receivedAt: known.receivedAt } : line);
+    }
+    return [...latest.values()];
+  }
+
   private async loadIndex(surveyId: string) {
     let index = this.index.get(surveyId);
     if (!index) {
-      index = new Map((await this.readSubmissions(surveyId)).map((item) => [item.id, item.checksum]));
+      index = new Map();
+      for (const line of await this.readLines(surveyId)) {
+        const known = index.get(line.id);
+        if (known) {
+          known.checksums.add(line.checksum);
+          known.revision = line.revision ?? known.revision + 1;
+          known.issues = line.issues ?? [];
+        } else {
+          index.set(line.id, {
+            checksums: new Set([line.checksum]),
+            enumeratorId: line.enumeratorId,
+            revision: line.revision ?? 1,
+            receivedAt: line.receivedAt,
+            issues: line.issues ?? [],
+          });
+        }
+      }
       this.index.set(surveyId, index);
     }
     return index;
@@ -210,17 +261,41 @@ export class FileStore implements CollectStore {
     const file = this.submissionsFile(surveyId);
     return this.queue.run(file, async () => {
       const index = await this.loadIndex(surveyId);
-      const result = new Map<string, { existed: boolean; checksum: string }>();
+      const result: AppendResult[] = [];
       const fresh: Submission[] = [];
+      const pending = new Map<string, IndexEntry>();
       for (const submission of submissions) {
-        const known = index.get(submission.id);
-        if (known !== undefined) {
-          result.set(submission.id, { existed: true, checksum: known });
+        const known = pending.get(submission.id) ?? index.get(submission.id);
+        if (!known) {
+          fresh.push(submission);
+          pending.set(submission.id, {
+            checksums: new Set([submission.checksum]),
+            enumeratorId: submission.enumeratorId,
+            revision: 1,
+            receivedAt: submission.receivedAt,
+            issues: submission.issues ?? [],
+          });
+          result.push({ outcome: "stored" });
           continue;
         }
-        if (fresh.some((item) => item.id === submission.id)) continue;
-        fresh.push(submission);
-        result.set(submission.id, { existed: false, checksum: submission.checksum });
+        if (known.enumeratorId !== submission.enumeratorId) {
+          result.push({ outcome: "conflict" });
+        } else if (known.checksums.has(submission.checksum)) {
+          result.push({ outcome: "duplicate" });
+        } else if (known.revision >= MAX_REVISION) {
+          result.push({ outcome: "too_many_revisions" });
+        } else {
+          // Correction de son auteur : même fiche, révision suivante, à vérifier.
+          const revision = known.revision + 1;
+          const issues = [
+            ...(submission.issues ?? []),
+            ...known.issues.filter((issue) => issue.question === "_quota"),
+            { question: "_revision", issue: "resubmitted" },
+          ];
+          fresh.push({ ...submission, revision, revisedAt: submission.receivedAt, status: "review", issues });
+          pending.set(submission.id, { ...known, checksums: new Set([...known.checksums, submission.checksum]), revision, issues });
+          result.push({ outcome: "revised", revision });
+        }
       }
       if (fresh.length) {
         await this.ensureDir(path.dirname(file));
@@ -232,7 +307,7 @@ export class FileStore implements CollectStore {
         } finally {
           await handle.close();
         }
-        for (const item of fresh) index.set(item.id, item.checksum);
+        for (const [id, entry] of pending) index.set(id, entry);
       }
       return result;
     });

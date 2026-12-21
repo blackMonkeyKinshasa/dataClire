@@ -66,6 +66,8 @@ export function toApiError(error: PostgrestError | Error | { message?: string; c
   if (code === "P0002" || code === "PGRST116") return new ApiError("not_found", 404);
   if (code === "42501") return new ApiError("forbidden", 403);
   if (code === "22023") {
+    // Quotas (ADR 0030) : le message de la base est déjà clair (reste, total de l'équipe).
+    if (/^Quota/.test(message)) return new ApiError("quota", 409, message);
     // Fonctions des demandes de correction : « code: explication ».
     const tagged = /^(no_agent|no_field|unknown_field|no_message|query_exists|bad_state|not_assignable|bad_action):/.exec(message);
     if (tagged) return new ApiError(tagged[1], 409);
@@ -278,6 +280,8 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       checksum: string;
       status: "received" | "review";
       server_issues: Array<{ question: string; issue: string }>;
+      revision?: number | null;
+      revised_at?: string | null;
     };
     const [loaded, names, pseudonyms, teams] = await Promise.all([
       survey(id),
@@ -296,7 +300,7 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       const page = check(
         await supabase
           .from("submissions")
-          .select("id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues")
+          .select("id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues, revision, revised_at")
           .eq("survey_id", id)
           .order("seq", { ascending: true })
           .range(from, from + PAGE - 1)
@@ -317,6 +321,7 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
       checksum: row.checksum,
       status: row.status === "review" ? "review" : "ok",
       ...(row.server_issues?.length ? { issues: row.server_issues } : {}),
+      ...(row.revision && row.revision > 1 ? { revision: row.revision, revisedAt: row.revised_at ?? undefined } : {}),
     }));
     return {
       survey: loaded,
@@ -446,15 +451,19 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
   /** Équipes d'une enquête : superviseurs, rattachement des enquêteurs, fiches reçues. */
   async function surveyTeams(surveyId: string): Promise<SurveyTeams> {
     await survey(surveyId);
-    type SupRow = { agent_id: string; field_agents: { display_name: string; pseudonym: string | null; revoked_at: string | null } };
+    type SupRow = { agent_id: string; quota?: number | null; field_agents: { display_name: string; pseudonym: string | null; revoked_at: string | null } };
     const [sups, members, progress] = await Promise.all([
       supabase
         .from("survey_supervisors")
-        .select("agent_id, field_agents!inner(display_name, pseudonym, revoked_at)")
+        .select("agent_id, quota, field_agents!inner(display_name, pseudonym, revoked_at)")
         .eq("survey_id", surveyId)
         .order("assigned_at", { ascending: true })
         .returns<SupRow[]>(),
-      supabase.from("survey_assignments").select("agent_id, supervisor_id").eq("survey_id", surveyId).returns<{ agent_id: string; supervisor_id: string | null }[]>(),
+      supabase
+        .from("survey_assignments")
+        .select("agent_id, supervisor_id, quota")
+        .eq("survey_id", surveyId)
+        .returns<{ agent_id: string; supervisor_id: string | null; quota?: number | null }[]>(),
       supabase.rpc("survey_team_progress", { p_survey: surveyId }),
     ]);
     if (sups.error?.code === "42P01" || progress.error?.code === "PGRST202") throw new ApiError("teams_unavailable", 501);
@@ -464,8 +473,9 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         name: row.field_agents.display_name,
         pseudonym: row.field_agents.pseudonym ?? undefined,
         active: !row.field_agents.revoked_at,
+        ...(row.quota ? { quota: row.quota } : {}),
       })),
-      members: check(members).map((row) => ({ agentId: row.agent_id, supervisorId: row.supervisor_id })),
+      members: check(members).map((row) => ({ agentId: row.agent_id, supervisorId: row.supervisor_id, ...(row.quota ? { quota: row.quota } : {}) })),
       progress: Object.fromEntries(
         ((check(progress) ?? []) as Array<{ agent_id: string; submissions: number; review: number; last_received_at: string | null }>).map((row) => [
           row.agent_id,
@@ -479,10 +489,14 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
    * Composer les équipes : ajouter / retirer un superviseur de l'enquête, placer un
    * enquêteur dans une équipe (il reçoit l'enquête s'il ne l'avait pas) ou l'en sortir.
    */
-  async function updateTeams(surveyId: string, body: { action?: string; supervisorId?: string; enumeratorId?: string }) {
+  async function updateTeams(surveyId: string, body: { action?: string; supervisorId?: string; enumeratorId?: string; agentId?: string; quota?: number | null }) {
     const target = await survey(surveyId);
     const org = await projectOrg();
-    if (body.action === "add_supervisor" && body.supervisorId) {
+    if (body.action === "set_quota" && body.agentId) {
+      // Quota d'un superviseur (toute son équipe) ou d'un enquêteur ; null = aucun (ADR 0030).
+      const quota = typeof body.quota === "number" && Number.isInteger(body.quota) ? body.quota : null;
+      check(await supabase.rpc("set_field_quota", { p_survey: target.id, p_agent: body.agentId, p_quota: quota }));
+    } else if (body.action === "add_supervisor" && body.supervisorId) {
       check(await supabase.from("survey_supervisors").insert({ org_id: org, survey_id: target.id, agent_id: body.supervisorId }));
     } else if (body.action === "remove_supervisor" && body.supervisorId) {
       check(await supabase.from("survey_supervisors").delete().eq("survey_id", target.id).eq("agent_id", body.supervisorId));

@@ -17,6 +17,7 @@ import { QualityCard } from "@/components/collect/quality-card";
 import { formCodebook, mergedQuestions, submissionsTable } from "@/lib/collect/to-project";
 import type { Submission, SubmissionQuery, Survey } from "@/lib/collect/types";
 import { formatNumber, tr } from "@/lib/i18n";
+import { serverIssueLabel } from "@/lib/collect/server-issues";
 import { useAppStore } from "@/lib/store/app-store";
 import { cn, formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -258,9 +259,23 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
                   <td className="whitespace-nowrap px-3 py-2">
                     {formatDateTime(submission.receivedAt)}
                     {submission.status === "review" && (
-                      <Badge tone="amber" className="ml-1" title={(submission.issues ?? []).map((item) => `${item.question}: ${item.issue}`).join(" · ")}>
+                      <Badge tone="amber" className="ml-1" title={(submission.issues ?? []).map(serverIssueLabel).join(" · ")}>
                         {tr("à vérifier", "to review")}
                       </Badge>
+                    )}
+                    {(submission.revision ?? 1) > 1 && (
+                      <Badge
+                        tone="cyan"
+                        className="ml-1"
+                        title={submission.revisedAt ? tr(`Corrigée le ${formatDateTime(submission.revisedAt)} ; versions précédentes conservées`, `Corrected on ${formatDateTime(submission.revisedAt)}; earlier versions kept`) : undefined}
+                      >
+                        {tr(`corrigée · v${submission.revision}`, `corrected · v${submission.revision}`)}
+                      </Badge>
+                    )}
+                    {submission.issues?.some((item) => item.question === "_quota") && (
+                      <span className="mt-0.5 block text-[11px] text-amber-800 dark:text-amber-300">
+                        {submission.issues.filter((item) => item.question === "_quota").map(serverIssueLabel).join(" · ")}
+                      </span>
                     )}
                   </td>
                   <td className="whitespace-nowrap px-3 py-2">{data.enumerators[submission.enumeratorId] ?? submission.enumeratorId}</td>

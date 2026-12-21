@@ -35,5 +35,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0027](0027-correcteur-orthographique.md) | Correcteur orthographique des champs de saisie | Proposé |
 | [0028](0028-projets-par-compte-et-reprise-cloud.md) | Projets par compte et reprise sur un autre ordinateur | Proposé |
 | [0029](0029-controle-de-securite-decembre-2026.md) | Contrôle de sécurité et de charge (décembre 2026) | Proposé |
+| [0030](0030-quotas-et-renvoi-sans-doublon.md) | Quotas de fiches et renvoi d'une fiche sans doublon | Proposé |
 
 Modèle : [template.md](template.md).

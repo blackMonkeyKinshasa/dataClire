@@ -237,6 +237,15 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `field_access_attempts` | colonne `ip` (inet) + index des échecs par adresse | Adresse posée par le proxy de Supabase (`cf-connecting-ip`). |
 | `claim_field_access` | 8 échecs par session et 30 par adresse en 15 min ; plus de plafond global | Un attaquant ne bloque plus que lui-même. |
 
+### 3.17 Quotas et renvoi des fiches — `20270103090000_quotas_resubmissions.sql` (ADR 0030)
+
+| Objet | Changement | Notes |
+| --- | --- | --- |
+| `survey_supervisors`, `survey_assignments` | colonne `quota` (facultative, 1 à 10 000 000) | Somme des quotas des enquêteurs ≤ quota du superviseur (déclencheurs, verrou sur la ligne du superviseur). |
+| `submissions` | colonnes `revision` (1 à 21) et `revised_at` | Même identifiant renvoyé : identique → `duplicate` ; corrigé par le même auteur → révision « à vérifier » (`resubmitted`). |
+| `submission_revisions` | `submission_id`, `revision`, copie de l'ancienne version (`payload`, `answers`, `checksum`, `status`, `server_issues`…), `replaced_at` | Écrite par `ingest_submission` seulement ; lue par qui lit les données. 20 au plus par fiche. |
+| `ingest_submission` | fiche au-delà du quota reçue avec `over_quota` / `team_over_quota` | Jamais refusée pour quota. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
@@ -244,6 +253,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Organisation | `create_team_organization`, `invite_member`, `revoke_invitation`, `accept_invitation`, `decline_invitation`, `invitation_has_account` (admin), `change_member_role`, `remove_member`, `set_ai_policy` | voir `tenancy.sql` |
 | Collecte (chercheur) | `publish_survey_version`, `set_survey_public_access`, `create_field_agent`, `create_org_field_agent`, `renew_field_agent_code`, `revoke_field_agent` | researcher |
 | Équipes d'enquête | `survey_team_progress` (fiches et « à vérifier » par enquêteur) | owner / admin / manager |
+| Quotas | `set_field_quota` (chercheur : tous ; superviseur de terrain : enquêteurs de son équipe) | researcher / session liée par code |
 | Collecte (téléphone) | `claim_field_access`, `field_assigned_surveys`, `field_my_teams` (superviseur), `receive_submissions` | session liée par code |
 | Corrections (chercheur) | `create_submission_query` (analyst ; choisir un autre enquêteur : researcher), `update_submission_query` (`reassign`, `accept`, `reopen`, `cancel` : researcher ; son auteur peut annuler) | analyst / researcher |
 | Corrections (téléphone) | `field_open_queries`, `answer_submission_query` | session liée par code |

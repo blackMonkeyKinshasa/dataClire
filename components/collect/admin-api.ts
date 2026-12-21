@@ -30,6 +30,8 @@ export async function adminApi<T>(path: string, init: { method?: string; body?: 
 /** Message clair pour chaque code d'erreur du serveur. */
 export function apiErrorMessage(error: unknown): string {
   const code = error instanceof ApiError ? error.code : "network";
+  // Quotas : le message de la base dit déjà ce qui reste à répartir.
+  if (code === "quota" && error instanceof ApiError && typeof error.details === "string") return `${error.details}.`;
   const messages: Record<string, () => string> = {
     network: () => tr("Serveur injoignable. Vérifiez que l'application tourne et votre connexion.", "Server unreachable. Check the app is running and your connection."),
     unauthorized: () => tr("Session expirée : reconnectez-vous.", "Session expired: sign in again."),

@@ -28,6 +28,9 @@ import { LogoMark } from "@/components/brand/logo";
 import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { RecordFiller } from "@/components/collect/field/record-filler";
+import { QuotaProgress } from "@/components/collect/quota-progress";
+import { cancelCorrection, markForResend, reopenForCorrection } from "@/lib/collect/client/resend";
+import { quotaState } from "@/lib/collect/quota";
 import { CorrectionFiller } from "@/components/collect/field/correction-filler";
 import { QrScanner } from "@/components/collect/field/qr-scanner";
 import { SupervisorHome } from "@/components/collect/field/supervisor-home";
@@ -209,6 +212,22 @@ export function FieldApp() {
 
   async function startRecord(form: AssignedForm) {
     if (!session) return;
+    // Quota (ADR 0030) : fiches reçues + celles du téléphone pas encore confirmées.
+    const waiting = records.filter(
+      (record) => record.surveyId === form.surveyId && record.enumeratorId === session.enumerator.id && record.status !== "sent" && !record.sentVersion,
+    ).length;
+    const state = quotaState((form.received ?? 0) + waiting, form.quota);
+    if (state === "reached" || state === "over") {
+      const ok = await confirm({
+        title: tr("Quota atteint", "Quota reached"),
+        body: tr(
+          `Votre quota pour cette enquête est de ${form.quota} fiche(s) et il est atteint (fiches non envoyées comprises). Une fiche en plus sera reçue, mais marquée « à vérifier ». Continuer ?`,
+          `Your quota for this survey is ${form.quota} record(s) and it is reached (unsent records included). An extra record will be received, but marked “to review”. Continue?`,
+        ),
+        confirmLabel: tr("Saisir quand même", "Enter anyway"),
+      });
+      if (!ok) return;
+    }
     const now = new Date().toISOString();
     const record: LocalRecord = {
       id: newSubmissionId(),
@@ -235,7 +254,45 @@ export function FieldApp() {
       toast.error(tr("Questionnaire de cette fiche introuvable sur le téléphone.", "This record's questionnaire is missing on the phone."));
       return;
     }
-    setScreen({ kind: "fill", form, record });
+    // Fiche envoyée : ouverte sur son récapitulatif (lecture, renvoi ou correction).
+    setScreen({ kind: "fill", form, record: record.status === "sent" ? { ...record, position: Number.MAX_SAFE_INTEGER } : record });
+  }
+
+  /** Renvoi telle quelle (ADR 0030) : même identifiant, même empreinte → « déjà reçue ». */
+  async function resendRecord(record: LocalRecord) {
+    try {
+      await putRecord(markForResend(record));
+    } catch {
+      toast.error(tr("Impossible d'écrire sur le téléphone (stockage plein ?).", "Cannot write on the phone (storage full?)."));
+      return;
+    }
+    setScreen({ kind: "home" });
+    toast.info(
+      tr(
+        "Fiche remise dans « Prêtes à envoyer ». Le serveur la reconnaîtra : aucun doublon.",
+        "Record moved back to “Ready to send”. The server will recognise it: no duplicate.",
+      ),
+    );
+    await reload();
+  }
+
+  /** Correction d'une fiche envoyée : même fiche, la version confirmée est mise de côté. */
+  async function correctRecord(record: LocalRecord) {
+    const reopened = reopenForCorrection(record);
+    try {
+      await putRecord(reopened);
+    } catch {
+      toast.error(tr("Impossible d'écrire sur le téléphone (stockage plein ?).", "Cannot write on the phone (storage full?)."));
+      return;
+    }
+    await openRecord(reopened);
+  }
+
+  async function cancelRecordCorrection(record: LocalRecord) {
+    await putRecord(cancelCorrection(record));
+    setScreen({ kind: "home" });
+    toast.success(tr("Correction annulée : la fiche reste celle reçue par le serveur.", "Correction cancelled: the record stays as received by the server."));
+    await reload();
   }
 
   async function backup() {
@@ -318,6 +375,8 @@ export function FieldApp() {
   if (screen.kind === "fill") {
     return (
       <RecordFiller
+        // Fiche rouverte pour correction : nouvel état de saisie (sinon l'écran resterait en lecture seule).
+        key={`${screen.record.id}:${screen.record.status}`}
         form={screen.form}
         initial={screen.record}
         onExit={exitFiller}
@@ -326,6 +385,9 @@ export function FieldApp() {
           toast.success(tr("Fiche terminée. Relisez-la si besoin, puis appuyez sur « Envoyer ».", "Record finished. Review it if needed, then tap “Send”."));
           void sync();
         }}
+        onResend={(record) => void resendRecord(record)}
+        onCorrect={(record) => void correctRecord(record)}
+        onCancelCorrection={(record) => void cancelRecordCorrection(record)}
       />
     );
   }
@@ -473,6 +535,7 @@ export function FieldApp() {
                 {form.status === "closed" && <Badge tone="slate">{tr("Fermée", "Closed")}</Badge>}
               </div>
               {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
+              <QuotaProgress count={form.received ?? 0} quota={form.quota} label={tr("Mon quota (fiches reçues)", "My quota (records received)")} />
               <Button type="button" variant="outline" className="h-12 w-full text-base" disabled={form.status !== "open"} onClick={() => void startRecord(form)} aria-label={`${tr("Nouvelle fiche", "New record")} : ${form.title}`}>
                 <FilePlus2 className="size-5" />
                 {tr("Nouvelle fiche", "New record")}
@@ -719,6 +782,8 @@ function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, rend
           {surveyTitle ? `${surveyTitle} · ` : ""}
           {formatDateTime(record.updatedAt)}
           {record.serverStatus === "review" ? ` · ${tr("à vérifier par le superviseur", "to be reviewed by supervisor")}` : ""}
+          {record.sentVersion ? ` · ${tr("correction d'une fiche envoyée", "correction of a sent record")}` : ""}
+          {!record.sentVersion && (record.revision ?? 1) > 1 ? ` · ${tr(`corrigée (version ${record.revision})`, `corrected (version ${record.revision})`)}` : ""}
         </span>
         {renderNote && <span className={cn("block text-xs", tone === "rose" && "text-rose-700 dark:text-rose-400")}>{renderNote(record)}</span>}
       </button>

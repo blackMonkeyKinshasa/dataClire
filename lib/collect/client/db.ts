@@ -33,6 +33,23 @@ export interface LocalRecord {
   serverStatus?: "stored" | "duplicate" | "review";
   /** Enquêteur qui a saisi la fiche (un téléphone peut servir à plusieurs). */
   enumeratorId: string;
+  /** Révision en vigueur sur le serveur (1 = première réception ; ADR 0030). */
+  revision?: number;
+  /**
+   * Fiche déjà confirmée, rouverte pour correction : la version confirmée est gardée
+   * ici jusqu'au nouvel accusé (pour annuler la correction, ou ne rien renvoyer si
+   * aucune réponse n'a changé).
+   */
+  sentVersion?: SentVersion;
+}
+
+export interface SentVersion {
+  answers: Answers;
+  checksum: string;
+  completedAt: string;
+  sentAt?: string;
+  serverStatus?: LocalRecord["serverStatus"];
+  revision?: number;
 }
 
 /**

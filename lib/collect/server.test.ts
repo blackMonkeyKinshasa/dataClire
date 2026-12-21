@@ -65,13 +65,24 @@ describe("collecte : serveur local", () => {
     // Renvoi après coupure réseau : rien en double.
     const again = await service.receiveSubmissions(found!, [good]);
     assert.deepEqual(again.map((ack) => ack.status), ["duplicate"]);
-    // Même identifiant, contenu différent : conflit, refusé (la fiche reste sur le téléphone).
-    const conflict = { ...good, answers: { child_id: "A1", age_mois: 25 } };
-    conflict.checksum = submissionChecksum(conflict);
-    assert.deepEqual((await service.receiveSubmissions(found!, [conflict])).map((ack) => ack.reason), ["conflict"]);
+    // Même identifiant, contenu corrigé par son auteur : révision de la même fiche (ADR 0030).
+    const corrected = { ...good, answers: { child_id: "A1", age_mois: 25 } };
+    corrected.checksum = submissionChecksum(corrected);
+    assert.deepEqual(await service.receiveSubmissions(found!, [corrected]), [{ id: good.id, status: "review", revision: 2 }]);
+    // Renvoi de la correction, ou de l'ancienne version (file en retard) : déjà reçue.
+    assert.deepEqual((await service.receiveSubmissions(found!, [corrected, good])).map((ack) => ack.status), ["duplicate", "duplicate"]);
+    // Autre enquêteur, même identifiant : conflit, refusé.
+    const { enumerator: bintou } = await service.createEnumerator({ name: "Bintou", surveyIds: [survey.id] });
+    const intrus = { ...good, answers: { child_id: "A1", age_mois: 40 } };
+    intrus.checksum = submissionChecksum(intrus);
+    const otherRecord = (await getCollectStore().listEnumerators()).find((item) => item.id === bintou.id)!;
+    assert.deepEqual((await service.receiveSubmissions(otherRecord, [intrus])).map((ack) => ack.reason), ["conflict"]);
 
     const data = await service.surveyData(survey.id);
-    assert.equal(data.submissions.length, 2);
+    assert.equal(data.submissions.length, 2, "aucun doublon");
+    assert.equal(data.submissions[0].answers.age_mois, 25, "la fiche porte la correction");
+    assert.equal(data.submissions[0].revision, 2);
+    assert.deepEqual(data.submissions[0].issues, [{ question: "_revision", issue: "resubmitted" }]);
     assert.equal(data.submissions[1].status, "review");
     assert.deepEqual(data.submissions[1].issues, [{ question: "age_mois", issue: "above_max" }]);
 

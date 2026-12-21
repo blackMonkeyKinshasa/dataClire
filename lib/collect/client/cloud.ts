@@ -73,7 +73,15 @@ export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]
   const supabase = fieldClient();
   const { data, error } = await supabase.rpc("field_assigned_surveys");
   if (error) failure(error);
-  type Row = { survey_id: string; title: string; description: string; status: SurveyStatus; latest_version: number | null };
+  type Row = {
+    survey_id: string;
+    title: string;
+    description: string;
+    status: SurveyStatus;
+    latest_version: number | null;
+    quota?: number | null;
+    received?: number | null;
+  };
   const rows = ((data ?? []) as Row[]).filter((row) => row.latest_version);
   const known = new Map(cached.map((form) => [`${form.surveyId}@${form.version}`, form]));
   const missing = rows.filter((row) => !known.has(`${row.survey_id}@${row.latest_version}`));
@@ -100,6 +108,8 @@ export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]
       publishedAt: fresh?.published_at ?? old?.publishedAt ?? "",
       form: fresh?.definition ?? old!.form,
       status: row.status,
+      ...(row.quota ? { quota: row.quota } : {}),
+      ...(row.received !== undefined && row.received !== null ? { received: Number(row.received) } : {}),
     };
   });
 }
@@ -109,6 +119,8 @@ export interface SupervisedSurvey {
   surveyId: string;
   title: string;
   status: SurveyStatus;
+  /** Quota de toute l'équipe (ADR 0030) ; absent = aucun. */
+  teamQuota?: number;
   members: Array<{
     id: string;
     name: string;
@@ -117,6 +129,7 @@ export interface SupervisedSurvey {
     lastSeenAt?: string;
     submissions: number;
     lastReceivedAt?: string;
+    quota?: number;
   }>;
 }
 
@@ -128,6 +141,8 @@ export async function cloudMyTeams(): Promise<SupervisedSurvey[]> {
     survey_id: string;
     survey_title: string;
     survey_status: SurveyStatus;
+    team_quota?: number | null;
+    enumerator_quota?: number | null;
     enumerator_id: string | null;
     enumerator_name: string | null;
     enumerator_pseudonym: string | null;
@@ -138,7 +153,13 @@ export async function cloudMyTeams(): Promise<SupervisedSurvey[]> {
   };
   const bySurvey = new Map<string, SupervisedSurvey>();
   for (const row of (data ?? []) as Row[]) {
-    const entry = bySurvey.get(row.survey_id) ?? { surveyId: row.survey_id, title: row.survey_title, status: row.survey_status, members: [] };
+    const entry: SupervisedSurvey = bySurvey.get(row.survey_id) ?? {
+      surveyId: row.survey_id,
+      title: row.survey_title,
+      status: row.survey_status,
+      ...(row.team_quota ? { teamQuota: row.team_quota } : {}),
+      members: [],
+    };
     if (row.enumerator_id) {
       entry.members.push({
         id: row.enumerator_id,
@@ -148,11 +169,22 @@ export async function cloudMyTeams(): Promise<SupervisedSurvey[]> {
         lastSeenAt: row.last_seen_at ?? undefined,
         submissions: Number(row.submissions ?? 0),
         lastReceivedAt: row.last_received_at ?? undefined,
+        ...(row.enumerator_quota ? { quota: row.enumerator_quota } : {}),
       });
     }
     bySurvey.set(row.survey_id, entry);
   }
   return [...bySurvey.values()];
+}
+
+/**
+ * Superviseur : quota d'un enquêteur de son équipe (null = aucun). La base refuse un
+ * total supérieur au quota de l'équipe (erreur 22023, message lisible).
+ */
+export async function cloudSetQuota(surveyId: string, agentId: string, quota: number | null) {
+  const { error } = await fieldClient().rpc("set_field_quota", { p_survey: surveyId, p_agent: agentId, p_quota: quota });
+  if (error?.code === "22023") throw new FieldCloudError(error.message);
+  if (error) failure(error);
 }
 
 export async function cloudSend(batch: OutgoingSubmission[]): Promise<SubmissionAck[]> {

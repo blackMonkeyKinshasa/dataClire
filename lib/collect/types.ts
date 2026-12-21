@@ -44,8 +44,10 @@ export interface EnumeratorInfo {
  * enquêteur attribué (`supervisorId` nul = sans superviseur) et les fiches reçues.
  */
 export interface SurveyTeams {
-  supervisors: Array<{ id: string; name: string; pseudonym?: string; active: boolean }>;
-  members: Array<{ agentId: string; supervisorId: string | null }>;
+  /** `quota` : fiches attendues de toute l'équipe (ADR 0030) ; absent = aucun. */
+  supervisors: Array<{ id: string; name: string; pseudonym?: string; active: boolean; quota?: number }>;
+  /** `quota` : fiches attendues de l'enquêteur ; absent = aucun. */
+  members: Array<{ agentId: string; supervisorId: string | null; quota?: number }>;
   progress: Record<string, { submissions: number; review: number; lastReceivedAt?: string }>;
 }
 
@@ -62,6 +64,9 @@ export interface Submission {
   /** « ok » : conforme ; « review » : reçue mais à vérifier (jamais rejetée ni perdue). */
   status: "ok" | "review";
   issues?: Array<{ question: string; issue: string }>;
+  /** Révision (ADR 0030) : 1 à la réception, +1 à chaque correction renvoyée par l'enquêteur. */
+  revision?: number;
+  revisedAt?: string;
 }
 
 export type QueryStatus = "open" | "answered" | "accepted" | "cancelled";
@@ -96,6 +101,10 @@ export interface AssignedForm {
   publishedAt: string;
   form: SurveyForm;
   status: SurveyStatus;
+  /** Quota de l'enquêteur dans cette enquête (ADR 0030, mode cloud) ; absent = aucun. */
+  quota?: number;
+  /** Fiches déjà reçues par le serveur pour cet enquêteur (mode cloud). */
+  received?: number;
 }
 
 /** Fiche envoyée par le téléphone. */
@@ -115,6 +124,8 @@ export interface SubmissionAck {
   status: "stored" | "duplicate" | "review" | "rejected";
   /** Raison d'un refus (la fiche reste alors sur le téléphone). */
   reason?: string;
+  /** Révision en vigueur côté serveur (renvoi d'une fiche déjà reçue, ADR 0030). */
+  revision?: number;
 }
 
 /** Signalement du terrain vu par le chercheur (ADR 0022). */
