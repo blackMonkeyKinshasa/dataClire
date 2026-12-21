@@ -8,8 +8,21 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const ONBOARDING_PATH = "/bienvenue";
 
 /** Chemin interne seulement (pas de redirection vers un autre site). */
+/**
+ * Chemin de retour après connexion : seulement une page de ce site. Le chemin est lu comme
+ * le ferait le navigateur (tabulations et retours à la ligne retirés, « \\ » lu « / ») :
+ * « /\t/autre-site.example » deviendrait sinon « //autre-site.example » (redirection ouverte).
+ */
 export function safeNext(value: string | null | undefined, fallback = "/app") {
-  return value && value.startsWith("/") && !value.startsWith("//") && !value.startsWith("/\\") ? value : fallback;
+  if (!value || !value.startsWith("/")) return fallback;
+  const base = "https://dataclira.invalid";
+  try {
+    const url = new URL(value, base);
+    if (url.origin !== base) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return fallback;
+  }
 }
 
 export function onboardingUrl(next: string) {

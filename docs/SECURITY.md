@@ -81,3 +81,11 @@
 `audit_logs` append-only : connexions aux sources, imports, approbations, retours arrière,
 exports, changements de rôle, changements de politique IA, téléchargements de données
 `restricted`. Rétention : durée de vie de l'organisation + 1 an (à valider juridiquement).
+
+## 7. Contrôles réalisés
+
+- **21/12/2026** — [ADR 0029](adr/0029-controle-de-securite-decembre-2026.md) : attaques
+  extérieures et intérieures, force brute, charge normale et en pic, sur base locale.
+  Deux failles corrigées (redirection ouverte après connexion ; blocage global de la
+  connexion des téléphones). À faire en production : vérifier les limites d'Auth et
+  activer le CAPTCHA.

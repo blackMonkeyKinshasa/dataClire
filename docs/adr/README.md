@@ -34,5 +34,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0026](0026-rapports-budgetaires-et-logo.md) | Budget prévisionnel, apports et utilisations, logo dans les rapports | Proposé |
 | [0027](0027-correcteur-orthographique.md) | Correcteur orthographique des champs de saisie | Proposé |
 | [0028](0028-projets-par-compte-et-reprise-cloud.md) | Projets par compte et reprise sur un autre ordinateur | Proposé |
+| [0029](0029-controle-de-securite-decembre-2026.md) | Contrôle de sécurité et de charge (décembre 2026) | Proposé |
 
 Modèle : [template.md](template.md).

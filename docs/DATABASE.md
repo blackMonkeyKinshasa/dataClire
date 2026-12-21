@@ -230,6 +230,13 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | --- | --- | --- |
 | `project_workspaces` | `project_id` (clé), `org_id`, `revision` (posée par la base, +1 à chaque enregistrement), `state` (JSON du travail, sans données, < 8 Mio), `raw_path` / `raw_sha256` (CSV RAW courant, dans le dossier du projet), `row_count`, `saved_at`, `saved_by` | Lecture : qui lit le projet. Écriture : researcher et plus, conditionnée à la révision lue. Suppression : admin. |
 
+### 3.16 Connexion des téléphones — `20270102090000_field_access_ip_limit.sql` (ADR 0029)
+
+| Objet | Changement | Notes |
+| --- | --- | --- |
+| `field_access_attempts` | colonne `ip` (inet) + index des échecs par adresse | Adresse posée par le proxy de Supabase (`cf-connecting-ip`). |
+| `claim_field_access` | 8 échecs par session et 30 par adresse en 15 min ; plus de plafond global | Un attaquant ne bloque plus que lui-même. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |
