@@ -91,6 +91,9 @@ function withNutritionEngines(base: { codebook: ReturnType<typeof inferCodebookF
 
 const SAMPLE_STAMP = "2026-03-07T10:00:00.000Z";
 
+/** Identifiant fixe du projet de démonstration (le même dans chaque espace local). */
+export const SAMPLE_PROJECT_ID = "proj_demo_nutrition";
+
 export function createSampleProject(): Project {
   const rows = sampleRows();
   const raw = tableFromRows(rows);
@@ -101,7 +104,7 @@ export function createSampleProject(): Project {
   );
   const clean = applyPipeline(rows, codebook, rules, derived);
   return {
-    id: "proj_demo_nutrition",
+    id: SAMPLE_PROJECT_ID,
     name: tr("Dépistage nutritionnel — enfants 6–59 mois", "Nutrition screening — children 6–59 months"),
     discipline: tr("Nutrition infantile", "Child nutrition"),
     researchType: "nutrition",

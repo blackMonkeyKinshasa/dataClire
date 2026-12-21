@@ -471,7 +471,15 @@ export interface CloudLink {
   projectId: string;
   datasetId: string;
   versionId: string;
+  /** Dernier enregistrement réussi dans le cloud. */
   syncedAt: string;
+  /** Révision de `project_workspaces` lue ou écrite en dernier (ADR 0028). */
+  revision?: number;
+  /** Empreinte SHA-256 de l'état de travail envoyé en dernier. */
+  contentHash?: string;
+  /** CSV RAW courant dans le bucket « datasets ». */
+  rawSha?: string;
+  rawPath?: string;
 }
 
 export interface UserProfile {

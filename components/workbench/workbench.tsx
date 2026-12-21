@@ -17,6 +17,7 @@ import { ScriptPanel } from "@/components/workbench/script-panel";
 import { SyncCard, useRemoteAutoSync } from "@/components/workbench/sync-card";
 import { EditProjectButton } from "@/components/workbench/project-settings";
 import { PublishButton } from "@/components/publications/publish-button";
+import { CloudSaveStatus } from "@/components/cloud/save-status";
 import { researchTypeMeta } from "@/lib/engine/research-types";
 import { Badge } from "@/components/ui/card";
 import { FieldHelp } from "@/components/ui/field-help";
@@ -82,6 +83,7 @@ export function Workbench({ projectId }: { projectId: string }) {
               {tr("Traitement local", "Local processing")}
             </span>
           </p>
+          <CloudSaveStatus project={project} detailed className="mt-2" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {guideHidden && (

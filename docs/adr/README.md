@@ -33,5 +33,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0025](0025-photo-du-recu-des-depenses-de-mission.md) | Photo du reçu des dépenses de mission | Proposé |
 | [0026](0026-rapports-budgetaires-et-logo.md) | Budget prévisionnel, apports et utilisations, logo dans les rapports | Proposé |
 | [0027](0027-correcteur-orthographique.md) | Correcteur orthographique des champs de saisie | Proposé |
+| [0028](0028-projets-par-compte-et-reprise-cloud.md) | Projets par compte et reprise sur un autre ordinateur | Proposé |
 
 Modèle : [template.md](template.md).

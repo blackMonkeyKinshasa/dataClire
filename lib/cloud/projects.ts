@@ -83,12 +83,12 @@ export async function loadCloudContext(): Promise<CloudContext | null> {
   };
 }
 
-async function sha256Hex(blob: Blob) {
+export async function sha256Hex(blob: Blob) {
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function rawCsv(project: Project) {
+export function rawCsv(project: Pick<Project, "raw">) {
   const columns = project.raw.names;
   const indices = Array.from({ length: project.raw.rowCount }, (_, index) => index);
   return new Blob(tableToCsvParts(project.raw, indices, columns), { type: "text/csv" });

@@ -1,5 +1,5 @@
 import type { PersistStorage, StorageValue } from "zustand/middleware";
-import { LEGACY_PERSIST_KEY, PERSIST_DB_NAME } from "@/lib/brand";
+import { APP_PERSIST_KEY, LEGACY_PERSIST_KEY, PERSIST_DB_NAME } from "@/lib/brand";
 import { isColumnarTable, type ColumnarTable } from "@/lib/engine/table";
 
 const DB_NAME = PERSIST_DB_NAME;
@@ -92,10 +92,11 @@ function idbRemove(db: IDBDatabase, name: string): Promise<void> {
   });
 }
 
+/** L'ancienne clé « omnidata » ne revient qu'à l'espace historique, jamais à un compte. */
 function readLocalLegacy(name: string): string | null {
   if (typeof window === "undefined") return null;
   try {
-    return localStorage.getItem(name) ?? localStorage.getItem(LEGACY_PERSIST_KEY);
+    return localStorage.getItem(name) ?? (name === APP_PERSIST_KEY ? localStorage.getItem(LEGACY_PERSIST_KEY) : null);
   } catch {
     return null;
   }
@@ -105,7 +106,7 @@ function clearLocalLegacy(name: string) {
   if (typeof window === "undefined") return;
   try {
     localStorage.removeItem(name);
-    localStorage.removeItem(LEGACY_PERSIST_KEY);
+    if (name === APP_PERSIST_KEY) localStorage.removeItem(LEGACY_PERSIST_KEY);
   } catch {
     /* ignore */
   }
@@ -168,7 +169,7 @@ async function writeRaw(name: string, value: string) {
  * sont différées et regroupées : seule la dernière valeur d'une rafale est écrite.
  * Une écriture en attente est forcée quand l'onglet passe en arrière-plan ou se ferme.
  */
-export function createIdbStorage<S>(): PersistStorage<S> {
+export function createIdbStorage<S>(): PersistStorage<S> & { flush: () => Promise<void> } {
   let pending: { name: string; value: StorageValue<S> } | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   /** Début de la rafale en attente (pour WRITE_MAX_DELAY_MS). */
@@ -225,6 +226,8 @@ export function createIdbStorage<S>(): PersistStorage<S> {
   }
 
   return {
+    /** Écrit tout de suite la valeur en attente (avant un changement d'espace). */
+    flush: () => flush(),
     async getItem(name) {
       if (typeof window === "undefined") return null;
       let raw: string | null;
@@ -259,6 +262,9 @@ export function createIdbStorage<S>(): PersistStorage<S> {
       // Changements hors périmètre persisté (statut du moteur, hydratation…) : ni écriture
       // ni report de l'écriture en attente.
       if (sameState(value.state, lastState) && (!pending || pending.name === name)) return;
+      // Changement d'espace (autre compte) : l'écriture en attente part sous son propre nom
+      // au lieu d'être remplacée.
+      if (pending && pending.name !== name) void flush();
       lastState = value.state;
       const now = Date.now();
       if (!pending) pendingSince = now;
@@ -323,4 +329,44 @@ export async function deleteTable(projectId: string) {
 export async function clearTables() {
   if (!hasIdb()) return;
   await tableRequest("readwrite", (store) => store.clear());
+}
+
+/**
+ * Déplace l'espace `from` vers `to` (clé de persistance) si `to` est vide et si `accept`
+ * reconnaît le contenu (ex. projets enregistrés par ce compte avant le cloisonnement).
+ * Rien n'est supprimé tant que la copie n'est pas écrite.
+ */
+export async function moveWorkspace(from: string, to: string, accept: (state: unknown) => boolean): Promise<boolean> {
+  if (typeof window === "undefined" || from === to) return false;
+  if (!hasIdb()) {
+    try {
+      if (localStorage.getItem(to) != null) return false;
+      const raw = readLocalLegacy(from);
+      if (raw == null || !accept(stateOf(raw))) return false;
+      localStorage.setItem(to, raw);
+      clearLocalLegacy(from);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const db = await getDb();
+  if ((await idbGet(db, to)) != null || readUnsaved(to) != null) return false;
+  let raw = (await idbGet(db, from)) ?? readLocalLegacy(from);
+  const unsaved = readUnsaved(from);
+  if (unsaved != null && savedAtOf(unsaved) > savedAtOf(raw)) raw = unsaved;
+  if (raw == null || !accept(stateOf(raw))) return false;
+  await idbSet(db, to, raw);
+  await idbRemove(db, from);
+  clearLocalLegacy(from);
+  dropUnsaved(from);
+  return true;
+}
+
+function stateOf(serialized: string): unknown {
+  try {
+    return (JSON.parse(serialized) as { state?: unknown }).state ?? null;
+  } catch {
+    return null;
+  }
 }

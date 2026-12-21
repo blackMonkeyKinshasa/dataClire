@@ -27,14 +27,16 @@ import {
 } from "@/lib/engine/table";
 import { defaultRulesFromCodebook, ensureIdRequiredRules } from "@/lib/engine/wrangle";
 import { PLAN_LIMITS, effectiveLimits, isOverProjectLimit, isOverRowLimit } from "@/lib/plans";
-import { createSampleProject } from "@/lib/sample-data";
+import { createSampleProject, SAMPLE_PROJECT_ID } from "@/lib/sample-data";
 import {
-  clearTables,
   createIdbStorage,
   deleteTable,
   loadTable,
+  moveWorkspace,
   saveTable,
 } from "@/lib/store/idb-storage";
+import { LEGACY_WORKSPACE, ownsLegacyWorkspace, workspaceName } from "@/lib/store/workspace";
+import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { migratePersistedState, PERSIST_VERSION } from "@/lib/store/migrations";
 import { formatNumber, getLocale, subscribeLocale, tr, type Locale } from "@/lib/i18n";
 import { nowIso, uid } from "@/lib/utils";
@@ -130,8 +132,16 @@ function log(project: Project, action: string, details: string, user = "Research
   };
 }
 
+type PersistedState = Pick<AppState, "user" | "subscription" | "invoices" | "projects">;
+const persistStorage = createIdbStorage<PersistedState>();
+
+/** État d'un compte qui n'a encore rien enregistré sur cet appareil. */
+function freshAccountState(): PersistedState {
+  return { user: null, subscription: defaultSubscription, invoices: [], projects: [createSampleProject()] };
+}
+
 export const useAppStore = create<AppState>()(
-  persist(
+  persist<AppState, [], [], PersistedState>(
     (set, get) => ({
       user: null,
       subscription: defaultSubscription,
@@ -167,6 +177,7 @@ export const useAppStore = create<AppState>()(
         set({ user: { ...user, ...patch } });
       },
       deleteAccount: () => {
+        const ids = get().projects.map((project) => project.id);
         set({
           user: null,
           projects: [],
@@ -174,8 +185,9 @@ export const useAppStore = create<AppState>()(
           subscription: defaultSubscription,
           invoices: [],
         });
-        // Effacement complet des données brutes locales (RGPD), y compris orphelines.
-        void clearTables().catch((error) => console.error("DataClira: effacement local incomplet", error));
+        // Effacement des données brutes locales de ce compte (RGPD) ; les autres comptes
+        // de ce navigateur gardent les leurs.
+        for (const id of ids) void deleteTable(id).catch((error) => console.error("DataClira: effacement local incomplet", error));
       },
       changePlan: (plan, interval = "monthly") => {
         const period = interval === "annual" ? 365 : 30;
@@ -330,7 +342,14 @@ export const useAppStore = create<AppState>()(
       migrate: (persisted, version) =>
         migratePersistedState(persisted, version) as unknown as AppState,
       skipHydration: true,
-      storage: createIdbStorage(),
+      storage: persistStorage,
+      // Changement de compte : rien d'enregistré dans le nouvel espace = état neuf, jamais
+      // les projets du compte précédent restés en mémoire.
+      merge: (persisted, current) => ({
+        ...current,
+        pipeline: {},
+        ...(persisted ? (persisted as Partial<AppState>) : freshAccountState()),
+      }),
       // Seules les métadonnées passent en JSON : `raw` (binaire) va dans le magasin
       // `tables` d'IndexedDB, `clean` est recalculé au chargement.
       partialize: (state) => ({
@@ -487,6 +506,8 @@ export async function restoreWorkbench() {
       // Relue depuis IndexedDB : déjà sauvegardée.
       if (raw) savedTables.set(project.id, raw);
     }
+    // Projet de démonstration : même identifiant dans chaque espace, données régénérées.
+    if (!raw && project.id === SAMPLE_PROJECT_ID) raw = createSampleProject().raw;
     if (!raw) console.error(`DataClira: données brutes introuvables pour « ${project.name} »`);
     // `clean` n'est jamais persisté : vide jusqu'au premier calcul du worker.
     const next = {
@@ -510,6 +531,50 @@ export async function restoreWorkbench() {
   }
   syncDerivedState(useAppStore.getState().projects);
   useAppStore.getState().setHydrated(true);
+}
+
+let switching: Promise<void> = Promise.resolve();
+
+/**
+ * Projets créés sans être connecté (essai) : ils suivent le compte qui se connecte ensuite
+ * sur ce navigateur, puis l'espace invité est vidé. Le projet de démonstration n'est pas repris.
+ */
+async function adoptGuestProjects(guest: string) {
+  const stored = await persistStorage.getItem(guest);
+  const projects = (stored?.state as Partial<PersistedState> | undefined)?.projects;
+  if (!Array.isArray(projects)) return;
+  const current = useAppStore.getState().projects;
+  const known = new Set(current.map((project) => project.id));
+  const adopted = projects.filter((project) => project && project.id !== SAMPLE_PROJECT_ID && !known.has(project.id));
+  if (adopted.length) useAppStore.setState({ projects: [...adopted, ...current] });
+  await persistStorage.removeItem(guest);
+}
+
+/**
+ * Ouvre l'espace local d'un compte (ADR 0028). Les projets du compte précédent restent
+ * enregistrés sous sa propre clé ; seuls ceux du compte connecté sont chargés.
+ */
+export function openWorkspace(userId: string | null): Promise<void> {
+  switching = switching.then(async () => {
+    const name = workspaceName(userId, isCloudAuthEnabled());
+    if (useAppStore.persist.getOptions().name === name && useAppStore.getState().hydrated) return;
+    await persistStorage.flush();
+    useAppStore.getState().setHydrated(false);
+    // Les tables du compte précédent ne sont plus « vivantes » : les oublier sans les effacer.
+    for (const id of [...requested.keys()]) pipelineScheduler().forget(id);
+    requested.clear();
+    savedTables.clear();
+    useAppStore.persist.setOptions({ name });
+    if (userId && name !== LEGACY_WORKSPACE) {
+      await moveWorkspace(LEGACY_WORKSPACE, name, (state) => ownsLegacyWorkspace(state, userId)).catch((error) =>
+        console.error("DataClira: reprise des projets locaux impossible", error),
+      );
+    }
+    await useAppStore.persist.rehydrate();
+    if (userId && name !== LEGACY_WORKSPACE) await adoptGuestProjects(workspaceName(null, true));
+    await restoreWorkbench();
+  });
+  return switching;
 }
 
 /** Projet dont le calcul en arrière-plan n'est pas terminé. */

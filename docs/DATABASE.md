@@ -224,6 +224,12 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | `mission_expenses` (colonnes ajoutées) | `receipt_path` (unique, `{agent}/{client_id}.jpg`), `receipt_size` (octets, relus du stockage) | Écrites par `field_mission_expense_receipt` seulement. |
 | Bucket `mission-receipts` | privé, JPEG, 5 Mio | Dépôt et retrait : le superviseur, pour sa dépense encore à examiner. Lecture : lui, et researcher et plus. Règle commune : `can_access_mission_receipt(name, write)`. |
 
+### 3.15 Travail des projets cloud — `20270101090000_project_workspaces.sql` (ADR 0028)
+
+| Table | Colonnes clés | Notes |
+| --- | --- | --- |
+| `project_workspaces` | `project_id` (clé), `org_id`, `revision` (posée par la base, +1 à chaque enregistrement), `state` (JSON du travail, sans données, < 8 Mio), `raw_path` / `raw_sha256` (CSV RAW courant, dans le dossier du projet), `row_count`, `saved_at`, `saved_by` | Lecture : qui lit le projet. Écriture : researcher et plus, conditionnée à la révision lue. Suppression : admin. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |

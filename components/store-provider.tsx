@@ -4,12 +4,28 @@ import { useEffect, useState, type ReactNode } from "react";
 import { SessionSync } from "@/components/auth/session-sync";
 import { LogoMark } from "@/components/brand/logo";
 import { tr } from "@/lib/i18n";
-import { isLocalOnlyMode } from "@/lib/auth/mode";
+import { isCloudAuthEnabled, isLocalOnlyMode } from "@/lib/auth/mode";
 import { loadWasmKernels } from "@/lib/engine/kernels";
-import { restoreWorkbench, useAppStore } from "@/lib/store/app-store";
+import { openWorkspace, useAppStore } from "@/lib/store/app-store";
+import { createClient } from "@/lib/supabase/client";
+import { installCloudAutosync } from "@/lib/cloud/autosync";
+
+/** Compte connecté d'après la session enregistrée (sans appel réseau). */
+async function sessionUserId(): Promise<string | null> {
+  if (!isCloudAuthEnabled()) return null;
+  try {
+    const { data } = await createClient().auth.getSession();
+    const user = data.session?.user;
+    return user && !user.is_anonymous ? user.id : null;
+  } catch {
+    return null;
+  }
+}
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  // Faux pendant un changement de compte : ne jamais montrer les projets d'un autre compte.
+  const hydrated = useAppStore((state) => state.hydrated);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -18,10 +34,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void loadWasmKernels();
     (async () => {
       try {
-        await useAppStore.persist.rehydrate();
-        // Tables brutes (binaire IndexedDB) ; le nettoyage repart en arrière-plan,
-        // l'interface n'attend pas la fin du calcul.
-        await restoreWorkbench();
+        // Espace local du compte connecté (ADR 0028), puis tables brutes (binaire
+        // IndexedDB) ; le nettoyage repart en arrière-plan, l'interface n'attend pas.
+        await openWorkspace(await sessionUserId());
+        // Projets cloud : enregistrement automatique du travail (ADR 0028).
+        if (isCloudAuthEnabled()) installCloudAutosync();
       } catch (error) {
         console.error("DataClira: restauration locale impossible", error);
         if (!cancelled) setFailed(true);
@@ -41,7 +58,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (!ready) {
+  if (!ready || !hydrated) {
     return (
       <div
         role="status"

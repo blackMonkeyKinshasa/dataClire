@@ -128,12 +128,12 @@ test("projet local : rien n'est envoyé ; badges dans la liste", async () => {
 
   await page.goto("/app");
   const cloudCard = page.getByRole("listitem").filter({ hasText: CLOUD });
-  await expect(cloudCard.getByText(/Cloud ·/)).toBeVisible();
+  await expect(cloudCard.getByText(/Enregistré dans le cloud/)).toBeVisible({ timeout: 20_000 });
   const localCard = page.getByRole("listitem").filter({ hasText: LOCAL });
-  await expect(localCard.getByText("Cet appareil")).toBeVisible();
+  await expect(localCard.getByText("Sur cet appareil seulement")).toBeVisible();
   // Envoi après coup, depuis la liste.
   await localCard.getByRole("button", { name: "Cloud" }).click();
-  await expect(localCard.getByText(/Cloud ·/)).toBeVisible();
+  await expect(localCard.getByText(/Enregistré dans le cloud/)).toBeVisible({ timeout: 20_000 });
   expect(sql(`select count(*) from public.research_projects where name = '${LOCAL}'`)).toBe("1");
 });
 
@@ -208,6 +208,6 @@ test("second appareil : connexion par code, projet cloud ouvert localement", asy
   await card.getByRole("button", { name: "Ouvrir sur cet appareil" }).click();
   await other.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await other.goto("/app");
-  await expect(other.getByRole("listitem").filter({ hasText: CLOUD }).getByText(/Cloud ·/)).toBeVisible();
+  await expect(other.getByRole("listitem").filter({ hasText: CLOUD }).getByText(/Enregistré dans le cloud/)).toBeVisible({ timeout: 20_000 });
   await other.close();
 });

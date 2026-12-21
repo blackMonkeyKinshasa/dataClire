@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Cloud, CloudUpload, Download, HardDrive } from "lucide-react";
+import { Cloud, CloudUpload, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -19,9 +19,11 @@ import {
 } from "@/lib/cloud/projects";
 import { effectiveLimits } from "@/lib/plans";
 import { useAppStore } from "@/lib/store/app-store";
+import { loadWorkspace, workspaceHash } from "@/lib/cloud/workspace";
+import { applyWorkspaceState } from "@/lib/cloud/workspace-state";
 import { formatDateTime } from "@/lib/utils";
 import { formatNumber, tr } from "@/lib/i18n";
-import type { Project } from "@/types";
+import type { CloudLink, Project } from "@/types";
 
 /** Contexte cloud partagé par la page (null = pas de compte : tout reste local). */
 export function useCloudContext() {
@@ -30,20 +32,6 @@ export function useCloudContext() {
     loadCloudContext().then(setContext).catch(() => setContext(null));
   }, []);
   return context;
-}
-
-export function StorageBadge({ project }: { project: Project }) {
-  return project.storage === "cloud" && project.cloud ? (
-    <Badge tone="cyan">
-      <Cloud className="mr-1 inline size-3" aria-hidden />
-      {tr("Cloud", "Cloud")} · {project.cloud.orgName}
-    </Badge>
-  ) : (
-    <Badge tone="slate">
-      <HardDrive className="mr-1 inline size-3" aria-hidden />
-      {tr("Cet appareil", "This device")}
-    </Badge>
-  );
 }
 
 /** Bouton « Envoyer dans le cloud » pour un projet resté local. */
@@ -70,7 +58,7 @@ export function SendToCloudButton({ project, context }: { project: Project; cont
       size="sm"
       variant="outline"
       disabled={pending}
-      tip={tr(`Copier les données brutes dans « ${org.kind === "personal" ? "Espace personnel" : org.name} »`, `Copy the raw data to “${org.name}”`)}
+      tip={tr(`Enregistrer ce projet dans « ${org.kind === "personal" ? "Espace personnel" : org.name} » pour le retrouver sur un autre ordinateur`, `Save this project to “${org.name}” to open it on another computer`)}
       onClick={() => void send()}
     >
       <CloudUpload className="size-4" aria-hidden />
@@ -84,7 +72,6 @@ export function CloudOnlyProjects({ context }: { context: CloudContext | null })
   const router = useRouter();
   const projects = useAppStore((state) => state.projects);
   const createProject = useAppStore((state) => state.createProject);
-  const updateProject = useAppStore((state) => state.updateProject);
   const plan = useAppStore((state) => state.subscription.plan);
   const [items, setItems] = useState<CloudProjectSummary[] | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
@@ -103,7 +90,9 @@ export function CloudOnlyProjects({ context }: { context: CloudContext | null })
     if (!item.dataset?.path || !item.dataset.versionId) return;
     setOpening(item.projectId);
     try {
-      const file = await downloadRaw(item.dataset.path);
+      // Travail enregistré (ADR 0028) : RAW courant + dictionnaire, règles, corrections…
+      const workspace = await loadWorkspace(item.projectId);
+      const file = await downloadRaw(workspace?.rawPath ?? item.dataset.path);
       const parsed = await parseFileInWorker(file, effectiveLimits(plan).rows);
       const result = createProject({
         name: item.name,
@@ -119,17 +108,26 @@ export function CloudOnlyProjects({ context }: { context: CloudContext | null })
         toast.error(result.error);
         return;
       }
-      updateProject(result.project.id, (project) => ({
-        ...project,
-        storage: "cloud",
-        cloud: {
-          orgId: item.orgId,
-          orgName: item.orgName,
-          projectId: item.projectId,
-          datasetId: item.dataset!.id,
-          versionId: item.dataset!.versionId!,
-          syncedAt: new Date().toISOString(),
-        },
+      const restored = workspace ? applyWorkspaceState(result.project, workspace.state) : result.project;
+      const cloud: CloudLink = {
+        orgId: item.orgId,
+        orgName: item.orgName,
+        projectId: item.projectId,
+        datasetId: item.dataset!.id,
+        versionId: item.dataset!.versionId!,
+        syncedAt: workspace?.savedAt ?? new Date().toISOString(),
+        ...(workspace
+          ? {
+              revision: workspace.revision,
+              contentHash: await workspaceHash(restored),
+              rawSha: workspace.rawSha ?? undefined,
+              rawPath: workspace.rawPath ?? undefined,
+            }
+          : {}),
+      };
+      // Remplacement direct (pas updateProject) : le journal du projet est celui du cloud.
+      useAppStore.setState((state) => ({
+        projects: state.projects.map((project) => (project.id === result.project.id ? { ...restored, storage: "cloud", cloud } : project)),
       }));
       router.push(`/app/projects/${result.project.id}`);
     } catch {
@@ -163,7 +161,7 @@ export function CloudOnlyProjects({ context }: { context: CloudContext | null })
                 <Button
                   size="sm"
                   disabled={!item.dataset?.path || opening !== null}
-                  tip={tr("Télécharger les données brutes et ouvrir le projet ici", "Download the raw data and open the project here")}
+                  tip={tr("Télécharger le projet (données et travail de nettoyage) et l’ouvrir ici", "Download the project (data and cleaning work) and open it here")}
                   onClick={() => void open(item)}
                 >
                   <Download className="size-4" aria-hidden />

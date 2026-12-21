@@ -15,7 +15,8 @@ import { formatDateTime } from "@/lib/utils";
 import type { Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
 import { FieldHelp } from "@/components/ui/field-help";
-import { CloudOnlyProjects, SendToCloudButton, StorageBadge, useCloudContext } from "@/components/cloud/cloud-projects";
+import { CloudOnlyProjects, SendToCloudButton, useCloudContext } from "@/components/cloud/cloud-projects";
+import { CloudSaveStatus } from "@/components/cloud/save-status";
 import type { CloudContext } from "@/lib/cloud/projects";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -130,9 +131,7 @@ function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: Cl
         </div>
         <Badge tone="indigo">{project.discipline}</Badge>
       </div>
-      <p className="mt-2">
-        <StorageBadge project={project} />
-      </p>
+      <CloudSaveStatus project={project} className="mt-2" />
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
         <div>
