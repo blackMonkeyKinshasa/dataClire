@@ -38,5 +38,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0030](0030-quotas-et-renvoi-sans-doublon.md) | Quotas de fiches et renvoi d'une fiche sans doublon | Proposé |
 | [0031](0031-mode-grand-volume.md) | Mode grand volume côté serveur | Proposé |
 | [0032](0032-recensement-zones.md) | Recensement : zones, couverture, doublons de ménages, export par zone | Proposé |
+| [0033](0033-conduite-de-campagne.md) | Conduite de campagne : limite par enquêteur, envoi étalé, photos compressées, guide de dimensionnement et test de charge | Proposé |
 
 Modèle : [template.md](template.md).

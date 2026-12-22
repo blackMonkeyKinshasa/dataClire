@@ -39,6 +39,8 @@ export class FieldCloudError extends Error {}
 
 function failure(error: { message?: string; code?: string; status?: number } | null): never {
   const message = error?.message ?? "";
+  // Limite d'envoi par enquêteur (ADR 0033) : occupé, rien n'est perdu, nouvel essai plus tard.
+  if (error?.code === "PT429" || /^busy:/.test(message)) throw new FieldCloudError("busy");
   if (error?.code === "54000") throw new FieldCloudError("too_many_attempts");
   if (error?.status === 429) throw new FieldCloudError("too_many_attempts");
   if (/captcha/i.test(message)) throw new FieldCloudError("captcha");

@@ -61,6 +61,7 @@ import { cloudSignOut, fieldCloudEnabled } from "@/lib/collect/client/cloud";
 import { captchaSiteKey, isCaptchaCancelled } from "@/lib/auth/captcha";
 import type { AssignedForm } from "@/lib/collect/types";
 import { getLocale, tr } from "@/lib/i18n";
+import { autoSyncDelay, isBusy, onlineDelay, retryDelay } from "@/lib/collect/client/pacing";
 import { cn, formatDateTime } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -70,7 +71,6 @@ type Screen =
   | { kind: "correct"; query: LocalQuery }
   | { kind: "zone"; form: AssignedForm };
 
-const AUTO_SYNC_MS = 60_000;
 
 function useOnline() {
   const [online, setOnline] = useState(true);
@@ -103,6 +103,7 @@ function errorText(code: string) {
         "Phone sign-in is disabled on the server: tell the study lead.",
       ),
     not_published: () => tr("Questionnaire pas encore publié.", "Questionnaire not published yet."),
+    busy: () => tr("Serveur très sollicité : les fiches restent sur le téléphone, réessayez plus tard.", "Server very busy: records stay on the phone, try again later."),
   };
   return (messages[code] ?? (() => tr(`Erreur : ${code}`, `Error: ${code}`)))();
 }
@@ -148,6 +149,9 @@ export function FieldApp() {
     }
   }, []);
 
+  const busyAttempt = useRef(0);
+  const retryTimer = useRef<number | null>(null);
+  const syncRef = useRef<((manual?: boolean) => Promise<void>) | null>(null);
   const sync = useCallback(
     async (manual = false) => {
       setSyncing(true);
@@ -167,11 +171,31 @@ export function FieldApp() {
           outcome.corrected ? tr(`${outcome.corrected} correction(s) envoyée(s)`, `${outcome.corrected} correction(s) sent`) : "",
         ].filter(Boolean);
         toast.success(parts.length ? `${parts.join(" · ")}.` : tr("Tout est à jour.", "Everything is up to date."));
+        busyAttempt.current = 0;
       } else if (outcome.state === "offline") toast.warning(tr("Pas de réseau : réessayez « Envoyer » plus tard. Les fiches restent sur le téléphone.", "No network: tap “Send” again later. Records stay on the phone."));
-      else if (outcome.state === "error") toast.error(errorText(outcome.message));
+      else if (outcome.state === "error" && isBusy(outcome.message)) {
+        // Serveur occupé (ADR 0033) : nouvel essai automatique, à un moment tiré au hasard.
+        const delay = retryDelay(busyAttempt.current);
+        busyAttempt.current += 1;
+        if (retryTimer.current) window.clearTimeout(retryTimer.current);
+        retryTimer.current = window.setTimeout(() => void syncRef.current?.(true), delay);
+        const minutes = Math.max(1, Math.round(delay / 60_000));
+        toast.info(
+          tr(
+            `Serveur très sollicité : les fiches restent sur le téléphone. Nouvel essai automatique dans ${minutes} min environ.`,
+            `Server very busy: records stay on the phone. Automatic retry in about ${minutes} min.`,
+          ),
+        );
+      } else if (outcome.state === "error") toast.error(errorText(outcome.message));
     },
     [reload],
   );
+  useEffect(() => {
+    syncRef.current = sync;
+    return () => {
+      if (retryTimer.current) window.clearTimeout(retryTimer.current);
+    };
+  }, [sync]);
 
   useEffect(() => {
     // Chargement depuis le stockage du téléphone, puis synchronisation.
@@ -179,21 +203,33 @@ export function FieldApp() {
     void reload().then(() => sync());
   }, [reload, sync]);
 
-  // Questionnaires à jour (rien n'est envoyé) : retour du réseau, retour sur l'application, et toutes les minutes.
+  // Questionnaires à jour (rien n'est envoyé) : retour du réseau, retour sur l'application,
+  // et toutes les 1 à 3 minutes. Délais tirés au hasard (ADR 0033) : des milliers de
+  // téléphones qui retrouvent le réseau ensemble n'arrivent pas tous à la même seconde.
   useEffect(() => {
-    const onOnline = () => void sync();
+    let online: number | null = null;
+    let timer: number | null = null;
+    const onOnline = () => {
+      if (online) window.clearTimeout(online);
+      online = window.setTimeout(() => void sync(), onlineDelay());
+    };
     const onVisible = () => {
       if (document.visibilityState === "visible") void sync();
     };
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        if (document.visibilityState === "visible") void sync();
+        schedule();
+      }, autoSyncDelay());
+    };
     window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onVisible);
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void sync();
-    }, AUTO_SYNC_MS);
+    schedule();
     return () => {
       window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
-      window.clearInterval(timer);
+      if (online) window.clearTimeout(online);
+      if (timer) window.clearTimeout(timer);
     };
   }, [sync]);
 

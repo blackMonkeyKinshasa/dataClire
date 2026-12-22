@@ -269,6 +269,18 @@ Lectures réécrites sur la synthèse : `quota_issues`, `survey_team_progress`, 
 
 Indices « à vérifier » ajoutés : `unknown_zone`, `zone_not_assigned` (question `_zone`).
 
+### 3.20 Conduite de campagne — `20270106090000_campaign.sql` (ADR 0033)
+
+| Objet | Colonnes / règles | Notes |
+| --- | --- | --- |
+| `field_agents` (+) | `send_window_start`, `send_window_count` | Fenêtre d'une minute : 200 fiches au plus par personne de terrain (`field_send_limit`). |
+| `field_send_admit` | interne | Appelée par `receive_submissions` ; au-delà, refus du lot entier, code `PT429` (HTTP 429). |
+| `claim_field_access` | 8 échecs par session, 300 par adresse IP en 15 min | Au lieu de 30 par IP (réseaux mobiles partagés). |
+| `submissions_zone_id_idx` | (`zone_id`) où renseigné | Suppression des zones sans parcourir toute la table. |
+| `survey_submission_summary`, `project_submission_counts` | droit vérifié une fois, puis lecture de la synthèse | 33 s → 96 ms à 20 millions de fiches. |
+
+Guide d'exploitation (dimensionnement, PITR, réplica, vagues, test de charge) : `docs/CAMPAGNE.md`.
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |

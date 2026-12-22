@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { fitWithin, receiptOutbox, receiptPath } from "@/lib/budget/receipt-photo";
+import { fitWithin, pickCompressed, receiptOutbox, receiptPath } from "@/lib/budget/receipt-photo";
 
 describe("photo du reçu de mission", () => {
   it("réduit le plus grand côté à 1600 px sans jamais agrandir", () => {
@@ -30,5 +30,14 @@ describe("photo du reçu de mission", () => {
     const sent = await receiptOutbox.flush("agent", async () => "attached", storage);
     assert.equal(sent.sent, 1);
     assert.equal(receiptOutbox.list("agent", storage).length, 0);
+  });
+});
+
+describe("compression du reçu (ADR 0033)", () => {
+  it("garde le premier essai sous 400 Ko, sinon le plus petit sous 5 Mo", () => {
+    assert.equal(pickCompressed([900_000, 380_000, 200_000]), 1);
+    assert.equal(pickCompressed([900_000, 700_000, 600_000]), 2);
+    assert.equal(pickCompressed([9_000_000, 8_000_000]), -1);
+    assert.equal(pickCompressed([]), -1);
   });
 });

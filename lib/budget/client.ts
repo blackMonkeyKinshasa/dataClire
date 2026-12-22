@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { RECEIPT_TYPES, type BudgetCategory, type BudgetLine, type Expense, type ExpenseStatus, type Receipt } from "@/lib/budget/budget";
 import type { FundingKind, FundingSource, Tranche } from "@/lib/budget/finance";
 import { tr } from "@/lib/i18n";
+import { compressReceiptPhoto, RECEIPT_TARGET_BYTES } from "@/lib/budget/receipt-photo";
 
 /**
  * Lecture et écriture du budget d'un projet (ADR 0017). La base n'ouvre ces tables
@@ -239,7 +240,17 @@ export async function deleteExpense(id: string, receipts: Receipt[] = []): Promi
 const RECEIPT_BUCKET = "budget-receipts";
 
 /** Dépose une pièce justificative puis l'enregistre ; le fichier est retiré si l'enregistrement échoue. */
-export async function uploadReceipt(target: { org: string; project: string; expense: string }, file: File): Promise<Result> {
+export async function uploadReceipt(target: { org: string; project: string; expense: string }, original: File): Promise<Result> {
+  // Photo (ADR 0033) : réduite en JPEG avant l'envoi ; un PDF part tel quel.
+  let file = original;
+  if (original.type.startsWith("image/") && original.size > RECEIPT_TARGET_BYTES) {
+    try {
+      const blob = await compressReceiptPhoto(original);
+      file = new File([blob], original.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+    } catch {
+      file = original;
+    }
+  }
   const extension = RECEIPT_TYPES[file.type];
   if (!extension) return { error: { code: "23514", message: "type" } };
   const supabase = createClient();

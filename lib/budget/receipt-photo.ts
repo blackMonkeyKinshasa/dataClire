@@ -16,7 +16,20 @@ export interface PendingReceipt {
 export const receiptOutbox = createOutbox<PendingReceipt>("dataclira-mission-receipts");
 
 export const RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+/** Taille visée (ADR 0033) : un reçu lisible tient en 400 Ko ; au-delà, qualité réduite. */
+export const RECEIPT_TARGET_BYTES = 400 * 1024;
 const MAX_EDGE = 1600;
+
+/** Qualité JPEG à essayer, dans l'ordre : la première sous la taille visée l'emporte. */
+export const JPEG_QUALITIES = [0.75, 0.6, 0.45] as const;
+
+/** Choix parmi les essais : le premier sous la cible, sinon le plus petit sous le maximum. */
+export function pickCompressed(sizes: number[], target = RECEIPT_TARGET_BYTES, max = RECEIPT_MAX_BYTES): number {
+  const fit = sizes.findIndex((size) => size <= target);
+  if (fit >= 0) return fit;
+  const smallest = sizes.reduce((best, size, index) => (size < sizes[best] ? index : best), 0);
+  return sizes.length && sizes[smallest] <= max ? smallest : -1;
+}
 
 /** Dimensions réduites : le plus grand côté ne dépasse pas `max`, jamais agrandi. */
 export function fitWithin(width: number, height: number, max = MAX_EDGE): { width: number; height: number } {
@@ -42,11 +55,16 @@ export async function compressReceiptPhoto(file: Blob): Promise<Blob> {
   context.fillRect(0, 0, size.width, size.height);
   context.drawImage(bitmap, 0, 0, size.width, size.height);
   bitmap.close();
-  for (const quality of [0.8, 0.6, 0.4]) {
+  const tries: Blob[] = [];
+  for (const quality of JPEG_QUALITIES) {
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (blob && blob.size <= RECEIPT_MAX_BYTES) return blob;
+    if (!blob) continue;
+    tries.push(blob);
+    if (blob.size <= RECEIPT_TARGET_BYTES) break;
   }
-  throw new Error("too_large");
+  const index = pickCompressed(tries.map((blob) => blob.size));
+  if (index < 0) throw new Error("too_large");
+  return tries[index];
 }
 
 // ---------------------------------------------------------------------------

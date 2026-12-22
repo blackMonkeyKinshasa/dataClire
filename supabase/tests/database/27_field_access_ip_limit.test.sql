@@ -39,7 +39,8 @@ end $$;
 set local role authenticated;
 select lives_ok('select pg_temp.attack()', '560 échecs répartis : aucun blocage global');
 reset role;
-select is((select count(*)::int from public.field_access_attempts where not succeeded), 560, 'tous les essais sont enregistrés');
+select is((select count(*)::int from public.field_access_attempts where not succeeded
+  and user_id::text like 'a0000000-0000-4000-8000-%'), 560, 'tous les essais sont enregistrés');
 
 -- L'enquêtrice se connecte quand même, depuis son téléphone.
 set local role authenticated;
@@ -52,14 +53,14 @@ set local request.jwt.claims to '{"sub": "a0000000-0000-4000-8000-000000000001",
 set local request.headers to '{"cf-connecting-ip": "198.51.100.200"}';
 select throws_ok($$ select * from public.claim_field_access('AAAA-BBBB-CCCC') $$, '54000', null, 'session : bloquée après 8 échecs');
 
--- Une adresse : 30 échecs (sessions différentes), puis refus même avec une nouvelle session.
+-- Une adresse : 300 échecs (sessions différentes ; seuil relevé par la migration 20270106 pour les adresses partagées des opérateurs), puis refus même avec une nouvelle session.
 reset role;
 insert into public.field_access_attempts (user_id, succeeded, ip, at)
-select ('a0000000-0000-4000-8000-' || lpad((10 + i % 3)::text, 12, '0'))::uuid, false, '192.0.2.50', now() - interval '1 minute' from generate_series(1, 30) i;
+select ('a0000000-0000-4000-8000-' || lpad((10 + i % 3)::text, 12, '0'))::uuid, false, '192.0.2.50', now() - interval '1 minute' from generate_series(1, 300) i;
 set local role authenticated;
 set local request.jwt.claims to '{"sub": "a0000000-0000-4000-8000-000000000072", "role": "authenticated"}';
 set local request.headers to '{"cf-connecting-ip": "192.0.2.50"}';
-select throws_ok($$ select * from public.claim_field_access('AAAA-BBBB-CCCC') $$, '54000', null, 'adresse : bloquée après 30 échecs');
+select throws_ok($$ select * from public.claim_field_access('AAAA-BBBB-CCCC') $$, '54000', null, 'adresse : bloquée après 300 échecs');
 set local request.headers to '{"cf-connecting-ip": "192.0.2.51"}';
 select lives_ok($$ select * from public.claim_field_access('AAAA-BBBB-CCCC') $$, 'autre adresse, même session neuve : pas bloquée');
 set local request.headers to '{"cf-connecting-ip": "pas une adresse"}';
