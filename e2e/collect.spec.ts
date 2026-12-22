@@ -302,6 +302,62 @@ test("liste de questions en CSV d'Excel (Windows-1252), puis saisie sur tablette
   await tabletContext.close();
 });
 
+test("réponses d'une question à choix importées : liste collée, puis colonne d'un CSV d'une enquête précédente", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/collect");
+  const setup = page.getByLabel("Nom de l'organisation");
+  const login = page.getByLabel("Mot de passe superviseur", { exact: true });
+  await expect(setup.or(login)).toBeVisible();
+  if (await setup.isVisible()) {
+    await page.getByLabel("Code d'installation").fill(SETUP_CODE);
+    await setup.fill("ONG Test");
+    await page.getByLabel("Votre nom (superviseur)").fill("Superviseur");
+    await page.getByLabel("Mot de passe superviseur (10 caractères au moins)").fill(PASSWORD);
+    await page.getByLabel("Confirmer le mot de passe").fill(PASSWORD);
+    await page.getByRole("button", { name: "Créer l'organisation" }).click();
+  } else {
+    await login.fill(PASSWORD);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+  }
+  await page.getByLabel("Nouvelle enquête").fill(`Choix ${Date.now().toString(36)}`);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.waitForURL(/\/app\/collect\/svy_/);
+  await page.locator("#add-question-type").selectOption("select_one");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  const row = page.getByTestId("question-row").nth(0);
+  await row.getByLabel("Texte de la question").fill("Source d'eau principale");
+
+  // 1. Liste Markdown collée : titres et puces retirés, doublons ignorés.
+  await row.getByRole("button", { name: "Importer des réponses" }).click();
+  const panel = row.getByTestId("choice-import");
+  await panel.getByLabel("Réponses à importer").fill("# Sources\n- Robinet\n- Puits protégé\n- **Rivière**\n- robinet");
+  await expect(panel.getByTestId("choice-import-count")).toContainText("3 réponse(s) trouvée(s)");
+  await expect(panel.getByTestId("choice-import-count")).toContainText("1 ligne(s) ignorée(s)");
+  await panel.getByRole("button", { name: "Importer 3 réponse(s)" }).click();
+  await expect(row.getByLabel("Texte de la réponse 1")).toHaveValue("Robinet");
+  await expect(row.getByLabel("Texte de la réponse 3")).toHaveValue("Rivière");
+  await expect(row.getByLabel("Code de la réponse 3")).toHaveValue("3");
+
+  // 2. Colonne d'un export d'enquête (CSV Excel, Windows-1252), ajoutée à la suite.
+  const csv = ["id;code_source;source_eau;village", "1;4;Forage;Kimpese", "2;1;Robinet;Kimpese", "3;5;Source aménagée;Mbanza", "4;4;Forage;Mbanza"].join("\r\n");
+  await row.getByRole("button", { name: "Importer des réponses" }).click();
+  await panel.getByText("Depuis un fichier").click();
+  await panel.getByLabel("Fichier TXT, Markdown, CSV ou Excel").setInputFiles({ name: "enquete-2025.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "latin1") });
+  await panel.getByLabel("Colonne des réponses").selectOption({ label: "source_eau (3 valeurs)" });
+  await panel.getByLabel("Colonne des codes (facultatif)").selectOption({ label: "code_source" });
+  await expect(panel.getByRole("list", { name: "Aperçu des réponses" })).toContainText("Source aménagée");
+  await expect(panel.getByText("Ajouter à la suite")).toBeVisible();
+  await panel.screenshot({ path: "test-results/collect-import-reponses.png" });
+  await panel.getByRole("button", { name: "Importer 3 réponse(s)" }).click();
+  // Robinet déjà présent : seules Forage et Source aménagée s'ajoutent, sans conflit de code.
+  await expect(row.getByLabel(/^Texte de la réponse \d+$/)).toHaveCount(5);
+  await expect(row.getByLabel("Texte de la réponse 4")).toHaveValue("Forage");
+  await expect(row.getByLabel("Texte de la réponse 5")).toHaveValue("Source aménagée");
+  await expect(row.getByLabel("Code de la réponse 4")).toHaveValue("4");
+  await expect(row.getByLabel("Code de la réponse 5")).toHaveValue("5");
+  await expect(page.getByText("Brouillon enregistré")).toBeVisible();
+});
+
 test("importer des questions depuis KoboToolbox (questions seulement, jamais les réponses)", async ({ page }) => {
   test.setTimeout(120_000);
   const token = "jeton-kobo-test";

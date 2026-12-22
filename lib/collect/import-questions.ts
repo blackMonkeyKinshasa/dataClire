@@ -632,7 +632,7 @@ export function questionsFromSheets(sheets: Sheet[]): ImportResult {
 }
 
 /** Lit toutes les feuilles d'un fichier CSV / TSV / Excel / ODS (valeurs seulement, sans formules). */
-export async function readSheets(file: File): Promise<Sheet[]> {
+export async function readSheets(file: File, maxRows = DATASET_SAMPLE_ROWS): Promise<Sheet[]> {
   if (file.size > MAX_IMPORT_BYTES) throw new Error(tr("Fichier trop lourd (20 Mo au plus).", "File too large (20 MB max)."));
   const lower = file.name.toLowerCase();
   if (/\.(csv|tsv|txt)$/.test(lower) || file.type.includes("csv")) {
@@ -645,7 +645,7 @@ export async function readSheets(file: File): Promise<Sheet[]> {
   const workbook = XLSX.read(await file.arrayBuffer(), {
     type: "array",
     cellDates: true,
-    sheetRows: DATASET_SAMPLE_ROWS + 1,
+    sheetRows: maxRows + 1,
     cellFormula: false,
     cellHTML: false,
     cellStyles: false,

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, FileUp, Plus, Trash2, X } from "lucide-react";
+import { ChoiceImportPanel } from "@/components/collect/choice-import-panel";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -383,6 +384,7 @@ function QuestionRow({
 
 function ChoicesEditor({ question, onChange }: { question: Question; onChange: (patch: Partial<Question>) => void }) {
   const choices = question.choices ?? [];
+  const [importing, setImporting] = useState(false);
   function set(index: number, patch: Partial<{ value: string; label: string }>) {
     onChange({ choices: choices.map((choice, i) => (i === index ? { ...choice, ...patch } : choice)) });
   }
@@ -416,6 +418,11 @@ function ChoicesEditor({ question, onChange }: { question: Question; onChange: (
         <Plus className="size-4" />
         {tr("Ajouter une réponse", "Add a choice")}
       </Button>
+      <Button type="button" size="sm" variant="ghost" aria-expanded={importing} onClick={() => setImporting((open) => !open)}>
+        <FileUp className="size-4" />
+        {tr("Importer des réponses", "Import choices")}
+      </Button>
+      {importing && <ChoiceImportPanel current={choices} onApply={(next) => onChange({ choices: next })} onClose={() => setImporting(false)} />}
     </fieldset>
   );
 }
