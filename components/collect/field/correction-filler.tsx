@@ -68,7 +68,7 @@ export function CorrectionFiller({ initial, onExit, onSaved }: { initial: LocalQ
   }, [onExit]);
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip">
+    <div className="@container mx-auto flex min-h-dvh w-full max-w-xl flex-col overflow-x-clip md:max-w-3xl">
       <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
         <Button type="button" variant="ghost" size="sm" onClick={onExit} aria-label={tr("Retour à l'accueil", "Back to home")}>
           <ArrowLeft className="size-4" />

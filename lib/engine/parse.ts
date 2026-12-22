@@ -11,6 +11,7 @@ import {
 import type { CellValue, DataRow } from "@/types";
 import { HARD_ROW_CAP } from "./limits";
 import { tr } from "@/lib/i18n";
+import { sniffFileEncoding } from "@/lib/text-encoding";
 
 /** Taille maximale d'un fichier lu dans le navigateur (au-delà : refus avant lecture). */
 export const MAX_IMPORT_BYTES = 300 * 1024 * 1024;
@@ -156,12 +157,15 @@ function isDelimitedText(file: { name: string; type: string }) {
 }
 
 /** CSV en flux : seules `maxRows` lignes sont gardées en mémoire, les suivantes sont comptées. */
-function readDelimited(file: File, maxRows: number): Promise<MatrixRead> {
+async function readDelimited(file: File, maxRows: number): Promise<MatrixRead> {
+  // Encodage reconnu sur le début du fichier (CSV d'Excel en Windows-1252, UTF-16…).
+  const encoding = await sniffFileEncoding(file);
   return new Promise((resolve, reject) => {
     let headers: unknown[] | null = null;
     const body: unknown[][] = [];
     let totalRows = 0;
     Papa.parse<string[]>(file, {
+      encoding,
       skipEmptyLines: "greedy",
       step: (result) => {
         const line = result.data;

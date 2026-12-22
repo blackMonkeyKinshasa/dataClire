@@ -237,6 +237,71 @@ test("importer des questions : XLSForm, puis copie d'un autre questionnaire, tou
   await expect(page.getByRole("button", { name: /Publier la version 1/ })).toBeEnabled();
 });
 
+test("liste de questions en CSV d'Excel (Windows-1252), puis saisie sur tablette", async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/collect");
+  const setup = page.getByLabel("Nom de l'organisation");
+  const login = page.getByLabel("Mot de passe superviseur", { exact: true });
+  await expect(setup.or(login)).toBeVisible();
+  if (await setup.isVisible()) {
+    await page.getByLabel("Code d'installation").fill(SETUP_CODE);
+    await setup.fill("ONG Test");
+    await page.getByLabel("Votre nom (superviseur)").fill("Superviseur");
+    await page.getByLabel("Mot de passe superviseur (10 caractères au moins)").fill(PASSWORD);
+    await page.getByLabel("Confirmer le mot de passe").fill(PASSWORD);
+    await page.getByRole("button", { name: "Créer l'organisation" }).click();
+  } else {
+    await login.fill(PASSWORD);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+  }
+  await page.getByLabel("Nouvelle enquête").fill(`Ménages ${Date.now().toString(36)}`);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.waitForURL(/\/app\/collect\/svy_/);
+
+  // « CSV (séparateur : point-virgule) » d'Excel en français : Windows-1252, apostrophe typographique.
+  const csv = ["name;label;type;required;choices", "chef;Nom du chef de ménage;texte;oui;", "aine;Prénom de l’aîné(e);texte;non;", "eau;Accès à l’eau potable ?;choix_unique;oui;1=Oui;0=Non"]
+    .join("\r\n")
+    .replace("1=Oui;0=Non", '"1=Oui;0=Non"');
+  const windows1252 = Buffer.from(csv.replace(/’/g, "\x92"), "latin1");
+  await page.getByRole("button", { name: "Importer des questions" }).click();
+  const dialog = page.getByRole("dialog", { name: "Importer des questions" });
+  await dialog.getByLabel("Fichier CSV, Excel ou ODS").setInputFiles({ name: "dictionnaire.csv", mimeType: "text/csv", buffer: windows1252 });
+  await expect(dialog.getByText("Nom du chef de ménage")).toBeVisible();
+  await expect(dialog.getByText("Prénom de l’aîné(e)")).toBeVisible();
+  await expect(dialog.getByText("Accès à l’eau potable ?")).toBeVisible();
+  await expect(dialog.getByText("�")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Importer 3 questions" }).click();
+  await expect(page.getByTestId("question-row")).toHaveCount(3);
+  await expect(page.getByText("Nom du chef de ménage").first()).toBeVisible();
+
+  // Le même questionnaire saisi sur une tablette tenue à l'horizontale.
+  await page.getByRole("button", { name: "Publier la version 1" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier", exact: true }).click();
+  await expect(page.getByText("Le questionnaire publié est à jour.")).toBeVisible();
+  await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
+  await page.getByLabel("Nom de l'enquêteur").fill("Tablette");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const code = (await page.getByTestId("enumerator-code-value").innerText()).trim();
+  const tabletContext = await browser.newContext({ ...devices["iPad (gen 7) landscape"], baseURL, locale: "fr-FR" });
+  const tablet = await tabletContext.newPage();
+  await tablet.goto(`/collect#code=${encodeURIComponent(code)}`);
+  await tablet.getByRole("button", { name: /^Nouvelle fiche : Ménages/ }).click();
+  await tablet.getByLabel("Nom du chef de ménage").fill("Mbuyi");
+  await tablet.getByRole("button", { name: "Suivante" }).click();
+  await tablet.getByRole("button", { name: "Suivante" }).click();
+  const yes = tablet.getByRole("radio", { name: "Oui" });
+  await expect(yes).toBeVisible();
+  // Fiche plus large que sur un téléphone, choix sur deux colonnes, rien ne déborde.
+  const card = await tablet.getByTestId("question-card").boundingBox();
+  expect(card!.width).toBeGreaterThan(640);
+  const [oui, non] = await Promise.all([yes.locator("..").boundingBox(), tablet.getByRole("radio", { name: "Non" }).locator("..").boundingBox()]);
+  expect(Math.abs(oui!.y - non!.y)).toBeLessThan(2);
+  expect(await tablet.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await tablet.screenshot({ path: "test-results/collect-tablette-paysage.png" });
+  await tabletContext.close();
+});
+
 test("importer des questions depuis KoboToolbox (questions seulement, jamais les réponses)", async ({ page }) => {
   test.setTimeout(120_000);
   const token = "jeton-kobo-test";

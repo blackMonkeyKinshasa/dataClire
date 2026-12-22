@@ -462,7 +462,7 @@ export function FieldApp() {
   const sent = mine.filter((record) => record.status === "sent");
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-4">
+    <div className="mx-auto max-w-xl space-y-4 p-4 md:max-w-3xl md:p-6">
       <DisplayControls />
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm">

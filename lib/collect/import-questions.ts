@@ -18,6 +18,7 @@ import * as XLSX from "xlsx";
 import { inferCodebookFromTable } from "@/lib/engine/infer";
 import { matrixToTable } from "@/lib/engine/parse";
 import { tr } from "@/lib/i18n";
+import { readTextFile } from "@/lib/text-encoding";
 import {
   META_COLUMNS,
   suggestName,
@@ -635,7 +636,8 @@ export async function readSheets(file: File): Promise<Sheet[]> {
   if (file.size > MAX_IMPORT_BYTES) throw new Error(tr("Fichier trop lourd (20 Mo au plus).", "File too large (20 MB max)."));
   const lower = file.name.toLowerCase();
   if (/\.(csv|tsv|txt)$/.test(lower) || file.type.includes("csv")) {
-    const parsed = Papa.parse<string[]>(await file.text(), {
+    // Encodage reconnu : un CSV d'Excel en Windows-1252 garde ses accents et apostrophes.
+    const parsed = Papa.parse<string[]>(await readTextFile(file), {
       skipEmptyLines: "greedy",
     });
     return [{ name: file.name.replace(/\.[^.]+$/, ""), rows: parsed.data }];

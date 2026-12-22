@@ -4,7 +4,7 @@
  * - Les fichiers /_next/static (noms uniques par version) : cache d'abord.
  * - Les appels /api ne sont JAMAIS mis en cache : les fiches vivent dans IndexedDB.
  */
-const CACHE = "dataclira-collect-v1";
+const CACHE = "dataclira-collect-v2";
 const SHELL = "/collect";
 
 self.addEventListener("install", (event) => {

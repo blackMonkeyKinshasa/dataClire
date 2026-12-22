@@ -79,7 +79,7 @@ export function QuestionInput({
       );
     case "select_one":
       return (
-        <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={describedBy} aria-required={question.required || undefined} className="space-y-2">
+        <div role="radiogroup" aria-labelledby={`${id}-label`} aria-describedby={describedBy} aria-required={question.required || undefined} className="grid gap-2 @xl:grid-cols-2">
           {(question.choices ?? []).map((choice) => {
             const checked = value === choice.value;
             return (
@@ -102,7 +102,7 @@ export function QuestionInput({
             );
           })}
           {typeof value === "string" && value && !question.required && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>
+            <Button type="button" variant="ghost" size="sm" className="justify-self-start @xl:col-span-2" onClick={() => onChange(null)}>
               {tr("Effacer la réponse", "Clear the answer")}
             </Button>
           )}
@@ -111,7 +111,7 @@ export function QuestionInput({
     case "select_multiple": {
       const selected = Array.isArray(value) ? value : [];
       return (
-        <div role="group" aria-labelledby={`${id}-label`} aria-describedby={describedBy} className="space-y-2">
+        <div role="group" aria-labelledby={`${id}-label`} aria-describedby={describedBy} className="grid gap-2 @xl:grid-cols-2">
           {(question.choices ?? []).map((choice) => {
             const checked = selected.includes(choice.value);
             return (

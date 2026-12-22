@@ -1,6 +1,7 @@
 import { tr } from "@/lib/i18n";
 import Papa from "papaparse";
 import { readMatrixInWorker } from "@/lib/engine/client";
+import { readTextFile } from "@/lib/text-encoding";
 import { renameFormulaColumns } from "@/lib/engine/formula";
 import { renameColumns } from "@/lib/engine/table";
 import type {
@@ -108,7 +109,7 @@ export function parseColumnMappingCsv(text: string): ColumnRename[] {
 export async function parseColumnMappingFile(file: File): Promise<ColumnRename[]> {
   const name = file.name.toLowerCase();
   if (name.endsWith(".csv") || name.endsWith(".tsv") || file.type.includes("csv")) {
-    return parseColumnMappingCsv(await file.text());
+    return parseColumnMappingCsv(await readTextFile(file));
   }
   // Excel lu dans un worker isolé et jetable (failles connues de SheetJS confinées).
   const { headers, body } = await readMatrixInWorker(file, 5000);

@@ -54,7 +54,7 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
 
   const now = at ? Date.parse(at) : 0;
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-4" data-testid="supervisor-home">
+    <div className="mx-auto max-w-xl space-y-4 p-4 md:max-w-3xl md:p-6" data-testid="supervisor-home">
       {header}
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm">

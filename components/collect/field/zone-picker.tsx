@@ -22,7 +22,7 @@ export function ZonePicker({ form, onPick, onBack }: { form: AssignedForm; onPic
   }, [zones, query]);
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 p-4">
+    <div className="mx-auto max-w-xl space-y-4 p-4 md:max-w-3xl md:p-6">
       <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={onBack}>
         <ArrowLeft className="size-4" aria-hidden />
         {tr("Retour", "Back")}

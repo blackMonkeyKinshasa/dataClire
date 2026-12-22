@@ -15,6 +15,7 @@ import { IMPORT_PAGE, recordsPath, type RecordsPage } from "@/lib/collect/large"
 import type { Question } from "@/lib/collect/form";
 import { formatNumber, tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
+import { readTextFile } from "@/lib/text-encoding";
 
 type Assignments = { assignments: Array<{ zoneId: string; agentId: string; path: string; name: string }>; agents: Array<{ id: string; name: string }> };
 type DuplicatePair = { a: string; b: string; reason: "gps" | "keys"; distance?: number; zonePath?: string; aAgent?: string; bAgent?: string; aReceivedAt: string; bReceivedAt: string };
@@ -150,7 +151,7 @@ export function ZonesPanel({ surveyId, questions }: { surveyId: string; question
   const agentName = useMemo(() => new Map((team?.agents ?? []).map((agent) => [agent.id, agent.name])), [team]);
 
   async function readFile(file: File) {
-    const result = parseZonesCsv(await file.text());
+    const result = parseZonesCsv(await readTextFile(file));
     setParsed(result);
     if (fileInput.current) fileInput.current.value = "";
   }

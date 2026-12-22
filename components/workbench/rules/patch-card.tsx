@@ -8,6 +8,7 @@ import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field
 import { Input } from "@/components/ui/input";
 import { HELP } from "@/lib/help/copy";
 import { parseCsv } from "@/lib/engine/parse";
+import { readTextFile } from "@/lib/text-encoding";
 import { patchPatches } from "@/lib/store/app-store";
 import { uid } from "@/lib/utils";
 import type { CellPatch, DataRow, Project } from "@/types";
@@ -88,7 +89,7 @@ export function PatchCard({
 
   async function importCsv(file: File | undefined) {
     if (!file) return;
-    const text = await file.text();
+    const text = await readTextFile(file);
     const imported = patchesFromCsv(text);
     if (!imported.length) {
       toast.error(tr("Aucune ligne lisible. Colonnes attendues : match_var, match_value, set_var, set_value, note (facultatives : match_var2, match_value2, expand).", "No readable row. Expected columns: match_var, match_value, set_var, set_value, note (optional: match_var2, match_value2, expand)."));
