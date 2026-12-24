@@ -94,7 +94,7 @@ export function DismissibleHint({
   const [dismissed, dismiss] = useHintDismissed(id);
   if (dismissed) return null;
   const understood = (
-    <Button type="button" size="sm" variant="ghost" className={variant === "inline" ? "h-8 px-2 text-xs" : undefined} onClick={dismiss}>
+    <Button type="button" size="sm" className={variant === "inline" ? "h-8 px-3 text-xs" : undefined} onClick={dismiss}>
       <Check aria-hidden />
       {tr("J'ai compris", "Got it")}
     </Button>

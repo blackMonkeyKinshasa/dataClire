@@ -104,7 +104,7 @@ export function OrgBudget({ orgId, orgName = "", isAdmin = false }: { orgId: str
             ))}
           </select>
         </div>
-        <DismissibleHint id="budget-separe" icon={ShieldCheck} variant="inline" testId="budget-hint">
+        <DismissibleHint id="budget-separe" icon={ShieldCheck} testId="budget-hint">
           {tr(
             "Le budget est rangé à part des enquêtes et des fiches : il ne touche jamais aux données collectées. Visible des chercheurs, administrateurs et propriétaires seulement.",
             "The budget is stored apart from surveys and submissions: it never touches collected data. Visible to researchers, admins and owners only.",
