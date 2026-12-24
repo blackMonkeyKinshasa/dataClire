@@ -89,15 +89,15 @@ export function OrgBudget({ orgId, orgName = "", isAdmin = false }: { orgId: str
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Label htmlFor={`${id}-project`} className="mb-0">
+        <div className="flex flex-wrap items-center gap-3">
+          <Label htmlFor={`${id}-project`} className="mb-0 text-sm">
             {tr("Projet", "Project")}
           </Label>
           <select
             id={`${id}-project`}
             value={projectId}
             onChange={(event) => setProjectId(event.target.value)}
-            className="h-9 w-auto min-w-[12rem] max-w-md rounded-lg border border-input bg-card px-3 text-sm"
+            className="h-10 w-full max-w-sm rounded-lg border border-input bg-card px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-80"
           >
             {projects.map((project) => (
               <option key={project.id} value={project.id}>{project.name}</option>

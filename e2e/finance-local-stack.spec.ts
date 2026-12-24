@@ -205,7 +205,8 @@ test("financement, planification, dépenses engagées et approuvées, alertes", 
   await page.getByTestId("budget-hint").getByRole("button", { name: "J'ai compris" }).click();
   await expect(page.getByTestId("budget-hint")).toHaveCount(0);
   const projectBox = await page.getByLabel("Projet", { exact: true }).boundingBox();
-  expect(projectBox!.height).toBeLessThanOrEqual(36);
+  expect(projectBox!.height).toBe(40);
+  expect(projectBox!.width).toBeGreaterThanOrEqual(300);
 
   await tabs.getByRole("tab", { name: "Budget et dépenses" }).click();
   const jules = page.getByRole("row").filter({ hasText: "Location véhicule" });
