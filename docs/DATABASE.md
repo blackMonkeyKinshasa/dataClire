@@ -281,6 +281,14 @@ Indices « à vérifier » ajoutés : `unknown_zone`, `zone_not_assigned` (quest
 
 Guide d'exploitation (dimensionnement, PITR, réplica, vagues, test de charge) : `docs/CAMPAGNE.md`.
 
+### 3.21 Fichiers joints des fiches — `20270107090000_survey_media.sql` (ADR 0034)
+
+| Objet | Colonnes / règles | Notes |
+| --- | --- | --- |
+| Bucket `survey-media` | privé, 50 Mio, types listés (ni SVG ni HTML) | Chemin `{enquête}/{fiche}/{uuid}.{ext}` ; la réponse de la question est le nom du fichier. |
+| `media_extension_allowed(type, ext)` | immuable | Extensions admises par type de question (miroir de `MEDIA_RULES`). |
+| `can_access_survey_media(name, mode)` | `write` : la personne de terrain de la fiche, si la fiche désigne le fichier pour une question à fichier du bon type ; `read` : qui lit les fiches (analyste et plus) ou la personne de terrain ; `delete` : researcher | Pas de règle de mise à jour : un fichier n'est jamais remplacé. |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |

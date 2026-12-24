@@ -96,7 +96,7 @@ export interface Session {
 }
 
 const DB_NAME = "dataclira-collect";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -114,6 +114,11 @@ function open(): Promise<IDBDatabase> {
       }
       // v2 : demandes de correction.
       if (!db.objectStoreNames.contains("queries")) db.createObjectStore("queries", { keyPath: "id" });
+      // v3 : fichiers joints des fiches (ADR 0034).
+      if (!db.objectStoreNames.contains("media")) {
+        const media = db.createObjectStore("media", { keyPath: "key" });
+        media.createIndex("recordId", "recordId");
+      }
     };
     request.onsuccess = () => {
       const db = request.result;
@@ -209,13 +214,69 @@ export function deleteQueries(ids: string[]) {
   });
 }
 
-/** Efface seulement des fiches confirmées par le serveur. */
+/**
+ * Fichier joint d'une fiche (ADR 0034) : gardé sur le téléphone jusqu'à l'accusé du
+ * serveur, puis jusqu'à l'effacement de la fiche par l'enquêteur.
+ */
+export interface LocalMedia {
+  /** `{fiche}/{nom du fichier}`. */
+  key: string;
+  recordId: string;
+  fileName: string;
+  question: string;
+  mime: string;
+  size: number;
+  blob: Blob;
+  createdAt: string;
+  /** Accusé de réception du serveur (fichier écrit). */
+  uploadedAt?: string;
+  lastError?: string;
+}
+
+export const mediaKey = (recordId: string, fileName: string) => `${recordId}/${fileName}`;
+
+export function putMedia(media: LocalMedia) {
+  return run("media", "readwrite", (s) => s.put(media));
+}
+
+export async function getMedia(recordId: string, fileName: string): Promise<LocalMedia | null> {
+  return ((await run("media", "readonly", (s) => s.get(mediaKey(recordId, fileName)))) as LocalMedia | undefined) ?? null;
+}
+
+export async function recordMedia(recordId: string): Promise<LocalMedia[]> {
+  return ((await run("media", "readonly", (s) => s.index("recordId").getAll(recordId))) as LocalMedia[]) ?? [];
+}
+
+/** Métadonnées de tous les fichiers (sans relire les fichiers eux-mêmes plus que nécessaire). */
+export async function allMedia(): Promise<LocalMedia[]> {
+  return ((await run("media", "readonly", (s) => s.getAll())) as LocalMedia[]) ?? [];
+}
+
+export function deleteMedia(keys: string[]) {
+  return run<unknown>("media", "readwrite", (s) => {
+    for (const key of keys) s.delete(key);
+  });
+}
+
+/**
+ * Efface seulement des fiches confirmées par le serveur, dont tous les fichiers joints
+ * ont aussi été reçus (sinon la fiche reste : son fichier n'existe que sur ce téléphone).
+ */
 export async function deleteSentRecords(ids: string[]) {
   const records = await Promise.all(ids.map((id) => getRecord(id)));
-  const deletable = records.filter((record): record is LocalRecord => record?.status === "sent").map((record) => record.id);
+  const deletable: string[] = [];
+  const mediaKeys: string[] = [];
+  for (const record of records) {
+    if (record?.status !== "sent") continue;
+    const media = await recordMedia(record.id);
+    if (media.some((item) => !item.uploadedAt)) continue;
+    deletable.push(record.id);
+    mediaKeys.push(...media.map((item) => item.key));
+  }
   await run("records", "readwrite", (s) => {
     for (const id of deletable) s.delete(id);
   });
+  if (mediaKeys.length) await deleteMedia(mediaKeys);
   return deletable.length;
 }
 
@@ -225,6 +286,8 @@ export async function discardEmptyDraft(id: string) {
   // La zone choisie en ouvrant la fiche ne compte pas comme une réponse.
   if (!record || record.status !== "draft" || Object.keys(record.answers).some((key) => key !== ZONE_KEY)) return false;
   await run("records", "readwrite", (s) => s.delete(id));
+  const media = await recordMedia(id);
+  if (media.length) await deleteMedia(media.map((item) => item.key));
   return true;
 }
 

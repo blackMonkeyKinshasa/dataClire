@@ -14,6 +14,7 @@
  * - Un seul envoi à la fois (verrou), même si plusieurs déclencheurs arrivent.
  */
 import { submissionChecksum } from "@/lib/collect/form";
+import { sendPendingMedia } from "@/lib/collect/client/media";
 import { unchangedCorrection } from "@/lib/collect/client/resend";
 import {
   allQueries,
@@ -54,6 +55,9 @@ export type SyncOutcome =
       /** Corrections envoyées, et nouvelles demandes de correction reçues. */
       corrected: number;
       newQueries: number;
+      /** Fichiers joints envoyés, et restant à envoyer (ADR 0034). */
+      mediaSent: number;
+      mediaPending: number;
     };
 
 const BATCH = 20;
@@ -61,7 +65,7 @@ let running: Promise<SyncOutcome> | null = null;
 
 export class SessionExpired extends Error {}
 
-async function call<T>(session: Session, path: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(session: Session, path: string, init: RequestInit = {}): Promise<T> {
   // Réseau de terrain lent : 45 s par requête (lecture de la réponse comprise),
   // puis on réessaiera plus tard.
   const response = await fetch(`/api/collect/field/${path}`, {
@@ -159,6 +163,8 @@ async function doSync(send: boolean): Promise<SyncOutcome> {
   let rejected = 0;
   let corrected = 0;
   let newQueries = 0;
+  let mediaSent = 0;
+  let mediaPending = 0;
   try {
     formsUpdated = (await refreshForms(session)).updated;
     // Fiches à envoyer : terminées (et refus temporaires) de CET enquêteur.
@@ -210,6 +216,8 @@ async function doSync(send: boolean): Promise<SyncOutcome> {
         }
       }
     }
+    // Fichiers joints des fiches confirmées : après les fiches, un par un (ADR 0034).
+    if (send) ({ sent: mediaSent, pending: mediaPending } = await sendPendingMedia(session));
     if (session.mode === "cloud") {
       // Fiches reçues : le compteur du quota (ADR 0030) suit l'envoi qui vient d'avoir lieu.
       if (sent > 0) await refreshForms(session);
@@ -228,7 +236,7 @@ async function doSync(send: boolean): Promise<SyncOutcome> {
     return { state: "error", message: network ? "network" : message };
   }
   const pending = (await allRecords()).filter((record) => record.status === "ready").length;
-  return { state: "done", sent, review, rejected, pending, formsUpdated, corrected, newQueries };
+  return { state: "done", sent, review, rejected, pending, formsUpdated, corrected, newQueries, mediaSent, mediaPending };
 }
 
 /** Corrections terminées de cet enquêteur : envoyées une par une, oubliées une fois reçues. */

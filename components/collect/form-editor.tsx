@@ -11,7 +11,10 @@ import { roleLabel } from "@/lib/engine/report-doc";
 import { cn } from "@/lib/utils";
 import {
   QUESTION_TYPES,
+  MEDIA_RULES,
+  isMediaType,
   suggestName,
+  type MediaType,
   type Condition,
   type ConditionOp,
   type FormProblem,
@@ -31,8 +34,56 @@ export function typeLabel(type: QuestionType) {
     date: () => tr("Date", "Date"),
     geopoint: () => tr("Position GPS", "GPS position"),
     note: () => tr("Note (texte affiché, sans réponse)", "Note (displayed text, no answer)"),
+    photo: () => tr("Photo (appareil photo ou galerie)", "Photo (camera or gallery)"),
+    signature: () => tr("Signature au doigt", "Finger signature"),
+    drawing: () => tr("Dessin", "Drawing"),
+    annotate: () => tr("Photo annotée (dessiner sur une photo)", "Annotated photo (draw on a photo)"),
+    audio: () => tr("Enregistrement sonore", "Audio recording"),
+    video: () => tr("Vidéo", "Video"),
+    file: () => tr("Fichier joint (PDF, Word, Excel…)", "Attached file (PDF, Word, Excel…)"),
   };
   return labels[type]();
+}
+
+/** Options du choix de type : les fichiers joints à part, pour rester lisible. */
+function TypeOptions() {
+  return (
+    <>
+      {QUESTION_TYPES.filter((type) => !isMediaType(type)).map((type) => (
+        <option key={type} value={type}>
+          {typeLabel(type)}
+        </option>
+      ))}
+      <optgroup label={tr("Fichiers joints", "Attached files")}>
+        {QUESTION_TYPES.filter(isMediaType).map((type) => (
+          <option key={type} value={type}>
+            {typeLabel(type)}
+          </option>
+        ))}
+      </optgroup>
+    </>
+  );
+}
+
+/** Ce que reçoit une question à fichier joint (taille, format). */
+export function mediaHint(type: MediaType): string {
+  const mb = Math.round(MEDIA_RULES[type].maxBytes / 1024 / 1024);
+  switch (type) {
+    case "photo":
+      return tr(`Photo réduite sur le téléphone avant l'envoi (${mb} Mo au plus).`, `Photo reduced on the phone before sending (${mb} MB max).`);
+    case "annotate":
+      return tr("L'enquêteur prend ou choisit une photo, puis entoure ou dessine dessus.", "The enumerator takes or picks a photo, then circles or draws on it.");
+    case "signature":
+      return tr("La personne signe au doigt sur l'écran (consentement éclairé).", "The person signs with a finger on the screen (informed consent).");
+    case "drawing":
+      return tr("Dessin libre au doigt sur l'écran.", "Free finger drawing on the screen.");
+    case "audio":
+      return tr(`Enregistré par le micro du téléphone (${mb} Mo au plus, environ 20 minutes).`, `Recorded with the phone's microphone (${mb} MB max, about 20 minutes).`);
+    case "video":
+      return tr(`Filmée avec l'appareil photo (${mb} Mo au plus : une vidéo courte).`, `Filmed with the camera (${mb} MB max: a short video).`);
+    case "file":
+      return tr(`PDF, image, Word, Excel, OpenDocument, texte ou CSV (${mb} Mo au plus).`, `PDF, image, Word, Excel, OpenDocument, text or CSV (${mb} MB max).`);
+  }
 }
 
 const OPS: Array<{ id: ConditionOp; label: () => string; needsValue: boolean }> = [
@@ -187,11 +238,7 @@ export function FormEditor({
             value={addType}
             onChange={(e) => setAddType(e.target.value as QuestionType)}
           >
-            {QUESTION_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {typeLabel(type)}
-              </option>
-            ))}
+            <TypeOptions />
           </select>
         </div>
         <Button type="button" variant="outline" onClick={add}>
@@ -310,13 +357,14 @@ function QuestionRow({
                 });
               }}
             >
-              {QUESTION_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {typeLabel(type)}
-                </option>
-              ))}
+              <TypeOptions />
             </select>
           </div>
+          {isMediaType(question.type) && (
+            <p className="text-xs text-muted-foreground sm:col-span-2" data-testid="media-hint">
+              {mediaHint(question.type)}
+            </p>
+          )}
           <div className="sm:col-span-2">
             <Label htmlFor={`${id}-hint`}>{tr("Aide pour l'enquêteur (facultatif)", "Help for the enumerator (optional)")}</Label>
             <Input id={`${id}-hint`} value={question.hint ?? ""} onChange={(e) => onChange({ hint: e.target.value || undefined })} />
@@ -448,7 +496,10 @@ function ConditionEditor({ question, earlier, onChange }: { question: Question; 
               aria-label={tr("Question de référence", "Reference question")}
               className="h-10 min-w-40 flex-1 rounded-lg border border-input bg-card px-2 text-sm"
               value={condition.question}
-              onChange={(e) => set(index, { question: e.target.value })}
+              onChange={(e) => {
+                const next = candidates.find((item) => item.name === e.target.value);
+                set(index, next && isMediaType(next.type) ? { question: e.target.value, op: "answered", value: undefined } : { question: e.target.value });
+              }}
             >
               {candidates.map((item) => (
                 <option key={item.id} value={item.name}>
@@ -462,7 +513,8 @@ function ConditionEditor({ question, earlier, onChange }: { question: Question; 
               value={condition.op}
               onChange={(e) => set(index, { op: e.target.value as ConditionOp })}
             >
-              {OPS.map((item) => (
+              {/* Fichier joint : seule « a été répondue » a un sens. */}
+              {OPS.filter((item) => !source || !isMediaType(source.type) || item.id === "answered").map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label()}
                 </option>

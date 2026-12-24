@@ -129,3 +129,22 @@ it("zone de la fiche (_zone) : gardée par cleanAnswers, jamais « question inco
   assert.deepEqual(cleanAnswers(form, answers), { _zone: "zone-1", chef: "Mbala" });
   assert.deepEqual(checkSubmission(form, answers), [{ question: "autre", issue: "unknown_question" }]);
 });
+
+it("fichiers joints : nom « identifiant.extension » du bon format seulement", async () => {
+  const { checkAnswer, mediaMime, mediaAnswers } = await import("@/lib/collect/form");
+  const id = "0f8e3f5c-2b1a-4c3d-9e8f-123456789abc";
+  const photo = { id: "q", name: "photo", label: "Photo", type: "photo" as const, required: true };
+  assert.equal(checkAnswer(photo, `${id}.jpg`), null);
+  assert.equal(checkAnswer(photo, `${id}.png`), "bad_media");
+  assert.equal(checkAnswer(photo, "../../etc/passwd"), "bad_media");
+  assert.equal(checkAnswer(photo, `${id}.jpg.html`), "bad_media");
+  assert.equal(checkAnswer(photo, ""), "required");
+  assert.equal(mediaMime("signature", `${id}.png`), "image/png");
+  assert.equal(mediaMime("audio", `${id}.m4a`), "audio/mp4");
+  assert.equal(mediaMime("file", `${id}.svg`), null);
+  assert.equal(mediaMime("file", `${id}.html`), null);
+  assert.deepEqual(
+    mediaAnswers([photo, { id: "t", name: "nom", label: "Nom", type: "text", required: false }], { photo: `${id}.jpg`, nom: `${id}.jpg` }).map((m) => m.fileName),
+    [`${id}.jpg`],
+  );
+});

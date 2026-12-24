@@ -42,6 +42,8 @@ create table storage.objects (
   bucket_id text references storage.buckets (id),
   name text, owner uuid default auth.uid(), metadata jsonb, created_at timestamptz default now()
 );
+-- Comme Supabase (index « bucketid_objname ») : un nom par espace, jamais remplacé en douce.
+create unique index bucketid_objname on storage.objects (bucket_id, name);
 alter table storage.objects enable row level security;
 grant usage on schema storage to anon, authenticated, service_role;
 grant all on storage.objects, storage.buckets to anon, authenticated, service_role;

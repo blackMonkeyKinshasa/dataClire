@@ -433,6 +433,22 @@ export async function cloudMissionReceipt(agentId: string, clientId: string, pho
   if (error) failure(error);
 }
 
+/** Espace des fichiers joints des fiches (ADR 0034) : `{enquête}/{fiche}/{fichier}`. */
+export const SURVEY_MEDIA = "survey-media";
+
+/**
+ * Dépose un fichier joint d'une fiche déjà reçue. Déjà déposé (envoi précédent coupé
+ * après l'écriture) : considéré comme reçu.
+ */
+export async function cloudUploadMedia(surveyId: string, submissionId: string, fileName: string, blob: Blob, mime: string): Promise<void> {
+  const upload = await fieldClient().storage.from(SURVEY_MEDIA).upload(`${surveyId}/${submissionId}/${fileName}`, blob, { contentType: mime, upsert: false });
+  if (!upload.error) return;
+  const status = String((upload.error as { statusCode?: string | number }).statusCode ?? "");
+  if (status === "409" || /exists|duplicate/i.test(upload.error.message)) return;
+  if (/fetch|network|Load failed/i.test(upload.error.message) || upload.error.name === "StorageUnknownError") throw new FieldCloudError("network");
+  throw new FieldCloudError(status === "413" || /size|large/i.test(upload.error.message) ? "too_large" : "media_refused");
+}
+
 /** Retire la photo d'une dépense encore à examiner (avant de retirer la dépense). */
 export async function cloudRemoveMissionReceipt(agentId: string, clientId: string): Promise<void> {
   await fieldClient().storage.from(MISSION_RECEIPTS).remove([`${agentId}/${clientId}.jpg`]);

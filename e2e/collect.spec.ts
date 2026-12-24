@@ -437,3 +437,114 @@ test("importer des questions depuis KoboToolbox (questions seulement, jamais les
     await new Promise<void>((resolve) => kobo.close(() => resolve()));
   }
 });
+
+test("questions à fichier joint : photo de la galerie et signature au doigt, envoyées après la fiche, vues par le superviseur", async ({ page, browser, baseURL }) => {
+  test.setTimeout(150_000);
+  const title = `Consentement ${Date.now().toString(36)}`;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/app/collect");
+  const setup = page.getByLabel("Nom de l'organisation");
+  const login = page.getByLabel("Mot de passe superviseur", { exact: true });
+  await expect(setup.or(login)).toBeVisible();
+  if (await setup.isVisible()) {
+    await page.getByLabel("Code d'installation").fill(SETUP_CODE);
+    await setup.fill("ONG Test");
+    await page.getByLabel("Votre nom (superviseur)").fill("Superviseur");
+    await page.getByLabel("Mot de passe superviseur (10 caractères au moins)").fill(PASSWORD);
+    await page.getByLabel("Confirmer le mot de passe").fill(PASSWORD);
+    await page.getByRole("button", { name: "Créer l'organisation" }).click();
+  } else {
+    await login.fill(PASSWORD);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+  }
+  await page.getByLabel("Nouvelle enquête").fill(title);
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.waitForURL(/\/app\/collect\/svy_/);
+
+  // Types « fichier joint » rangés à part dans la liste, avec leur aide.
+  await expect(page.locator("#add-question-type optgroup[label='Fichiers joints'] option")).toHaveCount(7);
+  await page.locator("#add-question-type").selectOption("photo");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  await page.getByTestId("question-row").nth(0).getByLabel("Texte de la question").fill("Photo de la carte de vaccination");
+  await expect(page.getByTestId("question-row").nth(0).getByTestId("media-hint")).toContainText("5 Mo au plus");
+  await page.locator("#add-question-type").selectOption("signature");
+  await page.getByRole("button", { name: "Ajouter une question" }).click();
+  await page.getByTestId("question-row").nth(1).getByLabel("Texte de la question").fill("Signature de la mère");
+  await expect(page.getByText("Brouillon enregistré")).toBeVisible();
+  await page.getByRole("button", { name: "Publier la version 1" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier", exact: true }).click();
+  await expect(page.getByText("Le questionnaire publié est à jour.")).toBeVisible();
+  await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
+  await page.getByLabel("Nom de l'enquêteur").fill("Nadia");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const code = (await page.getByTestId("enumerator-code-value").innerText()).trim();
+
+  const phoneContext = await browser.newContext({ ...devices["Pixel 7"], baseURL, locale: "fr-FR" });
+  const phone = await phoneContext.newPage();
+  await phone.goto(`/collect#code=${encodeURIComponent(code)}`);
+  await phone.getByRole("button", { name: `Nouvelle fiche : ${title}` }).click();
+
+  // Photo : appareil photo ou galerie. Ici une image de la galerie (PNG), réduite en JPEG.
+  await expect(phone.getByText("Prendre une photo")).toBeVisible();
+  const png = await phone.evaluate(async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2400;
+    canvas.height = 1600;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#e0f2fe";
+    context.fillRect(0, 0, 2400, 1600);
+    context.fillStyle = "#0e7490";
+    context.font = "bold 160px sans-serif";
+    context.fillText("Carte de vaccination", 200, 800);
+    const blob = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), "image/png"));
+    return Array.from(new Uint8Array(await blob.arrayBuffer()));
+  });
+  await phone.getByLabel("Choisir dans la galerie").setInputFiles({ name: "carte.png", mimeType: "image/png", buffer: Buffer.from(png) });
+  await expect(phone.getByTestId("media-preview")).toContainText("Fichier joint");
+  await expect(phone.getByRole("img", { name: "Aperçu du fichier joint" })).toBeVisible();
+  await phone.getByRole("button", { name: "Suivante" }).click();
+
+  // Signature au doigt : obligatoire, rien ne passe sans elle.
+  const pad = phone.getByTestId("draw-pad");
+  await expect(pad).toBeVisible();
+  await expect(phone.getByRole("button", { name: "Valider la signature" })).toBeDisabled();
+  const box = (await pad.boundingBox())!;
+  await phone.mouse.move(box.x + box.width * 0.15, box.y + box.height * 0.6);
+  await phone.mouse.down();
+  for (let step = 1; step <= 12; step += 1) await phone.mouse.move(box.x + box.width * (0.15 + step * 0.05), box.y + box.height * (0.6 - Math.sin(step / 2) * 0.25));
+  await phone.mouse.up();
+  await phone.getByRole("button", { name: "Valider la signature" }).click();
+  await expect(phone.getByTestId("media-preview")).toBeVisible();
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await phone.screenshot({ path: "test-results/collect-signature.png" });
+  await phone.getByRole("button", { name: "Suivante" }).click();
+  await expect(phone.getByText("Photo jointe")).toBeVisible();
+  await expect(phone.getByText("Signature jointe")).toBeVisible();
+  await phone.getByRole("button", { name: "Terminer la fiche" }).click();
+  await phone.getByRole("button", { name: "Envoyer", exact: true }).click();
+  await expect(phone.getByText(/2 fichier\(s\) joint\(s\) envoyé\(s\)/)).toBeVisible();
+  await expect(phone.getByText("Aucune fiche en attente")).toBeVisible();
+
+  // Le superviseur voit les vignettes et ouvre la photo.
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await page.getByRole("tab", { name: /Données reçues/ }).click();
+  await expect(page.getByTestId("submission-count")).toHaveText("1");
+  const cells = page.getByTestId("media-cell");
+  await expect(cells).toHaveCount(2);
+  await cells.first().click();
+  const viewer = page.getByRole("dialog", { name: "Photo de la carte de vaccination" });
+  const photo = viewer.getByRole("img", { name: "Photo de la carte de vaccination" });
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1600);
+  const [download] = await Promise.all([page.waitForEvent("download"), viewer.getByRole("button", { name: "Télécharger" }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+  await page.screenshot({ path: "test-results/collect-fichier-joint-superviseur.png" });
+  const src = (await photo.getAttribute("src")) ?? "/api/collect/admin/surveys/x/media/y/z.jpg";
+  await page.keyboard.press("Escape");
+
+  // Sans la session du superviseur, le fichier reste inaccessible.
+  const anonymous = await (await browser.newContext({ baseURL })).newPage();
+  expect((await anonymous.request.get(src)).status()).toBe(401);
+  await anonymous.context().close();
+  await phoneContext.close();
+});

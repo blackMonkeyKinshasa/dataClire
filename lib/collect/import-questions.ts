@@ -120,6 +120,7 @@ const ALIASES = {
   constraint: ["constraint", "contrainte"],
   relevant: ["relevant", "condition", "afficher_si"],
   parameters: ["parameters", "parametres"],
+  appearance: ["appearance", "apparence"],
   listName: ["list_name", "liste", "list"],
 };
 
@@ -147,6 +148,19 @@ const TYPE_ALIASES: Record<string, QuestionType> = {
   gps: "geopoint",
   position: "geopoint",
   note: "note",
+  // Fichiers joints (ADR 0034). « image » : photo, ou signature / dessin / annotation selon l'apparence.
+  image: "photo",
+  photo: "photo",
+  signature: "signature",
+  dessin: "drawing",
+  drawing: "drawing",
+  annotate: "annotate",
+  audio: "audio",
+  son: "audio",
+  enregistrement: "audio",
+  video: "video",
+  file: "file",
+  fichier: "file",
 };
 
 /** Lignes XLSForm qui ne sont pas des questions à poser : ignorées sans bruit. */
@@ -165,6 +179,7 @@ const SILENT = new Set([
   "start_geopoint",
   "end_group",
   "end_repeat",
+  "background_audio",
 ]);
 
 function parseChoicesCell(raw: string): Choice[] {
@@ -355,6 +370,12 @@ function questionsFromSheet(rows: unknown[][], lists: Map<string, Choice[]> | nu
       type = row.get(col.choices) ? "select_one" : "text";
     }
     if (typeKey === "range") type = "decimal";
+    if (type === "photo" && typeKey === "image") {
+      const appearance = row.get(col.appearance).toLowerCase();
+      if (/\bsignature\b/.test(appearance)) type = "signature";
+      else if (/\bdraw\b/.test(appearance)) type = "drawing";
+      else if (/\bannotate\b/.test(appearance)) type = "annotate";
+    }
     if (typeKey === "datetime" || typeKey === "time" || typeKey === "barcode") {
       type = "text";
       warnings.push(tr(`${where} : type « ${typeKey} » importé comme texte libre.`, `${where}: type “${typeKey}” imported as free text.`));

@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Crosshair, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Answer, GeoPoint, Question } from "@/lib/collect/form";
+import { MediaInput } from "@/components/collect/field/media-input";
+import { isMediaType, type Answer, type GeoPoint, type MediaType, type Question } from "@/lib/collect/form";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -18,13 +19,26 @@ export function QuestionInput({
   value,
   onChange,
   describedBy,
+  recordId,
 }: {
   question: Question;
   value: Answer | undefined;
   onChange: (value: Answer) => void;
   describedBy?: string;
+  /** Fiche en cours : les fichiers joints y sont rattachés (ADR 0034). */
+  recordId?: string;
 }) {
   const id = `field-${question.name}`;
+  if (isMediaType(question.type))
+    return (
+      <MediaInput
+        question={question as Question & { type: MediaType }}
+        value={typeof value === "string" ? value : null}
+        recordId={recordId}
+        onChange={onChange}
+        describedBy={describedBy}
+      />
+    );
   switch (question.type) {
     case "note":
       return null;

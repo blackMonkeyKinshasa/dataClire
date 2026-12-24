@@ -13,7 +13,7 @@ import { FlagSubmissionModal, QueriesCard, queryStatusBadge, useActiveEnumerator
 import { LiveBadge } from "@/components/collect/surveys-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { activeQuery, correctedFields, effectiveAnswers, queriesBySubmission, withCorrections } from "@/lib/collect/queries";
-import { answerText } from "@/lib/collect/form";
+import { answerText, isMediaType } from "@/lib/collect/form";
 import { expectedCount, IMPORT_PAGE, recordsPath, type RecordFilter, type RecordsPage, type SurveySummary } from "@/lib/collect/large";
 import { serverIssueLabel } from "@/lib/collect/server-issues";
 import { formCodebook, mergedQuestions, submissionsTable } from "@/lib/collect/to-project";
@@ -425,7 +425,7 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
                       </td>
                     )}
                     {questions.map((question) => {
-                      const text = answerText(answers[question.name]);
+                      const text = answerText(answers[question.name], isMediaType(question.type) ? question : undefined);
                       const flagged = current?.fields.includes(question.name);
                       const fixed = corrected.has(question.name);
                       return (

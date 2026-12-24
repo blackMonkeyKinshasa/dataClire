@@ -16,7 +16,7 @@ export interface FormSheet {
 
 /** Plafond : un questionnaire, même très long, tient largement dedans. */
 const MAX_ROWS = 5000;
-const SURVEY_COLUMNS = ["type", "name", "label", "hint", "required", "constraint", "relevant", "parameters"] as const;
+const SURVEY_COLUMNS = ["type", "name", "label", "hint", "required", "constraint", "relevant", "parameters", "appearance"] as const;
 
 function asRecord(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
@@ -62,6 +62,7 @@ export function koboContentToSheets(content: unknown): FormSheet[] {
           cell(row.constraint),
           cell(row.relevant),
           typeof row.parameters === "string" ? row.parameters : "",
+          cell(row.appearance),
         ];
       }),
     ],

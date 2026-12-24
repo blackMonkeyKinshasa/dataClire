@@ -170,6 +170,30 @@ async function storage(req, res) {
   // URL signée : POST /object/sign/{bucket}/{chemin} { expiresIn } — seulement si la RLS
   // laisse l'appelant lire l'objet ; GET /object/sign/{bucket}/{chemin}?token=… le sert
   // ensuite sans jeton d'utilisateur, jusqu'à expiration (comme Supabase Storage).
+  // Plusieurs URL signées en une fois : POST /object/sign/{bucket} { expiresIn, paths }.
+  // Réponse ligne à ligne, comme Supabase : une erreur par objet absent ou interdit.
+  if (parts[0] === "object" && parts[1] === "sign" && parts.length === 3 && req.method === "POST") {
+    const bucket = parts[2];
+    const body = JSON.parse((await readBody(req)).toString() || "{}");
+    const paths = Array.isArray(body.paths) ? body.paths.slice(0, 1000).map(String) : [];
+    for (const name of paths) safePath(bucket, name);
+    const list = paths.map((name) => `"${name.replace(/"/g, "")}"`).join(",");
+    const { status, data } = paths.length
+      ? await rest("GET", `?select=name&bucket_id=eq.${bucket}&name=in.(${encodeURIComponent(list)})`, token)
+      : { status: 200, data: [] };
+    if (status >= 300) return json(res, status, { error: "sign_failed", message: JSON.stringify(data) });
+    const readable = new Set(data.map((row) => row.name));
+    const expires = Date.now() + Math.min(Number(body.expiresIn) || 60, 604800) * 1000;
+    return json(
+      res,
+      200,
+      paths.map((name) => {
+        if (!readable.has(name)) return { path: name, error: "Either the object does not exist or you do not have access to it", signedURL: null };
+        const payload = Buffer.from(JSON.stringify({ b: bucket, n: name, e: expires })).toString("base64url");
+        return { path: name, error: null, signedURL: `/object/sign/${bucket}/${name.split("/").map(encodeURIComponent).join("/")}?token=${payload}.${signature(payload)}` };
+      }),
+    );
+  }
   if (parts[0] === "object" && parts[1] === "sign" && req.method === "POST") {
     const bucket = parts[2];
     const name = parts.slice(3).join("/");

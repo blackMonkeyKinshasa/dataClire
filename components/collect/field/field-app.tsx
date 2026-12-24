@@ -57,6 +57,7 @@ import {
   type Session,
 } from "@/lib/collect/client/db";
 import { exportBackup, signIn, syncNow, type SyncOutcome } from "@/lib/collect/client/sync";
+import { pendingMediaCount } from "@/lib/collect/client/media";
 import { cloudSignOut, fieldCloudEnabled } from "@/lib/collect/client/cloud";
 import { captchaSiteKey, isCaptchaCancelled } from "@/lib/auth/captcha";
 import type { AssignedForm } from "@/lib/collect/types";
@@ -118,6 +119,7 @@ export function FieldApp() {
   const [syncing, setSyncing] = useState(false);
   const [lastSync, setLastSync] = useState<{ at: string; outcome: SyncOutcome } | null>(null);
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [pendingMedia, setPendingMedia] = useState(0);
   const online = useOnline();
   const [confirmDialog, confirm] = useConfirm();
   // Code reçu par le lien d'un QR code (« /collect#code=… ») : lu une fois, puis effacé
@@ -134,6 +136,7 @@ export function FieldApp() {
     try {
       const [nextSession, nextForms, nextRecords, nextQueries] = await Promise.all([getSession(), currentForms(), allRecords(), allQueries()]);
       setSession(nextSession);
+      setPendingMedia(nextSession ? await pendingMediaCount(nextSession).catch(() => 0) : 0);
       setForms(nextForms);
       setRecords(nextRecords);
       setQueries(nextQueries);
@@ -169,7 +172,15 @@ export function FieldApp() {
         const parts = [
           outcome.sent ? tr(`${outcome.sent} fiche(s) envoyée(s) et confirmée(s)`, `${outcome.sent} record(s) sent and confirmed`) : "",
           outcome.corrected ? tr(`${outcome.corrected} correction(s) envoyée(s)`, `${outcome.corrected} correction(s) sent`) : "",
+          outcome.mediaSent ? tr(`${outcome.mediaSent} fichier(s) joint(s) envoyé(s)`, `${outcome.mediaSent} attached file(s) sent`) : "",
         ].filter(Boolean);
+        if (outcome.mediaPending)
+          toast.warning(
+            tr(
+              `${outcome.mediaPending} fichier(s) joint(s) pas encore envoyé(s) : ils restent sur le téléphone, touchez « Envoyer » à nouveau avec un meilleur réseau.`,
+              `${outcome.mediaPending} attached file(s) not sent yet: they stay on the phone, tap “Send” again with a better network.`,
+            ),
+          );
         toast.success(parts.length ? `${parts.join(" · ")}.` : tr("Tout est à jour.", "Everything is up to date."));
         busyAttempt.current = 0;
       } else if (outcome.state === "offline") toast.warning(tr("Pas de réseau : réessayez « Envoyer » plus tard. Les fiches restent sur le téléphone.", "No network: tap “Send” again later. Records stay on the phone."));
@@ -478,12 +489,13 @@ export function FieldApp() {
       <Card className="space-y-3 p-4" data-testid="sync-card">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1 text-sm">
-            {ready.length || readyQueries.length ? (
+            {ready.length || readyQueries.length || pendingMedia ? (
               <>
                 <p className="flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
                   {[
                     ready.length ? tr(`${ready.length} fiche(s) en attente d'envoi`, `${ready.length} record(s) waiting to be sent`) : "",
                     readyQueries.length ? tr(`${readyQueries.length} correction(s) à envoyer`, `${readyQueries.length} correction(s) to send`) : "",
+                    pendingMedia ? tr(`${pendingMedia} fichier(s) joint(s) à envoyer`, `${pendingMedia} attached file(s) to send`) : "",
                   ]
                     .filter(Boolean)
                     .join(" · ")}

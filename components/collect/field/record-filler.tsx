@@ -5,7 +5,9 @@ import { ArrowLeft, ArrowRight, Check, FilePenLine, ListChecks, Lock, RotateCcw,
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import {
+  answerText,
   checkAnswer,
+  isMediaType,
   checkSubmission,
   cleanAnswers,
   issueMessage,
@@ -245,6 +247,8 @@ export function RecordFiller({
               const shown =
                 value === null || value === undefined
                   ? "—"
+                  : isMediaType(item.type)
+                    ? answerText(value, item)
                   : Array.isArray(value)
                     ? value.map((code) => item.choices?.find((choice) => choice.value === code)?.label ?? code).join(", ")
                     : typeof value === "object"
@@ -280,6 +284,7 @@ export function RecordFiller({
               value={record.answers[question.name]}
               onChange={setAnswer}
               describedBy={question.hint ? `field-${question.name}-hint` : undefined}
+              recordId={record.id}
             />
           </fieldset>
           {error && (

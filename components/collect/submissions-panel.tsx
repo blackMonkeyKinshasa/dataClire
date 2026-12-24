@@ -10,7 +10,8 @@ import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi, useCollectMode } from "@/components/collect/collect-api";
 import { FlagSubmissionModal, QueriesCard, queryStatusBadge, useActiveEnumerators } from "@/components/collect/queries-card";
 import { activeQuery, correctedFields, effectiveAnswers, queriesBySubmission, withCorrections } from "@/lib/collect/queries";
-import { answerText } from "@/lib/collect/form";
+import { answerText, isMediaType, mediaAnswers } from "@/lib/collect/form";
+import { MediaCell, useMediaUrls, type MediaRef } from "@/components/collect/media-cell";
 import { useLiveReload } from "@/components/collect/use-live-reload";
 import { LiveBadge } from "@/components/collect/surveys-card";
 import { QualityCard } from "@/components/collect/quality-card";
@@ -116,6 +117,16 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
     }
     return Array.from(counts.values()).sort((a, b) => b.ok + b.review - (a.ok + a.review));
   }, [data]);
+
+  // Fichiers joints des fiches affichées (ADR 0034) : adresses demandées en une fois.
+  const mediaRefs = useMemo<MediaRef[]>(
+    () =>
+      (data?.submissions.slice(-PREVIEW_ROWS) ?? []).flatMap((submission) =>
+        mediaAnswers(questions, submission.answers).map((item) => ({ submissionId: submission.id, fileName: item.fileName })),
+      ),
+    [data, questions],
+  );
+  const mediaUrls = useMediaUrls(mode, surveyId, mediaRefs);
 
   function importIntoProject() {
     if (!data || !data.submissions.length) return;
@@ -313,6 +324,19 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
                     </td>
                   )}
                   {questions.map((question) => {
+                    if (isMediaType(question.type))
+                      return (
+                        <td key={question.name} className="px-3 py-1.5">
+                          <MediaCell
+                            mode={mode}
+                            surveyId={surveyId}
+                            question={question}
+                            submissionId={submission.id}
+                            value={submission.answers[question.name]}
+                            url={mediaUrls.get(`${submission.id}/${String(submission.answers[question.name])}`)}
+                          />
+                        </td>
+                      );
                     const text = answerText(answers[question.name]);
                     const flagged = current?.fields.includes(question.name);
                     const fixed = corrected.has(question.name);

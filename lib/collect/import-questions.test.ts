@@ -268,3 +268,37 @@ describe("expressions XLSForm", () => {
     assert.equal(conditionsFromRelevant("${a} + ${b} > 3"), null);
   });
 });
+
+describe("XLSForm : questions à fichier joint (ADR 0034)", () => {
+  it("image, signature, dessin, annotation, audio, vidéo, fichier ; background-audio ignoré", () => {
+    const result = questionsFromSheets([
+      {
+        name: "survey",
+        rows: [
+          ["type", "name", "label", "appearance"],
+          ["image", "photo_menage", "Photo du ménage", ""],
+          ["image", "consentement", "Signature", "signature"],
+          ["image", "croquis", "Plan du village", "draw"],
+          ["image", "carte_vacc", "Entourer les vaccins", "annotate"],
+          ["audio", "entretien", "Enregistrement", ""],
+          ["video", "demo", "Vidéo", ""],
+          ["file", "piece", "Pièce jointe", ""],
+          ["background-audio", "fond", "", ""],
+        ],
+      },
+    ]);
+    assert.deepEqual(
+      result.questions.map((q) => [q.name, q.type]),
+      [
+        ["photo_menage", "photo"],
+        ["consentement", "signature"],
+        ["croquis", "drawing"],
+        ["carte_vacc", "annotate"],
+        ["entretien", "audio"],
+        ["demo", "video"],
+        ["piece", "file"],
+      ],
+    );
+    assert.deepEqual(result.warnings, []);
+  });
+});

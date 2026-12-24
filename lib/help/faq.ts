@@ -74,6 +74,31 @@ const SOURCES: FaqSource[] = [
     },
   },
   {
+    id: "field-media",
+    category: "import",
+    keywords: "photo image signature consentement dessin annoter audio son enregistrement video fichier joint pdf galerie appareil camera kobo odk",
+    fr: {
+      q: "Demander une photo, une signature, un enregistrement ou un fichier pendant l'enquête",
+      steps: [
+        "Questionnaire de l'enquête → type de question, groupe « Fichiers joints » : photo, signature au doigt, dessin, photo annotée, enregistrement sonore, vidéo ou fichier joint.",
+        "Sur le téléphone : « Prendre une photo » ou « Choisir dans la galerie » ; la signature et le dessin se font au doigt dans le cadre, puis « Valider ».",
+        "Après « Envoyer », la fiche part d'abord, ses fichiers ensuite ; sans réseau, ils attendent sur le téléphone (« fichier(s) joint(s) à envoyer »).",
+        "Onglet « Données reçues » : vignette de chaque fichier ; touchez-la pour l'ouvrir ou le télécharger.",
+      ],
+      tip: "Un questionnaire XLSForm (ODK, Kobo) garde ses questions image (signature, draw, annotate), audio, video et file. Les fichiers ne sont visibles que de l'équipe du projet.",
+    },
+    en: {
+      q: "Ask for a photo, a signature, a recording or a file during the survey",
+      steps: [
+        "Survey questionnaire → question type, “Attached files” group: photo, finger signature, drawing, annotated photo, sound recording, video or attached file.",
+        "On the phone: “Take a photo” or “Pick from the gallery”; signature and drawing are made with the finger inside the frame, then “Confirm”.",
+        "After “Send”, the record goes first and its files next; without network they wait on the phone (“attached file(s) to send”).",
+        "“Received data” tab: a thumbnail for each file; tap it to open or download.",
+      ],
+      tip: "An XLSForm questionnaire (ODK, Kobo) keeps its image (signature, draw, annotate), audio, video and file questions. Files are only visible to the project team.",
+    },
+  },
+  {
     id: "edit-project",
     category: "import",
     keywords: "renommer modifier nom projet type recherche discipline objectif changer",

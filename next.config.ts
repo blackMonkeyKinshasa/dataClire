@@ -50,6 +50,9 @@ function contentSecurityPolicy() {
     "style-src": ["'self'", "'unsafe-inline'", ...captcha, ...google, ...(vercelToolbar ? ["https://vercel.live"] : [])],
     // Logos d'organisation : bucket public de Supabase (ADR 0016).
     "img-src": ["'self'", "blob:", "data:", ...supabaseOrigins().filter((origin) => origin.startsWith("http")), ...(vercelToolbar ? ["https://vercel.live", "https://vercel.com"] : [])],
+    // Fichiers joints des fiches (ADR 0034) : sons et vidéos du téléphone (blob:) et
+    // de l'espace privé de Supabase (adresses signées).
+    "media-src": ["'self'", "blob:", ...supabaseOrigins().filter((origin) => origin.startsWith("http"))],
     "font-src": ["'self'", "data:", ...(vercelToolbar ? ["https://vercel.live", "https://assets.vercel.com"] : [])],
     "connect-src": connectSrc,
     "frame-src": ["'self'", ...captcha, ...google, ...(vercelToolbar ? ["https://vercel.live"] : [])],

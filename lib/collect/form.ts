@@ -15,7 +15,15 @@ export type QuestionType =
   | "select_multiple"
   | "date"
   | "geopoint"
-  | "note";
+  | "note"
+  // Fichiers joints (ADR 0034) : la réponse est le nom du fichier, le fichier voyage à part.
+  | "photo"
+  | "signature"
+  | "drawing"
+  | "annotate"
+  | "audio"
+  | "video"
+  | "file";
 
 export interface Choice {
   value: string;
@@ -80,8 +88,89 @@ export const QUESTION_TYPES: QuestionType[] = [
   "select_multiple",
   "date",
   "geopoint",
+  "photo",
+  "signature",
+  "drawing",
+  "annotate",
+  "audio",
+  "video",
+  "file",
   "note",
 ];
+
+export type MediaType = "photo" | "signature" | "drawing" | "annotate" | "audio" | "video" | "file";
+
+/**
+ * Fichiers acceptés par type de question (ADR 0034). Le téléphone réduit les images ;
+ * le nom du fichier est « {identifiant}.{extension} », créé sur le téléphone.
+ * Jamais de HTML ni de SVG (ils pourraient exécuter du code à l'ouverture).
+ */
+export const MEDIA_RULES: Record<MediaType, { maxBytes: number; types: Record<string, string> }> = {
+  photo: { maxBytes: 5 * 1024 * 1024, types: { jpg: "image/jpeg" } },
+  annotate: { maxBytes: 5 * 1024 * 1024, types: { jpg: "image/jpeg" } },
+  signature: { maxBytes: 1024 * 1024, types: { png: "image/png" } },
+  drawing: { maxBytes: 2 * 1024 * 1024, types: { png: "image/png" } },
+  audio: {
+    maxBytes: 20 * 1024 * 1024,
+    types: { webm: "audio/webm", ogg: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", aac: "audio/aac", wav: "audio/wav", amr: "audio/amr", "3gp": "audio/3gpp" },
+  },
+  video: { maxBytes: 50 * 1024 * 1024, types: { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", "3gp": "video/3gpp" } },
+  file: {
+    maxBytes: 20 * 1024 * 1024,
+    types: {
+      pdf: "application/pdf",
+      jpg: "image/jpeg",
+      png: "image/png",
+      txt: "text/plain",
+      csv: "text/csv",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      xls: "application/vnd.ms-excel",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      odt: "application/vnd.oasis.opendocument.text",
+      ods: "application/vnd.oasis.opendocument.spreadsheet",
+    },
+  },
+};
+
+/** Mot affiché à la place du nom de fichier (listes, récapitulatifs). */
+const MEDIA_WORD: Record<MediaType, () => string> = {
+  photo: () => "Photo jointe",
+  annotate: () => "Photo annotée jointe",
+  signature: () => "Signature jointe",
+  drawing: () => "Dessin joint",
+  audio: () => "Son joint",
+  video: () => "Vidéo jointe",
+  file: () => "Fichier joint",
+};
+
+export function isMediaType(type: QuestionType): type is MediaType {
+  return type in MEDIA_RULES;
+}
+
+const MEDIA_NAME_RE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([a-z0-9]{2,4})$/;
+
+/** Nom de fichier valide pour ce type ? Renvoie son type MIME, sinon null. */
+export function mediaMime(type: MediaType, fileName: string): string | null {
+  const match = MEDIA_NAME_RE.exec(fileName);
+  return match ? (MEDIA_RULES[type].types[match[2]] ?? null) : null;
+}
+
+/** Tous les types MIME acceptés (espace de stockage). */
+export function allMediaMimes(): string[] {
+  return [...new Set(Object.values(MEDIA_RULES).flatMap((rule) => Object.values(rule.types)))].sort();
+}
+
+/** Fichiers joints d'une fiche : [question, nom du fichier]. */
+export function mediaAnswers(questions: Question[], answers: Answers): Array<{ question: Question; fileName: string }> {
+  const out: Array<{ question: Question; fileName: string }> = [];
+  for (const question of questions) {
+    if (!isMediaType(question.type)) continue;
+    const value = answers[question.name];
+    if (typeof value === "string" && mediaMime(question.type, value)) out.push({ question, fileName: value });
+  }
+  return out;
+}
 
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Colonnes ajoutées à chaque fiche (jamais un nom de question). */
@@ -156,6 +245,7 @@ export type AnswerIssue =
   | "bad_choice"
   | "bad_date"
   | "bad_geopoint"
+  | "bad_media"
   | "too_long";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -195,6 +285,14 @@ export function checkAnswer(question: Question, value: Answer | undefined): Answ
       if (typeof question.max === "string" && question.max && value > question.max) return "above_max";
       return null;
     }
+    case "photo":
+    case "signature":
+    case "drawing":
+    case "annotate":
+    case "audio":
+    case "video":
+    case "file":
+      return typeof value === "string" && mediaMime(question.type, value) ? null : "bad_media";
     case "geopoint": {
       const point = value as GeoPoint;
       const ok =
@@ -228,6 +326,8 @@ export function issueMessage(issue: AnswerIssue, question: Question, locale: "fr
       return fr ? "Date invalide." : "Invalid date.";
     case "bad_geopoint":
       return fr ? "Position GPS invalide." : "Invalid GPS position.";
+    case "bad_media":
+      return fr ? "Fichier joint invalide." : "Invalid attached file.";
     case "too_long":
       return fr ? "Texte trop long." : "Text too long.";
   }
@@ -408,6 +508,7 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 /** Réponse en texte court, pour l'affichage (listes, aperçus, demandes de correction). */
 export function answerText(value: Answer | undefined, question?: Question): string {
   if (value === null || value === undefined || value === "") return "";
+  if (question && isMediaType(question.type)) return MEDIA_WORD[question.type]();
   if (Array.isArray(value)) {
     return value.map((item) => question?.choices?.find((choice) => choice.value === item)?.label ?? item).join(", ");
   }
