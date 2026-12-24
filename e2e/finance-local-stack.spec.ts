@@ -201,6 +201,11 @@ test("financement, planification, dépenses engagées et approuvées, alertes", 
   await expect(alerts.getByText(/Action : Relancer le bailleur/)).toBeVisible();
   await expect(page.getByRole("region", { name: "Indicateurs de pilotage" }).getByText("Trésorerie")).toBeVisible();
   await page.screenshot({ path: "test-results/finance-pilotage.png", fullPage: true });
+  // Message d'explication du budget : refermable, ne revient pas.
+  await page.getByTestId("budget-hint").getByRole("button", { name: "J'ai compris" }).click();
+  await expect(page.getByTestId("budget-hint")).toHaveCount(0);
+  const projectBox = await page.getByLabel("Projet", { exact: true }).boundingBox();
+  expect(projectBox!.height).toBeLessThanOrEqual(36);
 
   await tabs.getByRole("tab", { name: "Budget et dépenses" }).click();
   const jules = page.getByRole("row").filter({ hasText: "Location véhicule" });

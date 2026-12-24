@@ -1,11 +1,12 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
-import { AlertTriangle, BadgeCheck, CheckCircle2, Download, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, BadgeCheck, CheckCircle2, Download, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ChartCard, EmptyChart, Kpi, KpiStrip, RankBars } from "@/components/monitoring/charts";
 import { StatusPill } from "@/components/monitoring/ui";
@@ -87,21 +88,28 @@ export function OrgBudget({ orgId, orgName = "", isAdmin = false }: { orgId: str
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-[16rem]">
-          <Label htmlFor={`${id}-project`}>{tr("Projet", "Project")}</Label>
-          <select id={`${id}-project`} value={projectId} onChange={(event) => setProjectId(event.target.value)} className={cn(selectClass, "mt-1 max-w-md bg-card")}>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor={`${id}-project`} className="mb-0">
+            {tr("Projet", "Project")}
+          </Label>
+          <select
+            id={`${id}-project`}
+            value={projectId}
+            onChange={(event) => setProjectId(event.target.value)}
+            className="h-9 w-auto min-w-[12rem] max-w-md rounded-lg border border-input bg-card px-3 text-sm"
+          >
             {projects.map((project) => (
               <option key={project.id} value={project.id}>{project.name}</option>
             ))}
           </select>
         </div>
-        <p className="max-w-md text-xs text-muted-foreground">
+        <DismissibleHint id="budget-separe" icon={ShieldCheck} variant="inline" testId="budget-hint">
           {tr(
             "Le budget est rangé à part des enquêtes et des fiches : il ne touche jamais aux données collectées. Visible des chercheurs, administrateurs et propriétaires seulement.",
             "The budget is stored apart from surveys and submissions: it never touches collected data. Visible to researchers, admins and owners only.",
           )}
-        </p>
+        </DismissibleHint>
       </div>
       {data === undefined ? (
         <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
