@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ChevronDown, DatabaseZap, Flag, Gauge, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Badge, Card } from "@/components/ui/card";
 import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
@@ -199,13 +200,12 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
             {tr("Actualiser", "Refresh")}
           </Button>
         </span>
-        <p className="flex w-full items-start gap-2 text-xs text-muted-foreground">
-          <Gauge className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <DismissibleHint id="grande-enquete" icon={Gauge} variant="inline">
           {tr(
             "Grande enquête : les chiffres viennent de la synthèse tenue par la base, et les fiches s'affichent par pages de 50. Filtrez pour retrouver une fiche ou importer une partie des données.",
             "Large survey: figures come from the summary kept by the database, and records show 50 at a time. Filter to find a record or import part of the data.",
           )}
-        </p>
+        </DismissibleHint>
       </Card>
 
       {queriesOn && (

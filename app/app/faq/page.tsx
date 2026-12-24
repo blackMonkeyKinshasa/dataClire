@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
+import { RestoreHintsButton } from "@/components/ui/dismissible-hint";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
@@ -256,12 +257,16 @@ export default function FaqPage() {
           <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
             {(["all", ...categories] as const).map(topicButton)}
           </div>
+          <RestoreHintsButton className="mt-2 hidden lg:inline-flex" />
         </nav>
 
         <div className="min-w-0 space-y-6">
-          <p className="text-xs text-muted-foreground" role="status">
-            {tr(`${found.length} réponse(s)`, `${found.length} answer(s)`)}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground" role="status">
+              {tr(`${found.length} réponse(s)`, `${found.length} answer(s)`)}
+            </p>
+            <RestoreHintsButton className="lg:hidden" />
+          </div>
 
           {found.length === 0 ? (
             <Card className="space-y-1 p-6 text-sm">

@@ -86,6 +86,16 @@ test("inscription : aucune organisation imposée, l'espace personnel suffit", as
   await page.goto("/app/organisation");
   await expect(page.getByTestId("solo-hint")).toContainText("Vous travaillez seul");
   await page.screenshot({ path: "test-results/org-solo.png", fullPage: true });
+  // Message d'explication : « J'ai compris » le ferme pour de bon ; la FAQ le réaffiche.
+  await page.getByTestId("solo-hint").getByRole("button", { name: "J'ai compris" }).click();
+  await expect(page.getByTestId("solo-hint")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByTestId("solo-hint")).toHaveCount(0);
+  await page.goto("/app/faq");
+  await page.getByRole("button", { name: /Réafficher les messages d'aide \(1\)/ }).first().click();
+  await page.goto("/app/organisation");
+  await expect(page.getByTestId("solo-hint")).toContainText("Vous travaillez seul");
   await page.getByTestId("solo-hint").getByRole("button", { name: "Créer une organisation" }).click();
   const form = page.getByRole("form", { name: "Nouvelle organisation" });
   await form.getByLabel("Nom de l'organisation").fill(ORG);

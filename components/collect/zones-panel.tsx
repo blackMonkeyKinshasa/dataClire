@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, CircleDashed, Copy, Download, FileUp, Loader2, MapPin, Trash2, UserPlus, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -471,13 +472,12 @@ export function ZonesPanel({ surveyId, questions }: { surveyId: string; question
             </tbody>
           </table>
         </div>
-        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-          <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <DismissibleHint id="zones-chiffres" icon={MapPin} variant="inline">
           {tr(
             "Chiffres tenus par la base à chaque fiche reçue : cet écran reste rapide même à des millions de fiches. Une zone confiée couvre toutes ses sous-zones ; l'enquêteur choisit sa zone sur le téléphone avant chaque fiche.",
             "Figures kept by the database at each record received: this screen stays fast even with millions of records. An assigned area covers all its sub-areas; the enumerator picks the area on the phone before each record.",
           )}
-        </p>
+        </DismissibleHint>
       </Card>
 
       <DuplicatesCard surveyId={surveyId} questions={questions} zone={coverage.parent ? { id: coverage.parent.id, label: coverage.parent.label } : null} names={agentName} />

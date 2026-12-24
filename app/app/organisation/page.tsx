@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Tabs } from "@/components/ui/tabs";
 import { PeriodPicker } from "@/components/monitoring/charts";
 import { RoleGuidePanel } from "@/components/monitoring/role-guide";
@@ -207,22 +208,23 @@ export default function OrganisationPage() {
       ) : null}
 
       {!creating && orgs.every((item) => item.kind === "personal") ? (
-        <Card className="flex flex-wrap items-start gap-3 p-4" role="note" data-testid="solo-hint">
-          <Users className="mt-0.5 size-5 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden />
-          <div className="min-w-0 flex-1 text-sm">
-            <p className="font-semibold">{tr("Vous travaillez seul : c'est votre espace personnel.", "You work alone: this is your personal space.")}</p>
-            <p className="mt-0.5 text-muted-foreground">
-              {tr(
-                "Une organisation n'est utile que pour travailler en groupe (membres, rôles, enquêteurs partagés). Créez-en une, ou acceptez une invitation : elle arrive dans vos notifications. Vous pouvez faire partie de plusieurs organisations.",
-                "An organisation is only needed to work as a group (members, roles, shared enumerators). Create one, or accept an invitation: it arrives in your notifications. You can belong to several organisations.",
-              )}
-            </p>
-          </div>
-          <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
-            <Plus aria-hidden />
-            {tr("Créer une organisation", "Create an organisation")}
-          </Button>
-        </Card>
+        <DismissibleHint
+          id="organisation-solo"
+          testId="solo-hint"
+          icon={Users}
+          title={tr("Vous travaillez seul : c'est votre espace personnel.", "You work alone: this is your personal space.")}
+          action={
+            <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
+              <Plus aria-hidden />
+              {tr("Créer une organisation", "Create an organisation")}
+            </Button>
+          }
+        >
+          {tr(
+            "Une organisation n'est utile que pour travailler en groupe (membres, rôles, enquêteurs partagés). Créez-en une, ou acceptez une invitation : elle arrive dans vos notifications. Vous pouvez faire partie de plusieurs organisations.",
+            "An organisation is only needed to work as a group (members, roles, shared enumerators). Create one, or accept an invitation: it arrives in your notifications. You can belong to several organisations.",
+          )}
+        </DismissibleHint>
       ) : null}
 
       {isAdmin && org?.kind === "team" && !org.logoPath && activeTab !== "settings" ? (
