@@ -73,6 +73,8 @@ select throws_ok(format($$ select public.add_expense_receipt('30000000-0000-4000
   '22023', null, 'la 11e est refusée');
 select is(public.delete_expense_receipt((select id from public.expense_receipts where mime_type = 'application/pdf')),
   :'dir' || '/40000000-0000-4000-8000-000000000041.pdf', 'retrait : renvoie le chemin du fichier');
+-- Comme l'API Storage : la suppression directe n'est permise qu'avec ce réglage ; RLS décide ensuite.
+set local storage.allow_delete_query to 'true';
 select lives_ok(format($$ delete from storage.objects where bucket_id = 'budget-receipts' and name = '%s/40000000-0000-4000-8000-000000000041.pdf' $$, :'dir'),
   'chercheur : supprime le fichier');
 reset role;

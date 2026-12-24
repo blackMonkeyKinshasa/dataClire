@@ -96,6 +96,8 @@ select is(public.review_mission_expense((select id from public.mission_expenses 
 
 -- ---------------------------------------------------------------- après examen
 set local request.jwt.claims to '{"sub": "f1000000-0000-4000-8000-000000000001", "role": "authenticated", "is_anonymous": true}';
+-- Comme l'API Storage : suppression permise par ce réglage, puis RLS (photo d'une dépense acceptée gardée).
+set local storage.allow_delete_query to 'true';
 delete from storage.objects where bucket_id = 'mission-receipts' and name = current_setting('t.path1');
 select is((select count(*)::int from storage.objects where bucket_id = 'mission-receipts'), 1, 'dépense acceptée : photo gardée');
 set local request.jwt.claims to '{"sub": "c0000000-0000-4000-8000-000000000003", "role": "authenticated"}';
