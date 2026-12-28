@@ -1,7 +1,7 @@
 import os from "os";
 import path from "path";
 import type { NextConfig } from "next";
-import { HCAPTCHA_ORIGINS } from "./lib/auth/captcha";
+import { captchaSiteKey, HCAPTCHA_ORIGINS } from "./lib/auth/captcha";
 import { GOOGLE_GSI_ORIGINS } from "./lib/auth/google";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -27,8 +27,8 @@ function supabaseOrigins() {
  *   de next-themes ; `'unsafe-eval'` uniquement en développement (HMR).
  */
 function contentSecurityPolicy() {
-  // hCaptcha (connexion par code e-mail) : seulement si une clé de site est configurée.
-  const captcha = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim() ? HCAPTCHA_ORIGINS : [];
+  // hCaptcha (connexion par code e-mail) : seulement si la protection est allumée.
+  const captcha = captchaSiteKey() ? HCAPTCHA_ORIGINS : [];
   // Bouton Google officiel : seulement si un ID client est configuré.
   const google = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ? GOOGLE_GSI_ORIGINS : [];
   const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...captcha, ...google];

@@ -1,5 +1,6 @@
 "use client";
 
+import { captchaSiteKey } from "@/lib/auth/captcha";
 import { ContactLink, LegalPage } from "@/components/legal/legal-page";
 import { tr } from "@/lib/i18n";
 
@@ -123,7 +124,7 @@ export function PrivacyContent() {
               <ul>
                 <li>{tr("Supabase : base de données, authentification et stockage des fichiers, hébergés dans l’Union européenne (Irlande).", "Supabase: database, authentication and file storage, hosted in the European Union (Ireland).")}</li>
                 <li>{tr("Vercel : hébergement du site et mesure d’audience anonyme (Vercel Web Analytics, sans cookie ni identifiant personnel).", "Vercel: website hosting and anonymous audience measurement (Vercel Web Analytics, no cookies or personal identifiers).")}</li>
-                <li>{tr("hCaptcha (Intuition Machines) : protection anti-robot de l’envoi du code de connexion.", "hCaptcha (Intuition Machines): bot protection for sending the sign-in code.")}</li>
+                {captchaSiteKey() ? <li>{tr("hCaptcha (Intuition Machines) : protection anti-robot de l’envoi du code de connexion.", "hCaptcha (Intuition Machines): bot protection for sending the sign-in code.")}</li> : null}
                 <li>{tr("Google : seulement si vous choisissez la connexion avec Google.", "Google: only if you choose to sign in with Google.")}</li>
                 <li>{tr("Un prestataire d’envoi d’e-mails, pour les codes de connexion et les invitations.", "An email delivery provider, for sign-in codes and invitations.")}</li>
               </ul>
