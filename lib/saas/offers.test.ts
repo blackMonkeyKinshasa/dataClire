@@ -15,15 +15,22 @@ test("offres : une seule « plus populaire », prix identiques à ceux des plans
 });
 
 test("offres : les volumes annoncés sont ceux de plan_limits en base", () => {
-  const sql = readFileSync("supabase/migrations/20261215090000_monitoring.sql", "utf8");
+  const base = readFileSync("supabase/migrations/20261215090000_monitoring.sql", "utf8");
+  const update = readFileSync("supabase/migrations/20270110090000_plan_volumes.sql", "utf8");
   for (const offer of offers()) {
-    const row = sql.match(new RegExp(`\\('${offer.id}', (\\d+), (\\w+), \\d+, (\\d+), \\d+, \\d+, (\\d+)\\)`));
+    const changed = update.match(
+      new RegExp(`max_members = (\\d+), max_projects = (\\d+), storage_bytes = (\\d+), submissions_month = (\\d+)\\s+where plan = '${offer.id}'`),
+    );
+    const row = changed ?? base.match(new RegExp(`\\('${offer.id}', (\\d+), (\\w+), \\d+, (\\d+), \\d+, \\d+, (\\d+)\\)`));
     assert.ok(row, offer.id);
+    const [, members, projects, bytes, records] = row;
     const text = offer.features.join("\n").replace(/[\s\u00a0\u202f]/g, "");
-    assert.ok(text.includes(`${row[4]}fiches`) || text.includes(`${row[4]}defiches`), `fiches ${offer.id}`);
-    assert.ok(text.includes(`${Number(row[3]) / 1024 ** 3}Go`), `stockage ${offer.id}`);
-    assert.ok(row[2] === "null" ? offer.id !== "free" : text.includes(`${row[2]}projets`), `projets ${offer.id}`);
-    if (offer.id === "team") assert.ok(text.includes(`${row[1]}membres`));
+    const megabytes = Number(bytes) / 1024 ** 2;
+    const has = (pattern: string) => assert.match(text, new RegExp(`(^|[^\\d])${pattern}`), `${offer.id} : ${pattern}`);
+    has(`${members}personne`);
+    has(projects === "null" ? "Projetsillimités" : `${projects}projet`);
+    has(megabytes < 1024 ? `${megabytes}Mo` : `${megabytes / 1024}Go`);
+    has(`${records}(de)?fiches`);
   }
 });
 

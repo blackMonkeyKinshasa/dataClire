@@ -20,7 +20,7 @@ export const PLAN_LIMITS: Record<
 > = {
   free: {
     label: "Gratuit",
-    projects: 3,
+    projects: 1,
     rows: 25_000,
     languages: ["r"],
     cloudStorage: false,
@@ -31,11 +31,11 @@ export const PLAN_LIMITS: Record<
   },
   pro: {
     label: "Chercheur Pro",
-    projects: 50,
+    projects: 10,
     rows: 250_000,
     languages: ["r", "stata", "python", "spss"],
     cloudStorage: true,
-    teamSeats: 1,
+    teamSeats: 5,
     priceMonthly: 29,
     priceAnnual: 290,
     description: "Pour les chercheurs indépendants et les post-docs.",

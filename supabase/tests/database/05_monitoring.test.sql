@@ -55,7 +55,7 @@ select throws_ok($$ insert into public.platform_admins (user_id, role) values ('
 select is((public.org_overview('10000000-0000-4000-8000-000000000010') -> 'usage' -> 'storage_bytes' ->> 'used')::bigint,
   1000000000::bigint, 'owner : stockage utilisé');
 select is((public.org_overview('10000000-0000-4000-8000-000000000010') -> 'usage' -> 'storage_bytes' ->> 'limit')::bigint,
-  1073741824::bigint, 'owner : limite de l''offre gratuite');
+  104857600::bigint, 'owner : limite de l''offre gratuite');
 select is((public.org_overview('10000000-0000-4000-8000-000000000010') -> 'team' ->> 'members')::int, 2, 'owner : membres');
 select results_eq(
   $$ select code from public.org_alerts('10000000-0000-4000-8000-000000000010') order by code $$,

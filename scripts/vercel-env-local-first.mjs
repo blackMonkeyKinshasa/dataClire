@@ -11,7 +11,7 @@ const targets = "production,preview,development";
 /** Variables publiques du mode local-first (aucun secret). */
 const vars = {
   NEXT_PUBLIC_AUTH_ENABLED: "false",
-  NEXT_PUBLIC_APP_URL: "https://dataclera.vercel.app",
+  NEXT_PUBLIC_APP_URL: "https://mokoplatform.vercel.app",
 };
 
 function addEnv(name, value) {
