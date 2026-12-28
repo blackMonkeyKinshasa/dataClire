@@ -55,6 +55,11 @@ insert into public.organization_invitations (org_id, email, role) values
 insert into public.user_activity_days (user_id, day) values
   ('b0000000-0000-4000-8000-000000000002', current_date - 1),
   ('b0000000-0000-4000-8000-000000000002', current_date - 40);
+-- La tâche pg_cron « dataclira-db-health » ajoute un contrôle toutes les 5 minutes : table
+-- verrouillée et vidée le temps du test (tout est annulé à la fin), sinon le calcul de
+-- disponibilité dépend de l'heure de passage.
+lock table public.health_checks in share row exclusive mode;
+delete from public.health_checks;
 insert into public.health_checks (component, status, latency_ms) values
   ('database', 'ok', 10), ('database', 'ok', 20), ('database', 'down', null), ('database', 'ok', 15);
 
