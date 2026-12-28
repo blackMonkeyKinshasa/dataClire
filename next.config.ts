@@ -78,7 +78,11 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
-  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // Bouton Google (mode fenêtre) : accounts.google.com doit pouvoir renvoyer le jeton à la page
+  // qui l'a ouverte. Avec « same-origin », la fenêtre reste blanche sur /gsi/transform.
+  // Sur tout le site, pas seulement /login : après un lien interne (<Link>), le navigateur
+  // garde l'en-tête du premier document chargé (accueil, /app…).
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
 ];
 
@@ -100,14 +104,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },
-      {
-        // Bouton Google (mode fenêtre) : la fenêtre accounts.google.com doit pouvoir
-        // renvoyer le jeton à la page qui l'a ouverte. Avec « same-origin », le lien est
-        // coupé et la fenêtre reste blanche sur /gsi/transform. Valeur demandée par la doc
-        // Google, limitée à la page de connexion (la règle ci-dessus est remplacée ici).
-        source: "/login",
-        headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }],
-      },
       {
         // Rapport PDF d'une publication : affiché dans un cadre de la page de lecture
         // (même origine seulement). Le PDF n'exécute aucun script de l'application.
