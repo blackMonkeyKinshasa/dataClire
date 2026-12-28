@@ -99,8 +99,8 @@ export function PublicationViewer({ id }: { id: string }) {
               <BadgeCheck className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
               <span>
                 {tr(
-                  `Publié par une organisation vérifiée : l'équipe DataClira a contrôlé l'identité de « ${publication.publisher} » (nom légal, enregistrement, site officiel).`,
-                  `Published by a verified organisation: the DataClira team checked the identity of “${publication.publisher}” (legal name, registration, official website).`,
+                  `Publié par une organisation vérifiée : l'équipe Moko a contrôlé l'identité de « ${publication.publisher} » (nom légal, enregistrement, site officiel).`,
+                  `Published by a verified organisation: the Moko team checked the identity of “${publication.publisher}” (legal name, registration, official website).`,
                 )}
               </span>
             </p>

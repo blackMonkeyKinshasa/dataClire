@@ -872,7 +872,7 @@ function translateDerived(item: DerivedVariable, ctx: ScriptContext): string {
         "  ssc install zscore06",
         ...(unit === "months" ? [] : [`  gen age_mois_z06 = ${ageMonths}`]),
         `  zscore06, a(${unit === "months" ? age : "age_mois_z06"}) s(${sex}) h(${item.heightVar ?? "height"}) w(${item.weightVar ?? "weight"}) male(1) female(2)`,
-        tr("  zscore06 écrit 99 quand le calcul est impossible ; DataClira laisse vide :", "  zscore06 writes 99 when it cannot compute; DataClira leaves the cell empty:"),
+        tr("  zscore06 écrit 99 quand le calcul est impossible ; Moko laisse vide :", "  zscore06 writes 99 when it cannot compute; Moko leaves the cell empty:"),
         ...["haz06", "waz06", "whz06", "bmiz06"].map((z) => `  replace ${z} = . if ${z} == 99`),
       ];
       if (lang === "r") return lines.map((line) => `  # ${line}`).join("\n") + "\n  identity()";

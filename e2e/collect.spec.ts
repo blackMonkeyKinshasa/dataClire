@@ -199,7 +199,7 @@ test("importer des questions : XLSForm, puis copie d'un autre questionnaire, tou
   // Le modèle CSV se télécharge depuis la même fenêtre.
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Télécharger le modèle CSV" }).click();
-  expect((await download).suggestedFilename()).toBe("modele-questions-dataclira.csv");
+  expect((await download).suggestedFilename()).toBe("modele-questions-moko.csv");
   await dialog.getByRole("button", { name: "Importer 4 questions" }).click();
   await expect(dialog).toBeHidden();
 

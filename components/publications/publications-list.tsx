@@ -164,8 +164,8 @@ export function PublicationsList() {
           <h1 className="text-3xl font-semibold">Publications</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {tr(
-              "Rapports de recherche finaux (PDF), publiés par les membres de DataClira. Les données brutes ne sont jamais publiées. Connectez-vous pour commenter un rapport.",
-              "Final research reports (PDF), published by DataClira members. Raw data is never published. Sign in to comment on a report.",
+              "Rapports de recherche finaux (PDF), publiés par les membres de Moko. Les données brutes ne sont jamais publiées. Connectez-vous pour commenter un rapport.",
+              "Final research reports (PDF), published by Moko members. Raw data is never published. Sign in to comment on a report.",
             )}
           </p>
           </div>

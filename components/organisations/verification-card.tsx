@@ -107,7 +107,7 @@ export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoC
         proofUrl: value("proofUrl"),
         description: value("description"),
       });
-      toast.success(tr("Demande envoyée. L'équipe DataClira l'examine, en général sous quelques jours.", "Request sent. The DataClira team reviews it, usually within a few days."));
+      toast.success(tr("Demande envoyée. L'équipe Moko l'examine, en général sous quelques jours.", "Request sent. The Moko team reviews it, usually within a few days."));
       setFormOpen(false);
       await reload();
     } catch (error) {
@@ -144,8 +144,8 @@ export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoC
           ) : (
             <p className="mt-1 text-sm text-muted-foreground">
               {tr(
-                "Faites vérifier votre organisation par l'équipe DataClira : vos lecteurs savent que vos rapports viennent bien de votre structure.",
-                "Have your organisation verified by the DataClira team: readers know your reports really come from your institution.",
+                "Faites vérifier votre organisation par l'équipe Moko : vos lecteurs savent que vos rapports viennent bien de votre structure.",
+                "Have your organisation verified by the Moko team: readers know your reports really come from your institution.",
               )}
             </p>
           )}
@@ -261,8 +261,8 @@ export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoC
           </div>
           <p className="text-xs text-muted-foreground sm:col-span-2">
             {tr(
-              "Ces informations ne sont lues que par l'équipe DataClira, pour vérifier l'identité de la structure. Elles ne sont jamais publiées.",
-              "Only the DataClira team reads this, to check the institution's identity. It is never published.",
+              "Ces informations ne sont lues que par l'équipe Moko, pour vérifier l'identité de la structure. Elles ne sont jamais publiées.",
+              "Only the Moko team reads this, to check the institution's identity. It is never published.",
             )}
           </p>
           <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">

@@ -113,7 +113,7 @@ test("le propriétaire d'une équipe demande la vérification", async () => {
   expect(sql(`select status from public.organization_verifications where org_id = '${orgId}'`)).toBe("pending");
 });
 
-test("l'équipe DataClira examine et vérifie dans /admin", async () => {
+test("l'équipe Moko examine et vérifie dans /admin", async () => {
   sql(`insert into public.platform_admins (user_id, role) select id, 'support' from public.profiles where email = '${email}'`);
   await page.goto("/admin");
   await page.getByRole("button", { name: "Commencer" }).click();
@@ -163,13 +163,13 @@ test("badge sur l'organisation, mention et filtre dans les publications", async 
   await expect(visitor.getByRole("listitem").filter({ hasText: OTHER })).toHaveCount(0);
   await expect(verifiedCard).toBeVisible();
   await verifiedCard.getByRole("link", { name: TITLE }).click();
-  await expect(visitor.getByTestId("verified-publisher")).toContainText(`l'équipe DataClira a contrôlé l'identité de « ${ORG} »`);
+  await expect(visitor.getByTestId("verified-publisher")).toContainText(`l'équipe Moko a contrôlé l'identité de « ${ORG} »`);
 
   // Accueil : logo de l'organisation vérifiée et dernières publications, inscription en avant.
   await visitor.goto("/");
   await expect(visitor.getByRole("link", { name: "Créer un compte gratuit" })).toHaveAttribute("href", "/login");
   await expect(visitor.getByRole("main").getByRole("link", { name: "Se connecter" })).toHaveAttribute("href", "/login");
-  const partners = visitor.getByRole("region", { name: "Ils travaillent avec DataClira" });
+  const partners = visitor.getByRole("region", { name: "Ils travaillent avec Moko" });
   const logo = partners.getByRole("img", { name: `Logo de ${ORG}` });
   await expect(logo).toBeVisible();
   // Image réellement chargée (politique de sécurité du contenu comprise).

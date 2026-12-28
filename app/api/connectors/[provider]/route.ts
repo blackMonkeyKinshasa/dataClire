@@ -26,7 +26,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ provid
   const { provider } = await ctx.params;
   if (provider !== "kobo" && provider !== "odk") return fail("not_found", 404);
 
-  // Appel réservé aux pages de DataClira : un navigateur envoie toujours `Origin` sur
+  // Appel réservé aux pages de Moko : un navigateur envoie toujours `Origin` sur
   // un POST. Sans lui, ce n'est pas une page de l'application → refusé. (Un client
   // hors navigateur peut inventer l'en-tête : la limite de débit ci-dessous et le
   // contrôle des adresses restent alors la protection.)

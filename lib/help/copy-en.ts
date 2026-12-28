@@ -9,7 +9,7 @@ import type { HELP_FR } from "@/lib/help/copy";
 export const HELP_EN: Copy<typeof HELP_FR> = {
   engines: {
     researchType:
-      "The kind of study you are running.\nDataClira lists the engines that suit it first. You can change it at any time: rules already added stay in place.",
+      "The kind of study you are running.\nMoko lists the engines that suit it first. You can change it at any time: rules already added stay in place.",
     catalog:
       "An engine adds several ready-made checks at once.\nExample: the “WHO z-scores” engine computes z-scores and flags impossible values.\nClick “Add”, check the suggested columns, then confirm. You can turn each check off later, one by one.",
     search: "Type a word to find an engine or a rule you already created.\nExamples: “MUAC”, “WHO”, “blood pressure”, “duplicate”.",
@@ -46,7 +46,7 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     whoHeight: "Height (or recumbent length) in cm. Needed for height-for-age and weight-for-height.",
     whoMuac: "Mid-upper arm circumference (MUAC). Optional: also gives the MUAC z-score.",
     whoMethod:
-      "How to compute the z-scores.\n• WHO anthro (recommended): the method of the WHO software. Height-for-age and weight-for-age stop at 60 months.\n• zscore06 (Stata): gives the same numbers as the Stata command zscore06, useful to compare with an older analysis. It goes up to 61 months.\nWhere zscore06 writes 99 (cannot be computed), DataClira leaves the cell empty so that means are not distorted.",
+      "How to compute the z-scores.\n• WHO anthro (recommended): the method of the WHO software. Height-for-age and weight-for-age stop at 60 months.\n• zscore06 (Stata): gives the same numbers as the Stata command zscore06, useful to compare with an older analysis. It goes up to 61 months.\nWhere zscore06 writes 99 (cannot be computed), Moko leaves the cell empty so that means are not distorted.",
     formula:
       "Write the calculation as in Excel or Stata, using column names.\nExamples: weight * 1000 · if(muac < 115, \"SAM\", \"not SAM\") · discharge_date - admission_date · weight - lag(weight).\nThe functions lag, lead, first, last, rank and group_… work per child (identifier and visit chosen above).",
   },
@@ -102,7 +102,7 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
   },
   onboarding: {
     researchType:
-      "The kind of study you are running.\nDataClira then prepares the right checks and highlights the useful engines. Default: “Other kind of data” (general checks); pick your field for suited checks.",
+      "The kind of study you are running.\nMoko then prepares the right checks and highlights the useful engines. Default: “Other kind of data” (general checks); pick your field for suited checks.",
     name: "Your project name. It appears in the project list and on exported files.",
     discipline: "The field of the study, in a few words. Only used to sort your projects.",
     description:
@@ -111,11 +111,11 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
   },
   connectors: {
     source:
-      "Where your data comes from.\n• File: a downloaded CSV or Excel file.\n• KoboToolbox or ODK Central: DataClira fetches the form answers directly, with no manual export.",
+      "Where your data comes from.\n• File: a downloaded CSV or Excel file.\n• KoboToolbox or ODK Central: Moko fetches the form answers directly, with no manual export.",
     koboServer:
       "The server where your form is published. Most accounts are on the global server (kf.kobotoolbox.org). Choose “Europe” if your address starts with eu., or “Other” for your organisation's own server.",
     koboToken:
-      "A secret key that lets DataClira read your answers.\nWhere to find it: in KoboToolbox, click your profile → “Account settings” → “Security” → “API key”, then copy it here.",
+      "A secret key that lets Moko read your answers.\nWhere to find it: in KoboToolbox, click your profile → “Account settings” → “Security” → “API key”, then copy it here.",
     odkServer: "Your ODK Central address, as in your browser.\nExample: https://central.my-organisation.org",
     odkAccount: "The account you use to sign in to ODK Central. It must be allowed to see the form submissions.",
     form: "The form whose answers you want to fetch. The number of submissions is shown next to its name.",
@@ -153,13 +153,13 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
   },
   panels: {
     importTitle:
-      "Create a project from your data.\n1. Choose where the data come from (file, KoboToolbox or ODK).\n2. Give a name and the type of study.\n3. Click “Create and open the workbench”: DataClira guesses the dictionary and adds the basic checks.\nYour file is never changed: all the work is done on a copy.",
+      "Create a project from your data.\n1. Choose where the data come from (file, KoboToolbox or ODK).\n2. Give a name and the type of study.\n3. Click “Create and open the workbench”: Moko guesses the dictionary and adds the basic checks.\nYour file is never changed: all the work is done on a copy.",
     importIssues:
       "Problems found in the file as imported: out-of-range values, non-response codes, duplicates…\nColoured cells in the table are the ones to check. Hover over them to read why.",
     pendingEstimates:
-      "Values suggested by DataClira to replace empty or wrong cells (imputation).\nNothing is written until you accept. Decline if you are not sure.",
+      "Values suggested by Moko to replace empty or wrong cells (imputation).\nNothing is written until you accept. Decline if you are not sure.",
     script:
-      "The cleaning done in DataClira, written as R, Stata, Python or SPSS code.\nWhat for: redo exactly the same work in another program, or show it to a reviewer.\nHow: pick the language, download the script and the data_raw.csv file, then run the script in the same folder.",
+      "The cleaning done in Moko, written as R, Stata, Python or SPSS code.\nWhat for: redo exactly the same work in another program, or show it to a reviewer.\nHow: pick the language, download the script and the data_raw.csv file, then run the script in the same folder.",
     audit:
       "The log of everything done on the project: import, rules added or turned off, corrections, merges, exports, with the date.\nIt cannot be erased: it is the proof of your method (useful for a thesis, an ethics committee or a funder).\nClick an entry to see what it changed; “Undo this change” puts the items back as they were (the undo itself is recorded).",
     exportQuality:

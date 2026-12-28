@@ -608,9 +608,9 @@ export function reportDocx(model: ReportModel) {
 }
 
 const PPT_THEME = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="DataClira">
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Moko">
   <a:themeElements>
-    <a:clrScheme name="DataClira">
+    <a:clrScheme name="Moko">
       <a:dk1><a:srgbClr val="0F172A"/></a:dk1>
       <a:lt1><a:srgbClr val="FFFFFF"/></a:lt1>
       <a:dk2><a:srgbClr val="1E293B"/></a:dk2>
@@ -624,11 +624,11 @@ const PPT_THEME = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
       <a:hlink><a:srgbClr val="0891B2"/></a:hlink>
       <a:folHlink><a:srgbClr val="0E7490"/></a:folHlink>
     </a:clrScheme>
-    <a:fontScheme name="DataClira">
+    <a:fontScheme name="Moko">
       <a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
       <a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
     </a:fontScheme>
-    <a:fmtScheme name="DataClira">
+    <a:fmtScheme name="Moko">
       <a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>
       <a:lnStyleLst>
         <a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/></a:ln>

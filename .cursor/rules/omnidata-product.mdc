@@ -1,9 +1,9 @@
 ---
-description: Stack, commandes et conventions produit DataClira
+description: Stack, commandes et conventions produit Moko
 alwaysApply: true
 ---
 
-# DataClira
+# Moko
 
 Studio no-code/low-code de collecte et de nettoyage des données pour toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) ; la malnutrition infantile (6–59 mois, OMS 2006 / CMAM) est un type de recherche avec ses moteurs dédiés. UI en français. Moteur local-first (Zustand `dataclera-workbench`, `skipHydration`).
 

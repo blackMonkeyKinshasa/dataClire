@@ -36,7 +36,7 @@ export function handle(error: unknown) {
   if (error instanceof PublicationError) {
     return json({ error: error.code, ...(error.details ? { details: error.details } : {}) }, error.status);
   }
-  console.error("DataClira publications :", error);
+  console.error("Moko publications :", error);
   return json({ error: "server_error" }, 500);
 }
 

@@ -299,7 +299,7 @@ test("nouvelle organisation : nom et logo facultatif dès la création", async (
   await expect(page.getByTestId("org-verification").getByRole("button", { name: "Demander la vérification" })).toBeVisible();
 });
 
-test("console /admin : signaux d'or, croissance, équipe DataClira", async () => {
+test("console /admin : signaux d'or, croissance, équipe Moko", async () => {
   sql(`insert into public.platform_admins (user_id, role) select id, 'superadmin' from public.profiles where email = '${email}'`);
   await page.goto("/admin");
   await page.getByRole("button", { name: "Commencer" }).click();
@@ -321,7 +321,7 @@ test("console /admin : signaux d'or, croissance, équipe DataClira", async () =>
   await page.getByLabel("Rechercher une organisation").fill(ORG);
   await expect(page.getByRole("region", { name: /Organisations \(1\)/ }).getByText(ORG)).toBeVisible();
 
-  await tabs.getByRole("tab", { name: /^Équipe DataClira/ }).click();
+  await tabs.getByRole("tab", { name: /^Équipe Moko/ }).click();
   await expect(page.getByText(email).first()).toBeVisible();
   await page.getByLabel("Adresse e-mail du compte").fill(`remi.${run}@example.org`);
   await page.getByRole("button", { name: "Donner l'accès" }).click();

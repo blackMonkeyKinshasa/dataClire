@@ -146,7 +146,7 @@ export function SiteFooterPreview({ settings }: { settings: SiteSettings }) {
       </div>
       <div className="border-t border-border">
         <p className="mx-auto max-w-7xl px-4 py-4 text-xs sm:px-6">
-          © {new Date().getFullYear()} DataClira · {tr("science ouverte, données maîtrisées.", "open science, data under your control.")}
+          © {new Date().getFullYear()} Moko · {tr("science ouverte, données maîtrisées.", "open science, data under your control.")}
         </p>
       </div>
     </footer>

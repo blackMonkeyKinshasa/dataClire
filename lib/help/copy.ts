@@ -21,7 +21,7 @@ import type { DerivedKind, ReportBlockKind, RuleAction, RuleEngineId, RuleKind, 
 export const HELP_FR = {
   engines: {
     researchType:
-      "Le type d’étude que vous menez.\nDataClira place en premier les moteurs utiles pour ce type. Vous pouvez en changer à tout moment : les règles déjà ajoutées restent en place.",
+      "Le type d’étude que vous menez.\nMoko place en premier les moteurs utiles pour ce type. Vous pouvez en changer à tout moment : les règles déjà ajoutées restent en place.",
     catalog:
       "Un moteur ajoute d’un coup plusieurs contrôles prêts à l’emploi.\nExemple : le moteur « Z-scores OMS » calcule les z-scores et signale les valeurs impossibles.\nCliquez « Ajouter », vérifiez les colonnes proposées, puis validez. Vous pourrez ensuite couper chaque contrôle un par un.",
     search:
@@ -60,7 +60,7 @@ export const HELP_FR = {
     whoHeight: "La taille (ou longueur couchée) en cm. Nécessaire pour taille-pour-âge et poids-pour-taille.",
     whoMuac: "Le périmètre brachial (PB). Facultatif : donne en plus le z-score du PB.",
     whoMethod:
-      "Comment calculer les z-scores.\n• OMS anthro (conseillé) : la méthode du logiciel de l’OMS. Taille-pour-âge et poids-pour-âge s’arrêtent à 60 mois.\n• zscore06 (Stata) : donne les mêmes chiffres que la commande Stata zscore06, utile pour comparer avec une ancienne analyse. Elle va jusqu’à 61 mois.\nLà où zscore06 écrit 99 (calcul impossible), DataClira laisse la case vide pour ne pas fausser les moyennes.",
+      "Comment calculer les z-scores.\n• OMS anthro (conseillé) : la méthode du logiciel de l’OMS. Taille-pour-âge et poids-pour-âge s’arrêtent à 60 mois.\n• zscore06 (Stata) : donne les mêmes chiffres que la commande Stata zscore06, utile pour comparer avec une ancienne analyse. Elle va jusqu’à 61 mois.\nLà où zscore06 écrit 99 (calcul impossible), Moko laisse la case vide pour ne pas fausser les moyennes.",
     formula:
       "Écrivez le calcul comme dans Excel ou Stata, avec les noms de colonnes.\nExemples : poids * 1000 · if(pb < 115, \"MAS\", \"non MAS\") · date_sortie - date_admission · poids - lag(poids).\nLes fonctions lag, lead, first, last, rank et group_… travaillent par enfant (identifiant et visite choisis plus haut).",
   },
@@ -117,7 +117,7 @@ export const HELP_FR = {
   },
   onboarding: {
     researchType:
-      "Le type d’étude que vous menez.\nDataClira prépare alors les bons contrôles et met en avant les moteurs utiles. Par défaut : « Autre type de données » (contrôles généraux) ; choisissez votre domaine pour des contrôles adaptés.",
+      "Le type d’étude que vous menez.\nMoko prépare alors les bons contrôles et met en avant les moteurs utiles. Par défaut : « Autre type de données » (contrôles généraux) ; choisissez votre domaine pour des contrôles adaptés.",
     name: "Le nom de votre projet. Il apparaît dans la liste des projets et sur les fichiers exportés.",
     discipline: "Le domaine de l’étude, en quelques mots. Sert seulement à classer vos projets.",
     description: "L’objectif de l’étude en une phrase. Il sera repris dans le rapport.\nExemple : « Enquête de couverture vaccinale des ménages, district de Kasongo, mars 2026 ».",
@@ -125,11 +125,11 @@ export const HELP_FR = {
   },
   connectors: {
     source:
-      "D’où viennent vos données.\n• Fichier : un CSV ou un Excel téléchargé.\n• KoboToolbox ou ODK Central : DataClira récupère directement les réponses du formulaire, sans export manuel.",
+      "D’où viennent vos données.\n• Fichier : un CSV ou un Excel téléchargé.\n• KoboToolbox ou ODK Central : Moko récupère directement les réponses du formulaire, sans export manuel.",
     koboServer:
       "Le serveur où votre formulaire est publié. La plupart des comptes sont sur le serveur mondial (kf.kobotoolbox.org). Choisissez « Europe » si votre adresse commence par eu., ou « Autre » pour le serveur de votre organisation.",
     koboToken:
-      "Une clé secrète qui permet à DataClira de lire vos réponses.\nOù la trouver : dans KoboToolbox, cliquez sur votre profil → « Paramètres du compte » → « Sécurité » → « Clé API » (API key), puis copiez-la ici.",
+      "Une clé secrète qui permet à Moko de lire vos réponses.\nOù la trouver : dans KoboToolbox, cliquez sur votre profil → « Paramètres du compte » → « Sécurité » → « Clé API » (API key), puis copiez-la ici.",
     odkServer: "L’adresse de votre ODK Central, comme dans votre navigateur.\nExemple : https://central.mon-organisation.org",
     odkAccount:
       "Le compte avec lequel vous vous connectez à ODK Central. Il doit avoir le droit de voir les soumissions du formulaire.",
@@ -169,13 +169,13 @@ export const HELP_FR = {
   },
   panels: {
     importTitle:
-      "Créer un projet à partir de vos données.\n1. Choisissez d’où viennent les données (fichier, KoboToolbox ou ODK).\n2. Donnez un nom et le type d’étude.\n3. Cliquez « Créer et ouvrir le workbench » : DataClira devine le dictionnaire et ajoute les contrôles de base.\nVotre fichier n’est jamais modifié : tout le travail se fait sur une copie.",
+      "Créer un projet à partir de vos données.\n1. Choisissez d’où viennent les données (fichier, KoboToolbox ou ODK).\n2. Donnez un nom et le type d’étude.\n3. Cliquez « Créer et ouvrir le workbench » : Moko devine le dictionnaire et ajoute les contrôles de base.\nVotre fichier n’est jamais modifié : tout le travail se fait sur une copie.",
     importIssues:
       "Les problèmes trouvés dans le fichier tel qu’il a été importé : valeurs hors limites, codes de non-réponse, doublons…\nLes cases colorées dans le tableau sont celles à vérifier. Passez la souris dessus pour lire la raison.",
     pendingEstimates:
-      "Des valeurs proposées par DataClira pour remplacer des cases vides ou fausses (imputation).\nRien n’est écrit tant que vous n’avez pas accepté. Refusez si vous n’êtes pas sûr.",
+      "Des valeurs proposées par Moko pour remplacer des cases vides ou fausses (imputation).\nRien n’est écrit tant que vous n’avez pas accepté. Refusez si vous n’êtes pas sûr.",
     script:
-      "Le nettoyage fait dans DataClira, écrit en code R, Stata, Python ou SPSS.\nÀ quoi ça sert : refaire exactement le même travail dans un autre logiciel, ou le montrer à un relecteur.\nComment : choisissez le langage, téléchargez le script et le fichier data_raw.csv, puis lancez le script dans le même dossier.",
+      "Le nettoyage fait dans Moko, écrit en code R, Stata, Python ou SPSS.\nÀ quoi ça sert : refaire exactement le même travail dans un autre logiciel, ou le montrer à un relecteur.\nComment : choisissez le langage, téléchargez le script et le fichier data_raw.csv, puis lancez le script dans le même dossier.",
     audit:
       "Le journal de tout ce qui a été fait sur le projet : import, règles ajoutées ou coupées, corrections, fusions, exports, avec la date.\nOn ne peut pas l’effacer : c’est la preuve de votre démarche (utile pour un mémoire, un comité d’éthique ou un bailleur).\nCliquez une entrée pour voir ce qu’elle a changé ; « Annuler cette modification » remet les éléments comme avant (l’annulation est elle-même notée).",
     exportQuality:

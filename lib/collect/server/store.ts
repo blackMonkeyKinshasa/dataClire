@@ -117,7 +117,7 @@ export class FileStore implements CollectStore {
       // Fichier illisible : on repart de la copie de sécurité plutôt que de tout perdre.
       try {
         const backup = JSON.parse(await fs.readFile(`${file}.bak`, "utf8")) as T;
-        console.error(`DataClira collecte : ${path.basename(file)} illisible, copie de sécurité utilisée.`);
+        console.error(`Moko collecte : ${path.basename(file)} illisible, copie de sécurité utilisée.`);
         return backup;
       } catch {
         throw error;
@@ -207,7 +207,7 @@ export class FileStore implements CollectStore {
       try {
         out.push(JSON.parse(line) as Submission);
       } catch {
-        console.error(`DataClira collecte : ligne ${index + 1} illisible dans ${surveyId}.jsonl (ignorée, fichier conservé).`);
+        console.error(`Moko collecte : ligne ${index + 1} illisible dans ${surveyId}.jsonl (ignorée, fichier conservé).`);
       }
     });
     return out;

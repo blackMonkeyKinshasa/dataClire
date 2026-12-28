@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { expect, test } from "@playwright/test";
 
 /**
- * Connecteur KoboToolbox de bout en bout : navigateur → relais DataClira → faux
+ * Connecteur KoboToolbox de bout en bout : navigateur → relais Moko → faux
  * serveur Kobo (API v2) sur localhost. Le serveur de test autorise les adresses
  * locales (DATACLIRA_CONNECTOR_ALLOW_PRIVATE=1, voir playwright.config.ts).
  */

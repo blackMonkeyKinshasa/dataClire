@@ -8,7 +8,7 @@
  *   « 1=Oui;2=Non » dans une colonne (modèle téléchargeable) ;
  * - un jeu de données (CSV, Excel) : une question par colonne, types déduits ;
  * - le dictionnaire des variables (codebook) d'un projet ;
- * - un autre questionnaire DataClira.
+ * - un autre questionnaire Moko.
  *
  * Rien n'est exécuté : les expressions XLSForm (contraintes, conditions) ne sont
  * reprises que dans leurs formes simples, le reste est signalé pour être refait.
@@ -124,7 +124,7 @@ const ALIASES = {
   listName: ["list_name", "liste", "list"],
 };
 
-/** Types XLSForm et alias français → type DataClira. `null` : ligne sans question (groupe, métadonnée). */
+/** Types XLSForm et alias français → type Moko. `null` : ligne sans question (groupe, métadonnée). */
 const TYPE_ALIASES: Record<string, QuestionType> = {
   text: "text",
   string: "text",
@@ -254,7 +254,7 @@ const OPS: Record<string, ConditionOp> = {
   "<=": "lte",
 };
 
-/** Condition d'affichage XLSForm → conditions DataClira (toutes doivent être vraies), ou `null` si hors de portée. */
+/** Condition d'affichage XLSForm → conditions Moko (toutes doivent être vraies), ou `null` si hors de portée. */
 export function conditionsFromRelevant(expression: string): Condition[] | null {
   let expr = expression.trim();
   if (!expr) return [];

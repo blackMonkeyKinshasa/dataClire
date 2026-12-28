@@ -50,7 +50,7 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-header backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className="min-w-0 shrink">
+        <Link href="/" aria-label={tr("Accueil Moko", "Moko home")} className="min-w-0 shrink">
           {/* Très petit écran : l'icône seule, pour laisser la place au menu. */}
           <Logo className="max-[26rem]:[&>div]:hidden" />
         </Link>

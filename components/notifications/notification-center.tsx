@@ -274,8 +274,8 @@ export function NotificationFeed({ compact = false, onNavigate }: { compact?: bo
             compact
             title={filter === "unread" ? tr("Aucune notification non lue", "No unread notification") : tr("Aucune notification", "No notification")}
             description={tr(
-              "Commentaires, « j'aime », nouveaux membres, réponses de l'équipe DataClira : tout arrivera ici.",
-              "Comments, likes, new members, answers from the DataClira team: everything will show up here.",
+              "Commentaires, « j'aime », nouveaux membres, réponses de l'équipe Moko : tout arrivera ici.",
+              "Comments, likes, new members, answers from the Moko team: everything will show up here.",
             )}
           />
         </div>

@@ -227,7 +227,7 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   expect(sql(`select count(*) from public.submissions where project_id = '${projectId}'`)).toBe("0");
 });
 
-test("assistance : demande de graphique, traitée par l'équipe DataClira", async ({ browser }) => {
+test("assistance : demande de graphique, traitée par l'équipe Moko", async ({ browser }) => {
   await page.goto("/app/assistance?type=chart&from=/app");
   await expect(page.getByRole("heading", { name: "Assistance", level: 1 })).toBeVisible();
   const form = page.getByRole("form", { name: "Nouvelle demande" });
@@ -236,12 +236,12 @@ test("assistance : demande de graphique, traitée par l'équipe DataClira", asyn
   await form.getByLabel("Description").fill("Pour comparer la population enquêtée à celle du recensement.");
   await form.getByLabel("Organisation concernée (facultatif)").selectOption({ label: ORG });
   await form.getByRole("button", { name: "Envoyer la demande" }).click();
-  await expect(page.getByText("Demande envoyée à l'équipe DataClira.")).toBeVisible();
+  await expect(page.getByText("Demande envoyée à l'équipe Moko.")).toBeVisible();
   const mine = page.getByTestId("my-ticket").filter({ hasText: TICKET });
   await expect(mine.getByText("Ouvert", { exact: true })).toBeVisible();
   expect(sql(`select kind || '|' || coalesce(page, '') from public.support_tickets where title = '${TICKET}'`)).toBe("chart|/app");
 
-  // Équipe DataClira : un autre compte (support), double authentification, onglet Assistance.
+  // Équipe Moko : un autre compte (support), double authentification, onglet Assistance.
   const staff = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const staffEmail = `support.${run}@example.org`;
   await signIn(staff, staffEmail, "Yannick Support");
@@ -279,7 +279,7 @@ test("assistance : demande de graphique, traitée par l'équipe DataClira", asyn
   await expect(back.getByText("Résolu", { exact: true })).toBeVisible();
   await back.getByText(TICKET).click();
   await expect(back.getByText("Bonne idée : elle arrive dans le menu Graphiques.")).toBeVisible();
-  await expect(back.getByText("Équipe DataClira", { exact: false }).first()).toBeVisible();
+  await expect(back.getByText("Équipe Moko", { exact: false }).first()).toBeVisible();
   await expect(back.getByText("Yannick")).toHaveCount(0);
   await expect(back.getByText("À ajouter au lot graphiques de janvier.")).toHaveCount(0);
   await back.getByLabel("Votre réponse").fill("Merci !");

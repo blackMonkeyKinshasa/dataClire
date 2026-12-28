@@ -340,7 +340,7 @@ export function FieldApp() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `dataclira-sauvegarde-${session?.enumerator.name.replace(/\W+/g, "_") ?? "telephone"}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+    link.download = `moko-sauvegarde-${session?.enumerator.name.replace(/\W+/g, "_") ?? "telephone"}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     toast.success(tr("Sauvegarde enregistrée dans les téléchargements.", "Backup saved to downloads."));
@@ -666,7 +666,7 @@ function DisplayControls() {
       <div className="flex min-w-0 items-center gap-2">
         <LogoMark className="rounded-[10px]" />
         <span className="truncate text-sm font-semibold">
-          Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
+          Moko
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -919,7 +919,7 @@ function SignIn({ onDone, pendingOnPhone, linkCode }: { onDone: () => Promise<vo
       <div className="flex items-center gap-3 pt-2">
         <LogoMark className="size-12 rounded-xl" />
         <div>
-          <h1 className="text-xl font-semibold">{tr("Collecte DataClira", "DataClira collection")}</h1>
+          <h1 className="text-xl font-semibold">{tr("Collecte Moko", "Moko collection")}</h1>
           <p className="text-sm text-muted-foreground">{tr("Application des enquêteurs", "Enumerator app")}</p>
         </div>
       </div>

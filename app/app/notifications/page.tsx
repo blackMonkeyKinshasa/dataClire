@@ -29,8 +29,8 @@ export default function NotificationsPage() {
         <SectionHeader icon={Bell} title={<h1 className="text-xl font-semibold">Notifications</h1>} />
         <p className="text-sm text-muted-foreground">
           {tr(
-            "Connectez-vous pour suivre les commentaires et les « j'aime » sur vos publications, la vie de vos organisations et les réponses de l'équipe DataClira.",
-            "Sign in to follow comments and likes on your publications, your organisations' activity and the DataClira team's answers.",
+            "Connectez-vous pour suivre les commentaires et les « j'aime » sur vos publications, la vie de vos organisations et les réponses de l'équipe Moko.",
+            "Sign in to follow comments and likes on your publications, your organisations' activity and the Moko team's answers.",
           )}
         </p>
         <Link href="/login" className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground">

@@ -5,7 +5,7 @@ import { tr } from "@/lib/i18n";
 
 /**
  * Vérification des organisations (ADR 0014) : demande par un propriétaire ou un
- * administrateur, examen par l'équipe DataClira, badge sur l'organisation et
+ * administrateur, examen par l'équipe Moko, badge sur l'organisation et
  * mention sur ses publications. Tout passe par les fonctions de la base.
  */
 
@@ -91,7 +91,7 @@ export async function withdrawVerification(requestId: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Équipe DataClira (console /admin)
+// Équipe Moko (console /admin)
 // ---------------------------------------------------------------------------
 
 export interface PlatformVerification extends Omit<VerificationRequest, "org_id"> {

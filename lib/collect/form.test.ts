@@ -104,7 +104,7 @@ describe("collecte : questionnaire", () => {
     assert.notEqual(submissionChecksum({ ...payload, answers: { a: ["x"], b: 2 } }), same);
   });
 
-  it("fiches → tableau et dictionnaire DataClira (toutes versions)", () => {
+  it("fiches → tableau et dictionnaire Moko (toutes versions)", () => {
     const v1 = { version: 1, publishedAt: "", form: { questions: form.questions.slice(0, 3) } };
     const v2 = { version: 2, publishedAt: "", form: { questions: [form.questions[0], form.questions[2], form.questions[3]] } };
     const questions = mergedQuestions([v1, v2]);

@@ -156,11 +156,11 @@ export function roleGuides(): RoleGuide[] {
     {
       key: "superadmin",
       group: "platform",
-      label: tr("Superadmin DataClira", "DataClira superadmin"),
-      summary: tr("Équipe DataClira : tout ce que fait le support, plus l'équipe elle-même.", "DataClira team: everything support does, plus the team itself."),
+      label: tr("Superadmin Moko", "Moko superadmin"),
+      summary: tr("Équipe Moko : tout ce que fait le support, plus l'équipe elle-même.", "Moko team: everything support does, plus the team itself."),
       measures: [{ what: tr("Qui a accès à la console", "Who can access the console"), why: tr("Principe du moindre privilège.", "Least privilege.") }],
       actions: [
-        tr("Nommer, changer ou retirer un membre de l'équipe DataClira", "Appoint, change or remove a DataClira team member"),
+        tr("Nommer, changer ou retirer un membre de l'équipe Moko", "Appoint, change or remove a Moko team member"),
         tr("Régler le pied de page et la vitrine du site public", "Set the public site's footer and showcase"),
       ],
       never: [noResearchData, tr("Se retirer soi-même", "Remove themselves")],
@@ -168,7 +168,7 @@ export function roleGuides(): RoleGuide[] {
     {
       key: "support",
       group: "platform",
-      label: tr("Support DataClira", "DataClira support"),
+      label: tr("Support Moko", "Moko support"),
       summary: tr("Réagit aux incidents et vérifie les organisations.", "Handles incidents and verifies organisations."),
       measures: [
         { what: tr("Disponibilité face à l'objectif (99,5 %), budget d'erreur", "Availability against target (99.5%), error budget"), why: tr("Décider s'il faut geler les nouveautés pour fiabiliser.", "Decide whether to freeze features to restore reliability.") },
@@ -184,7 +184,7 @@ export function roleGuides(): RoleGuide[] {
     {
       key: "observer",
       group: "platform",
-      label: tr("Observateur DataClira", "DataClira observer"),
+      label: tr("Observateur Moko", "Moko observer"),
       summary: tr("Lit la santé et l'usage, sans agir.", "Reads health and usage, without acting."),
       measures: [
         { what: tr("Signaux d'or : trafic, erreurs, latence, saturation", "Golden signals: traffic, errors, latency, saturation"), why: tr("Les quatre mesures minimales d'un service fiable (Google SRE).", "The four minimal measures of a reliable service (Google SRE).") },

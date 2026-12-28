@@ -383,8 +383,8 @@ export function ImportForm({ target }: { target?: Project }) {
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {tr(
-              "Déposez un fichier CSV ou Excel (export de questionnaire, registre, résultats de laboratoire…), ou connectez KoboToolbox ou ODK Central. Pas encore de données ? Créez le projet vide et importez-les plus tard. DataClira reconnaît les colonnes et prépare les contrôles adaptés à votre type de recherche.",
-              "Drop a CSV or Excel file (questionnaire export, register, laboratory results…), or connect KoboToolbox or ODK Central. No data yet? Create the project empty and import later. DataClira recognises the columns and prepares the checks that fit your type of research.",
+              "Déposez un fichier CSV ou Excel (export de questionnaire, registre, résultats de laboratoire…), ou connectez KoboToolbox ou ODK Central. Pas encore de données ? Créez le projet vide et importez-les plus tard. Moko reconnaît les colonnes et prépare les contrôles adaptés à votre type de recherche.",
+              "Drop a CSV or Excel file (questionnaire export, register, laboratory results…), or connect KoboToolbox or ODK Central. No data yet? Create the project empty and import later. Moko recognises the columns and prepares the checks that fit your type of research.",
             )}
           </p>
         </div>
@@ -405,8 +405,8 @@ export function ImportForm({ target }: { target?: Project }) {
             <>
               <strong className="font-semibold">{tr("Nettoyage local.", "Local cleaning.")}</strong>{" "}
               {tr(
-                `Les réponses passent par le serveur DataClira, sans y être enregistrées, car ${sourceKind === "kobo" ? "KoboToolbox" : "ODK Central"} refuse les appels directs du navigateur. Le nettoyage se fait ensuite dans votre navigateur.`,
-                `Responses pass through the DataClira server without being stored, because ${sourceKind === "kobo" ? "KoboToolbox" : "ODK Central"} refuses direct calls from the browser. Cleaning then happens in your browser.`,
+                `Les réponses passent par le serveur Moko, sans y être enregistrées, car ${sourceKind === "kobo" ? "KoboToolbox" : "ODK Central"} refuse les appels directs du navigateur. Le nettoyage se fait ensuite dans votre navigateur.`,
+                `Responses pass through the Moko server without being stored, because ${sourceKind === "kobo" ? "KoboToolbox" : "ODK Central"} refuses direct calls from the browser. Cleaning then happens in your browser.`,
               )}
             </>
           )}

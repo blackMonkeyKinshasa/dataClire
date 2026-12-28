@@ -1,4 +1,4 @@
-# DataClira — architecture
+# Moko — architecture
 
 > Plateforme de traitement, nettoyage, validation et analyse de données scientifiques.
 > Ce document décrit **l'existant** (§1) puis **la cible** (§2–§6). Les décisions

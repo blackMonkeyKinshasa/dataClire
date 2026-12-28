@@ -1,4 +1,4 @@
-# pipeline-spec — langage d'opérations DataClira
+# pipeline-spec — langage d'opérations Moko
 
 Contrat partagé entre les moteurs qui exécutent un pipeline de nettoyage :
 le moteur navigateur (TypeScript, référence) et, à venir, le moteur serveur (Polars).

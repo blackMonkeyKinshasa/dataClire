@@ -2,7 +2,7 @@
 name = "dataclira-core"
 version = "0.1.0"
 edition = "2021"
-description = "Noyaux numériques DataClira (statistiques descriptives, valeurs aberrantes) compilés en WebAssembly."
+description = "Noyaux numériques Moko (statistiques descriptives, valeurs aberrantes) compilés en WebAssembly."
 publish = false
 
 [lib]

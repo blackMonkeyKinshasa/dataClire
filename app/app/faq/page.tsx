@@ -311,8 +311,8 @@ export default function FaqPage() {
               <p className="text-sm text-muted-foreground">
                 {isCloudAuthEnabled()
                   ? tr(
-                      "Posez votre question à l'équipe DataClira : la réponse arrive dans « Assistance ».",
-                      "Ask the DataClira team: the answer arrives in “Support”.",
+                      "Posez votre question à l'équipe Moko : la réponse arrive dans « Assistance ».",
+                      "Ask the Moko team: the answer arrives in “Support”.",
                     )
                   : tr(
                       "Les (?) à côté des champs expliquent chaque réglage, et « Revoir le guide pas à pas » reprend la visite.",

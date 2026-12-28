@@ -11,7 +11,7 @@ import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * « Retour » : page précédente si elle vient de DataClira (onglet ouvert depuis l'application),
+ * « Retour » : page précédente si elle vient de Moko (onglet ouvert depuis l'application),
  * sinon `fallback` (lien direct, nouvel onglet, favori).
  */
 export function BackButton({ fallback = "/", className }: { fallback?: string; className?: string }) {
@@ -51,7 +51,7 @@ export function BackBar({
       <div className="flex min-w-0 items-center gap-1">
         <BackButton fallback={fallback} />
         {logo && (
-          <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className="min-w-0 shrink">
+          <Link href="/" aria-label={tr("Accueil Moko", "Moko home")} className="min-w-0 shrink">
             <Logo compact />
           </Link>
         )}

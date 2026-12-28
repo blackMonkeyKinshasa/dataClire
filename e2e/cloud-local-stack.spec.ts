@@ -172,7 +172,7 @@ test("supervision de l'espace (propriétaire)", async () => {
 });
 
 test("console /admin : refus sans rôle, puis TOTP et incident", async () => {
-  // Pas encore membre de l'équipe DataClira : la double authentification passe, l'accès non.
+  // Pas encore membre de l'équipe Moko : la double authentification passe, l'accès non.
   await page.goto("/admin");
   await page.getByRole("button", { name: "Commencer" }).click();
   const secret = (await page.getByTestId("totp-secret").textContent())!.trim();

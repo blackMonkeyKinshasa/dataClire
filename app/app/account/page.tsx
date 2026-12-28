@@ -48,7 +48,8 @@ export default function AccountPage() {
         <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit}>
           <div className="md:col-span-2">
             <Label htmlFor="email">{tr("Identifiant local", "Local ID")}</Label>
-            <Input id="email" value={user?.email ?? LOCAL_TRIAL_EMAIL} disabled />
+            {/* L'adresse technique du mode local ne change pas (elle repère les données déjà gardées) : on ne l'affiche pas. */}
+            <Input id="email" value={user?.email && user.email !== LOCAL_TRIAL_EMAIL ? user.email : tr("Ce navigateur, sans compte", "This browser, no account")} disabled />
           </div>
           <div>
             <Label htmlFor="fullName">{tr("Nom", "Name")}</Label>
@@ -96,7 +97,7 @@ export default function AccountPage() {
             tip={tr("Télécharger une copie de votre profil et de tous vos projets (fichier JSON)", "Download a copy of your profile and all your projects (JSON file)")} variant="outline"
             onClick={() =>
               downloadText(
-                "dataclira-export.json",
+                "moko-export.json",
                 JSON.stringify({ user, projects }, null, 2),
                 "application/json",
               )

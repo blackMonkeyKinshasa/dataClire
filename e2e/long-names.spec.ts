@@ -136,14 +136,14 @@ test("matrice de complétude : 8 variables au départ, repliable, choix gardé ;
   const icon = await page.locator('link[rel="icon"]').first().getAttribute("href");
   expect(icon).toMatch(/icon\.svg/);
   const svg = await (await page.request.get(icon!)).text();
-  expect(svg).toContain("M19 15h11a17 17 0 0 1 0 34H19z");
+  expect(svg).toContain("M15 47V25L32 41 49 25V47");
 });
 
 test("page Compte : ouverte depuis le nom, pays choisi dans une liste, plus de logo", async ({ page }) => {
   await page.goto("/app");
   await page.getByRole("link", { name: /Chercheur local/ }).first().click();
   await page.waitForURL(/\/app\/account$/);
-  await expect(page.getByRole("heading", { name: "Logo DataClira" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Logo Moko" })).toHaveCount(0);
   const country = page.getByRole("combobox", { name: "Pays" });
   await country.selectOption({ label: "Sénégal" });
   await page.getByRole("button", { name: "Enregistrer le profil" }).click();

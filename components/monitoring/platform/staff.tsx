@@ -17,7 +17,7 @@ import type { PlatformBundle, Staff } from "./data";
 type PlatformRole = Staff["role"];
 const ROLES: PlatformRole[] = ["superadmin", "support", "observer"];
 
-/** Équipe DataClira : qui accède à la console ; le superadmin nomme, change, retire. */
+/** Équipe Moko : qui accède à la console ; le superadmin nomme, change, retire. */
 export function PlatformStaff({ bundle, onChanged }: { bundle: PlatformBundle; onChanged: () => Promise<void> }) {
   const id = useId();
   const isSuper = bundle.dashboard.role === "superadmin";
@@ -62,7 +62,7 @@ export function PlatformStaff({ bundle, onChanged }: { bundle: PlatformBundle; o
 
   return (
     <div className="space-y-6">
-      <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-label={tr("Équipe DataClira", "DataClira team")}>
+      <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-label={tr("Équipe Moko", "Moko team")}>
         <table className="w-full min-w-[36rem] text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr className="border-b border-border">
@@ -137,7 +137,7 @@ export function PlatformStaff({ bundle, onChanged }: { bundle: PlatformBundle; o
           </div>
         </form>
       ) : (
-        <p className="text-sm text-muted-foreground">{tr("Seul un superadmin peut changer l'équipe DataClira.", "Only a superadmin can change the DataClira team.")}</p>
+        <p className="text-sm text-muted-foreground">{tr("Seul un superadmin peut changer l'équipe Moko.", "Only a superadmin can change the Moko team.")}</p>
       )}
       {confirmDialog}
     </div>

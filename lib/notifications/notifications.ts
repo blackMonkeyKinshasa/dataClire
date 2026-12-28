@@ -110,7 +110,7 @@ export function settingLabel(kind: NotificationKind): string {
     case "org.invitation_declined":
       return tr("une personne refuse mon invitation (administrateurs)", "someone declines my invitation (admins)");
     case "support.reply":
-      return tr("l'équipe DataClira répond à ma demande", "the DataClira team answers my request");
+      return tr("l'équipe Moko répond à ma demande", "the Moko team answers my request");
     case "support.status":
       return tr("ma demande change d'état", "my request changes status");
     case "budget.mission_report":
@@ -217,8 +217,8 @@ export function notificationText(item: Pick<AppNotification, "kind" | "data" | "
       return {
         title:
           item.count > 1
-            ? tr(`${item.count} réponses de l'équipe DataClira à « ${title} »`, `${item.count} answers from the DataClira team to “${title}”`)
-            : tr(`L'équipe DataClira a répondu à « ${title} »`, `The DataClira team answered “${title}”`),
+            ? tr(`${item.count} réponses de l'équipe Moko à « ${title} »`, `${item.count} answers from the Moko team to “${title}”`)
+            : tr(`L'équipe Moko a répondu à « ${title} »`, `The Moko team answered “${title}”`),
       };
     case "support.status":
       return { title: tr(`Votre demande « ${title} » est ${ticketStatus(text(data.status))}`, `Your request “${title}” is ${ticketStatus(text(data.status))}`) };

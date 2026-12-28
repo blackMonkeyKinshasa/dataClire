@@ -25,8 +25,8 @@
 <body>
 <!-- Généré par scripts/build-guide-html.ts depuis docs/GUIDE_CAS_TEST_2000.md : ne pas modifier à la main. -->
 <h1>Cas d’exemple : 2 000 enfants de 6 à 59 mois — guide pas à pas</h1>
-<p>Ce guide vous fait utiliser DataClira <strong>de A à Z</strong>, du fichier brut jusqu’au rapport et à la base propre. À chaque étape, il dit <strong>où cliquer</strong>, <strong>ce que vous devez voir</strong> (avec les chiffres exacts) et <strong>pourquoi</strong>. Si vous voyez les mêmes chiffres, l’application a bien fait son travail.</p>
-<blockquote><strong>Données inventées.</strong> Les 2 000 enfants n’existent pas. Le fichier a été fabriqué par un programme (<code>scripts/generate-cas-test-2000.ts</code>) avec des erreurs de terrain placées exprès, en nombre connu. Vous pouvez donc vérifier que DataClira les trouve toutes.</blockquote>
+<p>Ce guide vous fait utiliser Moko <strong>de A à Z</strong>, du fichier brut jusqu’au rapport et à la base propre. À chaque étape, il dit <strong>où cliquer</strong>, <strong>ce que vous devez voir</strong> (avec les chiffres exacts) et <strong>pourquoi</strong>. Si vous voyez les mêmes chiffres, l’application a bien fait son travail.</p>
+<blockquote><strong>Données inventées.</strong> Les 2 000 enfants n’existent pas. Le fichier a été fabriqué par un programme (<code>scripts/generate-cas-test-2000.ts</code>) avec des erreurs de terrain placées exprès, en nombre connu. Vous pouvez donc vérifier que Moko les trouve toutes.</blockquote>
 <p>Durée : environ 30 minutes.</p>
 <hr>
 <h2>1. Les fichiers</h2>
@@ -53,7 +53,7 @@
 <tr><td><code>consentement</code></td><td>1 = accepté, 0 = refusé</td><td>1</td></tr>
 </tbody></table>
 <h3>Les erreurs cachées dans le fichier brut</h3>
-<table><thead><tr><th>Erreur</th><th class="num">Nombre</th><th>Ce que DataClira doit faire</th></tr></thead><tbody>
+<table><thead><tr><th>Erreur</th><th class="num">Nombre</th><th>Ce que Moko doit faire</th></tr></thead><tbody>
 <tr><td>Âge saisi 99 (code « ne sait pas »)</td><td class="num">24</td><td>Le vider tout seul (pas une erreur à corriger)</td></tr>
 <tr><td>Âge hors 6–59 mois</td><td class="num">16</td><td>Le signaler</td></tr>
 <tr><td>Poids saisi en grammes (ex. 8100)</td><td class="num">12</td><td>Le signaler, puis le corriger avec <code>corrections.csv</code></td></tr>
@@ -92,11 +92,11 @@ Cliquez <strong>Créer et ouvrir le workbench</strong>.
 <p>L’onglet <strong>Matrice</strong> affiche <strong>(2000)</strong>.</p>
 <p><strong>Pourquoi 67 lignes à vérifier (2 000 − 1 933) ?</strong> 16 âges hors 6–59 mois + 12 poids en grammes + 8 tailles impossibles + 10 PB en cm + 14 refus de consentement + 6 identifiants vides = <strong>66 lignes avec une erreur placée exprès</strong>, plus <strong>1 enfant vraiment très maigre</strong> (ENF-1395, PB 97 mm, z-score PB-pour-âge −5,93 : l’OMS demande de vérifier toute valeur sous −5).</p>
 <p><strong>Pourquoi 126 anomalies pour 67 lignes ?</strong> Une même ligne peut déclencher plusieurs contrôles. Exemple : un poids saisi 8100 est hors de la plage 3–30 kg <strong>et</strong> donne des z-scores de poids impossibles.</p>
-<blockquote>Les 24 âges « 99 » et les 20 PB « 999 » <strong>ne sont pas comptés</strong> : DataClira les a reconnus comme des codes de non-réponse et les a vidés tout seuls. Les 30 doublons non plus : il faut ajouter la règle (étape 7).</blockquote>
+<blockquote>Les 24 âges « 99 » et les 20 PB « 999 » <strong>ne sont pas comptés</strong> : Moko les a reconnus comme des codes de non-réponse et les a vidés tout seuls. Les 30 doublons non plus : il faut ajouter la règle (étape 7).</blockquote>
 <hr>
 <h2>3. Vérifier le dictionnaire</h2>
 <p><strong>Où :</strong> onglet <strong>Dictionnaire</strong>.</p>
-<p>DataClira a deviné le rôle et les limites de chaque colonne. Vérifiez ces lignes :</p>
+<p>Moko a deviné le rôle et les limites de chaque colonne. Vérifiez ces lignes :</p>
 <table><thead><tr><th>Colonne</th><th>Type</th><th>Min / Max</th><th>Sentinelles (codes de non-réponse)</th></tr></thead><tbody>
 <tr><td><code>age_mois</code></td><td>numeric</td><td>6 / 59</td><td><strong>99</strong></td></tr>
 <tr><td><code>poids_kg</code></td><td>numeric</td><td>3 / 30</td><td>—</td></tr>
@@ -113,7 +113,7 @@ Cliquez <strong>Créer et ouvrir le workbench</strong>.
 <ol><li>
 Cliquez <strong>Choisir la base à ajouter</strong> et prenez <code>zones_sante.csv</code>.
 </li><li>
-DataClira propose tout seul la clé <strong>village = village</strong>, « Lignes sans correspondance : Les garder » et
+Moko propose tout seul la clé <strong>village = village</strong>, « Lignes sans correspondance : Les garder » et
  « Colonne présente des deux côtés : Compléter les vides ». Laissez ces choix.
 </li><li>
 Lisez l’aperçu : <strong>« 2 000 ligne(s) sur 2 000 retrouvée(s) · 0 sans correspondance »</strong>,
@@ -290,6 +290,6 @@ Le retard de croissance (HAZ &lt; −2) touche près d’un enfant sur quatre (2
 <tr><td>6. Refus exclus</td><td class="num">1 986</td><td class="num">1 945</td><td class="num">64</td></tr>
 <tr><td>7. Doublons supprimés</td><td class="num">1 956</td><td class="num">1 915 (97,9 %)</td><td class="num">64</td></tr>
 </tbody></table>
-<p>Ces chiffres sont vérifiés automatiquement à chaque modification de DataClira (test <code>e2e/cas-test-2000.spec.ts</code>).</p>
+<p>Ces chiffres sont vérifiés automatiquement à chaque modification de Moko (test <code>e2e/cas-test-2000.spec.ts</code>).</p>
 </body>
 </html>

@@ -1,4 +1,4 @@
-export const APP_NAME = "DataClira";
+export const APP_NAME = "Moko";
 
 /*
  * Identifiants de stockage local : FIGÉS, ne pas renommer.

@@ -43,7 +43,7 @@ export function HomeShowcase() {
       {showOrgs ? (
         <section aria-labelledby="partners-title" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6">
           <h2 id="partners-title" className="text-2xl font-semibold">
-            {tr("Ils travaillent avec DataClira", "They work with DataClira")}
+            {tr("Ils travaillent avec Moko", "They work with Moko")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {tr("Organisations dont l'identité a été vérifiée par notre équipe.", "Organisations whose identity was verified by our team.")}

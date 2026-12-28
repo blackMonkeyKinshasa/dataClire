@@ -83,7 +83,7 @@ function OAuthGoogleButton() {
     // Toujours visible ; si Google n'est pas encore activé dans Supabase, on le dit clairement.
     if (!(await googleProviderEnabled())) {
       setPending(false);
-      toast.error(tr("La connexion Google n’est pas encore activée sur DataClira. Utilisez le code par email.", "Google sign-in is not enabled on DataClira yet. Use the email code."));
+      toast.error(tr("La connexion Google n’est pas encore activée sur Moko. Utilisez le code par email.", "Google sign-in is not enabled on Moko yet. Use the email code."));
       return;
     }
     const supabase = createClient();

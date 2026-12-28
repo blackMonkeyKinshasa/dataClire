@@ -1,5 +1,5 @@
 /**
- * Fiches reçues → tableau DataClira, avec le dictionnaire issu du questionnaire
+ * Fiches reçues → tableau Moko, avec le dictionnaire issu du questionnaire
  * (types, libellés, bornes et modalités déjà connus : rien à deviner).
  */
 import type { Question, SurveyForm } from "@/lib/collect/form";

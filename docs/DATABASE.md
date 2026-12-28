@@ -1,4 +1,4 @@
-# DataClira — schéma complet de la base de données
+# Moko — schéma complet de la base de données
 
 > État au 15/12/2026. Source unique du schéma : `supabase/migrations/` (ADR 0006).
 > Tests : `supabase/tests/database/*.test.sql` (pgTAP). Sans Docker :
@@ -69,7 +69,7 @@ erDiagram
   plan_limits ||--o{ organizations : "limites de l'offre"
   organizations |o--o{ app_events : "erreurs"
 
-  profiles ||--o| platform_admins : "équipe DataClira"
+  profiles ||--o| platform_admins : "équipe Moko"
   platform_admins ||--o{ platform_audit_logs : trace
   platform_admins ||--o{ platform_incidents : gère
 ```
@@ -144,8 +144,8 @@ contrôlés par l'API Storage, chemins par la RLS.
 | Table | Colonnes clés | Notes |
 | --- | --- | --- |
 | `plan_limits` | `plan`, `max_members`, `max_projects`, `rows`, `storage_bytes`, `compute_seconds_month`, `ai_tokens_month`, `submissions_month` | Limites par offre (free / pro / team), lisibles de tous. |
-| `platform_admins` | `user_id`, `role` (`superadmin` < `support` < `observer`), `revoked_at` | Équipe DataClira, hors organisations ; double authentification exigée. |
-| `platform_audit_logs` | `actor_id`, `action`, `target_org_id`, `payload`, `at` | Actions de l'équipe DataClira, ajout seul. |
+| `platform_admins` | `user_id`, `role` (`superadmin` < `support` < `observer`), `revoked_at` | Équipe Moko, hors organisations ; double authentification exigée. |
+| `platform_audit_logs` | `actor_id`, `action`, `target_org_id`, `payload`, `at` | Actions de l'équipe Moko, ajout seul. |
 | `app_events` | `level`, `source`, `code`, `message`, `org_id`, `user_id`, `request_id`, `release`, `context` | Erreurs et avertissements, sans donnée personnelle ; purgés après 90 jours. |
 | `health_checks` | `component`, `status` (`ok` / `degraded` / `down`), `latency_ms` | Écrits par `/api/health` (auth, api, storage) et `record_db_health()` (database, jobs, collect), toutes les 5 min. |
 | `platform_incidents` | `title`, `severity`, `status`, `components`, `public_message`, `internal_notes` | Message public en bandeau ; notes internes réservées à l'équipe. |
@@ -172,7 +172,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 | Table / colonne | Colonnes clés | Notes |
 | --- | --- | --- |
 | `organizations.verified_at` | horodatage | Non nul = organisation vérifiée (badge). Écrit seulement par les fonctions d'examen ; remis à nul si l'organisation est renommée. |
-| `organization_verifications` | `org_id`, `requested_by`, `legal_name`, `category` (`ngo` / `university` / `research_institute` / `public_body` / `health_facility` / `company` / `other`), `country`, `registration_number`, `website`, `contact_email`, `contact_role`, `proof_url`, `description`, `status` (`pending` / `approved` / `rejected` / `withdrawn` / `revoked`), `review_note`, `reviewed_by`, `reviewed_at` | Lisible par les admins de l'organisation et l'équipe DataClira ; aucune écriture directe. Une demande en cours par organisation, 3 par semaine au plus ; refus et retrait toujours motivés. |
+| `organization_verifications` | `org_id`, `requested_by`, `legal_name`, `category` (`ngo` / `university` / `research_institute` / `public_body` / `health_facility` / `company` / `other`), `country`, `registration_number`, `website`, `contact_email`, `contact_role`, `proof_url`, `description`, `status` (`pending` / `approved` / `rejected` / `withdrawn` / `revoked`), `review_note`, `reviewed_by`, `reviewed_at` | Lisible par les admins de l'organisation et l'équipe Moko ; aucune écriture directe. Une demande en cours par organisation, 3 par semaine au plus ; refus et retrait toujours motivés. |
 | `site_settings` | une ligne : `tagline`, `contact_email`, `contact_phone`, `address`, `*_url` (site, LinkedIn, Facebook, X, YouTube, Instagram, GitHub, WhatsApp), `extra_links`, `show_partners`, `show_publications` | Lisible sans compte ; écrite par `platform_update_site_settings` (superadmin, aal2). ADR 0016. |
 | `user_activity_days` | `user_id`, `day` | Un jour actif par personne ; aucune lecture directe, écrit par `record_activity()`, purgé après 400 jours. ADR 0015. |
 | `publications.publisher_verified` | booléen | Recopié par la base (création, approbation, retrait, renommage), lisible sans compte. |
@@ -181,7 +181,7 @@ Facturation (Stripe) : pas de table tant que l'offre SaaS est en pause
 
 | Table | Colonnes clés | Notes |
 | --- | --- | --- |
-| `support_tickets` | `number`, `created_by`, `org_id`, `kind` (`bug` / `feature` / `chart` / `question` / `account` / `other`), `title`, `body`, `page`, `status` (`open` / `in_progress` / `waiting` / `resolved` / `closed`), `priority`, `assigned_to`, `awaiting_staff` | Lu par l'auteur et l'équipe DataClira (`observer`) ; aucune écriture directe. 10 tickets par jour et par personne. |
+| `support_tickets` | `number`, `created_by`, `org_id`, `kind` (`bug` / `feature` / `chart` / `question` / `account` / `other`), `title`, `body`, `page`, `status` (`open` / `in_progress` / `waiting` / `resolved` / `closed`), `priority`, `assigned_to`, `awaiting_staff` | Lu par l'auteur et l'équipe Moko (`observer`) ; aucune écriture directe. 10 tickets par jour et par personne. |
 | `support_ticket_messages` | `ticket_id`, `author_id`, `from_staff`, `internal`, `body` | Notes internes (`internal`) jamais lues par l'auteur ; 60 réponses par heure. |
 | `project_budgets` | `project_id` (clé), `org_id`, `currency` (ISO 4217), `notes` | Un budget par projet, à part des enquêtes. |
 | `budget_lines` | `project_id`, `category` (salaires, per diem, transport…), `label`, `quantity`, `unit_cost`, `amount` (calculé), `survey_id` | Prévisions ; depuis l'ADR 0021 : `funding_id`, `starts_on` / `ends_on` (période de décaissement). `project_budgets` reçoit `starts_on`, `ends_on`, `approval_threshold`. |
@@ -315,8 +315,8 @@ Guide d'exploitation (dimensionnement, PITR, réplica, vagues, test de charge) :
 | Tâches | `enqueue_job` (analyst ; researcher pour `ingest`, `execute`, `sync`, `ai`), `cancel_job` | analyst |
 | IA, quotas | `start_ai_session` (researcher), `current_month_usage` (admin) | — |
 | Supervision du propriétaire | `org_overview`, `org_activity`, `org_member_activity`, `org_field_monitoring`, `org_recent_errors`, `org_alerts`, `org_limits` | admin de l'organisation |
-| Supervision de la plateforme | `platform_overview`, `platform_org_stats`, `platform_job_stats`, `platform_error_summary`, `platform_timeseries` | équipe DataClira `observer` (aal2) |
-| Équipe DataClira | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
+| Supervision de la plateforme | `platform_overview`, `platform_org_stats`, `platform_job_stats`, `platform_error_summary`, `platform_timeseries` | équipe Moko `observer` (aal2) |
+| Équipe Moko | `platform_upsert_incident` (support), `platform_set_admin` (superadmin) | aal2 |
 | Profil | `complete_profile` (fiche + localisation, une transaction) | connecté, sur soi |
 | Publications | `withdraw_publication` (auteur ou admin), `can_read_publication`, `can_moderate_publication`, `can_reply_publication_comment` | connecté / visiteur |
 | Vérification | `request_org_verification`, `withdraw_org_verification` (admin de l'organisation) ; `platform_org_verifications` (observer), `platform_review_org_verification`, `platform_revoke_org_verification` (support) | voir ADR 0014 |
@@ -346,7 +346,7 @@ Guide d'exploitation (dimensionnement, PITR, réplica, vagues, test de charge) :
 
 Projets `restricted` : chaque ligne ci-dessus exige en plus `can_read_project()`.
 
-Équipe DataClira (`platform_admins`) : indicateurs agrégés de toute la plateforme, erreurs,
+Équipe Moko (`platform_admins`) : indicateurs agrégés de toute la plateforme, erreurs,
 santé, incidents ; **aucune lecture** des projets, fiches, datasets ou messages IA des
 organisations (ADR 0011).
 

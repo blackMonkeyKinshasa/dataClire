@@ -1,10 +1,10 @@
 /*
- * Service worker de l'application enquêteur (DataClira Collecte).
+ * Service worker de l'application enquêteur (Moko Collecte).
  * - Les pages /collect : réseau d'abord, copie gardée pour l'ouverture hors ligne.
  * - Les fichiers /_next/static (noms uniques par version) : cache d'abord.
  * - Les appels /api ne sont JAMAIS mis en cache : les fiches vivent dans IndexedDB.
  */
-const CACHE = "dataclira-collect-v3";
+const CACHE = "dataclira-collect-v4";
 const SHELL = "/collect";
 
 self.addEventListener("install", (event) => {

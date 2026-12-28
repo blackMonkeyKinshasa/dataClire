@@ -39,7 +39,7 @@ interface Data {
 
 const PREVIEW_ROWS = 50;
 
-/** Fiches reçues : suivi par enquêteur, aperçu, et import dans un projet DataClira. */
+/** Fiches reçues : suivi par enquêteur, aperçu, et import dans un projet Moko. */
 export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   const adminApi = useAdminApi();
   const [data, setData] = useState<Data | null>(null);
@@ -193,7 +193,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
             <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
             {tr("Actualiser", "Refresh")}
           </Button>
-          <Button type="button" variant="accent" size="sm" onClick={() => void importIntoProject()} disabled={!data.submissions.length} tip={tr("Créer un projet DataClira avec ces fiches et le dictionnaire du questionnaire, pour les nettoyer et faire le rapport", "Create a DataClira project with these records and the questionnaire dictionary, to clean them and build the report")}>
+          <Button type="button" variant="accent" size="sm" onClick={() => void importIntoProject()} disabled={!data.submissions.length} tip={tr("Créer un projet Moko avec ces fiches et le dictionnaire du questionnaire, pour les nettoyer et faire le rapport", "Create a Moko project with these records and the questionnaire dictionary, to clean them and build the report")}>
             <DatabaseZap className="size-4" />
             {tr("Importer dans un projet", "Import into a project")}
           </Button>

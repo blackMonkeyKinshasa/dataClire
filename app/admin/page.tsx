@@ -32,7 +32,7 @@ import { tr } from "@/lib/i18n";
 type Gate = "loading" | "signed-out" | "enroll" | "verify" | "ready" | "forbidden";
 
 /**
- * Console de l'équipe DataClira (ADR 0011) : agrégats seulement, jamais de données de recherche.
+ * Console de l'équipe Moko (ADR 0011) : agrégats seulement, jamais de données de recherche.
  * Double authentification (TOTP, niveau aal2) exigée par la base elle-même.
  */
 export default function AdminPage() {
@@ -56,7 +56,7 @@ export default function AdminPage() {
     for (const factor of factors?.all ?? []) {
       if (factor.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
     }
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `DataClira ${new Date().toISOString().slice(0, 10)}` });
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Moko ${new Date().toISOString().slice(0, 10)}` });
     if (error || !data) return toast.error(tr("Activation impossible. Réessayez.", "Could not start enrolment. Try again."));
     setEnroll({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
     setFactorId(data.id);
@@ -75,7 +75,7 @@ export default function AdminPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <BackButton fallback="/app" />
-          <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
+          <Link href="/" aria-label={tr("Accueil Moko", "Moko home")}>
             <Logo />
           </Link>
         </div>
@@ -88,7 +88,7 @@ export default function AdminPage() {
       {gate === "signed-out" ? (
         <Card className="mx-auto max-w-md p-6 text-sm">
           <SectionHeader icon={LogIn} title={<h1 className="text-xl font-semibold">{tr("Connexion requise", "Sign-in required")}</h1>} />
-          <p className="mt-2 text-muted-foreground">{tr("Réservé à l’équipe DataClira.", "DataClira team only.")}</p>
+          <p className="mt-2 text-muted-foreground">{tr("Réservé à l’équipe Moko.", "Moko team only.")}</p>
           <Link href="/login" className="mt-4 inline-block text-cyan-700 underline dark:text-cyan-400">
             {tr("Se connecter", "Sign in")}
           </Link>
@@ -140,7 +140,7 @@ export default function AdminPage() {
         <Card className="mx-auto max-w-md p-6 text-sm">
           <SectionHeader icon={Lock} title={<h1 className="text-xl font-semibold">{tr("Accès refusé", "Access denied")}</h1>} />
           <p className="mt-2 text-muted-foreground">
-            {tr("Ce compte ne fait pas partie de l’équipe DataClira.", "This account is not part of the DataClira team.")}
+            {tr("Ce compte ne fait pas partie de l’équipe Moko.", "This account is not part of the Moko team.")}
           </p>
         </Card>
       ) : null}
@@ -234,7 +234,7 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
     { key: "verifications" as const, label: tr("Vérifications", "Verifications"), badge: d.verifications_pending || undefined },
     { key: "support" as const, label: tr("Assistance", "Support"), badge: supportWaiting || undefined },
     { key: "site" as const, label: tr("Site public", "Public site") },
-    { key: "staff" as const, label: tr("Équipe DataClira", "DataClira team") },
+    { key: "staff" as const, label: tr("Équipe Moko", "Moko team") },
     { key: "roles" as const, label: tr("Rôles et droits", "Roles and rights") },
   ];
 

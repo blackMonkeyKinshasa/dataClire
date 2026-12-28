@@ -354,7 +354,7 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
               className="min-h-11"
               onClick={() => void importIntoProject()}
               disabled={!approximate && !expected}
-              tip={tr("Créer un projet DataClira avec les fiches de ce filtre et le dictionnaire du questionnaire", "Create a DataClira project with the records of this filter and the questionnaire dictionary")}
+              tip={tr("Créer un projet Moko avec les fiches de ce filtre et le dictionnaire du questionnaire", "Create a Moko project with the records of this filter and the questionnaire dictionary")}
             >
               <DatabaseZap className="size-4" />
               {approximate

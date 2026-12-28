@@ -1,4 +1,4 @@
-# DataClira
+# Moko
 
 Studio no-code de nettoyage et d'analyse des données de **malnutrition infantile** (enfants de 6 à 59 mois, standards OMS 2006 / CMAM). Stack : Next.js, TypeScript, Tailwind CSS, Zustand, PapaParse, Recharts.
 
@@ -42,7 +42,7 @@ Le bouton **FR / EN** de l’en-tête change toute l’interface, l’aide « ? 
 
 ## Architecture cible (en cours de validation)
 
-DataClira évolue vers une plateforme SaaS multi-tenant capable de traiter des dizaines de
+Moko évolue vers une plateforme SaaS multi-tenant capable de traiter des dizaines de
 millions de lignes, tout en conservant le mode local-first pour les données sensibles.
 
 | Document | Contenu |

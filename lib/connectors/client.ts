@@ -87,7 +87,7 @@ export async function fetchRemoteFormDefinition(provider: ConnectorProvider, acc
 const CONNECTOR_ERROR_TEXT_FR: Record<string, string> = {
   bad_request: "Demande incomplète. Vérifiez les champs.",
   invalid_server: "Adresse du serveur invalide. Exemple : https://kf.kobotoolbox.org",
-  blocked_server: "Ce serveur n'est pas joignable par DataClira (adresse interne ou privée).",
+  blocked_server: "Ce serveur n'est pas joignable par Moko (adresse interne ou privée).",
   auth: "Identifiants refusés. Vérifiez le jeton (Kobo) ou l'e-mail et le mot de passe (ODK).",
   not_found: "Formulaire ou projet introuvable sur ce serveur.",
   timeout: "Le serveur met trop de temps à répondre. Réessayez.",
@@ -102,7 +102,7 @@ const CONNECTOR_ERROR_TEXT_FR: Record<string, string> = {
 const CONNECTOR_ERROR_TEXT_EN: Record<string, string> = {
   bad_request: "Incomplete request. Check the fields.",
   invalid_server: "Invalid server address. Example: https://kf.kobotoolbox.org",
-  blocked_server: "DataClira cannot reach this server (internal or private address).",
+  blocked_server: "Moko cannot reach this server (internal or private address).",
   auth: "Credentials refused. Check the token (Kobo) or the e-mail and password (ODK).",
   not_found: "Form or project not found on this server.",
   timeout: "The server is taking too long to answer. Try again.",

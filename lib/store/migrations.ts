@@ -149,7 +149,7 @@ export function migratePersistedState(persisted: unknown, fromVersion: number): 
   let state: Json = isObject(persisted) ? { ...persisted } : {};
   if (fromVersion > PERSIST_VERSION) {
     console.warn(
-      `DataClira: données enregistrées par une version plus récente (v${fromVersion} > v${PERSIST_VERSION}).`,
+      `Moko: données enregistrées par une version plus récente (v${fromVersion} > v${PERSIST_VERSION}).`,
     );
     return state;
   }

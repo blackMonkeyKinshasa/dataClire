@@ -14,7 +14,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - Framework : Next.js 16 / React 19 / Tailwind CSS v4
 - `npm run dev` · `npm run build` · `npm run lint`
-- Produit : DataClira
+- Produit : Moko
 - Phase actuelle : local-first sans compte (`NEXT_PUBLIC_AUTH_ENABLED=false`), offre SaaS en pause (`NEXT_PUBLIC_SAAS_ENABLED=false`)
 - Domaine : toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) ; la malnutrition infantile (6–59 mois, OMS 2006 / CMAM) est un type de recherche parmi d'autres, avec ses moteurs dédiés
 - Base cloud : Supabase (Postgres + RLS), migrations dans `supabase/migrations/` (`docs/SUPABASE.md`, schéma : `docs/DATABASE.md`). Pas d'ORM.

@@ -1,4 +1,4 @@
-//! Noyaux numériques DataClira, compilés en WebAssembly (`wasm32-unknown-unknown`).
+//! Noyaux numériques Moko, compilés en WebAssembly (`wasm32-unknown-unknown`).
 //!
 //! ABI volontairement minimale (pas de wasm-bindgen) : le JS alloue un tampon `f64`
 //! dans la mémoire linéaire, y copie une colonne, appelle un noyau, relit le résultat.

@@ -18,7 +18,7 @@ export type CloudOrg = {
   kind: "personal" | "team";
   role: "owner" | "admin" | "researcher" | "analyst" | "viewer";
   defaultStorage: StorageMode;
-  /** Organisation vérifiée par l'équipe DataClira (badge), sinon null. */
+  /** Organisation vérifiée par l'équipe Moko (badge), sinon null. */
   verifiedAt: string | null;
   /** Logo (bucket public « org-logos »), exigé pour demander la vérification. */
   logoPath: string | null;

@@ -110,7 +110,7 @@ export function ImportQuestionsDialog({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "modele-questions-dataclira.csv";
+    link.download = "modele-questions-moko.csv";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

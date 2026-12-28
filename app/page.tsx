@@ -140,8 +140,8 @@ export default function HomePage() {
               </h1>
               <p className="max-w-xl text-lg leading-8 text-muted-foreground">
                 {tr(
-                  "DataClira collecte ou importe les données de votre étude, repère les erreurs de saisie, applique les contrôles et calculs propres à votre domaine, puis génère le rapport et le script reproductible. Avec un compte, travaillez en équipe, collectez sur le terrain et publiez vos rapports.",
-                  "DataClira collects or imports your study data, spots data-entry errors, applies the checks and calculations of your field, then produces the report and a reproducible script. With an account, work as a team, collect in the field and publish your reports.",
+                  "Moko collecte ou importe les données de votre étude, repère les erreurs de saisie, applique les contrôles et calculs propres à votre domaine, puis génère le rapport et le script reproductible. Avec un compte, travaillez en équipe, collectez sur le terrain et publiez vos rapports.",
+                  "Moko collects or imports your study data, spots data-entry errors, applies the checks and calculations of your field, then produces the report and a reproducible script. With an account, work as a team, collect in the field and publish your reports.",
                 )}
               </p>
               <HeroActions />

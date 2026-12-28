@@ -83,8 +83,8 @@ export function TicketThread({
                 ? tr("Note interne", "Internal note")
                 : message.from_staff
                   ? message.author_name
-                    ? tr(`${message.author_name}, équipe DataClira`, `${message.author_name}, DataClira team`)
-                    : tr("Équipe DataClira", "DataClira team")
+                    ? tr(`${message.author_name}, équipe Moko`, `${message.author_name}, Moko team`)
+                    : tr("Équipe Moko", "Moko team")
                   : (message.author_name ?? tr("Vous", "You"))}
               {" · "}
               {fmt.date(message.created_at)}

@@ -18,7 +18,7 @@ export interface ResearchTypeMeta {
   recommended: RuleEngineId[];
 }
 
-/** Type proposé à la création d'un projet : neutre, DataClira sert à toute recherche. */
+/** Type proposé à la création d'un projet : neutre, Moko sert à toute recherche. */
 export const DEFAULT_RESEARCH_TYPE: ResearchType = "autre";
 
 /**

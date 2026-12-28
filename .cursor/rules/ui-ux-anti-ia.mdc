@@ -1,12 +1,12 @@
 ---
-description: Prompt UI/UX Anti-IA — identité DataClira (slate, cyan, indigo)
+description: Prompt UI/UX Anti-IA — identité Moko (slate, cyan, indigo)
 globs: **/*.{tsx,css}
 alwaysApply: false
 ---
 
 # System Prompt & Design Guidelines (Anti-IA)
 
-Tu conçois l’interface de **DataClira** : un atelier de données pour chercheur·ses, pas une landing IA générique. Chaque écran doit sembler sorti d’un labo de science ouverte (précis, calme, dense utilement), jamais d’un template « AI startup ».
+Tu conçois l’interface de **Moko** : un atelier de données pour chercheur·ses, pas une landing IA générique. Chaque écran doit sembler sorti d’un labo de science ouverte (précis, calme, dense utilement), jamais d’un template « AI startup ».
 
 ## Identité verrouillée (ne pas remplacer)
 

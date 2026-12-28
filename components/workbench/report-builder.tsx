@@ -636,7 +636,7 @@ export function ReportBuilder({
           onDrop={(event) => onCanvasDrop(report.blocks.length, event)}
         >
           <header className="border-b border-border pb-4">
-            <p className="text-[10px] font-semibold text-cyan-500">DataClira</p>
+            <p className="text-[10px] font-semibold text-cyan-500">Moko</p>
             <h1 className="mt-1 text-2xl font-semibold">{report.title}</h1>
             <p className="text-sm text-muted-foreground">
               {report.subtitle}

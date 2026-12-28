@@ -16,8 +16,8 @@ export function PrivacyContent() {
       intro={
         <p>
           {tr(
-            "DataClira est un outil de préparation et d’analyse de données de recherche. Par défaut, il fonctionne entièrement dans votre navigateur : vos données de recherche restent sur votre appareil. Cette page explique ce que nous recevons lorsque vous créez un compte ou choisissez d’envoyer un projet dans le cloud, pourquoi, et quels sont vos droits.",
-            "DataClira is a tool to prepare and analyse research data. By default it runs entirely in your browser: your research data stays on your device. This page explains what we receive when you create an account or choose to send a project to the cloud, why, and what your rights are.",
+            "Moko est un outil de préparation et d’analyse de données de recherche. Par défaut, il fonctionne entièrement dans votre navigateur : vos données de recherche restent sur votre appareil. Cette page explique ce que nous recevons lorsque vous créez un compte ou choisissez d’envoyer un projet dans le cloud, pourquoi, et quels sont vos droits.",
+            "Moko is a tool to prepare and analyse research data. By default it runs entirely in your browser: your research data stays on your device. This page explains what we receive when you create an account or choose to send a project to the cloud, why, and what your rights are.",
           )}
         </p>
       }
@@ -61,8 +61,8 @@ export function PrivacyContent() {
               </p>
               <p>
                 {tr(
-                  "Ces informations servent uniquement à créer et ouvrir votre compte DataClira. Elles ne sont pas partagées avec des tiers, sauf les prestataires techniques listés plus bas qui hébergent le service. L’utilisation des informations reçues des API Google respecte la ",
-                  "This information is used only to create and open your DataClira account. It is not shared with third parties, except the technical providers listed below that host the service. Use of information received from Google APIs adheres to the ",
+                  "Ces informations servent uniquement à créer et ouvrir votre compte Moko. Elles ne sont pas partagées avec des tiers, sauf les prestataires techniques listés plus bas qui hébergent le service. L’utilisation des informations reçues des API Google respecte la ",
+                  "This information is used only to create and open your Moko account. It is not shared with third parties, except the technical providers listed below that host the service. Use of information received from Google APIs adheres to the ",
                 )}
                 <a className="text-cyan-700 underline underline-offset-2 dark:text-cyan-400" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">
                   Google API Services User Data Policy
@@ -85,8 +85,8 @@ export function PrivacyContent() {
               </p>
               <p>
                 {tr(
-                  "Ces données sont accessibles seulement aux membres de votre organisation, selon leur rôle (contrôle d’accès appliqué par la base de données). L’équipe DataClira ne consulte pas le contenu de vos projets ; ses outils de supervision ne voient que des compteurs et des informations techniques.",
-                  "This data is accessible only to members of your organization, according to their role (access control enforced by the database). The DataClira team does not look at the content of your projects; its monitoring tools only see counts and technical information.",
+                  "Ces données sont accessibles seulement aux membres de votre organisation, selon leur rôle (contrôle d’accès appliqué par la base de données). L’équipe Moko ne consulte pas le contenu de vos projets ; ses outils de supervision ne voient que des compteurs et des informations techniques.",
+                  "This data is accessible only to members of your organization, according to their role (access control enforced by the database). The Moko team does not look at the content of your projects; its monitoring tools only see counts and technical information.",
                 )}
               </p>
               <p>{tr("Vous restez responsable des données de recherche que vous importez (voir les conditions d’utilisation).", "You remain responsible for the research data you import (see the terms of service).")}</p>

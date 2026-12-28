@@ -271,7 +271,7 @@ export const useAppStore = create<AppState>()(
         });
         // Effacement des données brutes locales de ce compte (RGPD) ; les autres comptes
         // de ce navigateur gardent les leurs.
-        for (const id of ids) void deleteTable(id).catch((error) => console.error("DataClira: effacement local incomplet", error));
+        for (const id of ids) void deleteTable(id).catch((error) => console.error("Moko: effacement local incomplet", error));
       },
       changePlan: (plan, interval = "monthly") => {
         const period = interval === "annual" ? 365 : 30;
@@ -408,7 +408,7 @@ export const useAppStore = create<AppState>()(
       }),
       onRehydrateStorage: () => (_state, error) => {
         if (error) {
-          console.error("DataClira: échec de restauration du workbench", error);
+          console.error("Moko: échec de restauration du workbench", error);
         }
       },
     },
@@ -497,7 +497,7 @@ function schedulePipeline(project: Project) {
     .then((outcome) => {
       if (outcome.status === "superseded" || requested.get(project.id) !== key) return;
       if (outcome.status === "error") {
-        console.error(`DataClira: calcul impossible pour « ${project.name} »`, outcome.error);
+        console.error(`Moko: calcul impossible pour « ${project.name} »`, outcome.error);
         setPipelineStatus(project.id, { state: "error", error: outcome.error });
         return;
       }
@@ -518,7 +518,7 @@ function syncDerivedState(projects: Project[]) {
     if (savedTables.get(project.id) !== project.raw) {
       savedTables.set(project.id, project.raw);
       void saveTable(project.id, project.raw).catch((error) =>
-        console.error("DataClira: sauvegarde des données brutes impossible", error),
+        console.error("Moko: sauvegarde des données brutes impossible", error),
       );
     }
   }
@@ -556,7 +556,7 @@ export async function restoreWorkbench() {
     }
     // Projet de démonstration : même identifiant dans chaque espace, données régénérées.
     if (!raw && project.id === SAMPLE_PROJECT_ID) raw = createSampleProject().raw;
-    if (!raw) console.error(`DataClira: données brutes introuvables pour « ${project.name} »`);
+    if (!raw) console.error(`Moko: données brutes introuvables pour « ${project.name} »`);
     // `clean` n'est jamais persisté : vide jusqu'au premier calcul du worker.
     const next = {
       ...project,
@@ -615,7 +615,7 @@ export function openWorkspace(userId: string | null): Promise<void> {
     useAppStore.persist.setOptions({ name });
     if (userId && name !== LEGACY_WORKSPACE) {
       await moveWorkspace(LEGACY_WORKSPACE, name, (state) => ownsLegacyWorkspace(state, userId)).catch((error) =>
-        console.error("DataClira: reprise des projets locaux impossible", error),
+        console.error("Moko: reprise des projets locaux impossible", error),
       );
     }
     await useAppStore.persist.rehydrate();

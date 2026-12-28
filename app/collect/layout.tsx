@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "Collecte DataClira — Enquêteurs",
+  title: "Collecte Moko — Enquêteurs",
   description: "Application des enquêteurs : saisie des fiches hors ligne, envoi sécurisé au superviseur.",
   manifest: "/collect.webmanifest",
   appleWebApp: { capable: true, title: "Collecte", statusBarStyle: "default" },

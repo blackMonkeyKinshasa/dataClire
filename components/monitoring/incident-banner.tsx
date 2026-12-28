@@ -8,7 +8,7 @@ import { tr } from "@/lib/i18n";
 
 type Incident = { id: string; title: string; severity: string; public_message: string | null };
 
-/** Incident publié par l'équipe DataClira : bandeau pour les personnes connectées. */
+/** Incident publié par l'équipe Moko : bandeau pour les personnes connectées. */
 export function IncidentBanner() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
 

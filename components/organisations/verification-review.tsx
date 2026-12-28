@@ -34,7 +34,7 @@ function SafeLink({ href }: { href: string | null }) {
 }
 
 /**
- * Console de l'équipe DataClira : examen des demandes de vérification
+ * Console de l'équipe Moko : examen des demandes de vérification
  * (approuver, refuser avec motif) et retrait d'un badge déjà accordé.
  */
 export function VerificationReview() {

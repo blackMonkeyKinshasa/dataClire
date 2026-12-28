@@ -27,7 +27,7 @@ export type PublicationSummary = {
   id: string;
   org_id: string;
   publisher: string;
-  /** L'organisation éditrice est vérifiée par l'équipe DataClira (recopié par la base). */
+  /** L'organisation éditrice est vérifiée par l'équipe Moko (recopié par la base). */
   publisher_verified: boolean;
   title: string;
   summary: string;
