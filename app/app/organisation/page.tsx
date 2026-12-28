@@ -220,7 +220,7 @@ export default function OrganisationPage() {
             </div>
           ) : null}
           {org?.kind === "team" ? (
-            <Button variant="ghost" onClick={() => void leave(org)}>
+            <Button variant="ghost" onClick={() => void leave(org)} tip={tr("Quitter l'organisation", "Leave the organisation")}>
               <LogOut aria-hidden />
               {tr("Quitter", "Leave")}
             </Button>

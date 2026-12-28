@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { ClipboardList, RotateCcw, X } from "lucide-react";
+import { ArrowRight, ClipboardList, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChartCard, DailyBars, DailyLines, EmptyChart, Kpi, KpiStrip, ShareBar, dailyTable } from "@/components/monitoring/charts";
 import { StatusPill, fmt, type Status } from "@/components/monitoring/ui";
@@ -144,9 +144,7 @@ export function OrgOverview({ bundle, alerts }: { bundle: OrgBundle; alerts: Ret
           {d.quality.not_imported > 0 ? (
             <ChartCard title={tr("Fiches pas encore importées", "Submissions not yet imported")} why={tr("Elles ne sont pas dans le jeu de données analysé.", "They are not in the dataset being analysed.")}>
               <p className="text-2xl font-semibold tabular-nums">{fmt.n(d.quality.not_imported)}</p>
-              <Link href="/app/collect" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-cyan-700 underline underline-offset-4 dark:text-cyan-400">
-                {tr("Ouvrir la collecte pour importer", "Open collection to import")}
-              </Link>
+              <SurveysToImport bundle={bundle} />
             </ChartCard>
           ) : null}
         </div>
@@ -201,6 +199,40 @@ function Alerts({ alerts: { open, closedCount, close, reopen } }: { alerts: Retu
           </Button>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** Un lien par enquête, vers ses fiches reçues : le bon projet s'ouvre sans avoir à le choisir. */
+function SurveysToImport({ bundle }: { bundle: OrgBundle }) {
+  // La collecte s'ouvre à partir du rôle « chercheur ».
+  if (!["owner", "admin", "researcher"].includes(bundle.dashboard.role))
+    return <p className="mt-2 text-sm text-muted-foreground">{tr("Un chercheur ou un administrateur de l'espace peut les importer.", "A researcher or an administrator of the space can import them.")}</p>;
+  const surveys = bundle.dashboard.surveys.filter((survey) => survey.submissions > 0);
+  if (!surveys.length)
+    return (
+      <Link href="/app/collect" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-cyan-700 underline underline-offset-4 dark:text-cyan-400">
+        {tr("Ouvrir la collecte pour importer", "Open collection to import")}
+      </Link>
+    );
+  return (
+    <div className="mt-2">
+      <p className="text-sm text-muted-foreground">{tr("Choisissez l'enquête à importer :", "Choose the survey to import:")}</p>
+      <ul className="mt-1 max-h-72 divide-y divide-border overflow-y-auto">
+        {surveys.map((survey) => (
+          <li key={survey.id}>
+            <Link href={`/app/collect/${survey.id}?vue=donnees`} className="group flex min-h-11 items-center justify-between gap-3 py-2 text-sm">
+              <span className="min-w-0">
+                <span className="block font-semibold text-cyan-700 underline-offset-4 group-hover:underline dark:text-cyan-400">{survey.title}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {survey.project} · {tr(`${fmt.n(survey.submissions)} fiche(s) reçue(s)`, `${fmt.n(survey.submissions)} submission(s) received`)}
+                </span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

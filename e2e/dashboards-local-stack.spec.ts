@@ -81,6 +81,8 @@ function seed(owner: string) {
     update public.profiles set full_name = initcap(split_part(email, '.', 1)) where email like '%.${run}@example.org' and full_name is null;
   `);
   const project = sql(`insert into public.research_projects (org_id, name) values ('${orgId}', 'Nutrition Kwilu') returning id`).split("\n")[0];
+  // Second projet : la collecte ne peut plus deviner lequel ouvrir.
+  sql(`insert into public.research_projects (org_id, name) values ('${orgId}', 'Autre étude')`);
   const survey = sql(`insert into public.surveys (org_id, project_id, title, status) values ('${orgId}', '${project}', 'Dépistage des ménages', 'open') returning id`).split("\n")[0];
   const survey2 = sql(`insert into public.surveys (org_id, project_id, title, status, public_enabled, public_token, public_max_submissions)
     values ('${orgId}', '${project}', 'Satisfaction des centres', 'open', true, md5('${run}'), 300) returning id`).split("\n")[0];
@@ -158,7 +160,7 @@ test("propriétaire : vue d'ensemble, terrain, consommation", async () => {
   }
   await expect(page.getByRole("region", { name: "Chiffres clés de la collecte" }).getByText("Fiches reçues")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fiches reçues par jour" })).toBeVisible();
-  await expect(page.getByText("Dépistage des ménages", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table").getByText("Dépistage des ménages", { exact: true })).toBeVisible();
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await page.screenshot({ path: "test-results/dash-org-overview.png", fullPage: true });
 
@@ -173,6 +175,9 @@ test("propriétaire : vue d'ensemble, terrain, consommation", async () => {
   await expect(page.getByRole("tooltip")).toContainText("L'argent des projets");
   await page.getByRole("button", { name: "Aide : Fiches à vérifier" }).hover();
   await expect(page.getByRole("tooltip").filter({ hasText: "contrôle automatique" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Quitter", exact: true }).hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Quitter l'organisation" })).toBeVisible();
 
   // Alertes : fermées une à une ou toutes, le chiffre suit, le choix est gardé.
   await alerts.getByRole("button", { name: /^Fermer l'alerte/ }).first().click();
@@ -206,6 +211,22 @@ test("propriétaire : vue d'ensemble, terrain, consommation", async () => {
   await expect(page.getByText("Fiches reçues ce mois")).toBeVisible();
   await expect(page.getByText(/Fin de mois au rythme actuel/).first()).toBeVisible();
   await page.screenshot({ path: "test-results/dash-org-usage.png", fullPage: true });
+});
+
+test("fiches pas encore importées : le lien ouvre l'enquête du bon projet", async () => {
+  await page.goto("/app/organisation");
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
+  await page.getByRole("link", { name: /^Satisfaction des centres/ }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/dash-org-import.png" });
+  await page.getByRole("link", { name: /^Satisfaction des centres/ }).click();
+  await expect(page.getByLabel("Titre de l'enquête")).toHaveValue("Satisfaction des centres");
+  await expect(page.getByRole("tab", { name: "Données reçues" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("submission-count")).toHaveText("120");
+  // Retour à la liste : le projet de l'enquête, sans le redemander.
+  await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
+  await expect(page.getByText("Projet : Nutrition Kwilu")).toBeVisible();
+  await page.goto("/app/organisation");
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
 });
 
 test("propriétaire : équipe, invitation, changement de rôle", async () => {
@@ -245,7 +266,10 @@ test("analyste invitée : rejoint l'espace et ne voit que sa part", async ({ bro
   await expect(tabs.getByRole("tab", { name: /^Terrain/ })).toHaveCount(0);
   await expect(tabs.getByRole("tab", { name: /^Équipe/ })).toHaveCount(0);
   await expect(other.getByText("Votre rôle : Analyste")).toBeVisible();
-  await expect(other.getByText("Dépistage des ménages", { exact: true })).toBeVisible();
+  await expect(other.getByRole("table").getByText("Dépistage des ménages", { exact: true })).toBeVisible();
+  // Pas de lien vers la collecte : ce rôle ne peut pas l'ouvrir.
+  await expect(other.getByRole("heading", { name: "Fiches pas encore importées" })).toBeVisible();
+  await expect(other.getByRole("link", { name: /^Satisfaction des centres/ })).toHaveCount(0);
   await other.close();
 });
 
