@@ -12,11 +12,13 @@ import { compressReceiptPhoto, RECEIPT_TARGET_BYTES } from "@/lib/budget/receipt
 export type BudgetProject = { id: string; name: string };
 export type BudgetAgent = { id: string; name: string; pseudonym: string | null; role: "enumerator" | "supervisor" };
 export type ProjectBudget = {
-  budget: { currency: string; notes: string; starts_on: string | null; ends_on: string | null; approval_threshold: number | null } | null;
+  budget: { currency: string; notes: string; starts_on: string | null; ends_on: string | null; approval_threshold: number | null; /** Enquête reprise par les nouvelles lignes ; nulle = commun au projet. */ default_survey_id: string | null } | null;
   /** Gestion financière disponible sur ce serveur (migration 20261227090000). */
   finance: boolean;
   /** Prévisions en nombre × durée (migration 20270111090000). */
   durations: boolean;
+  /** Unités 1 et 2 étendues, enquête choisie une fois (migration 20270112090000). */
+  units: boolean;
   sources: FundingSource[];
   tranches: Tranche[];
   lines: BudgetLine[];
@@ -66,8 +68,14 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
     ]);
   let finance = true;
   let durations = true;
-  let [budget, lines, expenses] = await read(FIN_BUDGET, `${FIN_LINE}, units, duration, duration_unit`, FIN_EXPENSE);
+  let units = true;
+  let [budget, lines, expenses] = await read(`${FIN_BUDGET}, default_survey_id`, `${FIN_LINE}, units, duration, duration_unit`, FIN_EXPENSE);
   const outdated = () => [budget.error, lines.error, expenses.error].some((error) => error?.code === "42703" || error?.code === "PGRST204");
+  // Serveur sans la migration des unités : enquête choisie ligne par ligne.
+  if (outdated()) {
+    units = false;
+    [budget, lines, expenses] = await read(FIN_BUDGET, `${FIN_LINE}, units, duration, duration_unit`, FIN_EXPENSE);
+  }
   // Serveur sans la migration des durées : quantité seule.
   if (outdated()) {
     durations = false;
@@ -117,10 +125,12 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
           starts_on: (b.starts_on as string | null) ?? null,
           ends_on: (b.ends_on as string | null) ?? null,
           approval_threshold: b.approval_threshold == null ? null : num(b.approval_threshold),
+          default_survey_id: (b.default_survey_id as string | null) ?? null,
         }
       : null,
     finance,
     durations,
+    units,
     sources: ((sources.data ?? []) as FundingSource[]).map((row) => ({ ...row, amount: num(row.amount), indirect_rate: num(row.indirect_rate) })),
     tranches: ((tranches.data ?? []) as Tranche[]).map((row) => ({ ...row, amount: num(row.amount), received_amount: row.received_amount == null ? null : num(row.received_amount) })),
     lines: ((lines.data ?? []) as unknown as BudgetLine[]).map((row) => ({ ...row, quantity: num(row.quantity), units: row.units == null ? null : num(row.units), duration: row.duration == null ? null : num(row.duration), unit_cost: num(row.unit_cost), amount: num(row.amount) })),
@@ -137,8 +147,15 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
   };
 }
 
-export async function openBudget(org: string, project: string, currency: string): Promise<Result> {
-  return createClient().from("project_budgets").insert({ org_id: org, project_id: project, currency });
+export async function openBudget(org: string, project: string, currency: string, survey?: string): Promise<Result> {
+  return createClient()
+    .from("project_budgets")
+    .insert({ org_id: org, project_id: project, currency, ...(survey ? { default_survey_id: survey } : {}) });
+}
+
+/** Enquête des prochaines prévisions et dépenses ; les lignes déjà saisies ne changent pas. */
+export async function setBudgetSurvey(project: string, survey: string | null): Promise<Result> {
+  return createClient().from("project_budgets").update({ default_survey_id: survey }).eq("project_id", project);
 }
 
 export async function setBudgetSettings(

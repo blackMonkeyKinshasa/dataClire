@@ -708,7 +708,7 @@ function forecastSections(ctx: FinanceReportContext): ReportSection[] {
     id: "forecast-lines",
     title: tr("Détail des postes", "Budget items"),
     paragraphs: [
-      tr("Montant = quantité (nombre × durée) × coût unitaire. Un sous-total suit chaque catégorie.", "Amount = quantity (number × duration) × unit cost. A subtotal follows each category."),
+      tr("Montant = quantité (fréquence 1 × fréquence 2) × coût unitaire. Un sous-total suit chaque catégorie.", "Amount = quantity (frequency 1 × frequency 2) × unit cost. A subtotal follows each category."),
     ],
     table: categories.length
       ? {

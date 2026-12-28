@@ -75,7 +75,9 @@ select throws_ok($$ insert into public.budget_lines (org_id, project_id, categor
   ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'salary', 'Faux', 12, 20, 'day', 999, 15, 'b0000000-0000-4000-8000-000000000002') $$, '23514', null, 'quantité différente de nombre × durée : refusée');
 select throws_ok($$ insert into public.budget_lines (org_id, project_id, category, label, units, quantity, unit_cost, created_by) values
   ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'salary', 'Faux', 12, 12, 15, 'b0000000-0000-4000-8000-000000000002') $$, '23514', null, 'durée incomplète : refusée');
-delete from public.budget_lines where label = 'Avec durée';
+select lives_ok($$ insert into public.budget_lines (org_id, project_id, category, label, units, duration, duration_unit, quantity, unit_cost, created_by) values
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'litre', 'Avec unités', 2, 3, 'lump_sum', 6, 15, 'b0000000-0000-4000-8000-000000000002') $$, 'prévision : unités litre et forfait');
+delete from public.budget_lines where label in ('Avec durée', 'Avec unités');
 reset role;
 update public.budget_lines set id = '60000000-0000-4000-8000-000000000060' where label = 'Enquêteurs';
 set local role authenticated;

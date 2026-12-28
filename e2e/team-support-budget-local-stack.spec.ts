@@ -144,6 +144,8 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   const tabs = page.getByRole("tablist", { name: "Sections du tableau de bord" });
   await tabs.getByRole("tab", { name: /^Budget/ }).click();
   await page.getByLabel("Devise du projet").selectOption("CDF");
+  // Enquête choisie une seule fois : la seule du projet est déjà proposée.
+  await expect(page.getByLabel("Enquête", { exact: true }).locator("option:checked")).toHaveText("Ménages de Kisangani");
   await page.getByRole("button", { name: "Ouvrir le budget" }).click();
   await expect(page.getByText("Budget ouvert.")).toBeVisible();
   // Gestion financière (ADR 0021) : prévisions et dépenses sont sous « Budget et dépenses ».
@@ -151,9 +153,9 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
 
   const line = page.getByRole("form", { name: "Ajouter une prévision" });
   await line.getByLabel("Poste").fill("Enquêteurs : 2 × 10 jours");
-  await line.getByLabel("Catégorie").selectOption({ label: "Salaires" });
-  await line.getByLabel("Enquête").selectOption({ label: "Ménages de Kisangani" });
-  await line.getByLabel("Nombre").fill("20");
+  await line.getByLabel("Unité 1").selectOption({ label: "Salaires" });
+  await expect(line.getByLabel("Enquête")).toHaveCount(0);
+  await line.getByLabel("Fréquence 1").fill("20");
   await line.getByLabel("Coût unitaire").fill("25 000");
   await expect(line.getByText(/Montant prévu : 500\s000/)).toBeVisible();
   await line.getByRole("button", { name: "Ajouter la prévision" }).click();
@@ -162,13 +164,15 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   const expense = page.getByRole("form", { name: "Enregistrer une dépense" });
   await expense.getByLabel("Libellé").fill("Salaire semaine 1");
   await expense.getByLabel("Montant (CDF)").fill("300000");
-  await expense.getByLabel("Enquête").selectOption({ label: "Ménages de Kisangani" });
+  await expect(expense.getByLabel("Enquête")).toHaveCount(0);
   await expense.getByLabel("Agent de terrain (facultatif)").selectOption({ label: `${pseudonym} · Patrick Lokwa` });
   await expense.getByRole("button", { name: "Enregistrer la dépense" }).click();
   await expect(page.getByText("Dépense enregistrée.")).toBeVisible();
 
   await expect(expense.getByLabel("Libellé")).toHaveValue("");
   await expect(page.getByRole("row").filter({ hasText: "Salaire semaine 1" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Enquêteurs : 2 × 10 jours.*Ménages de Kisangani/ })).toBeVisible();
+  await expect(page.getByLabel("Enquête du budget").locator("option:checked")).toHaveText("Ménages de Kisangani");
   await expense.getByLabel("Libellé").fill("Carburant moto");
   await expense.getByLabel("Montant (CDF)").fill("80 000");
   await expense.getByLabel("Catégorie").selectOption({ label: "Transport et carburant" });

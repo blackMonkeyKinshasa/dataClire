@@ -90,3 +90,7 @@
   ses données ne partent pas. Envoyé plus tard dans le cloud, il rejoint ce même projet.
 - **Nombre × durée** : une prévision peut détailler `units` × `duration` (jours, semaines,
   mois) ; `quantity` reste le total qui multiplie le coût unitaire.
+- **Unités** : le formulaire parle de Poste, Unité 1, Fréquence 1, Fréquence 2, Unité 2. Unité 1
+  est la colonne `category`, élargie à personne, forfait, litre et pièce.
+- **Enquête une seule fois** : choisie à l'ouverture du budget (`default_survey_id`), reprise par
+  chaque prévision ; une dépense suit l'enquête et la catégorie de sa prévision.

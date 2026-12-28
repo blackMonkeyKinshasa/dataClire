@@ -96,20 +96,32 @@ test("budget : projet resté sur l'appareil, sans enquête ni données envoyées
   await expect(page.getByLabel(/Agent de terrain/)).toHaveCount(0);
   const plan = page.getByRole("form", { name: "Ajouter une prévision" });
   await plan.getByLabel("Poste").fill("Numérisation des dossiers");
-  await expect(plan.getByLabel("Coût unitaire")).toBeVisible();
-  await plan.getByLabel("Nombre").fill("12");
-  await plan.getByLabel("Durée (facultatif)").getByRole("textbox").fill("20");
-  await plan.getByLabel("Unité de temps").selectOption({ label: "jours" });
+  await expect(plan.getByLabel("Unité 1").locator("optgroup").first().locator("option")).toHaveText(["Personne", "Forfait", "Litre", "Pièce"]);
+  await expect(plan.getByLabel("Coût par personne")).toBeVisible();
+  await plan.getByLabel("Fréquence 1").fill("12");
+  await plan.getByLabel("Fréquence 2").fill("20");
+  await plan.getByLabel("Unité 2").selectOption({ label: "jours" });
   await plan.getByLabel("Coût par jour").fill("15");
-  await expect(plan.getByText(/12 × 20 jours × 15,00.CDF\. Montant prévu : 3.600,00.CDF/)).toBeVisible();
+  await expect(plan.getByText(/12 personnes × 20 jours × 15,00.CDF\. Montant prévu : 3.600,00.CDF/)).toBeVisible();
   await plan.getByRole("button", { name: "Ajouter la prévision" }).click();
   await expect(page.getByRole("cell", { name: "Numérisation des dossiers", exact: true })).toBeVisible();
-  await expect(page.getByRole("cell", { name: /^12 × 20 jours × 15,00/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^12 personnes × 20 jours × 15,00/ })).toBeVisible();
   await plan.getByLabel("Poste").fill("Scanner");
-  await plan.getByLabel("Coût unitaire").fill("400");
+  await plan.getByLabel("Unité 1").selectOption("Pièce");
+  await plan.getByLabel("Unité 2").selectOption("forfaits");
+  await plan.getByLabel("Fréquence 2").fill("2");
+  await plan.getByLabel("Coût par forfait").fill("200");
   await plan.getByRole("button", { name: "Ajouter la prévision" }).click();
-  await expect(page.getByRole("cell", { name: /^1 × 400,00/ })).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^1 pièce × 2 forfaits × 200,00/ })).toBeVisible();
   await page.screenshot({ path: "test-results/budget-no-survey.png", fullPage: true });
+  // Une dépense reprend l'unité de sa prévision.
+  const expense = page.getByRole("form", { name: "Enregistrer une dépense" });
+  await expense.getByLabel("Prévision (facultatif)").selectOption({ label: "Scanner" });
+  await expect(expense.getByLabel("Catégorie").locator("option:checked")).toHaveText("Pièce");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await plan.screenshot({ path: "test-results/budget-form-phone.png" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.setViewportSize({ width: 1280, height: 900 });
   expect(sql(`select count(*) || '|' || (select count(*) from public.datasets d join public.research_projects q on q.id = d.project_id where q.name = '${PROJECT}') from public.research_projects where name = '${PROJECT}'`)).toBe("1|0");
 
   // Envoyé plus tard dans le cloud : les données rejoignent le même projet.

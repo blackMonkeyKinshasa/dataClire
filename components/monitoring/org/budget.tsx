@@ -19,12 +19,15 @@ import { financeAnalysis } from "@/lib/budget/finance";
 import { attachReceipts, ReceiptsPanel, ReceiptsToggle } from "@/components/monitoring/org/budget-receipts";
 import {
   BUDGET_CATEGORIES,
+  BUDGET_UNITS,
   COMMON_CURRENCIES,
   budgetSummary,
   categoryLabel,
   expensesCsv,
   formatMoney,
   DURATION_UNITS,
+  TIME_UNITS,
+  costLabel,
   durationLabel,
   lineAmount,
   lineQuantity,
@@ -36,6 +39,7 @@ import {
   RECEIPTS_PER_EXPENSE,
   receiptProblem,
   type BudgetCategory,
+  type BudgetUnit,
   type ExpenseStatus,
   type Part,
 } from "@/lib/budget/budget";
@@ -53,6 +57,7 @@ import {
   loadProjectBudget,
   openBudget,
   setBudgetCurrency,
+  setBudgetSurvey,
   type BudgetProject,
   type ProjectBudget,
 } from "@/lib/budget/client";
@@ -176,8 +181,9 @@ export function OrgBudget({ orgId, orgName = "", isAdmin = false, initialProject
       ) : !data.budget ? (
         <OpenBudget
           key={projectId}
-          onOpen={async (currency) => {
-            const { error } = await openBudget(orgId, projectId, currency);
+          surveys={data.units ? data.surveys : []}
+          onOpen={async (currency, survey) => {
+            const { error } = await openBudget(orgId, projectId, currency, survey);
             if (error) {
               toast.error(budgetError(error));
               return;
@@ -347,14 +353,16 @@ function CurrencySelect({ id, value, onChange }: { id: string; value: string; on
   );
 }
 
-function OpenBudget({ note, onOpen }: { note?: string; onOpen: (currency: string) => Promise<unknown> }) {
+function OpenBudget({ note, surveys = [], onOpen }: { note?: string; surveys?: ProjectBudget["surveys"]; onOpen: (currency: string, survey: string) => Promise<unknown> }) {
   const id = useId();
+  // Une seule enquête : c'est elle, sauf avis contraire.
+  const [survey, setSurvey] = useState(surveys.length === 1 ? surveys[0].id : "");
   const [currency, setCurrency] = useState("USD");
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setPending(true);
-    await onOpen(currency);
+    await onOpen(currency, survey);
     setPending(false);
   }
   return (
@@ -374,8 +382,21 @@ function OpenBudget({ note, onOpen }: { note?: string; onOpen: (currency: string
             <CurrencySelect id={`${id}-currency`} value={currency} onChange={setCurrency} />
           </div>
         </div>
+        {surveys.length ? (
+          <div className="w-full max-w-sm sm:w-72">
+            <Label htmlFor={`${id}-survey`}>{tr("Enquête", "Survey")}</Label>
+            <div className="mt-1">
+              <SurveySelect id={`${id}-survey`} surveys={surveys} value={survey} onChange={setSurvey} describedBy={`${id}-survey-hint`} />
+            </div>
+          </div>
+        ) : null}
         <Button type="submit" disabled={pending}>{tr("Ouvrir le budget", "Open the budget")}</Button>
       </div>
+      {surveys.length ? (
+        <p id={`${id}-survey-hint`} className="text-xs text-muted-foreground">
+          {tr("L'enquête est reprise automatiquement dans chaque prévision et chaque dépense. Modifiable ensuite.", "The survey is filled in automatically on every planned item and expense. You can change it later.")}
+        </p>
+      ) : null}
     </form>
   );
 }
@@ -423,6 +444,13 @@ function BudgetView({
     if (!ok) return;
     const { error } = await setBudgetCurrency(projectId, next);
     if (error) return toast.error(budgetError(error));
+    await onChanged();
+  }
+
+  async function changeSurvey(next: string) {
+    const { error } = await setBudgetSurvey(projectId, next || null);
+    if (error) return toast.error(budgetError(error));
+    toast.success(tr("Enquête du budget enregistrée.", "Budget survey saved."));
     await onChanged();
   }
 
@@ -566,6 +594,17 @@ function BudgetView({
         ) : null}
       </div>
 
+      {data.units && data.surveys.length ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Label htmlFor={`${id}-budget-survey`} className="mb-0 text-sm">{tr("Enquête du budget", "Budget survey")}</Label>
+          <div className="w-full sm:w-72">
+            <SurveySelect id={`${id}-budget-survey`} surveys={data.surveys} value={data.budget!.default_survey_id ?? ""} onChange={(next) => void changeSurvey(next)} describedBy={`${id}-budget-survey-hint`} />
+          </div>
+          <p id={`${id}-budget-survey-hint`} className="text-xs text-muted-foreground">
+            {tr("Reprise automatiquement dans les nouvelles prévisions et dépenses.", "Filled in automatically on new planned items and expenses.")}
+          </p>
+        </div>
+      ) : null}
       <LineForm orgId={orgId} projectId={projectId} data={data} money={money} onAdded={onChanged} />
       <section aria-labelledby={`${id}-lines`} className="space-y-2">
         <h3 id={`${id}-lines`} className="text-base font-semibold">{tr("Prévisions", "Planned items")}</h3>
@@ -575,13 +614,11 @@ function BudgetView({
               <thead className="text-left text-xs text-muted-foreground">
                 <tr className="border-b border-border">
                   <th scope="col" className="px-4 py-2 font-semibold">{tr("Poste", "Item")}</th>
-                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Catégorie", "Category")}</th>
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Unité 1", "Unit 1")}</th>
                   {data.surveys.length ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Enquête", "Survey")}</th> : null}
                   {data.finance ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Source · période", "Source · period")}</th> : null}
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Quantité × coût", "Quantity × cost")}</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Montant", "Amount")}</th>
-                  {data.finance ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Statut", "Status")}</th> : null}
-                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Justificatifs", "Receipts")}</th>
                   <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
                 </tr>
               </thead>
@@ -637,6 +674,8 @@ function BudgetView({
                   {data.surveys.length ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Enquête", "Survey")}</th> : null}
                   <th scope="col" className="px-3 py-2 font-semibold">{tr("Agent", "Agent")}</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Montant", "Amount")}</th>
+                  {data.finance ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Statut", "Status")}</th> : null}
+                  <th scope="col" className="px-3 py-2 font-semibold">{tr("Justificatifs", "Receipts")}</th>
                   <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
                 </tr>
               </thead>
@@ -785,11 +824,11 @@ function PlanSpendBars({ parts, money }: { parts: Part[]; money: (value: number)
   );
 }
 
-function SurveySelect({ id, data, value, onChange }: { id: string; data: ProjectBudget; value: string; onChange: (value: string) => void }) {
+function SurveySelect({ id, surveys, value, onChange, describedBy }: { id: string; surveys: ProjectBudget["surveys"]; value: string; onChange: (value: string) => void; describedBy?: string }) {
   return (
-    <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClass}>
+    <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={selectClass} aria-describedby={describedBy}>
       <option value="">{tr("Commun au projet", "Shared by the project")}</option>
-      {data.surveys.map((survey) => (
+      {surveys.map((survey) => (
         <option key={survey.id} value={survey.id}>{survey.title}</option>
       ))}
     </select>
@@ -807,19 +846,31 @@ function SourceSelect({ id, data, value, onChange, emptyLabel }: { id: string; d
   );
 }
 
-function CategorySelect({ id, value, onChange }: { id: string; value: BudgetCategory; onChange: (value: BudgetCategory) => void }) {
+function CategorySelect({ id, units, value, onChange }: { id: string; /** Personne, forfait, litre, pièce proposés. */ units: boolean; value: BudgetCategory; onChange: (value: BudgetCategory) => void }) {
+  const options = BUDGET_CATEGORIES.filter((category) => !BUDGET_UNITS.includes(category as BudgetUnit)).map((category) => (
+    <option key={category} value={category}>{categoryLabel(category)}</option>
+  ));
   return (
     <select id={id} value={value} onChange={(event) => onChange(event.target.value as BudgetCategory)} className={selectClass}>
-      {BUDGET_CATEGORIES.map((category) => (
-        <option key={category} value={category}>{categoryLabel(category)}</option>
-      ))}
+      {units ? (
+        <>
+          <optgroup label={tr("Unités", "Units")}>
+            {BUDGET_UNITS.map((unit) => (
+              <option key={unit} value={unit}>{categoryLabel(unit)}</option>
+            ))}
+          </optgroup>
+          <optgroup label={tr("Catégories", "Categories")}>{options}</optgroup>
+        </>
+      ) : (
+        options
+      )}
     </select>
   );
 }
 
 function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; projectId: string; data: ProjectBudget; money: (value: number) => string; onAdded: () => Promise<void> }) {
   const id = useId();
-  const [category, setCategory] = useState<BudgetCategory>("salary");
+  const [category, setCategory] = useState<BudgetCategory>(data.units ? "person" : "salary");
   const [label, setLabel] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [duration, setDuration] = useState("");
@@ -831,7 +882,7 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
   const [endsOn, setEndsOn] = useState("");
   const [pending, setPending] = useState(false);
   const units = parseAmount(quantity);
-  // Durée facultative : vide = nombre seul (matériel, forfait…).
+  // Fréquence 2 facultative : vide = Fréquence 1 seule (matériel, forfait…).
   const time = data.durations && duration.trim() ? parseAmount(duration) : null;
   const badTime = data.durations && duration.trim() !== "" && (time == null || time <= 0);
   const q = units == null || badTime ? null : lineQuantity(units, time);
@@ -839,11 +890,11 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!label.trim() || q == null || q <= 0 || cost == null) return toast.error(tr("Renseignez le poste, un nombre et un coût. La durée, si elle est remplie, doit être positive.", "Fill in the item, a number and a cost. The duration, if filled in, must be positive."));
-    setPending(true);
+    if (!label.trim() || q == null || q <= 0 || cost == null) return toast.error(tr("Renseignez le poste, la fréquence 1 et un coût. La fréquence 2, si elle est remplie, doit être positive.", "Fill in the item, frequency 1 and a cost. Frequency 2, if filled in, must be positive."));
     if (startsOn && endsOn && endsOn < startsOn) return toast.error(tr("La fin de la période précède son début.", "The period ends before it starts."));
+    setPending(true);
     const finance = data.finance ? { funding_id: source || null, starts_on: startsOn || null, ends_on: endsOn || startsOn || null } : {};
-    const { error } = await addBudgetLine(orgId, projectId, { category, label: label.trim(), quantity: q, unit_cost: cost, survey_id: survey || null, ...finance, ...(time != null ? { units, duration: time, duration_unit: durationUnit } : {}) });
+    const { error } = await addBudgetLine(orgId, projectId, { category, label: label.trim(), quantity: q, unit_cost: cost, survey_id: data.units ? data.budget!.default_survey_id : survey || null, ...finance, ...(time != null ? { units, duration: time, duration_unit: durationUnit } : {}) });
     setPending(false);
     if (error) return toast.error(budgetError(error));
     setLabel("");
@@ -854,7 +905,7 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
     await onAdded();
   }
 
-  const planned = time != null && q != null && units != null && cost != null ? `${quantityLabel({ quantity: q, units, duration: time, duration_unit: durationUnit })} × ${money(cost)}.` : "";
+  const planned = time != null && q != null && units != null && cost != null ? `${quantityLabel({ category, quantity: q, units, duration: time, duration_unit: durationUnit })} × ${money(cost)}.` : "";
 
   return (
     <form onSubmit={submit} aria-labelledby={`${id}-title`} className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -865,34 +916,37 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
           <Input id={`${id}-label`} maxLength={160} placeholder={tr("Ex. Enquêteurs", "E.g. Enumerators")} value={label} onChange={(event) => setLabel(event.target.value)} />
         </div>
         <div>
-          <Label htmlFor={`${id}-category`}>{tr("Catégorie", "Category")}</Label>
-          <CategorySelect id={`${id}-category`} value={category} onChange={setCategory} />
+          <Label htmlFor={`${id}-category`}>{tr("Unité 1", "Unit 1")}</Label>
+          <CategorySelect id={`${id}-category`} units={data.units} value={category} onChange={setCategory} />
         </div>
-        {data.surveys.length ? (
+        {data.surveys.length && !data.units ? (
           <div>
             <Label htmlFor={`${id}-survey`}>{tr("Enquête", "Survey")}</Label>
-            <SurveySelect id={`${id}-survey`} data={data} value={survey} onChange={setSurvey} />
+            <SurveySelect id={`${id}-survey`} surveys={data.surveys} value={survey} onChange={setSurvey} />
           </div>
         ) : null}
         <div>
-          <Label htmlFor={`${id}-qty`}>{data.durations ? tr("Nombre", "Number") : tr("Quantité", "Quantity")}</Label>
+          <Label htmlFor={`${id}-qty`}>{tr("Fréquence 1", "Frequency 1")}</Label>
           <Input id={`${id}-qty`} inputMode="decimal" value={quantity} onChange={(event) => setQuantity(event.target.value)} />
         </div>
         {data.durations ? (
-          <div role="group" aria-labelledby={`${id}-duration-label`} className="lg:col-span-2">
-            <Label id={`${id}-duration-label`} htmlFor={`${id}-duration`}>{tr("Durée (facultatif)", "Duration (optional)")}</Label>
-            <div className="flex gap-2">
-              <Input id={`${id}-duration`} inputMode="decimal" className="min-w-0 flex-1" placeholder={tr("Ex. 20", "E.g. 20")} value={duration} onChange={(event) => setDuration(event.target.value)} />
-              <select aria-label={tr("Unité de temps", "Time unit")} value={durationUnit} onChange={(event) => setDurationUnit(event.target.value as DurationUnit)} className={cn(selectClass, "w-32 shrink-0")}>
-                {DURATION_UNITS.map((unit) => (
+          <>
+            <div>
+              <Label htmlFor={`${id}-duration`}>{tr("Fréquence 2", "Frequency 2")}</Label>
+              <Input id={`${id}-duration`} inputMode="decimal" placeholder={tr("Facultatif", "Optional")} value={duration} onChange={(event) => setDuration(event.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor={`${id}-unit2`}>{tr("Unité 2", "Unit 2")}</Label>
+              <select id={`${id}-unit2`} value={durationUnit} onChange={(event) => setDurationUnit(event.target.value as DurationUnit)} className={selectClass}>
+                {(data.units ? DURATION_UNITS : TIME_UNITS).map((unit) => (
                   <option key={unit} value={unit}>{durationLabel(unit)}</option>
                 ))}
               </select>
             </div>
-          </div>
+          </>
         ) : null}
         <div>
-          <Label htmlFor={`${id}-cost`}>{time != null ? tr(`Coût par ${durationLabel(durationUnit, 1)}`, `Cost per ${durationLabel(durationUnit, 1)}`) : tr("Coût unitaire", "Unit cost")}</Label>
+          <Label htmlFor={`${id}-cost`}>{costLabel(category, time != null ? durationUnit : null)}</Label>
           <Input id={`${id}-cost`} inputMode="decimal" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
         </div>
         {data.finance ? (
@@ -909,7 +963,7 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
               <Label htmlFor={`${id}-end`}>{tr("Jusqu'au", "Until")}</Label>
               <Input id={`${id}-end`} type="date" value={endsOn} onChange={(event) => setEndsOn(event.target.value)} aria-describedby={`${id}-period-hint`} />
             </div>
-            <p id={`${id}-period-hint`} className="self-end pb-1 text-xs text-muted-foreground lg:col-span-2">
+            <p id={`${id}-period-hint`} className="text-xs text-muted-foreground sm:col-span-full">
               {tr("Sans dates, le montant est réparti sur toute la durée du projet.", "Without dates, the amount is spread over the whole project.")}
             </p>
           </>
@@ -945,6 +999,15 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
   const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
 
+  const planned = data.lines.find((item) => item.id === line);
+
+  // La dépense suit sa prévision : même catégorie, pour que prévu et dépensé se comparent.
+  function chooseLine(next: string) {
+    setLine(next);
+    const item = data.lines.find((entry) => entry.id === next);
+    if (item) setCategory(item.category);
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     const value = parseAmount(amount);
@@ -955,12 +1018,13 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
       label: label.trim(),
       amount: value,
       spent_on: spentOn,
-      survey_id: survey || null,
+      // Enquête de la prévision choisie, sinon celle du budget.
+      survey_id: data.units ? (planned ? planned.survey_id : data.budget!.default_survey_id) : survey || null,
       line_id: line || null,
       field_agent_id: agent || null,
       payee: payee.trim() || null,
       reference: reference.trim() || null,
-      ...(data.finance ? { funding_id: source || (line ? (data.lines.find((item) => item.id === line)?.funding_id ?? null) : null), status } : {}),
+      ...(data.finance ? { funding_id: source || (planned?.funding_id ?? null), status } : {}),
     });
     if (error || !created) {
       setPending(false);
@@ -1001,17 +1065,17 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
         </div>
         <div>
           <Label htmlFor={`${id}-category`}>{tr("Catégorie", "Category")}</Label>
-          <CategorySelect id={`${id}-category`} value={category} onChange={setCategory} />
+          <CategorySelect id={`${id}-category`} units={data.units} value={category} onChange={setCategory} />
         </div>
-        {data.surveys.length ? (
+        {data.surveys.length && !data.units ? (
           <div>
             <Label htmlFor={`${id}-survey`}>{tr("Enquête", "Survey")}</Label>
-            <SurveySelect id={`${id}-survey`} data={data} value={survey} onChange={setSurvey} />
+            <SurveySelect id={`${id}-survey`} surveys={data.surveys} value={survey} onChange={setSurvey} />
           </div>
         ) : null}
         <div>
           <Label htmlFor={`${id}-line`}>{tr("Prévision (facultatif)", "Planned item (optional)")}</Label>
-          <select id={`${id}-line`} value={line} onChange={(event) => setLine(event.target.value)} className={selectClass}>
+          <select id={`${id}-line`} value={line} onChange={(event) => chooseLine(event.target.value)} className={selectClass}>
             <option value="">{tr("Aucune", "None")}</option>
             {data.lines.map((item) => (
               <option key={item.id} value={item.id}>{item.label}</option>
