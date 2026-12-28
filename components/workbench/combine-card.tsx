@@ -107,6 +107,7 @@ export function CombineCard({ project, onChange }: { project: Project; onChange:
   return (
     <CollapsibleCard
       storageKey="codebook-combine"
+      icon={Combine}
       name={tr("la réunion de colonnes", "column combining")}
       className="p-4"
       bodyClassName="space-y-3"

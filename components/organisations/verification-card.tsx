@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { BadgeCheck, Clock3, Loader2, ShieldQuestion } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { VerifiedBadge } from "@/components/organisations/verified-badge";
@@ -129,7 +130,8 @@ export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoC
   return (
     <Card className="p-4" data-testid="org-verification">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <IconTile icon={ShieldQuestion} />
+        <div className="min-w-0 flex-1 basis-64">
           <h2 className="flex flex-wrap items-center gap-2 font-semibold">
             {tr("Vérification de l'organisation", "Organisation verification")}
             {verified ? <VerifiedBadge /> : null}

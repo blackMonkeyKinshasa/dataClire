@@ -151,7 +151,7 @@ export function StartGuide({
             <li
               key={step.tab}
               className={cn(
-                "flex flex-col gap-2 rounded-xl border bg-background/70 p-3",
+                "flex flex-col gap-2 rounded-xl border bg-card p-4",
                 isNext ? "border-cyan-500/60 shadow-sm" : "border-border",
               )}
             >

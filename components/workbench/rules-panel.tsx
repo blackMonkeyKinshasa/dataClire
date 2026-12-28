@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { FieldHelp, HeadingWithHelp } from "@/components/ui/field-help";
 import { Input } from "@/components/ui/input";
@@ -121,7 +122,8 @@ export function RulesPanel({
     <div className="space-y-4 animate-fade-in">
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
+          <IconTile icon={SlidersHorizontal} />
+          <div className="min-w-0 flex-1 basis-64">
             <HeadingWithHelp
               as="h3"
               className="text-base"

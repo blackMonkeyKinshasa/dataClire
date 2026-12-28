@@ -1,8 +1,10 @@
 "use client";
 
 import { FormEvent, useEffect, useId, useState } from "react";
+import { Cloud } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { isValidPhone, normalizePhone } from "@/lib/auth/phone";
@@ -62,7 +64,7 @@ export function AccountCloudSettings() {
 
   return (
     <Card className="p-6">
-      <h2 className="font-semibold">{tr("Compte cloud", "Cloud account")}</h2>
+      <SectionHeader divider icon={Cloud} title={<h2 className="text-base font-semibold">{tr("Compte cloud", "Cloud account")}</h2>} />
       <form className="mt-4 space-y-4" onSubmit={onSubmit}>
         <div>
           <Label htmlFor={`${id}-phone`}>

@@ -89,13 +89,11 @@ export function QualityCard({
   return (
     <CollapsibleCard
       storageKey="collect-quality"
+      icon={ShieldAlert}
       name={tr("le contrôle qualité", "the quality check")}
       data-testid="quality-card"
       title={
-        <span className="flex items-center gap-2">
-          <ShieldAlert className="size-4 text-amber-600 dark:text-amber-400" aria-hidden />
-          {tr("Contrôle qualité automatique", "Automatic quality check")}
-        </span>
+        <h3 className="text-base font-semibold">{tr("Contrôle qualité automatique", "Automatic quality check")}</h3>
       }
       summary={
         <span className="text-xs text-muted-foreground">

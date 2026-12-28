@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Bell } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { SectionHeader } from "@/components/ui/section-header";
 import { NotificationFeed, NotificationSettings } from "@/components/notifications/notification-center";
 import { loadCloudContext } from "@/lib/cloud/projects";
 import { tr } from "@/lib/i18n";
@@ -24,7 +26,7 @@ export default function NotificationsPage() {
   if (state === "signed-out") {
     return (
       <Card className="mx-auto max-w-xl space-y-3 p-6">
-        <h1 className="text-xl font-semibold">Notifications</h1>
+        <SectionHeader icon={Bell} title={<h1 className="text-xl font-semibold">Notifications</h1>} />
         <p className="text-sm text-muted-foreground">
           {tr(
             "Connectez-vous pour suivre les commentaires et les « j'aime » sur vos publications, la vie de vos organisations et les réponses de l'équipe DataClira.",

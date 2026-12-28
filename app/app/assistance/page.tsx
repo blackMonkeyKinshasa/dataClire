@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { BarChart3, Bug, CircleHelp, Lightbulb, MessagesSquare, UserCog, type LucideIcon } from "lucide-react";
+import { BarChart3, Bug, CircleHelp, LifeBuoy, Lightbulb, MessagesSquare, UserCog, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -61,7 +62,7 @@ export default function AssistancePage() {
   if (state === "signed-out") {
     return (
       <Card className="mx-auto max-w-xl space-y-3 p-6">
-        <h1 className="text-xl font-semibold">{tr("Assistance", "Support")}</h1>
+        <SectionHeader icon={LifeBuoy} title={<h1 className="text-xl font-semibold">{tr("Assistance", "Support")}</h1>} />
         <p className="text-sm text-muted-foreground">
           {tr(
             "Connectez-vous avec votre compte pour signaler un problème, demander une fonctionnalité ou un graphique, et suivre la réponse de l'équipe DataClira.",

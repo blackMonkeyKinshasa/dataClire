@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, FolderKanban, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, FolderKanban, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { IconTile } from "@/components/ui/section-header";
 import { LinkButton } from "@/components/ui/link-button";
 import { EditProjectButton } from "@/components/workbench/project-settings";
 import { Badge, Card } from "@/components/ui/card";
@@ -68,8 +69,8 @@ export default function ProjectsPage() {
                   `${projects.length} / ${limits.projects} project(s) · limit ${formatNumber(limits.rows)} rows · ${limits.languages.join(", ").toUpperCase()}`,
                 )
               : tr(
-                  `${projects.length} projet(s) sur cet appareil`,
-                  `${projects.length} project(s) on this device`,
+                  `${projects.length} projet${projects.length > 1 ? "s" : ""} sur cet appareil`,
+                  `${projects.length} project${projects.length === 1 ? "" : "s"} on this device`,
                 )}
           </p>
         </div>
@@ -122,35 +123,33 @@ function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: Cl
   const computing = !empty && status?.state === "running";
 
   return (
-    <Card className="flex h-full flex-col p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <FolderKanban className="size-4 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden />
-            <span className="truncate">{project.name}</span>
-          </h2>
-          {project.description && (
-            <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{project.description}</p>
-          )}
+    <Card className="flex h-full flex-col p-5 transition-colors hover:border-cyan-600/50 dark:hover:border-cyan-400/50">
+      <div className="flex items-start gap-3">
+        <IconTile icon={FolderKanban} />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-semibold" title={project.name}>{project.name}</h2>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+            {project.discipline ? <Badge tone="indigo">{project.discipline}</Badge> : null}
+            <CloudSaveStatus project={project} />
+          </div>
         </div>
-        <Badge tone="indigo">{project.discipline}</Badge>
       </div>
-      <CloudSaveStatus project={project} className="mt-2" />
+      {project.description && <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{project.description}</p>}
 
-      <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
+      <dl className="mt-4 grid grid-cols-3 divide-x divide-border rounded-lg bg-muted/50 py-3 text-xs [&>div]:px-3">
         <div>
           <dt className="text-muted-foreground">{tr("Observations", "Records")}</dt>
-          <dd className="font-mono text-sm font-semibold tabular-nums">
+          <dd className="mt-0.5 text-xl font-semibold tabular-nums">
             {formatNumber(project.raw.rowCount)}
           </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">Variables</dt>
-          <dd className="font-mono text-sm font-semibold tabular-nums">{project.codebook.length}</dd>
+          <dd className="mt-0.5 text-xl font-semibold tabular-nums">{project.codebook.length}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{tr("Règles actives", "Active rules")}</dt>
-          <dd className="font-mono text-sm font-semibold tabular-nums">
+          <dd className="mt-0.5 text-xl font-semibold tabular-nums">
             {project.rules.filter((rule) => rule.active).length}
           </dd>
         </div>
@@ -180,15 +179,18 @@ function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: Cl
         <span className="ml-auto text-muted-foreground">{tr("MAJ", "Updated")} {formatDateTime(project.updatedAt)}</span>
       </p>
 
-      <div className="mt-auto flex gap-2 pt-4">
+      <div className="mt-auto pt-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
         <LinkButton tip={tr("Ouvrir ce projet pour nettoyer les données et rédiger le rapport", "Open this project to clean the data and write the report")} href={`/app/projects/${project.id}`} size="sm">
           {empty ? tr("Importer des données", "Import data") : tr("Ouvrir le workbench", "Open the workbench")}
+          <ArrowRight aria-hidden />
         </LinkButton>
         <EditProjectButton project={project} size="icon" />
         {empty ? null : <SendToCloudButton project={project} context={cloud} />}
         <Button size="sm" variant="ghost" tip={tr("Supprimer ce projet (une confirmation sera demandée)", "Delete this project (you will be asked to confirm)")} onClick={onDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
           <Trash2 className="size-4" />
         </Button>
+        </div>
       </div>
     </Card>
   );

@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { IconTile, type SectionIcon } from "@/components/ui/section-header";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -116,7 +117,7 @@ export function CollapsibleCard({
 }: {
   storageKey: string;
   /** En-tête de section : pictogramme, titre et résumé l'un sous l'autre, filet dessous. */
-  icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  icon?: SectionIcon;
   title: ReactNode;
   /** Nom court de la carte, pour le bouton (« les outils de renommage »). */
   name: string;
@@ -161,9 +162,7 @@ export function CollapsibleCard({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {Icon ? (
           <>
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-cyan-600/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400">
-              <Icon className="size-5" aria-hidden />
-            </span>
+            <IconTile icon={Icon} />
             <div className="min-w-0 flex-1">
               {title}
               {summary ? <div className="mt-0.5 min-w-0 text-xs text-muted-foreground">{summary}</div> : null}

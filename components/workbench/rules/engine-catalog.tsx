@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { LibraryBig, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
@@ -50,6 +50,7 @@ export function EngineCatalog({
   return (
     <CollapsibleCard
       storageKey="rules-engines"
+      icon={LibraryBig}
       forceOpen={query.trim() !== ""}
       name={tr("le catalogue de moteurs", "the engine catalogue")}
       title={

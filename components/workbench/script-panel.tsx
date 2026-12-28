@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Code2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { generateScript, SCRIPT_DATA_FILE } from "@/lib/engine/codegen";
 import { tableToCsvParts } from "@/lib/engine/parse";
@@ -43,7 +45,8 @@ export function ScriptPanel({ project, plan }: { project: Project; plan: PlanId 
   return (
     <div className="space-y-4 animate-fade-in">
       <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
+        <IconTile icon={Code2} />
+        <div className="min-w-0 flex-1 basis-64">
           <h3 className="flex items-center gap-1 text-base font-semibold">
             {tr("Générateur Open Science", "Open Science generator")}
             <FieldHelp text={HELP.panels.script} label={tr("Aide : générateur de code", "Help: code generator")} />
