@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, FileSpreadsheet, Loader2, ShieldCheck, Upload } from "lucide-react";
@@ -23,7 +23,7 @@ import { useAppStore, type DatasetInput } from "@/lib/store/app-store";
 import { formatNumber, tr } from "@/lib/i18n";
 import { cn, formatBytes } from "@/lib/utils";
 import type { Project, ResearchType } from "@/types";
-import { LogoMark } from "@/components/brand/logo";
+import { ResearchIllustration } from "@/components/brand/illustrations";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { StorageChoice, type StorageSelection } from "@/components/cloud/storage-choice";
 import { sendProjectToCloud } from "@/lib/cloud/projects";
@@ -41,13 +41,16 @@ function sources(): Array<{ id: SourceKind; label: string }> {
 }
 
 type Step = "read" | "infer" | "open";
-function steps(): Array<{ id: Step; label: string }> {
+function steps(empty: boolean): Array<{ id: Step; label: string }> {
   return [
-    { id: "read", label: tr("Lecture du fichier", "Reading the file") },
-    { id: "infer", label: tr("Dictionnaire et contrôles", "Dictionary and checks") },
-    { id: "open", label: tr("Ouverture du workbench", "Opening the workbench") },
+    { id: "read", label: empty ? tr("Création du projet", "Creating the project") : tr("Lecture des données", "Reading the data") },
+    { id: "infer", label: empty ? tr("Préparation de l'espace de travail", "Preparing the workspace") : tr("Dictionnaire et contrôles", "Dictionary and checks") },
+    { id: "open", label: tr("Ouverture du projet", "Opening the project") },
   ];
 }
+
+/** Durée minimale de l'écran de préparation ; un import plus long n'attend rien de plus. */
+const MIN_LOADING_MS = 3_000;
 
 /**
  * Création d'un projet, ou premier import dans un projet vide (`target`). Sans fichier, le
@@ -81,6 +84,34 @@ export function ImportForm({ target }: { target?: Project }) {
   const fromFile = sourceKind === "file";
   const createsEmpty = !target && fromFile && !file;
 
+  const startedAt = useRef(0);
+  // Projet ouvert : l'écran de préparation reste jusqu'à la page suivante.
+  const opened = useRef(false);
+
+  function start() {
+    startedAt.current = performance.now();
+    opened.current = false;
+    setStep("read");
+  }
+
+  function end() {
+    if (!opened.current) setStep(null);
+  }
+
+  async function waitUntil(ms: number) {
+    const rest = startedAt.current + ms - performance.now();
+    if (rest > 0) await new Promise((resolve) => setTimeout(resolve, rest));
+  }
+
+  /** Données lues : déroule les étapes restantes, à appeler juste avant de créer le projet. */
+  async function prepare() {
+    await waitUntil(MIN_LOADING_MS / 3);
+    setStep("infer");
+    await waitUntil((MIN_LOADING_MS * 2) / 3);
+    setStep("open");
+    await waitUntil(MIN_LOADING_MS);
+  }
+
   /** Même import, dans un nouveau projet ou dans le projet vide déjà ouvert. */
   function addProject(input: DatasetInput) {
     return target ? fillProject(target.id, input) : createProject({ name, discipline, researchType, description, ...input });
@@ -101,6 +132,7 @@ export function ImportForm({ target }: { target?: Project }) {
         );
       }
     }
+    opened.current = true;
     if (!target) router.push(`/app/projects/${projectId}`);
   }
 
@@ -121,7 +153,7 @@ export function ImportForm({ target }: { target?: Project }) {
       return;
     }
     if (createsEmpty) {
-      createEmpty();
+      await createEmpty();
       return;
     }
     if (fromFile && file) {
@@ -132,7 +164,7 @@ export function ImportForm({ target }: { target?: Project }) {
         return;
       }
     }
-    setStep("read");
+    start();
     toast.loading(fromFile && file
         ? tr(`Lecture de « ${file.name} »…`, `Reading “${file.name}”…`)
         : tr("Chargement du jeu d’exemple…", "Loading the sample data…"), {
@@ -144,6 +176,7 @@ export function ImportForm({ target }: { target?: Project }) {
         // Le projet démo contient des mesures d'enfants : sans type choisi, il prend
         // le type « malnutrition infantile » pour que ses contrôles et calculs aient un sens.
         const demoType = researchType === DEFAULT_RESEARCH_TYPE ? "nutrition" : researchType;
+        await prepare();
         const result = createProject({
           name,
           discipline: demoType !== researchType && !discipline ? researchTypeMeta(demoType).discipline : discipline,
@@ -158,7 +191,6 @@ export function ImportForm({ target }: { target?: Project }) {
           toast.error(result.error, { id: LOADING_TOAST });
           return;
         }
-        setStep("open");
         toast.success(tr("Données chargées. Ouverture du workbench…", "Data loaded. Opening the workbench…"), { id: LOADING_TOAST });
         await openProject(result.project.id);
         return;
@@ -172,7 +204,7 @@ export function ImportForm({ target }: { target?: Project }) {
         toast.error(tr("Aucune ligne de données lisible dans ce fichier.", "No readable data rows in this file."), { id: LOADING_TOAST });
         return;
       }
-      setStep("infer");
+      await prepare();
       const source = /\.xlsx?$/i.test(file.name) ? "xlsx" : "csv";
       const input = {
         table: parsed.table,
@@ -210,7 +242,6 @@ export function ImportForm({ target }: { target?: Project }) {
         toast.error(result.error, { id: LOADING_TOAST });
         return;
       }
-      setStep("open");
       const count = formatNumber(result.project.dataset.rowCount);
       toast.success(
         result.truncated
@@ -238,12 +269,14 @@ export function ImportForm({ target }: { target?: Project }) {
         { id: LOADING_TOAST },
       );
     } finally {
-      setStep(null);
+      end();
     }
   }
 
   /** Aucune source : projet vide. En cloud, l'envoi attend le premier import. */
-  function createEmpty() {
+  async function createEmpty() {
+    start();
+    await prepare();
     const org = storage.mode === "cloud" ? storage.org : undefined;
     const result = createProject({
       name,
@@ -256,8 +289,10 @@ export function ImportForm({ target }: { target?: Project }) {
     });
     if (!result.ok) {
       toast.error(result.error);
+      end();
       return;
     }
+    opened.current = true;
     toast.success(tr("Projet créé, sans données.", "Project created, with no data."));
     router.push(`/app/projects/${result.project.id}`);
   }
@@ -268,7 +303,7 @@ export function ImportForm({ target }: { target?: Project }) {
       toast.error(tr("Connectez-vous puis choisissez un formulaire.", "Connect, then choose a form."));
       return;
     }
-    setStep("read");
+    start();
     toast.loading(tr(`Téléchargement des réponses de « ${remote.form.name} »…`, `Downloading responses from “${remote.form.name}”…`), { id: LOADING_TOAST });
     try {
       const maxRows = effectiveLimits(plan).rows;
@@ -277,7 +312,7 @@ export function ImportForm({ target }: { target?: Project }) {
         toast.error(tr("Ce formulaire n'a encore aucune réponse.", "This form has no responses yet."), { id: LOADING_TOAST });
         return;
       }
-      setStep("infer");
+      await prepare();
       const result = addProject({
         table: data.table,
         source: provider,
@@ -300,7 +335,6 @@ export function ImportForm({ target }: { target?: Project }) {
         // Jeton chiffré sur cet ordinateur pour les synchronisations ; jamais dans le projet.
         await saveCredentials(result.project.id, remote.access).catch(() => undefined);
       }
-      setStep("open");
       const count = formatNumber(data.table.rowCount);
       toast.success(
         data.truncated
@@ -316,11 +350,11 @@ export function ImportForm({ target }: { target?: Project }) {
       const code = error instanceof ConnectorRequestError ? error.message : "upstream";
       toast.error(CONNECTOR_ERROR_FR[code] ?? CONNECTOR_ERROR_FR.upstream, { id: LOADING_TOAST });
     } finally {
-      setStep(null);
+      end();
     }
   }
 
-  const STEPS = steps();
+  const STEPS = steps(createsEmpty);
   const stepIndex = step ? STEPS.findIndex((item) => item.id === step) : -1;
 
   return (
@@ -382,11 +416,11 @@ export function ImportForm({ target }: { target?: Project }) {
       <Card className="relative overflow-hidden p-6">
         {busy && (
           <div
-            className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-background/90 p-6"
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-background p-6"
             role="status"
             aria-live="polite"
           >
-            <LogoMark className="size-12 animate-pulse rounded-xl" />
+            <ResearchIllustration className="h-44 w-auto max-w-full" />
             <ol className="w-full max-w-xs space-y-2.5">
               {STEPS.map((item, index) => {
                 const done = index < stepIndex;
@@ -410,9 +444,6 @@ export function ImportForm({ target }: { target?: Project }) {
                 );
               })}
             </ol>
-            <p className="max-w-xs text-center text-xs text-muted-foreground">
-              {tr("Calcul en arrière-plan : la page reste réactive.", "Working in the background: the page stays responsive.")}
-            </p>
           </div>
         )}
         <form className="space-y-4" onSubmit={onSubmit}>

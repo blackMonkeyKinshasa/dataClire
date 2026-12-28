@@ -6,8 +6,12 @@ const CSV = ["id,poids", "A1,10", "A2,11", "A3,12"].join("\n");
 test("sans fichier : aucun jeu d'exemple, import plus tard dans le même projet", async ({ page }) => {
   await page.goto("/app/onboarding");
   await page.getByRole("textbox", { name: "Nom du projet" }).fill("Étude vide");
+  const before = Date.now();
   await page.getByRole("button", { name: "Créer un projet vide" }).click();
+  await expect(page.getByText("Préparation de l'espace de travail")).toBeVisible();
   await page.waitForURL(/\/app\/projects\/[^/]+$/);
+  // Écran de préparation : trois secondes au moins.
+  expect(Date.now() - before).toBeGreaterThanOrEqual(2_900);
   const url = page.url();
   await expect(page.getByRole("heading", { name: "Étude vide" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ce projet n'a pas encore de données" })).toBeVisible();
