@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { tipProps } from "@/components/ui/action-tip";
 import { cn } from "@/lib/utils";
 
-export type TabItem<K extends string> = { key: K; label: ReactNode; badge?: ReactNode };
+export type TabItem<K extends string> = { key: K; label: ReactNode; badge?: ReactNode; /** Bulle au survol et au clavier : ce que contient l'onglet. */ tip?: string };
 
 /**
  * Onglets ARIA (Modern Web Guidance « tabs ») : un seul arrêt de tabulation, flèches
@@ -73,6 +74,7 @@ export function Tabs<K extends string>({
               aria-selected={selected}
               tabIndex={selected ? 0 : -1}
               onClick={() => select(item.key)}
+              {...(item.tip ? tipProps(item.tip) : {})}
               className={cn(
                 "relative flex min-h-11 flex-none snap-start items-center gap-2 px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
                 "aria-selected:text-foreground aria-selected:after:absolute aria-selected:after:inset-x-2 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-cyan-600 dark:aria-selected:after:border-cyan-400",

@@ -1,12 +1,15 @@
 "use client";
 
+import { useRef } from "react";
 import Link from "next/link";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, RotateCcw, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ChartCard, DailyBars, DailyLines, EmptyChart, Kpi, KpiStrip, ShareBar, dailyTable } from "@/components/monitoring/charts";
 import { StatusPill, fmt, type Status } from "@/components/monitoring/ui";
 import { delta, share, splitPeriod, total } from "@/lib/monitoring/dashboard";
 import { tr } from "@/lib/i18n";
-import type { OrgAlert, OrgBundle } from "./data";
+import { alertKey, type useOrgAlerts } from "./closed-alerts";
+import type { OrgBundle } from "./data";
 
 const SOURCE_LABEL: Record<string, () => string> = {
   agent: () => tr("Agents de terrain", "Field agents"),
@@ -19,8 +22,8 @@ export function vsLabel(days: number) {
 }
 
 /** Vue d'ensemble : la collecte avance-t-elle, et est-elle de bonne qualité ? */
-export function OrgOverview({ bundle }: { bundle: OrgBundle }) {
-  const { dashboard: d, alerts } = bundle;
+export function OrgOverview({ bundle, alerts }: { bundle: OrgBundle; alerts: ReturnType<typeof useOrgAlerts> }) {
+  const { dashboard: d } = bundle;
   const { current, previous } = splitPeriod(d.series, d.days);
   const received = total(current, "submissions");
   const reviewNow = share(total(current, "review"), received);
@@ -30,11 +33,15 @@ export function OrgOverview({ bundle }: { bundle: OrgBundle }) {
 
   return (
     <div className="space-y-6">
-      {alerts.length ? <Alerts alerts={alerts} /> : null}
+      <Alerts alerts={alerts} />
 
       <KpiStrip label={tr("Chiffres clés de la collecte", "Collection key figures")}>
         <Kpi
           label={tr("Fiches reçues", "Submissions received")}
+          help={tr(
+            "Nombre de questionnaires remplis arrivés pendant la période choisie en haut (7, 30… jours).\nLe pourcentage compare avec la période précédente de même durée ; la petite courbe montre chaque jour.",
+            "Number of completed questionnaires that arrived during the period chosen above (7, 30… days).\nThe percentage compares with the previous period of the same length; the small line shows each day.",
+          )}
           value={fmt.n(received)}
           delta={delta(received, total(previous, "submissions"))}
           periodLabel={vsLabel(d.days)}
@@ -42,6 +49,10 @@ export function OrgOverview({ bundle }: { bundle: OrgBundle }) {
         />
         <Kpi
           label={tr("Fiches à vérifier", "Flagged submissions")}
+          help={tr(
+            "Part des fiches reçues où un contrôle automatique a repéré un doute, par exemple une valeur hors limites.\nPlus ce chiffre est bas, mieux c'est. « — » : aucune fiche sur la période.",
+            "Share of the submissions received where an automatic check raised a doubt, such as an out-of-range value.\nThe lower, the better. “—”: no submission in the period.",
+          )}
           value={reviewNow == null ? "—" : `${fmt.n(reviewNow)} %`}
           hint={tr(`${fmt.n(d.quality.review)} fiche(s) signalée(s) par les contrôles`, `${fmt.n(d.quality.review)} flagged by checks`)}
           delta={reviewNow != null && reviewBefore != null ? delta(reviewNow, reviewBefore) : undefined}
@@ -50,6 +61,10 @@ export function OrgOverview({ bundle }: { bundle: OrgBundle }) {
         />
         <Kpi
           label={tr("Corrections en cours", "Corrections in progress")}
+          help={tr(
+            "Demandes de correction pas encore terminées.\n• Chez l'agent : l'enquêteur doit répondre.\n• À valider : il a répondu, c'est à vous d'accepter.",
+            "Correction requests that are not finished.\n• With the agent: the enumerator has to answer.\n• To accept: they answered, it is your turn to accept.",
+          )}
           value={fmt.n(d.quality.open_queries + d.quality.answered_queries)}
           hint={tr(
             `${fmt.n(d.quality.open_queries)} chez l'agent · ${fmt.n(d.quality.answered_queries)} à valider`,
@@ -59,6 +74,10 @@ export function OrgOverview({ bundle }: { bundle: OrgBundle }) {
         />
         <Kpi
           label={tr("Durée médiane d'un entretien", "Median interview length")}
+          help={tr(
+            "La moitié des entretiens durent moins, l'autre moitié plus.\nUne durée très courte peut signaler des fiches remplies trop vite. « — » : aucune fiche chronométrée.",
+            "Half of the interviews are shorter, the other half longer.\nA very short time may point to forms filled in too fast. “—”: no timed submission.",
+          )}
           value={d.quality.median_minutes == null ? "—" : `${fmt.n(d.quality.median_minutes)} min`}
           hint={tr(`sur ${fmt.n(d.quality.timed)} fiche(s) chronométrée(s)`, `from ${fmt.n(d.quality.timed)} timed submission(s)`)}
         />
@@ -136,16 +155,53 @@ export function OrgOverview({ bundle }: { bundle: OrgBundle }) {
   );
 }
 
-function Alerts({ alerts }: { alerts: OrgAlert[] }) {
+/** Alertes, chacune avec sa croix ; fermées, elles restent accessibles par « Réafficher ». */
+function Alerts({ alerts: { open, closedCount, close, reopen } }: { alerts: ReturnType<typeof useOrgAlerts> }) {
+  const root = useRef<HTMLDivElement>(null);
+  if (!open.length && !closedCount) return null;
+  // Le bouton cliqué disparaît : le focus revient au bloc, pas au début de la page.
+  const thenFocus = (action: () => void) => () => {
+    action();
+    root.current?.focus();
+  };
   return (
-    <section aria-label={tr("Alertes", "Alerts")} className="divide-y divide-border rounded-xl border border-amber-500/40 bg-amber-500/5">
-      {alerts.map((alert, index) => (
-        <p key={`${alert.code}-${index}`} className="flex items-start gap-3 px-4 py-2.5 text-sm">
-          <StatusPill status={(alert.severity === "critical" ? "critical" : alert.severity === "info" ? "info" : "warning") as Status} />
-          <span>{alert.message}</span>
-        </p>
-      ))}
-    </section>
+    <div ref={root} tabIndex={-1} className="space-y-2 focus:outline-none">
+      {open.length ? (
+        <section aria-label={tr("Alertes", "Alerts")} className="divide-y divide-border rounded-xl border border-amber-500/40 bg-amber-500/5">
+          {open.map((alert) => (
+            <div key={`${alertKey(alert)}|${alert.message}`} className="flex items-center gap-3 py-1 pr-2 pl-4 text-sm">
+              <StatusPill status={(alert.severity === "critical" ? "critical" : alert.severity === "info" ? "info" : "warning") as Status} />
+              <span className="min-w-0 flex-1 py-1.5">{alert.message}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label={tr(`Fermer l'alerte : ${alert.message}`, `Close the alert: ${alert.message}`)}
+                tip={tr("Fermer cette alerte. Elle revient si le problème s'aggrave ou se reproduit.", "Close this alert. It comes back if the problem gets worse or happens again.")}
+                onClick={thenFocus(() => close([alert]))}
+              >
+                <X aria-hidden />
+              </Button>
+            </div>
+          ))}
+        </section>
+      ) : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        {closedCount ? (
+          <Button type="button" size="sm" variant="ghost" onClick={thenFocus(reopen)}>
+            <RotateCcw aria-hidden />
+            {tr(`Réafficher les alertes fermées (${closedCount})`, `Show closed alerts again (${closedCount})`)}
+          </Button>
+        ) : null}
+        {open.length > 1 ? (
+          <Button type="button" size="sm" variant="ghost" onClick={thenFocus(() => close(open))}>
+            <X aria-hidden />
+            {tr("Tout fermer", "Close all")}
+          </Button>
+        ) : null}
+      </div>
+    </div>
   );
 }
 

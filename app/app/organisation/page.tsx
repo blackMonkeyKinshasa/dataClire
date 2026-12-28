@@ -11,6 +11,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { PeriodPicker } from "@/components/monitoring/charts";
 import { RoleGuidePanel } from "@/components/monitoring/role-guide";
 import { fetchOrgBundle, type OrgBundle } from "@/components/monitoring/org/data";
+import { forgetResolvedAlerts, useOrgAlerts } from "@/components/monitoring/org/closed-alerts";
 import { OrgOverview } from "@/components/monitoring/org/overview";
 import { OrgField } from "@/components/monitoring/org/field";
 import { OrgTeam } from "@/components/monitoring/org/team";
@@ -28,6 +29,8 @@ import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 import type { StorageMode } from "@/types";
 
+const NO_ALERTS: OrgBundle["alerts"] = [];
+
 type TabKey = "overview" | "field" | "budget" | "team" | "usage" | "settings" | "roles";
 
 /**
@@ -44,6 +47,7 @@ export default function OrganisationPage() {
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
   const [creating, setCreating] = useState(false);
   const [confirmDialog, confirm] = useConfirm();
+  const orgAlerts = useOrgAlerts(orgId, bundle?.alerts ?? NO_ALERTS);
 
   const loadOrgs = useCallback(async (select?: string) => {
     const context = await loadCloudContext().catch(() => null);
@@ -102,6 +106,7 @@ export default function OrganisationPage() {
       toast.error(tr("Tableau de bord indisponible pour cet espace.", "Dashboard unavailable for this space."));
       return;
     }
+    forgetResolvedAlerts(org.id, next.alerts);
     setBundle(next);
     setState("idle");
   }, [org, period]);
@@ -135,14 +140,49 @@ export default function OrganisationPage() {
   const d = bundle?.dashboard;
   const flaggedAgents = d?.agents?.filter((agent) => agentFlags(agent).length > 0).length ?? 0;
 
+  // Bulle de chaque onglet : ce qu'il contient, puis ce que compte le chiffre affiché à côté.
+  const alertCount = orgAlerts.open.length;
+  const inviteCount = d?.team?.invitations.length ?? 0;
+  const withCount = (text: string, count: number, meaning: string) => (count ? `${text} ${meaning}` : text);
   const tabs = [
-    { key: "overview" as const, label: tr("Vue d'ensemble", "Overview"), badge: bundle?.alerts.length || undefined },
-    ...(canField ? [{ key: "field" as const, label: tr("Terrain", "Field"), badge: flaggedAgents || undefined }] : []),
-    ...(canField ? [{ key: "budget" as const, label: tr("Budget", "Budget") }] : []),
-    ...(isAdmin ? [{ key: "team" as const, label: tr("Équipe", "Team"), badge: d?.team?.invitations.length || undefined }] : []),
-    ...(isAdmin ? [{ key: "usage" as const, label: tr("Consommation", "Usage") }] : []),
-    ...(isAdmin ? [{ key: "settings" as const, label: tr("Réglages", "Settings") }] : []),
-    { key: "roles" as const, label: tr("Rôles et droits", "Roles and rights") },
+    {
+      key: "overview" as const,
+      label: tr("Vue d'ensemble", "Overview"),
+      badge: alertCount || undefined,
+      tip: withCount(
+        tr("L'essentiel de la collecte : fiches reçues, qualité, corrections et avancement de chaque enquête.", "Collection at a glance: submissions received, quality, corrections and progress of each survey."),
+        alertCount,
+        tr(`Le chiffre ${alertCount} : nombre d'alertes à lire en haut de cet onglet.`, `The number ${alertCount}: alerts to read at the top of this tab.`),
+      ),
+    },
+    ...(canField
+      ? [{
+          key: "field" as const,
+          label: tr("Terrain", "Field"),
+          badge: flaggedAgents || undefined,
+          tip: withCount(
+            tr("Le travail de chaque enquêteur : fiches envoyées, durée des entretiens, qualité, dernier envoi.", "Each enumerator's work: submissions sent, interview length, quality, last upload."),
+            flaggedAgents,
+            tr(`Le chiffre ${flaggedAgents} : nombre d'enquêteurs à surveiller (entretiens trop courts, silence, beaucoup de fiches à vérifier…).`, `The number ${flaggedAgents}: enumerators to watch (interviews too short, silent, many flagged submissions…).`),
+          ),
+        }]
+      : []),
+    ...(canField ? [{ key: "budget" as const, label: tr("Budget", "Budget"), tip: tr("L'argent des projets : montants prévus, dépenses, reste à dépenser et justificatifs.", "Project money: planned amounts, expenses, what is left and receipts.") }] : []),
+    ...(isAdmin
+      ? [{
+          key: "team" as const,
+          label: tr("Équipe", "Team"),
+          badge: inviteCount || undefined,
+          tip: withCount(
+            tr("Les membres de l'espace : inviter, changer un rôle, repérer les comptes inactifs.", "The members of the space: invite, change a role, spot inactive accounts."),
+            inviteCount,
+            tr(`Le chiffre ${inviteCount} : nombre d'invitations sans réponse.`, `The number ${inviteCount}: invitations with no answer yet.`),
+          ),
+        }]
+      : []),
+    ...(isAdmin ? [{ key: "usage" as const, label: tr("Consommation", "Usage"), tip: tr("Ce que l'espace utilise par rapport à ses limites : fiches du mois, stockage, calcul.", "What the space uses against its limits: submissions this month, storage, computing.") }] : []),
+    ...(isAdmin ? [{ key: "settings" as const, label: tr("Réglages", "Settings"), tip: tr("Logo et vérification de l'organisation, stockage par défaut des nouveaux projets.", "Organisation logo and verification, default storage for new projects.") }] : []),
+    { key: "roles" as const, label: tr("Rôles et droits", "Roles and rights"), tip: tr("Ce que chaque rôle peut voir et faire, dont le vôtre.", "What each role can see and do, including yours.") },
   ];
   const activeTab = tabs.some((item) => item.key === tab) ? tab : "overview";
 
@@ -257,7 +297,7 @@ export default function OrganisationPage() {
         ) : activeTab === "usage" ? (
           <OrgUsage bundle={bundle} />
         ) : (
-          <OrgOverview bundle={bundle} />
+          <OrgOverview bundle={bundle} alerts={orgAlerts} />
         )}
       </Tabs>
       {confirmDialog}

@@ -162,6 +162,31 @@ test("propriétaire : vue d'ensemble, terrain, consommation", async () => {
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await page.screenshot({ path: "test-results/dash-org-overview.png", fullPage: true });
 
+  // Survol d'un onglet : ce qu'il contient et ce que compte son chiffre.
+  const overview = tabs.getByRole("tab", { name: /^Vue d'ensemble/ });
+  const alerts = page.getByRole("region", { name: "Alertes" });
+  const count = await alerts.getByRole("button", { name: /^Fermer l'alerte/ }).count();
+  expect(count).toBeGreaterThan(1);
+  await overview.hover();
+  await expect(page.getByRole("tooltip")).toContainText(`Le chiffre ${count} : nombre d'alertes`);
+  await tabs.getByRole("tab", { name: /^Budget/ }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("L'argent des projets");
+  await page.getByRole("button", { name: "Aide : Fiches à vérifier" }).hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "contrôle automatique" })).toBeVisible();
+
+  // Alertes : fermées une à une ou toutes, le chiffre suit, le choix est gardé.
+  await alerts.getByRole("button", { name: /^Fermer l'alerte/ }).first().click();
+  await expect(alerts.getByRole("button", { name: /^Fermer l'alerte/ })).toHaveCount(count - 1);
+  await expect(overview).toHaveText(`Vue d'ensemble${count - 1}`);
+  if (count > 2) await page.getByRole("button", { name: "Tout fermer" }).click();
+  else await alerts.getByRole("button", { name: /^Fermer l'alerte/ }).click();
+  await expect(alerts).toHaveCount(0);
+  await expect(overview).toHaveText("Vue d'ensemble");
+  await page.reload();
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
+  await page.getByRole("button", { name: `Réafficher les alertes fermées (${count})` }).click();
+  await expect(alerts.getByRole("button", { name: /^Fermer l'alerte/ })).toHaveCount(count);
+
   // Période : 7 jours → la comparaison suit.
   await page.getByText("7 j", { exact: true }).click();
   await expect(page.getByText("vs 7 j précédents").first()).toBeVisible();
