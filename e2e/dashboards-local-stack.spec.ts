@@ -222,6 +222,15 @@ test("fiches pas encore importées : le lien ouvre l'enquête du bon projet", as
   await expect(page.getByLabel("Titre de l'enquête")).toHaveValue("Satisfaction des centres");
   await expect(page.getByRole("tab", { name: "Données reçues" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("submission-count")).toHaveText("120");
+  // Import : l'enquête quitte la liste « pas encore importées ».
+  await page.getByRole("button", { name: "Importer dans un projet" }).click();
+  await page.waitForURL(/\/app\/projects\//);
+  await page.goto("/app/organisation");
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
+  await expect(page.getByRole("link", { name: /^Dépistage des ménages/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Satisfaction des centres/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Dépistage des ménages/ }).click();
+  await expect(page.getByLabel("Titre de l'enquête")).toHaveValue("Dépistage des ménages");
   // Retour à la liste : le projet de l'enquête, sans le redemander.
   await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
   await expect(page.getByText("Projet : Nutrition Kwilu")).toBeVisible();

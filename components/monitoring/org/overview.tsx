@@ -208,7 +208,7 @@ function SurveysToImport({ bundle }: { bundle: OrgBundle }) {
   // La collecte s'ouvre à partir du rôle « chercheur ».
   if (!["owner", "admin", "researcher"].includes(bundle.dashboard.role))
     return <p className="mt-2 text-sm text-muted-foreground">{tr("Un chercheur ou un administrateur de l'espace peut les importer.", "A researcher or an administrator of the space can import them.")}</p>;
-  const surveys = bundle.dashboard.surveys.filter((survey) => survey.submissions > 0);
+  const surveys = bundle.toImport;
   if (!surveys.length)
     return (
       <Link href="/app/collect" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-cyan-700 underline underline-offset-4 dark:text-cyan-400">
@@ -225,7 +225,7 @@ function SurveysToImport({ bundle }: { bundle: OrgBundle }) {
               <span className="min-w-0">
                 <span className="block font-semibold text-cyan-700 underline-offset-4 group-hover:underline dark:text-cyan-400">{survey.title}</span>
                 <span className="block text-xs text-muted-foreground">
-                  {survey.project} · {tr(`${fmt.n(survey.submissions)} fiche(s) reçue(s)`, `${fmt.n(survey.submissions)} submission(s) received`)}
+                  {survey.project} · {tr(`${fmt.n(survey.not_imported)} fiche(s) à importer`, `${fmt.n(survey.not_imported)} submission(s) to import`)}
                 </span>
               </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />

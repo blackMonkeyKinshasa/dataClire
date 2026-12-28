@@ -126,6 +126,7 @@ contrôlés par l'API Storage, chemins par la RLS.
 | `processing_jobs` | `project_id`, `kind`, `status`, `input`, `result`, `error`, `idempotency_key`, `compute_seconds` | Mise en file par `enqueue_job` ; statut écrit par les workers. |
 | `exports` | `version_id`, `format`, `storage_path`, `expires_at` | Visibles à partir d'`analyst`. |
 | `survey_imports` | `survey_id`, `dataset_id`, `last_seq`, `imported_count` | Curseur de l'import incrémental ; ne recule jamais. |
+| `survey_import_marks` | `survey_id`, `last_seq`, `imported_by`, `imported_at` | Dernière fiche reprise par un import complet fait dans le navigateur (migration `20270108090000`). Fermée aux clients : `mark_survey_imported`, `org_surveys_to_import`. |
 
 ### 3.4 Connexions, IA, consommation — `20261214090200_sources_ai_usage.sql`
 

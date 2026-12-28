@@ -431,6 +431,14 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     };
   }
 
+  /** Import complet terminé : `submissionId` est la dernière fiche reprise. Base pas encore à jour : rien. */
+  async function markImported(id: string, body: { submissionId?: string }) {
+    const result = await supabase.rpc("mark_survey_imported", { p_survey: id, p_submission: body.submissionId });
+    if (result.error?.code === "PGRST202") return { ok: false };
+    check(result);
+    return { ok: true };
+  }
+
   // ---------------------------------------------------------------- recensement (ADR 0032)
   const censusMissing = (error: { code?: string } | null) => error?.code === "PGRST202" || error?.code === "42883";
 
@@ -890,6 +898,8 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         result = method === "GET" ? { survey: await survey(parts[1]) } : await updateSurvey(parts[1], body);
       } else if (parts[0] === "surveys" && parts[2] === "publish") {
         result = await publish(parts[1]);
+      } else if (parts[0] === "surveys" && parts[2] === "imported") {
+        result = await markImported(parts[1], body);
       } else if (parts[0] === "surveys" && parts[2] === "teams") {
         result = method === "GET" ? await surveyTeams(parts[1]) : await updateTeams(parts[1], body);
       } else if (parts[0] === "surveys" && parts[2] === "reports") {

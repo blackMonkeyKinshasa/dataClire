@@ -128,7 +128,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
   );
   const mediaUrls = useMediaUrls(mode, surveyId, mediaRefs);
 
-  function importIntoProject() {
+  async function importIntoProject() {
     if (!data || !data.submissions.length) return;
     // Corrections validées appliquées ; les fiches reçues, elles, ne changent pas.
     // Colonne _enumerator : le pseudonyme, jamais le nom (anonymisation des enquêteurs).
@@ -148,6 +148,12 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
       return;
     }
     toast.success(tr(`${formatNumber(table.rowCount)} fiche(s) importées dans un nouveau projet.`, `${formatNumber(table.rowCount)} record(s) imported into a new project.`));
+    // Tableau de bord : ces fiches ne sont plus « à importer » (rangées par ordre de réception).
+    if (mode === "cloud") {
+      await adminApi(`surveys/${surveyId}/imported`, { body: { submissionId: data.submissions.at(-1)!.id } }).catch(() =>
+        toast.warning(tr("Import réussi, mais le compteur « pas encore importées » n'a pas pu être mis à jour.", "Import done, but the “not yet imported” counter could not be updated.")),
+      );
+    }
     router.push(`/app/projects/${result.project.id}`);
   }
 
@@ -187,7 +193,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
             <RefreshCw className={loading ? "size-4 animate-spin" : "size-4"} />
             {tr("Actualiser", "Refresh")}
           </Button>
-          <Button type="button" variant="accent" size="sm" onClick={importIntoProject} disabled={!data.submissions.length} tip={tr("Créer un projet DataClira avec ces fiches et le dictionnaire du questionnaire, pour les nettoyer et faire le rapport", "Create a DataClira project with these records and the questionnaire dictionary, to clean them and build the report")}>
+          <Button type="button" variant="accent" size="sm" onClick={() => void importIntoProject()} disabled={!data.submissions.length} tip={tr("Créer un projet DataClira avec ces fiches et le dictionnaire du questionnaire, pour les nettoyer et faire le rapport", "Create a DataClira project with these records and the questionnaire dictionary, to clean them and build the report")}>
             <DatabaseZap className="size-4" />
             {tr("Importer dans un projet", "Import into a project")}
           </Button>
