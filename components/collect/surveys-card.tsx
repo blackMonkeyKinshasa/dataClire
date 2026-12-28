@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ClipboardList, Loader2, Plus } from "lucide-react";
+import { ArrowRight, ClipboardList, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import { CollapsibleCard } from "@/components/ui/collapsible";
 import { Input, Label } from "@/components/ui/input";
@@ -13,7 +13,7 @@ import { apiErrorMessage } from "@/components/collect/admin-api";
 import { useAdminApi } from "@/components/collect/collect-api";
 import { useLiveReload } from "@/components/collect/use-live-reload";
 import { formatNumber, tr } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import type { Survey, SurveyStatus } from "@/lib/collect/types";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -108,60 +108,74 @@ export function SurveysCard() {
     <CollapsibleCard
       storageKey="collect:surveys"
       name={tr("les enquêtes", "the surveys")}
-            title={
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          <ClipboardList className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+      icon={ClipboardList}
+      title={
+        <h2 className="text-base font-semibold">
           {tr("Enquêtes", "Surveys")}
         </h2>
       }
       summary={
         <span className="inline-flex items-center gap-3">
-          {surveys ? tr(`${surveys.length} enquête(s)`, `${surveys.length} survey(s)`) : null}
+          {surveys ? tr(`${surveys.length} enquête${surveys.length > 1 ? "s" : ""}`, `${surveys.length} survey${surveys.length === 1 ? "" : "s"}`) : null}
           <LiveBadge />
         </span>
       }
     >
-      <form onSubmit={create} className="flex flex-wrap items-end gap-2">
-        <div className="min-w-56 flex-1">
-          <Label htmlFor="new-survey">{tr("Nouvelle enquête", "New survey")}</Label>
+      <form onSubmit={create} className="rounded-lg bg-muted/50 p-3">
+        <Label htmlFor="new-survey">{tr("Nouvelle enquête", "New survey")}</Label>
+        <div className="flex flex-wrap gap-2">
           <Input
             id="new-survey"
             required
+            className="h-11 min-w-56 flex-1"
             placeholder={tr("ex. Enquête ménages Kasaï 2026", "e.g. Household survey 2026")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
+          <Button type="submit" className="max-sm:w-full" variant={title.trim() ? "accent" : "outline"} disabled={busy || !title.trim()}>
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+            {tr("Créer", "Create")}
+          </Button>
         </div>
-        <Button type="submit" variant="accent" disabled={busy || !title.trim()}>
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" />}
-          {tr("Créer", "Create")}
-        </Button>
       </form>
       {!surveys ? (
         <p className="text-sm text-muted-foreground">{tr("Chargement…", "Loading…")}</p>
       ) : surveys.length === 0 ? (
         <EmptyState compact title={tr("Aucune enquête pour l'instant", "No survey yet")} description={tr("Créez-en une ci-dessus à partir d'un projet.", "Create one above from a project.")} />
       ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border">
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
           {surveys.map((survey) => (
             <li key={survey.id}>
+              {/* Toute la ligne est un seul lien ; « Ouvrir » montre qu'elle s'ouvre. */}
               <Link
                 href={`/app/collect/${survey.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-muted/60"
+                className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 px-4 py-4 transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset sm:grid-cols-[minmax(0,1fr)_auto_auto]"
               >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{survey.title}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {tr(`${survey.questions} question(s)`, `${survey.questions} question(s)`)} ·{" "}
+                <span className="min-w-0 max-sm:col-span-2">
+                  <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="min-w-0 truncate text-base font-semibold">{survey.title}</span>
+                    <Badge tone={statusTone(survey.status)} className="gap-1.5">
+                      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                      {statusLabel(survey.status)}
+                    </Badge>
+                  </span>
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {tr(`${survey.questions} question${survey.questions > 1 ? "s" : ""}`, `${survey.questions} question${survey.questions === 1 ? "" : "s"}`)} ·{" "}
                     {survey.version ? `v${survey.version}` : tr("jamais publiée", "never published")}
                     {survey.hasDraftChanges && survey.version ? tr(" · modifications non publiées", " · unpublished changes") : ""} ·{" "}
-                    {tr("MAJ", "Updated")} {formatDateTime(survey.updatedAt)}
+                    {tr("modifiée le", "updated")} {formatDateTime(survey.updatedAt)}
                   </span>
                 </span>
-                <span className="font-mono text-sm tabular-nums">
-                  {formatNumber(survey.submissions)} {tr("fiche(s)", "record(s)")}
+                <span className="flex items-baseline gap-1.5 sm:flex-col sm:items-end sm:gap-0">
+                  <span className="text-xl font-semibold tabular-nums">{formatNumber(survey.submissions)}</span>{" "}
+                  <span className="text-xs text-muted-foreground">
+                    {tr(survey.submissions > 1 ? "fiches reçues" : "fiche reçue", survey.submissions === 1 ? "record received" : "records received")}
+                  </span>
                 </span>
-                <Badge tone={statusTone(survey.status)}>{statusLabel(survey.status)}</Badge>
+                <span className={cn(buttonVariants({ variant: "outline", size: "sm" }), "group-hover:border-cyan-600 group-hover:text-cyan-700 dark:group-hover:border-cyan-400 dark:group-hover:text-cyan-400")}>
+                  {tr("Ouvrir", "Open")}
+                  <ArrowRight className="motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden />
+                </span>
               </Link>
             </li>
           ))}

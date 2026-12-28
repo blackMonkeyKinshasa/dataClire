@@ -19,9 +19,9 @@ export function FieldLinkCard() {
       storageKey="collect:field-link"
       name={tr("l'application des enquêteurs", "the enumerator app")}
       defaultOpen={false}
+      icon={Smartphone}
       title={
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          <Smartphone className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
+        <h2 className="text-base font-semibold">
           {tr("Application des enquêteurs", "Enumerator app")}
         </h2>
       }

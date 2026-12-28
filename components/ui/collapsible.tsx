@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -61,6 +61,7 @@ export function CollapseToggle({
   controls,
   name,
   iconOnly = false,
+  quiet = false,
   className,
 }: {
   open: boolean;
@@ -69,13 +70,15 @@ export function CollapseToggle({
   /** Ce qui est replié, pour la bulle et les lecteurs d'écran (« la matrice »). */
   name: string;
   iconOnly?: boolean;
+  /** Sans cadre : le bouton s'efface derrière le contenu de la carte. */
+  quiet?: boolean;
   className?: string;
 }) {
   const label = open ? tr(`Replier ${name}`, `Collapse ${name}`) : tr(`Afficher ${name}`, `Show ${name}`);
   return (
     <Button
       type="button"
-      variant={iconOnly ? "ghost" : "outline"}
+      variant={iconOnly || quiet ? "ghost" : "outline"}
       size="sm"
       className={cn(iconOnly && "size-8 px-0 pointer-coarse:size-11", className)}
       aria-expanded={open}
@@ -100,6 +103,7 @@ export function CollapseToggle({
  */
 export function CollapsibleCard({
   storageKey,
+  icon: Icon,
   title,
   name,
   summary,
@@ -111,6 +115,8 @@ export function CollapsibleCard({
   ...rest
 }: {
   storageKey: string;
+  /** En-tête de section : pictogramme, titre et résumé l'un sous l'autre, filet dessous. */
+  icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   title: ReactNode;
   /** Nom court de la carte, pour le bouton (« les outils de renommage »). */
   name: string;
@@ -153,19 +159,34 @@ export function CollapsibleCard({
       {...rest}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="min-w-0">{title}</div>
-        {summary ? <div className="min-w-0 text-xs text-muted-foreground">{summary}</div> : null}
+        {Icon ? (
+          <>
+            <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-cyan-600/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400">
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              {title}
+              {summary ? <div className="mt-0.5 min-w-0 text-xs text-muted-foreground">{summary}</div> : null}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="min-w-0">{title}</div>
+            {summary ? <div className="min-w-0 text-xs text-muted-foreground">{summary}</div> : null}
+          </>
+        )}
         <CollapseToggle
           open={open}
           onToggle={() => setOpen(!open)}
           controls={bodyId}
           name={name}
+          quiet={Boolean(Icon)}
           className="ml-auto"
         />
       </div>
       {/* Aucun style sur l'élément masqué : marges et espacements sur l'enveloppe intérieure. */}
       <div id={bodyId} ref={bodyRef} hidden={!open}>
-        <div className={cn("mt-3 space-y-4", bodyClassName)}>{children}</div>
+        <div className={cn("mt-3 space-y-4", Icon && "mt-4 border-t border-border pt-4", bodyClassName)}>{children}</div>
       </div>
     </Card>
   );
