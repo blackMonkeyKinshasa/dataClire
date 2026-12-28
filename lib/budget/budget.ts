@@ -335,9 +335,3 @@ export function expensesWithoutReceipt(expenses: Expense[], receipts: Receipt[])
   const covered = new Set(receipts.map((receipt) => receipt.expense_id));
   return expenses.filter((expense) => !covered.has(expense.id));
 }
-
-/** Coût demandé : par unité de Fréquence 2, sinon par Unité 1, sinon « unitaire ». */
-export function costLabel(category: BudgetCategory, second: DurationUnit | null): string {
-  const unit = second ? durationLabel(second, 1) : isUnit(category) ? unitLabel(category, 1) : null;
-  return unit ? tr(`Coût par ${unit}`, `Cost per ${unit}`) : tr("Coût unitaire", "Unit cost");
-}

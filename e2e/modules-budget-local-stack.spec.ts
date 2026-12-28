@@ -97,12 +97,12 @@ test("budget : projet resté sur l'appareil, sans enquête ni données envoyées
   const plan = page.getByRole("form", { name: "Ajouter une prévision" });
   await plan.getByLabel("Poste").fill("Numérisation des dossiers");
   await expect(plan.getByLabel("Unité 1").locator("optgroup").first().locator("option")).toHaveText(["Personne", "Forfait", "Litre", "Pièce"]);
-  await expect(plan.getByLabel("Coût par personne")).toBeVisible();
+  await expect(plan.getByLabel("Coût unitaire")).toBeVisible();
   await plan.getByLabel("Fréquence 1").fill("12");
   await plan.getByLabel("Fréquence 2").fill("20");
   await plan.getByLabel("Unité 2").selectOption({ label: "jours" });
-  await plan.getByLabel("Coût par jour").fill("15");
-  await expect(plan.getByText(/12 personnes × 20 jours × 15,00.CDF\. Montant prévu : 3.600,00.CDF/)).toBeVisible();
+  await plan.getByLabel("Coût unitaire").fill("15");
+  await expect(plan.getByText(/12 personnes × 20 jours × 15,00.CDF\. Coût total : 3.600,00.CDF/)).toBeVisible();
   await plan.getByRole("button", { name: "Ajouter la prévision" }).click();
   await expect(page.getByRole("cell", { name: "Numérisation des dossiers", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: /^12 personnes × 20 jours × 15,00/ })).toBeVisible();
@@ -110,7 +110,7 @@ test("budget : projet resté sur l'appareil, sans enquête ni données envoyées
   await plan.getByLabel("Unité 1").selectOption("Pièce");
   await plan.getByLabel("Unité 2").selectOption("forfaits");
   await plan.getByLabel("Fréquence 2").fill("2");
-  await plan.getByLabel("Coût par forfait").fill("200");
+  await plan.getByLabel("Coût unitaire").fill("200");
   await plan.getByRole("button", { name: "Ajouter la prévision" }).click();
   await expect(page.getByRole("cell", { name: /^1 pièce × 2 forfaits × 200,00/ })).toBeVisible();
   await page.screenshot({ path: "test-results/budget-no-survey.png", fullPage: true });
@@ -130,6 +130,25 @@ test("budget : projet resté sur l'appareil, sans enquête ni données envoyées
   await page.getByRole("listitem").filter({ hasText: PROJECT }).getByRole("button", { name: "Cloud", exact: true }).click();
   await expect(page.getByText("est maintenant dans le cloud.", { exact: false })).toBeVisible();
   expect(sql(`select count(*) from public.research_projects where name = '${PROJECT}'`)).toBe("1");
+});
+
+test("budget en anglais : libellés, unités et coût total", async () => {
+  await page.evaluate(() => localStorage.setItem("dataclira.locale", "en"));
+  await page.goto("/app/organisation?tab=budget");
+  await page.getByLabel("Project", { exact: true }).selectOption({ label: PROJECT });
+  await page.getByRole("tab", { name: "Budget and expenses" }).click();
+  const plan = page.getByRole("form", { name: "Add a planned item" });
+  const labels = await plan.locator("label").allInnerTexts();
+  expect(labels.slice(0, 6)).toEqual(["Item", "Unit 1", "Frequency 1", "Unit 2", "Frequency 2", "Unit cost"]);
+  await expect(plan.getByLabel("Unit 1").locator("optgroup").first().locator("option")).toHaveText(["Person", "Lump sum", "Litre", "Piece"]);
+  await expect(plan.getByLabel("Unit 2").locator("option")).toHaveText(["days", "weeks", "months", "pieces", "lump sums"]);
+  await plan.getByLabel("Frequency 1").fill("12");
+  await plan.getByLabel("Frequency 2").fill("20");
+  await plan.getByLabel("Unit cost").fill("15");
+  await expect(plan.getByText(/12 people × 20 days × .*Total cost: .*3,600/)).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Total cost" })).toBeVisible();
+  await page.screenshot({ path: "test-results/budget-english.png", fullPage: true });
+  await page.evaluate(() => localStorage.setItem("dataclira.locale", "fr"));
 });
 
 test("budget : nouveau projet créé avec un nom seulement", async () => {

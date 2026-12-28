@@ -157,7 +157,7 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   await expect(line.getByLabel("Enquête")).toHaveCount(0);
   await line.getByLabel("Fréquence 1").fill("20");
   await line.getByLabel("Coût unitaire").fill("25 000");
-  await expect(line.getByText(/Montant prévu : 500\s000/)).toBeVisible();
+  await expect(line.getByText(/Coût total : 500\s000/)).toBeVisible();
   await line.getByRole("button", { name: "Ajouter la prévision" }).click();
   await expect(page.getByText("Prévision ajoutée.")).toBeVisible();
 

@@ -27,7 +27,6 @@ import {
   formatMoney,
   DURATION_UNITS,
   TIME_UNITS,
-  costLabel,
   durationLabel,
   lineAmount,
   lineQuantity,
@@ -618,7 +617,7 @@ function BudgetView({
                   {data.surveys.length ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Enquête", "Survey")}</th> : null}
                   {data.finance ? <th scope="col" className="px-3 py-2 font-semibold">{tr("Source · période", "Source · period")}</th> : null}
                   <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Quantité × coût", "Quantity × cost")}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Montant", "Amount")}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-semibold">{tr("Coût total", "Total cost")}</th>
                   <th scope="col" className="px-4 py-2"><span className="sr-only">{tr("Actions", "Actions")}</span></th>
                 </tr>
               </thead>
@@ -932,10 +931,6 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
         {data.durations ? (
           <>
             <div>
-              <Label htmlFor={`${id}-duration`}>{tr("Fréquence 2", "Frequency 2")}</Label>
-              <Input id={`${id}-duration`} inputMode="decimal" placeholder={tr("Facultatif", "Optional")} value={duration} onChange={(event) => setDuration(event.target.value)} />
-            </div>
-            <div>
               <Label htmlFor={`${id}-unit2`}>{tr("Unité 2", "Unit 2")}</Label>
               <select id={`${id}-unit2`} value={durationUnit} onChange={(event) => setDurationUnit(event.target.value as DurationUnit)} className={selectClass}>
                 {(data.units ? DURATION_UNITS : TIME_UNITS).map((unit) => (
@@ -943,10 +938,14 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
                 ))}
               </select>
             </div>
+            <div>
+              <Label htmlFor={`${id}-duration`}>{tr("Fréquence 2", "Frequency 2")}</Label>
+              <Input id={`${id}-duration`} inputMode="decimal" placeholder={tr("Facultatif", "Optional")} value={duration} onChange={(event) => setDuration(event.target.value)} />
+            </div>
           </>
         ) : null}
         <div>
-          <Label htmlFor={`${id}-cost`}>{costLabel(category, time != null ? durationUnit : null)}</Label>
+          <Label htmlFor={`${id}-cost`}>{tr("Coût unitaire", "Unit cost")}</Label>
           <Input id={`${id}-cost`} inputMode="decimal" value={unitCost} onChange={(event) => setUnitCost(event.target.value)} />
         </div>
         {data.finance ? (
@@ -971,7 +970,7 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {q != null && cost != null ? tr(`${planned} Montant prévu : ${money(lineAmount(q, cost))}`, `${planned} Planned amount: ${money(lineAmount(q, cost))}`) : null}
+          {q != null && cost != null ? tr(`${planned} Coût total : ${money(lineAmount(q, cost))}`, `${planned} Total cost: ${money(lineAmount(q, cost))}`) : null}
         </p>
         <Button type="submit" disabled={pending}>
           <Plus aria-hidden />
