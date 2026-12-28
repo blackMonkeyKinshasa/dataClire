@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test("renommer un projet et changer son type de recherche", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
 
@@ -30,6 +31,7 @@ test("renommer un projet et changer son type de recherche", async ({ page }) => 
 test("menu latéral : chaque groupe d'étapes se replie et garde l'étape en cours", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   const steps = page.getByRole("navigation", { name: "Étapes du projet" });

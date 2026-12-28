@@ -85,6 +85,7 @@ test("projet cloud : tout le travail est enregistré, et l'état est affiché", 
     .getByRole("radio", { name: /Dans le cloud/ })
     .check();
   await page.getByRole("textbox", { name: "Nom du projet" }).fill(PROJECT);
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await expect(page.getByRole("status").filter({ hasText: /Enregistré dans le cloud/ })).toBeVisible({ timeout: 20_000 });

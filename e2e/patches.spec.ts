@@ -12,6 +12,7 @@ const PATCHES_CSV = [
 
 test("corrections CSV : dupliquer une ligne puis corriger la copie par deux clés", async ({ page }) => {
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await expect(page).toHaveURL(/\/app\/projects\//, { timeout: 30_000 });
 

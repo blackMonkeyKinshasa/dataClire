@@ -11,6 +11,7 @@ const ADMISSION_CSV = [
 
 test("fusionner une base par clé puis créer une formule libre", async ({ page }) => {
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await expect(page).toHaveURL(/\/app\/projects\//, { timeout: 30_000 });
 

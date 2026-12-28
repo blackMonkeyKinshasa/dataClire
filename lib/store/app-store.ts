@@ -68,6 +68,25 @@ export interface PipelineStatus {
   error?: string;
 }
 
+/** Données d'un import, quelle que soit la source. */
+export type DatasetInput = {
+  table: ColumnarTable;
+  /** Lignes du fichier source (peut dépasser la table si la lecture a été plafonnée). */
+  totalRows?: number;
+  codebook?: CodebookVariable[];
+  /** Dictionnaire déjà exact (ex. questionnaire de collecte) : utilisé tel quel. */
+  trustedCodebook?: boolean;
+  source: DataSource;
+  filename?: string;
+  truncateToLimit?: boolean;
+  /** Formulaire Kobo / ODK d'origine, pour la synchronisation. */
+  remote?: RemoteLink;
+};
+
+export type ImportResult =
+  | { ok: true; project: Project; truncated?: boolean }
+  | { ok: false; error: string; canTruncate?: boolean; maxRows?: number; rowCount?: number };
+
 interface AppState {
   user: UserProfile | null;
   subscription: Subscription;
@@ -82,29 +101,94 @@ interface AppState {
   updateProfile: (patch: Partial<UserProfile>) => void;
   deleteAccount: () => void;
   changePlan: (plan: PlanId, interval?: Subscription["interval"]) => string | null;
-  createProject: (input: {
-    name: string;
-    discipline: string;
-    /** Type de recherche (défaut : malnutrition infantile). */
-    researchType?: ResearchType;
-    description: string;
-    table: ColumnarTable;
-    /** Lignes du fichier source (peut dépasser la table si la lecture a été plafonnée). */
-    totalRows?: number;
-    codebook?: CodebookVariable[];
-    /** Dictionnaire déjà exact (ex. questionnaire de collecte) : utilisé tel quel. */
-    trustedCodebook?: boolean;
-    source: DataSource;
-    filename?: string;
-    truncateToLimit?: boolean;
-    /** Formulaire Kobo / ODK d'origine, pour la synchronisation. */
-    remote?: RemoteLink;
-  }) =>
-    | { ok: true; project: Project; truncated?: boolean }
-    | { ok: false; error: string; canTruncate?: boolean; maxRows?: number; rowCount?: number };
+  createProject: (
+    input: DatasetInput & {
+      name: string;
+      discipline: string;
+      /** Type de recherche (défaut : malnutrition infantile). */
+      researchType?: ResearchType;
+      description: string;
+      /** Projet vide destiné au cloud : envoyé au premier import. */
+      cloudTarget?: Project["cloudTarget"];
+    },
+  ) => ImportResult;
+  /** Premier import dans un projet créé sans données (`dataset.source === "empty"`). */
+  fillProject: (id: string, input: DatasetInput) => ImportResult;
   updateProject: (id: string, updater: (project: Project) => Project) => void;
   deleteProject: (id: string) => void;
   recompute: (id: string) => void;
+}
+
+/** Projet créé sans données : rien à nettoyer tant qu'un import n'a pas eu lieu. */
+export function isEmptyProject(project: Pick<Project, "dataset">) {
+  return project.dataset.source === "empty";
+}
+
+/** Limite de lignes, dictionnaire, règles et entrée de journal d'un import. */
+function prepareDataset(
+  { table, totalRows, codebook: inferred, trustedCodebook, source, filename, truncateToLimit, remote }: DatasetInput,
+  name: string,
+  researchType: ResearchType,
+  planId: PlanId,
+) {
+  const plan = { ...PLAN_LIMITS[planId], ...effectiveLimits(planId) };
+  const maxRows = plan.rows;
+  const sourceRows = Math.max(totalRows ?? table.rowCount, table.rowCount);
+  let working = table;
+  let truncated = false;
+  if (isOverRowLimit(planId, sourceRows)) {
+    if (!truncateToLimit) {
+      return {
+        ok: false as const,
+        error: tr(
+          `Ce fichier (${formatNumber(sourceRows)} lignes) dépasse la limite de ${formatNumber(maxRows)} du plan ${plan.label}.`,
+          `This file (${formatNumber(sourceRows)} rows) exceeds the ${formatNumber(maxRows)}-row limit of the ${plan.label} plan.`,
+        ),
+        canTruncate: true,
+        maxRows,
+        rowCount: sourceRows,
+      };
+    }
+    working = sliceTable(table, maxRows);
+    truncated = true;
+  }
+  const childDefaults = usesChildNutritionDefaults(researchType);
+  // Le dictionnaire du worker porte les plages enfant : ré-inféré sans elles hors nutrition.
+  const codebook =
+    inferred && working === table && (childDefaults || trustedCodebook)
+      ? inferred
+      : inferCodebookFromTable(working, { childRanges: childDefaults });
+  const truncateNote = truncated
+    ? tr(` Import tronqué à ${formatNumber(maxRows)} lignes (limite plan).`, ` Import cut at ${formatNumber(maxRows)} rows (plan limit).`)
+    : "";
+  return {
+    ok: true as const,
+    truncated,
+    part: {
+      dataset: {
+        id: uid("ds"),
+        name: (filename || name).replace(/\.[^.]+$/, ""),
+        source,
+        originalFilename: filename,
+        rowCount: working.rowCount,
+        columnCount: codebook.length,
+      },
+      raw: working,
+      codebook,
+      rules: defaultRulesFromCodebook(codebook),
+      ...(remote ? { remote: { ...remote, lastSyncAt: nowIso(), lastAdded: working.rowCount } } : {}),
+    },
+    entry:
+      source === "empty"
+        ? {
+            action: tr("Création du projet", "Project created"),
+            details: tr("Projet vide, sans données.", "Empty project, no data."),
+          }
+        : {
+            action: tr("Importation du jeu de données", "Dataset import"),
+            details: tr(`${working.rowCount} lignes, ${codebook.length} variables, source ${source}.${truncateNote}`, `${working.rowCount} rows, ${codebook.length} variables, source ${source}.${truncateNote}`),
+          },
+  };
 }
 
 const defaultSubscription: Subscription = {
@@ -216,20 +300,7 @@ export const useAppStore = create<AppState>()(
         });
         return null;
       },
-      createProject: ({
-        name,
-        discipline,
-        researchType = DEFAULT_RESEARCH_TYPE,
-        description,
-        table,
-        totalRows,
-        codebook: inferred,
-        trustedCodebook,
-        source,
-        filename,
-        truncateToLimit,
-        remote,
-      }) => {
+      createProject: ({ name, discipline, researchType = DEFAULT_RESEARCH_TYPE, description, cloudTarget, ...input }) => {
         const { subscription, projects, user } = get();
         // Essai sans compte : un seul projet à soi (le projet démo ne compte pas).
         if (isOverTrialLimit(user, projects)) {
@@ -241,43 +312,15 @@ export const useAppStore = create<AppState>()(
             ),
           };
         }
-        const plan = { ...PLAN_LIMITS[subscription.plan], ...effectiveLimits(subscription.plan) };
         if (isOverProjectLimit(subscription.plan, projects.length)) {
+          const plan = { ...PLAN_LIMITS[subscription.plan], ...effectiveLimits(subscription.plan) };
           return {
             ok: false,
             error: `Le plan ${plan.label} autorise ${plan.projects} projet(s). Passez Pro pour continuer.`,
           };
         }
-        const maxRows = plan.rows;
-        const sourceRows = Math.max(totalRows ?? table.rowCount, table.rowCount);
-        let working = table;
-        let truncated = false;
-        if (isOverRowLimit(subscription.plan, sourceRows)) {
-          if (!truncateToLimit) {
-            return {
-              ok: false,
-              error: tr(
-                `Ce fichier (${formatNumber(sourceRows)} lignes) dépasse la limite de ${formatNumber(maxRows)} du plan ${plan.label}.`,
-                `This file (${formatNumber(sourceRows)} rows) exceeds the ${formatNumber(maxRows)}-row limit of the ${plan.label} plan.`,
-              ),
-              canTruncate: true,
-              maxRows,
-              rowCount: sourceRows,
-            };
-          }
-          working = sliceTable(table, maxRows);
-          truncated = true;
-        }
-        const childDefaults = usesChildNutritionDefaults(researchType);
-        // Le dictionnaire du worker porte les plages enfant : ré-inféré sans elles hors nutrition.
-        const codebook =
-          inferred && working === table && (childDefaults || trustedCodebook)
-            ? inferred
-            : inferCodebookFromTable(working, { childRanges: childDefaults });
-        const rules = defaultRulesFromCodebook(codebook);
-        const truncateNote = truncated
-          ? tr(` Import tronqué à ${formatNumber(maxRows)} lignes (limite plan).`, ` Import cut at ${formatNumber(maxRows)} rows (plan limit).`)
-          : "";
+        const prepared = prepareDataset(input, name, researchType, subscription.plan);
+        if (!prepared.ok) return prepared;
         const base: Project = {
           id: uid("proj"),
           name,
@@ -286,41 +329,46 @@ export const useAppStore = create<AppState>()(
           description,
           createdAt: nowIso(),
           updatedAt: nowIso(),
-          dataset: {
-            id: uid("ds"),
-            name: (filename || name).replace(/\.[^.]+$/, ""),
-            source,
-            originalFilename: filename,
-            rowCount: working.rowCount,
-            columnCount: codebook.length,
-          },
-          raw: working,
+          ...prepared.part,
           // Calculé en arrière-plan (Web Worker) juste après la création.
           clean: emptyClean(),
-          codebook,
-          rules,
           derived: [],
           appliedEngines: [],
           patches: [],
           imputations: [],
-          auditLog: [
-            {
-              id: uid("log"),
-              timestamp: nowIso(),
-              user: get().user?.fullName || "Research_User",
-              action: tr("Importation du jeu de données", "Dataset import"),
-              details: tr(`${working.rowCount} lignes, ${codebook.length} variables, source ${source}.${truncateNote}`, `${working.rowCount} rows, ${codebook.length} variables, source ${source}.${truncateNote}`),
-            },
-          ],
+          auditLog: [{ id: uid("log"), timestamp: nowIso(), user: user?.fullName || "Research_User", ...prepared.entry }],
           exportHistory: [],
           outlierMethod: "iqr",
           zThreshold: 3,
           iqrK: 1.5,
-          ...(remote ? { remote: { ...remote, lastSyncAt: nowIso(), lastAdded: working.rowCount } } : {}),
+          ...(cloudTarget ? { cloudTarget } : {}),
         };
-        const project = childDefaults ? applyAutoNutritionEngines(base) : base;
+        const project = usesChildNutritionDefaults(researchType) ? applyAutoNutritionEngines(base) : base;
         set({ projects: [project, ...projects] });
-        return { ok: true, project, truncated };
+        return { ok: true, project, truncated: prepared.truncated };
+      },
+      fillProject: (id, input) => {
+        const { subscription, projects, user } = get();
+        const current = projects.find((project) => project.id === id);
+        // Jamais par-dessus des données : seulement dans un projet encore vide.
+        if (!current || !isEmptyProject(current)) {
+          return { ok: false, error: tr("Ce projet contient déjà des données.", "This project already has data.") };
+        }
+        const researchType = projectResearchType(current.researchType);
+        const prepared = prepareDataset(input, current.name, researchType, subscription.plan);
+        if (!prepared.ok) return prepared;
+        const base: Project = {
+          ...current,
+          ...prepared.part,
+          updatedAt: nowIso(),
+          clean: emptyClean(),
+          derived: [],
+          appliedEngines: [],
+          auditLog: [{ id: uid("log"), timestamp: nowIso(), user: user?.fullName || "Research_User", ...prepared.entry }, ...current.auditLog],
+        };
+        const project = usesChildNutritionDefaults(researchType) ? applyAutoNutritionEngines(base) : base;
+        set({ projects: projects.map((item) => (item.id === id ? project : item)) });
+        return { ok: true, project, truncated: prepared.truncated };
       },
       updateProject: (id, updater) =>
         set({

@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 test("les boutons d'action affichent une bulle explicative au survol", async ({ page }) => {
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await expect(page).toHaveURL(/\/app\/projects\//, { timeout: 30_000 });
 
@@ -45,6 +46,7 @@ test("les boutons d'action affichent une bulle explicative au survol", async ({ 
 
 test("aides (?) : chiffres clés, moteurs, règles et méthode zscore06", async ({ page }) => {
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await expect(page).toHaveURL(/\/app\/projects\//, { timeout: 30_000 });
   const tooltip = page.getByRole("tooltip");

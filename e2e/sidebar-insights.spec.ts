@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 test("menu latéral : étapes déroulantes, langue et thème ; lecture des graphiques", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
 
@@ -59,6 +60,7 @@ test("menu latéral : étapes déroulantes, langue et thème ; lecture des graph
 test("téléphone : menu en tiroir et étapes en liste déroulante", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await page.getByLabel("Étape du projet").selectOption("export");

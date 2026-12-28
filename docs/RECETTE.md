@@ -77,6 +77,7 @@ jour 2 phases 9 à 12, jour 3 phases 13 à 19.
 ## Phase 2 : essai sans compte
 
 - [ ] **P1** On entre dans le studio sans compte ; le projet démo est disponible
+- [ ] **P1** Un projet créé sans fichier est vide ; l'import se fait ensuite depuis le projet
 - [ ] **P1** On peut créer **un seul** projet en plus du projet démo (le deuxième est refusé avec une explication)
 - [ ] **P1** La collecte terrain et la supervision indiquent qu'il faut un compte
 - [ ] **P1** Après inscription, le projet créé pendant l'essai est **toujours là**

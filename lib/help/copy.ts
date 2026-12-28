@@ -121,7 +121,7 @@ export const HELP_FR = {
     name: "Le nom de votre projet. Il apparaît dans la liste des projets et sur les fichiers exportés.",
     discipline: "Le domaine de l’étude, en quelques mots. Sert seulement à classer vos projets.",
     description: "L’objectif de l’étude en une phrase. Il sera repris dans le rapport.\nExemple : « Enquête de couverture vaccinale des ménages, district de Kasongo, mars 2026 ».",
-    file: "Votre fichier de données : CSV ou Excel, une ligne par enfant.\nColonnes utiles : âge en mois, sexe, poids (kg), taille (cm), PB (mm), œdèmes.\nSans fichier, un exemple de 16 enfants est chargé pour essayer.",
+    file: "Votre fichier de données : CSV ou Excel, une ligne par enfant.\nColonnes utiles : âge en mois, sexe, poids (kg), taille (cm), PB (mm), œdèmes.\nSans fichier, le projet est créé vide. Pour essayer, choisissez la source « Jeu d’exemple ».",
   },
   connectors: {
     source:

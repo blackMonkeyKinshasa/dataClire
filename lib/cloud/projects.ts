@@ -95,7 +95,7 @@ export function rawCsv(project: Pick<Project, "raw">) {
 }
 
 /** Envoie la version RAW d'un projet local dans l'organisation choisie. */
-export async function uploadProjectToCloud(project: Project, org: CloudOrg): Promise<CloudLink> {
+export async function uploadProjectToCloud(project: Project, org: Pick<CloudOrg, "id" | "name">): Promise<CloudLink> {
   const supabase = createClient();
   const { data: created, error: projectError } = await supabase
     .from("research_projects")
@@ -232,11 +232,11 @@ export async function setOrgDefaultStorage(orgId: string, mode: StorageMode) {
 }
 
 /** Envoie un projet du magasin local dans le cloud et mémorise le lien. */
-export async function sendProjectToCloud(projectId: string, org: CloudOrg) {
+export async function sendProjectToCloud(projectId: string, org: Pick<CloudOrg, "id" | "name">) {
   const { useAppStore } = await import("@/lib/store/app-store");
   const project = useAppStore.getState().projects.find((item) => item.id === projectId);
   if (!project) throw new Error("project");
   const link = await uploadProjectToCloud(project, org);
-  useAppStore.getState().updateProject(projectId, (current) => ({ ...current, storage: "cloud", cloud: link }));
+  useAppStore.getState().updateProject(projectId, (current) => ({ ...current, storage: "cloud", cloud: link, cloudTarget: undefined }));
   return link;
 }

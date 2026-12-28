@@ -16,6 +16,7 @@ test("le site et l'application passent en anglais et y restent", async ({ page }
   await page.goto("/app/onboarding");
   await expect(page.getByRole("heading", { name: "Import a dataset" })).toBeVisible();
   await expect(page.getByText("Type of research", { exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: "Sample data" }).check();
   await page.getByRole("button", { name: "Create and open the workbench" }).click();
 
   await expect(page).toHaveURL(/\/app\/projects\//, { timeout: 30_000 });

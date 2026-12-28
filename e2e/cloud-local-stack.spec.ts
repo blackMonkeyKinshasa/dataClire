@@ -107,6 +107,7 @@ test("projet cloud : données brutes envoyées dans l'espace personnel", async (
   await expect(choice.getByRole("radio", { name: /Seulement sur cet appareil/ })).toBeChecked();
   await choice.getByRole("radio", { name: /Dans le cloud/ }).check();
   await page.getByRole("textbox", { name: "Nom du projet" }).fill(CLOUD);
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await expect(page.getByText("Projet enregistré dans le cloud.")).toBeVisible();
@@ -119,9 +120,23 @@ test("projet cloud : données brutes envoyées dans l'espace personnel", async (
               where p.name = '${CLOUD}'`)).toBe("1");
 });
 
+test("projet cloud créé vide : envoyé au premier import", async () => {
+  const name = `Cloud vide ${Date.now()}`;
+  await page.goto("/app/onboarding");
+  await page.getByRole("group", { name: "Où garder ce projet ?" }).getByRole("radio", { name: /Dans le cloud/ }).check();
+  await page.getByRole("textbox", { name: "Nom du projet" }).fill(name);
+  await page.getByRole("button", { name: "Créer un projet vide" }).click();
+  await page.waitForURL(/\/app\/projects\/[^/]+$/);
+  await expect(page.getByText(/dès le premier import/)).toBeVisible();
+  await page.locator("#file").setInputFiles({ name: "mesures.csv", mimeType: "text/csv", buffer: Buffer.from("id,poids\nA1,10\nA2,11") });
+  await page.getByRole("button", { name: "Importer les données" }).click();
+  await expect(page.getByText(/Enregistré dans le cloud/).first()).toBeVisible();
+});
+
 test("projet local : rien n'est envoyé ; badges dans la liste", async () => {
   await page.goto("/app/onboarding");
   await page.getByRole("textbox", { name: "Nom du projet" }).fill(LOCAL);
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   expect(sql(`select count(*) from public.research_projects where name = '${LOCAL}'`)).toBe("0");

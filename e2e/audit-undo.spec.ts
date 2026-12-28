@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test("audit : détail d'une entrée et annulation", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   const original = (await page.getByRole("heading", { level: 1 }).innerText()).trim();

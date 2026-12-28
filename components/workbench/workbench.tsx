@@ -22,7 +22,8 @@ import { researchTypeMeta } from "@/lib/engine/research-types";
 import { Badge } from "@/components/ui/card";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
-import { useAppStore } from "@/lib/store/app-store";
+import { isEmptyProject, useAppStore } from "@/lib/store/app-store";
+import { ImportForm } from "@/components/onboarding/import-form";
 import { tableBytes } from "@/lib/engine/table";
 import { usePipelineStatus } from "@/lib/store/app-store";
 import { tipProps } from "@/components/ui/action-tip";
@@ -45,10 +46,13 @@ export function Workbench({ projectId }: { projectId: string }) {
   const rawBytes = useMemo(() => (raw ? tableBytes(raw) : 0), [raw]);
   useRemoteAutoSync(project);
 
+  const empty = project ? isEmptyProject(project) : false;
+
   // Le menu latéral affiche les étapes de ce projet tant que la page est ouverte.
   useEffect(() => {
-    if (projectName !== undefined) openNav({ id: projectId, name: projectName, rows: rowCount });
-  }, [openNav, projectId, projectName, rowCount]);
+    // Projet vide : pas d'étapes à proposer avant le premier import.
+    if (projectName !== undefined && !empty) openNav({ id: projectId, name: projectName, rows: rowCount });
+  }, [openNav, projectId, projectName, rowCount, empty]);
   useEffect(() => () => closeNav(projectId), [closeNav, projectId]);
 
   if (!project) {
@@ -57,6 +61,23 @@ export function Workbench({ projectId }: { projectId: string }) {
 
   function save(next: Project) {
     updateProject(projectId, () => next);
+  }
+
+  if (empty) {
+    return (
+      <div className="min-w-0 max-w-full space-y-6">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold">{project.name}</h1>
+            {project.discipline && <Badge>{project.discipline}</Badge>}
+            <Badge tone="indigo">{researchTypeMeta(project.researchType).label}</Badge>
+            <EditProjectButton project={project} />
+          </div>
+          {project.description && <p className="mt-1 text-sm text-muted-foreground">{project.description}</p>}
+        </div>
+        <ImportForm target={project} />
+      </div>
+    );
   }
 
   return (

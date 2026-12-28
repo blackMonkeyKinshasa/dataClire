@@ -107,7 +107,7 @@ export const HELP_EN: Copy<typeof HELP_FR> = {
     discipline: "The field of the study, in a few words. Only used to sort your projects.",
     description:
       "The aim of the study in one sentence. It is reused in the report.\nExample: “Household vaccination coverage survey, Kasongo district, March 2026”.",
-    file: "Your data file: CSV or Excel, one row per child.\nUseful columns: age in months, sex, weight (kg), height (cm), MUAC (mm), oedema.\nWithout a file, an example with 16 children is loaded so you can try.",
+    file: "Your data file: CSV or Excel, one row per child.\nUseful columns: age in months, sex, weight (kg), height (cm), MUAC (mm), oedema.\nWithout a file, the project is created empty. To try things out, pick the “Sample data” source.",
   },
   connectors: {
     source:

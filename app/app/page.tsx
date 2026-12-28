@@ -10,7 +10,7 @@ import { Badge, Card } from "@/components/ui/card";
 import { StoragePanel } from "@/components/workbench/storage-panel";
 import { effectiveLimits } from "@/lib/plans";
 import { isSaasEnabled } from "@/lib/saas/mode";
-import { useAppStore } from "@/lib/store/app-store";
+import { isEmptyProject, useAppStore } from "@/lib/store/app-store";
 import { formatDateTime } from "@/lib/utils";
 import type { Project } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
@@ -118,7 +118,8 @@ export default function ProjectsPage() {
 function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: CloudContext | null; onDelete: () => void }) {
   const status = useAppStore((state) => state.pipeline[project.id]);
   const open = project.clean.anomalyRows;
-  const computing = status?.state === "running";
+  const empty = isEmptyProject(project);
+  const computing = !empty && status?.state === "running";
 
   return (
     <Card className="flex h-full flex-col p-5">
@@ -156,7 +157,9 @@ function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: Cl
       </dl>
 
       <p className="mt-3 flex items-center gap-1.5 text-xs">
-        {computing ? (
+        {empty ? (
+          <span className="text-muted-foreground">{tr("Aucune donnée importée", "No data imported yet")}</span>
+        ) : computing ? (
           <>
             <Loader2 className="size-3.5 animate-spin text-cyan-700 dark:text-cyan-400" aria-hidden />
             <span className="text-muted-foreground">{tr("Nettoyage en cours…", "Cleaning in progress…")}</span>
@@ -179,10 +182,10 @@ function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: Cl
 
       <div className="mt-auto flex gap-2 pt-4">
         <LinkButton tip={tr("Ouvrir ce projet pour nettoyer les données et rédiger le rapport", "Open this project to clean the data and write the report")} href={`/app/projects/${project.id}`} size="sm">
-          {tr("Ouvrir le workbench", "Open the workbench")}
+          {empty ? tr("Importer des données", "Import data") : tr("Ouvrir le workbench", "Open the workbench")}
         </LinkButton>
         <EditProjectButton project={project} size="icon" />
-        <SendToCloudButton project={project} context={cloud} />
+        {empty ? null : <SendToCloudButton project={project} context={cloud} />}
         <Button size="sm" variant="ghost" tip={tr("Supprimer ce projet (une confirmation sera demandée)", "Delete this project (you will be asked to confirm)")} onClick={onDelete} aria-label={tr(`Supprimer ${project.name}`, `Delete ${project.name}`)}>
           <Trash2 className="size-4" />
         </Button>
