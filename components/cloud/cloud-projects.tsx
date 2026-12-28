@@ -37,7 +37,9 @@ export function useCloudContext() {
 /** Bouton « Envoyer dans le cloud » pour un projet resté local. */
 export function SendToCloudButton({ project, context }: { project: Project; context: CloudContext | null }) {
   const [pending, setPending] = useState(false);
-  const org = context?.orgs.filter(canWriteTo)[0];
+  const writable = context?.orgs.filter(canWriteTo) ?? [];
+  // Budget déjà ouvert : même espace, pour garder un seul projet cloud.
+  const org = writable.find((item) => item.id === project.budget?.orgId) ?? writable[0];
   if (!org || project.storage === "cloud") return null;
 
   async function send() {
@@ -82,7 +84,7 @@ export function CloudOnlyProjects({ context }: { context: CloudContext | null })
   }, [context]);
 
   if (!context || !items) return null;
-  const local = new Set(projects.map((project) => project.cloud?.projectId).filter(Boolean));
+  const local = new Set(projects.flatMap((project) => [project.cloud?.projectId, project.budget?.projectId]).filter(Boolean));
   const remoteOnly = items.filter((item) => !local.has(item.projectId));
   if (!remoteOnly.length) return null;
 

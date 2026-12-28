@@ -97,16 +97,23 @@ export function rawCsv(project: Pick<Project, "raw">) {
 /** Envoie la version RAW d'un projet local dans l'organisation choisie. */
 export async function uploadProjectToCloud(project: Project, org: Pick<CloudOrg, "id" | "name">): Promise<CloudLink> {
   const supabase = createClient();
-  const { data: created, error: projectError } = await supabase
-    .from("research_projects")
-    .insert({
-      org_id: org.id,
-      name: project.name.slice(0, 200),
-      discipline: project.discipline.slice(0, 100) || null,
-      description: project.description.slice(0, 5000) || null,
-    })
-    .select("id")
-    .single();
+  // Budget déjà ouvert pour ce projet : les données rejoignent ce même projet cloud.
+  const kept =
+    project.budget?.orgId === org.id
+      ? (await supabase.from("research_projects").select("id").eq("id", project.budget.projectId).is("archived_at", null).maybeSingle<{ id: string }>()).data
+      : null;
+  const { data: created, error: projectError } = kept
+    ? { data: kept, error: null }
+    : await supabase
+        .from("research_projects")
+        .insert({
+          org_id: org.id,
+          name: project.name.slice(0, 200),
+          discipline: project.discipline.slice(0, 100) || null,
+          description: project.description.slice(0, 5000) || null,
+        })
+        .select("id")
+        .single();
   if (projectError || !created) throw projectError ?? new Error("project");
 
   const datasetId = crypto.randomUUID();

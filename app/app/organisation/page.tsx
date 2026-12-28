@@ -45,23 +45,30 @@ export default function OrganisationPage() {
   const [tab, setTab] = useState<TabKey>("overview");
   const [bundle, setBundle] = useState<OrgBundle | null>(null);
   const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [budgetProject, setBudgetProject] = useState("");
   const [creating, setCreating] = useState(false);
   const [confirmDialog, confirm] = useConfirm();
   const orgAlerts = useOrgAlerts(orgId, bundle?.alerts ?? NO_ALERTS);
 
-  const loadOrgs = useCallback(async (select?: string) => {
+  const loadOrgs = useCallback(async (select?: string, wanted?: string | null) => {
     const context = await loadCloudContext().catch(() => null);
     const list = context?.orgs ?? [];
     // Les espaces d'équipe d'abord : c'est là que se passe le travail à plusieurs.
     list.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "team" ? -1 : 1));
     setOrgs(list);
-    setOrgId((current) => select ?? (current || list[0]?.id || ""));
+    setOrgId((current) => select ?? (current || list.find((item) => item.id === wanted)?.id || list[0]?.id || ""));
   }, []);
 
   useEffect(() => {
     // Chargement initial du contexte cloud (asynchrone, hors du rendu).
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadOrgs();
+    // Lien d'un projet : /app/organisation?tab=budget&space=…&project=…
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "budget") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTab("budget");
+      setBudgetProject(params.get("project") ?? "");
+    }
+    void loadOrgs(undefined, params.get("space"));
     // Invitation acceptée depuis le panneau des notifications : la liste change.
     const reload = () => void loadOrgs();
     window.addEventListener(ORGS_CHANGED, reload);
@@ -280,7 +287,7 @@ export default function OrganisationPage() {
         {activeTab === "roles" ? (
           <RoleGuidePanel groups={["organisation", "field"]} current={role} />
         ) : activeTab === "budget" && org ? (
-          <OrgBudget key={org.id} orgId={org.id} orgName={org.name} isAdmin={isAdmin} />
+          <OrgBudget key={org.id} orgId={org.id} orgName={org.name} isAdmin={isAdmin} initialProject={budgetProject} />
         ) : activeTab === "settings" && org ? (
           <div className="space-y-4">
             <VerificationCard key={org.id} org={org} onLogoChange={(path) => setOrgs((list) => list?.map((x) => (x.id === org.id ? { ...x, logoPath: path } : x)) ?? null)} />

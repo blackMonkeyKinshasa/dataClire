@@ -50,6 +50,7 @@ function totp(secret: string) {
 async function signIn(page: Page, email: string, name: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -152,7 +153,7 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   await line.getByLabel("Poste").fill("Enquêteurs : 2 × 10 jours");
   await line.getByLabel("Catégorie").selectOption({ label: "Salaires" });
   await line.getByLabel("Enquête").selectOption({ label: "Ménages de Kisangani" });
-  await line.getByLabel("Quantité").fill("20");
+  await line.getByLabel("Nombre").fill("20");
   await line.getByLabel("Coût unitaire").fill("25 000");
   await expect(line.getByText(/Montant prévu : 500\s000/)).toBeVisible();
   await line.getByRole("button", { name: "Ajouter la prévision" }).click();

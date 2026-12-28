@@ -72,6 +72,7 @@ test("une seule page : /signup mène à /login, /bienvenue exige une session", a
 test("nouveau compte : code e-mail, puis fiche /bienvenue (téléphone facultatif, localisation)", async () => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -211,6 +212,7 @@ test("second appareil : connexion par code, projet cloud ouvert localement", asy
   await expect(other.getByRole("link", { name: "Entrez votre code d’accès" })).toBeVisible();
   const before = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`).then((r) => r.json());
   await other.getByLabel("Email").fill(email);
+  await other.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await other.getByRole("button", { name: "Recevoir un code" }).click();
   await expect.poll(async () => (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`).then((r) => r.json())).messages_count)
     .toBeGreaterThan(before.messages_count);

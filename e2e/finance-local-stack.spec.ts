@@ -57,6 +57,7 @@ async function emailCode(to: string) {
 async function signIn(page: Page, email: string, name: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -145,14 +146,14 @@ test("financement, planification, dépenses engagées et approuvées, alertes", 
   const line = page.getByRole("form", { name: "Ajouter une prévision" });
   await line.getByLabel("Poste").fill("Enquêteurs : 10 × 800");
   await line.getByLabel("Catégorie").selectOption({ label: "Salaires" });
-  await line.getByLabel("Quantité").fill("10");
+  await line.getByLabel("Nombre").fill("10");
   await line.getByLabel("Coût unitaire").fill("800");
   await line.getByLabel("Financé par").selectOption({ label: "Fondation Santé Plus" });
   await line.getByRole("button", { name: "Ajouter la prévision" }).click();
   await expect(page.getByText("Prévision ajoutée.")).toBeVisible();
   await line.getByLabel("Poste").fill("Carburant");
   await line.getByLabel("Catégorie").selectOption({ label: "Transport et carburant" });
-  await line.getByLabel("Quantité").fill("1");
+  await line.getByLabel("Nombre").fill("1");
   await line.getByLabel("Coût unitaire").fill("2000");
   await line.getByLabel("Financé par").selectOption({ label: "Fondation Santé Plus" });
   await line.getByLabel("Décaissé à partir du").fill(day(-30));

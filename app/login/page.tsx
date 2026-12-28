@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { LocalContinue } from "@/components/auth/local-continue";
-import { OtpForm } from "@/components/auth/otp-form";
-import { GoogleButton } from "@/components/auth/google-button";
+import { SignInPanel } from "@/components/auth/sign-in-panel";
 import { LegalLinks } from "@/components/legal/legal-links";
 import { BackBar } from "@/components/layout/back-bar";
 import { ResearchIllustration } from "@/components/brand/illustrations";
@@ -44,8 +43,7 @@ export default function LoginPage() {
           </div>
           {cloudAuth ? (
             <>
-              <GoogleButton />
-              <OtpForm submitLabel={tr("Recevoir un code", "Get a code")} />
+              <SignInPanel />
               <p className="mt-4 text-center text-xs text-muted-foreground">
                 {tr("Agent de terrain ?", "Field agent?")}{" "}
                 <Link href="/collect" className="text-cyan-600 dark:text-cyan-400">

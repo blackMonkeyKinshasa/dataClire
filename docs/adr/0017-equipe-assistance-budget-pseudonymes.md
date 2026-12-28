@@ -82,3 +82,11 @@
   budget du projet.
 - Migration `20261224090000_budget_receipts.sql` (20 tests pgTAP), appliquée sur
   clera_prod le 20/12, après les deux précédentes.
+
+## Complément (28 décembre 2026)
+
+- **Sans collecte** : un budget s'ouvre pour tout projet. Un projet resté sur l'appareil
+  reçoit un projet cloud qui ne contient que son nom et son budget (`Project.budget`) ;
+  ses données ne partent pas. Envoyé plus tard dans le cloud, il rejoint ce même projet.
+- **Nombre × durée** : une prévision peut détailler `units` × `duration` (jours, semaines,
+  mois) ; `quantity` reste le total qui multiplie le coût unitaire.

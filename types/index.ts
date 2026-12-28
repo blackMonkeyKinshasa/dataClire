@@ -453,6 +453,8 @@ export interface Project {
    */
   storage?: StorageMode;
   cloud?: CloudLink;
+  /** Budget suivi sans envoyer les données : projet cloud qui ne contient que l'argent. */
+  budget?: { orgId: string; projectId: string };
   /** Projet vide créé « dans le cloud » : espace où l'envoyer dès le premier import. */
   cloudTarget?: { id: string; name: string };
   imputations?: CellImputation[];

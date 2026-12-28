@@ -9,8 +9,9 @@ import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured, supabasePublicEnv } from "@/lib/supabase/env";
 import { getLocale, tr } from "@/lib/i18n";
 import { GOOGLE_GSI_SCRIPT, createNonce, googleClientId } from "@/lib/auth/google";
-import { needsOnboarding, onboardingUrl } from "@/lib/auth/onboarding";
+import { needsOnboarding, onboardingUrl, safeNext } from "@/lib/auth/onboarding";
 import { applyAuthUser } from "@/lib/auth/session";
+import { recordTerms, TERMS_VERSION } from "@/lib/auth/terms";
 
 /** Sous-ensemble de l'API Google Identity Services utilisé ici. */
 type GoogleIdentity = {
@@ -40,6 +41,18 @@ declare global {
 
 const CLIENT_ID = googleClientId();
 
+type ConsentProps = {
+  /** Conditions acceptées : sans elles, Google ne s'ouvre pas (le compte serait créé). */
+  accepted: boolean;
+  /** Clic sans la case cochée : montrer ce qui manque. */
+  onBlocked: () => void;
+};
+
+/** Page demandée avant la connexion (`/login?next=…`). */
+function nextPath() {
+  return safeNext(new URLSearchParams(window.location.search).get("next"));
+}
+
 let googleCheck: Promise<boolean> | null = null;
 
 /**
@@ -64,7 +77,7 @@ export function googleProviderEnabled(): Promise<boolean> {
 }
 
 /** Repli sans ID client Google : redirection OAuth de Supabase, puis /auth/callback. */
-function OAuthGoogleButton() {
+function OAuthGoogleButton({ accepted, onBlocked }: ConsentProps) {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
@@ -79,6 +92,7 @@ function OAuthGoogleButton() {
   }, []);
 
   async function start() {
+    if (!accepted) return onBlocked();
     setPending(true);
     // Toujours visible ; si Google n'est pas encore activé dans Supabase, on le dit clairement.
     if (!(await googleProviderEnabled())) {
@@ -89,7 +103,7 @@ function OAuthGoogleButton() {
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/app` },
+      options: { redirectTo: `${window.location.origin}/auth/callback?${new URLSearchParams({ next: nextPath(), terms: TERMS_VERSION })}` },
     });
     if (error) {
       setPending(false);
@@ -127,7 +141,7 @@ function Separator() {
  * nonce haché pour Google, brut pour `signInWithIdToken`, FedCM activé.
  * Après la connexion, même contrôle de fiche que pour le code e-mail.
  */
-function GoogleIdentityButton({ clientId }: { clientId: string }) {
+function GoogleIdentityButton({ clientId, accepted, onBlocked }: ConsentProps & { clientId: string }) {
   const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
 
@@ -155,8 +169,10 @@ function GoogleIdentityButton({ clientId }: { clientId: string }) {
             toast.error(tr("La connexion Google n’a pas abouti. Réessayez ou utilisez le code par email.", "Google sign-in did not complete. Try again or use the email code."));
             return;
           }
+          await recordTerms(supabase, data.user);
           await applyAuthUser(data.user);
-          const target = (await needsOnboarding(supabase, data.user.id)) ? onboardingUrl("/app") : "/app";
+          const next = nextPath();
+          const target = (await needsOnboarding(supabase, data.user.id)) ? onboardingUrl(next) : next;
           router.push(target);
           router.refresh();
         })();
@@ -182,7 +198,18 @@ function GoogleIdentityButton({ clientId }: { clientId: string }) {
       {/* L'iframe de Google est en thème clair : si son conteneur annonce un autre
           color-scheme, le navigateur lui peint un fond opaque (rectangle blanc autour
           du bouton arrondi). Même color-scheme → fond transparent. */}
-      <div ref={container} className="flex min-h-11 w-full justify-center [color-scheme:light]" data-testid="google-signin" />
+      <div className="relative">
+        <div ref={container} inert={!accepted} className="flex min-h-11 w-full justify-center [color-scheme:light]" data-testid="google-signin" />
+        {/* Le bouton de Google est dans son iframe : tant que la case n'est pas cochée, celui-ci reçoit le clic. */}
+        {accepted ? null : (
+          <button
+            type="button"
+            onClick={onBlocked}
+            aria-label={tr("Continuer avec Google", "Continue with Google")}
+            className="absolute inset-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        )}
+      </div>
       <Separator />
     </>
   );
@@ -194,7 +221,7 @@ function GoogleIdentityButton({ clientId }: { clientId: string }) {
  * de Supabase, proposée dès que le fournisseur Google y est activé.
  * Les agents de terrain n'ont pas de compte : ils utilisent leur code d'accès (/collect).
  */
-export function GoogleButton() {
+export function GoogleButton(consent: ConsentProps) {
   if (!isSupabaseConfigured()) return null;
-  return CLIENT_ID ? <GoogleIdentityButton clientId={CLIENT_ID} /> : <OAuthGoogleButton />;
+  return CLIENT_ID ? <GoogleIdentityButton clientId={CLIENT_ID} {...consent} /> : <OAuthGoogleButton {...consent} />;
 }

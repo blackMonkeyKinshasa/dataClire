@@ -66,6 +66,7 @@ test("connexion puis déconnexion : une seule transition à chaque fois", async 
   const email = `transition.${Date.now()}@example.org`;
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   const first = await emailCode(email);
   await page.getByLabel("Code à 6 chiffres").fill(first);
@@ -88,6 +89,7 @@ test("connexion puis déconnexion : une seule transition à chaque fois", async 
 
   await page.locator('header a[href="/login"]:visible').first().click();
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email, first));
   await recordScreens(page);

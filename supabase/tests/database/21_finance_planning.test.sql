@@ -68,6 +68,14 @@ select lives_ok($$ insert into public.budget_lines (org_id, project_id, category
   ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020',
    'salary', 'Enquêteurs', 10, 600, '50000000-0000-4000-8000-000000000050', '2027-02-01', '2027-04-30', 'b0000000-0000-4000-8000-000000000002') $$,
   'chercheur : prévision financée et étalée sur trois mois');
+select lives_ok($$ insert into public.budget_lines (org_id, project_id, category, label, units, duration, duration_unit, quantity, unit_cost, created_by) values
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'salary', 'Avec durée', 12, 20, 'day', 240, 15, 'b0000000-0000-4000-8000-000000000002') $$, 'prévision : 12 personnes × 20 jours');
+select is((select amount from public.budget_lines where label = 'Avec durée'), 3600.00, 'montant = nombre × durée × coût');
+select throws_ok($$ insert into public.budget_lines (org_id, project_id, category, label, units, duration, duration_unit, quantity, unit_cost, created_by) values
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'salary', 'Faux', 12, 20, 'day', 999, 15, 'b0000000-0000-4000-8000-000000000002') $$, '23514', null, 'quantité différente de nombre × durée : refusée');
+select throws_ok($$ insert into public.budget_lines (org_id, project_id, category, label, units, quantity, unit_cost, created_by) values
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'salary', 'Faux', 12, 12, 15, 'b0000000-0000-4000-8000-000000000002') $$, '23514', null, 'durée incomplète : refusée');
+delete from public.budget_lines where label = 'Avec durée';
 reset role;
 update public.budget_lines set id = '60000000-0000-4000-8000-000000000060' where label = 'Enquêteurs';
 set local role authenticated;

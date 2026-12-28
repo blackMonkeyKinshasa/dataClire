@@ -11,6 +11,8 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Upload,
+  ArrowRight,
+  type LucideIcon,
 } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
 import { Button } from "@/components/ui/button";
@@ -20,6 +22,7 @@ import { PricingPlans } from "@/components/pricing/pricing-plans";
 import { HomeShowcase } from "@/components/home/showcase";
 import { hasCloudAccount, isTrial } from "@/lib/auth/account";
 import { useSiteUser } from "@/lib/auth/session";
+import { moduleHref, type ModuleKey } from "@/lib/modules";
 
 /**
  * Actions de l'accueil. Comptes activés : créer un compte ou se connecter d'abord, l'essai
@@ -63,9 +66,10 @@ function HeroActions() {
   );
 }
 
-function modules() {
+function modules(): Array<{ key: ModuleKey; icon: LucideIcon; title: string; text: string }> {
   return [
     {
+      key: "import",
       icon: Upload,
       title: tr("Import et collecte", "Import and collection"),
       text: tr(
@@ -74,6 +78,7 @@ function modules() {
       ),
     },
     {
+      key: "dictionnaire",
       icon: Database,
       title: tr("Dictionnaire et contrôles", "Codebook and checks"),
       text: tr(
@@ -82,6 +87,7 @@ function modules() {
       ),
     },
     {
+      key: "calculs",
       icon: SlidersHorizontal,
       title: tr("Calculs par domaine", "Domain calculations"),
       text: tr(
@@ -90,6 +96,7 @@ function modules() {
       ),
     },
     {
+      key: "exploration",
       icon: BarChart3,
       title: tr("Exploration des données", "Data exploration"),
       text: tr(
@@ -98,6 +105,7 @@ function modules() {
       ),
     },
     {
+      key: "scripts",
       icon: Code2,
       title: "Open Science",
       text: tr(
@@ -106,6 +114,7 @@ function modules() {
       ),
     },
     {
+      key: "rapports",
       icon: FileCheck2,
       title: tr("Rapports & exports", "Reports & exports"),
       text: tr(
@@ -117,6 +126,7 @@ function modules() {
 }
 
 export default function HomePage() {
+  const signedOut = isTrial(useSiteUser());
   const steps = [
     ["1", tr("Importer", "Import"), tr("Déposez un fichier, connectez KoboToolbox / ODK, ou partez du projet démo.", "Upload a file, connect KoboToolbox / ODK, or start from the demo project.")],
     ["2", tr("Vérifier", "Check"), tr("Types, unités, codes manquants, valeurs hors plage et doublons sont détectés.", "Types, units, missing-value codes, out-of-range values and duplicates are detected.")],
@@ -205,9 +215,17 @@ export default function HomePage() {
           </h2>
           <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {modules().map((module) => (
-              <Card key={module.title} className="p-5">
-                <module.icon className="mb-3 size-5 text-cyan-700 dark:text-cyan-400" aria-hidden />
-                <h3 className="font-semibold">{module.title}</h3>
+              <Card key={module.key} className="group relative p-5 transition-colors hover:border-cyan-600/50 has-focus-visible:ring-2 has-focus-visible:ring-ring dark:hover:border-cyan-400/50">
+                <div className="mb-3 flex items-start justify-between">
+                  <module.icon className="size-5 text-cyan-700 dark:text-cyan-400" aria-hidden />
+                  <ArrowRight className="size-4 text-muted-foreground motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </div>
+                <h3 className="font-semibold">
+                  {/* Lien étendu à toute la carte. */}
+                  <Link href={moduleHref(module.key, signedOut)} prefetch={false} className="after:absolute after:inset-0 focus-visible:outline-none">
+                    {module.title}
+                  </Link>
+                </h3>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{module.text}</p>
               </Card>
             ))}

@@ -1,4 +1,4 @@
-import { numberLocale, tr } from "@/lib/i18n";
+import { formatNumber, numberLocale, tr } from "@/lib/i18n";
 
 /**
  * Budget par projet (ADR 0017) : prévisions (lignes « quantité × coût unitaire ») et
@@ -69,7 +69,12 @@ export type BudgetLine = {
   survey_id: string | null;
   category: BudgetCategory;
   label: string;
+  /** Total qui multiplie le coût unitaire : nombre × durée, ou nombre seul. */
   quantity: number;
+  /** Détail nombre × durée ; absent ou nul sans durée. */
+  units?: number | null;
+  duration?: number | null;
+  duration_unit?: DurationUnit | null;
   unit_cost: number;
   amount: number;
   notes: string;
@@ -106,6 +111,29 @@ export type Part = { key: string; label: string; planned: number; spent: number 
 /** Somme en centimes pour éviter les erreurs d'arrondi des flottants. */
 function sum(values: number[]): number {
   return values.reduce((acc, value) => acc + Math.round(Number(value) * 100), 0) / 100;
+}
+
+export type DurationUnit = "day" | "week" | "month";
+export const DURATION_UNITS: DurationUnit[] = ["day", "week", "month"];
+
+/** « jours », « semaines », « mois » : liste de choix et détail d'une prévision. */
+export function durationLabel(unit: DurationUnit, count = 2): string {
+  const many = Math.abs(count) >= 2;
+  if (unit === "day") return tr(many ? "jours" : "jour", count === 1 ? "day" : "days");
+  if (unit === "week") return tr(many ? "semaines" : "semaine", count === 1 ? "week" : "weeks");
+  return tr("mois", count === 1 ? "month" : "months");
+}
+
+/** Total à multiplier par le coût unitaire, arrondi comme la base (deux décimales). */
+export function lineQuantity(units: number, duration: number | null): number {
+  return duration == null ? units : Math.round(units * duration * 100) / 100;
+}
+
+/** « 12 × 20 jours », ou « 240 » sans durée. */
+export function quantityLabel(line: Pick<BudgetLine, "quantity" | "units" | "duration" | "duration_unit">): string {
+  const number = (value: number) => formatNumber(value, { maximumFractionDigits: 2 });
+  if (line.units == null || line.duration == null || !line.duration_unit) return number(line.quantity);
+  return `${number(line.units)} × ${number(line.duration)} ${durationLabel(line.duration_unit, line.duration)}`;
 }
 
 export function lineAmount(quantity: number, unitCost: number): number {
