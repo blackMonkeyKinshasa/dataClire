@@ -10,9 +10,11 @@ export type Offer = {
   id: PlanId;
   name: string;
   audience: string;
-  monthly: number;
-  /** Prix pour douze mois payés d'avance. */
-  annual: number;
+  price: number;
+  /** Ce que couvre le prix (« / étude »). */
+  per?: string;
+  /** Précision affichée sous le montant. */
+  note: string;
   popular?: boolean;
   /** Introduction de la liste (« Tout Gratuit, plus : »). */
   includes?: string;
@@ -24,13 +26,13 @@ export function offers(): Offer[] {
     {
       id: "free",
       name: tr("Gratuit", "Free"),
-      audience: tr("Pour découvrir, un mémoire ou une petite enquête.", "To get started, for a thesis or a small survey."),
-      monthly: 0,
-      annual: 0,
+      audience: tr("Pour les étudiants et pour découvrir Moko.", "For students and to discover Moko."),
+      price: 0,
+      note: tr("Sans carte bancaire", "No card needed"),
       features: [
         tr("1 personne, 1 projet dans le cloud", "1 person, 1 cloud project"),
-        tr("100 fiches de terrain reçues par mois", "100 field records received per month"),
-        tr("100 Mo de stockage", "100 MB of storage"),
+        tr("500 fiches de terrain reçues par mois", "500 field records received per month"),
+        tr("500 Mo de stockage", "500 MB of storage"),
         tr("Contrôles, nettoyage et tableaux de bord", "Checks, cleaning and dashboards"),
         tr("Rapport Word, PowerPoint, Excel et PDF", "Word, PowerPoint, Excel and PDF report"),
         tr("Script R", "R script"),
@@ -38,27 +40,29 @@ export function offers(): Offer[] {
     },
     {
       id: "pro",
-      name: tr("Chercheur Pro", "Researcher Pro"),
-      audience: tr("Pour les chercheurs et consultants indépendants.", "For independent researchers and consultants."),
-      monthly: 29,
-      annual: 290,
+      name: tr("Étude", "Study"),
+      audience: tr("Pour une enquête, une thèse financée ou un consultant.", "For one survey, a funded PhD or a consultant."),
+      price: 390,
+      per: tr("/ étude", "/ study"),
+      note: tr("Payé une fois, pour 6 mois", "Paid once, for 6 months"),
       popular: true,
       includes: tr("Tout Gratuit, plus :", "Everything in Free, plus:"),
       features: [
-        tr("Jusqu'à 5 personnes", "Up to 5 people"),
-        tr("10 projets dans le cloud", "10 cloud projects"),
-        tr("10 000 fiches de terrain reçues par mois", "10,000 field records received per month"),
-        tr("2 Go de stockage : photos, signatures, fichiers", "2 GB of storage: photos, signatures, files"),
+        tr("Jusqu'à 10 personnes", "Up to 10 people"),
+        tr("1 projet dans le cloud, ouvert 6 mois", "1 cloud project, open for 6 months"),
+        tr("20 000 fiches de terrain au total, sans limite par mois", "20,000 field records in total, no monthly limit"),
+        tr("10 Go de stockage : photos, signatures, fichiers", "10 GB of storage: photos, signatures, files"),
         tr("Scripts R, Stata, Python et SPSS", "R, Stata, Python and SPSS scripts"),
       ],
     },
     {
       id: "team",
-      name: tr("Équipe", "Team"),
-      audience: tr("Pour les laboratoires, ONG et universités.", "For laboratories, NGOs and universities."),
-      monthly: 99,
-      annual: 990,
-      includes: tr("Tout Chercheur Pro, plus :", "Everything in Researcher Pro, plus:"),
+      name: tr("Organisation", "Organisation"),
+      audience: tr("Pour les ONG, laboratoires et universités.", "For NGOs, laboratories and universities."),
+      price: 1990,
+      per: tr("/ an", "/ year"),
+      note: tr("Toutes vos études, une seule facture par an", "All your studies, one invoice a year"),
+      includes: tr("Tout Étude, plus :", "Everything in Study, plus:"),
       features: [
         tr("Jusqu'à 50 personnes, avec rôles et droits", "Up to 50 people, with roles and permissions"),
         tr("Projets illimités dans le cloud", "Unlimited cloud projects"),
@@ -71,20 +75,18 @@ export function offers(): Offer[] {
   ];
 }
 
-export type BillingPeriod = "monthly" | "annual";
-
-/** Prix ramené au mois : en annuel, 290 $ font 24,17 $ par mois. */
-export function monthlyPrice(offer: Pick<Offer, "monthly" | "annual">, period: BillingPeriod): number {
-  return period === "annual" ? offer.annual / 12 : offer.monthly;
+/** Cas couverts par le paiement personnalisé, à convenir avec l'équipe. */
+export function customPayments(): string[] {
+  return [
+    tr("Paiement en plusieurs fois ou par trimestre", "Payment in instalments or quarterly"),
+    tr("Étude de plus de 6 mois, ou plusieurs études", "A study longer than 6 months, or several studies"),
+    tr("Facture pour une ONG, une université ou un bailleur", "Invoice for an NGO, a university or a funder"),
+    tr("Recensement ou grande enquête, avec formation et accompagnement", "Census or large survey, with training and support"),
+  ];
 }
 
-/** Économie d'un paiement annuel, comptée en mois offerts (0 pour l'offre gratuite). */
-export function freeMonths(offer: Pick<Offer, "monthly" | "annual">): number {
-  return offer.monthly ? Math.round(12 - offer.annual / offer.monthly) : 0;
-}
-
+/** « 1 990 $ » en français, « $1,990 » en anglais. Montants entiers. */
 export function formatUsd(amount: number): string {
-  const digits = Number.isInteger(amount) ? 0 : 2;
-  const text = amount.toFixed(digits);
-  return tr(`${text.replace(".", ",")} $`, `$${text}`);
+  const group = (separator: string) => String(amount).replace(/\B(?=(\d{3})+$)/g, separator);
+  return tr(`${group("\u202f")} $`, `$${group(",")}`);
 }

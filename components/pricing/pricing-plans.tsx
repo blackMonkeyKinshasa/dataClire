@@ -1,24 +1,21 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, Check, Info, Star } from "lucide-react";
+import { ArrowRight, Check, HandCoins, Info, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/section-header";
 import { isTrial } from "@/lib/auth/account";
 import { useSiteUser } from "@/lib/auth/session";
 import { tr } from "@/lib/i18n";
-import { formatUsd, freeMonths, monthlyPrice, offers, type BillingPeriod, type Offer } from "@/lib/saas/offers";
+import { customPayments, formatUsd, offers, type Offer } from "@/lib/saas/offers";
 import { cn } from "@/lib/utils";
 
-/** Les trois offres, avec le choix mensuel / annuel. `heading` : niveau de titre des cartes. */
-export function PricingPlans({ heading = "h2" }: { heading?: "h2" | "h3" }) {
-  const id = useId();
-  const [period, setPeriod] = useState<BillingPeriod>("monthly");
+/** Les trois offres, puis le paiement personnalisé. `heading` : niveau de titre des cartes. */
+export function PricingPlans({ heading: Heading = "h2" }: { heading?: "h2" | "h3" }) {
   const signedOut = isTrial(useSiteUser());
   const list = offers();
-  const gift = Math.max(...list.map(freeMonths));
 
   return (
     <div className="space-y-6">
@@ -32,39 +29,27 @@ export function PricingPlans({ heading = "h2" }: { heading?: "h2" | "h3" }) {
         </span>
       </p>
 
-      <fieldset>
-        <legend className="sr-only">{tr("Période de paiement", "Billing period")}</legend>
-        <div className="flex w-fit gap-1 rounded-lg border border-border bg-muted/50 p-1">
-          {(["monthly", "annual"] as const).map((value) => (
-            <label
-              key={value}
-              className="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-transparent px-4 text-sm font-medium text-muted-foreground has-checked:border-border has-checked:bg-card has-checked:font-semibold has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-cyan-500"
-            >
-              <input type="radio" name={`${id}-period`} value={value} checked={period === value} onChange={() => setPeriod(value)} className="sr-only" />
-              {value === "monthly" ? tr("Mensuel", "Monthly") : tr("Annuel", "Yearly")}
-              {value === "annual" ? (
-                <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                  {tr(`${gift} mois offerts`, `${gift} months free`)}
-                </span>
-              ) : null}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
       <div className="grid gap-5 lg:grid-cols-3">
         {list.map((offer) => (
-          <OfferCard key={offer.id} offer={offer} period={period} heading={heading} signedOut={signedOut} />
+          <OfferCard key={offer.id} offer={offer} heading={Heading} signedOut={signedOut} />
         ))}
       </div>
 
-      <Card className="flex flex-wrap items-center gap-4 p-5">
-        <IconTile icon={Building2} />
+      <Card className="flex flex-wrap items-start gap-x-4 gap-y-5 p-6" data-testid="offer-custom">
+        <IconTile icon={HandCoins} />
         <div className="min-w-0 flex-1 basis-64">
-          <p className="font-semibold">{tr("Recensement, ministère, réseau d'ONG ?", "Census, ministry, NGO network?")}</p>
-          <p className="text-sm text-muted-foreground">
-            {tr("Au-delà de 50 membres ou d'un million de fiches par mois, l'offre se construit avec vous, sur devis.", "Beyond 50 members or one million records per month, we build the plan with you, on quote.")}
+          <Heading className="text-lg font-semibold">{tr("Paiement personnalisé", "Custom payment")}</Heading>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            {tr("Aucune de ces offres ne correspond à votre budget ? Dites-nous ce qu'il vous faut, nous fixons le prix et le rythme ensemble.", "None of these plans fits your budget? Tell us what you need and we agree on the price and schedule together.")}
           </p>
+          <ul className="mt-4 grid gap-x-8 gap-y-2.5 text-sm sm:grid-cols-2">
+            {customPayments().map((item) => (
+              <li key={item} className="flex gap-2.5">
+                <Check className="mt-0.5 size-4 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden />
+                {item}
+              </li>
+            ))}
+          </ul>
         </div>
         <Button asChild variant="outline">
           <Link href="/app/assistance?type=question&from=/pricing">
@@ -77,7 +62,7 @@ export function PricingPlans({ heading = "h2" }: { heading?: "h2" | "h3" }) {
   );
 }
 
-function OfferCard({ offer, period, heading: Heading, signedOut }: { offer: Offer; period: BillingPeriod; heading: "h2" | "h3"; signedOut: boolean }) {
+function OfferCard({ offer, heading: Heading, signedOut }: { offer: Offer; heading: "h2" | "h3"; signedOut: boolean }) {
   const id = useId();
   return (
     <article
@@ -98,17 +83,13 @@ function OfferCard({ offer, period, heading: Heading, signedOut }: { offer: Offe
       </div>
       <p className="mt-1 text-sm text-muted-foreground">{offer.audience}</p>
 
-      <div className="mt-5 min-h-18" aria-live="polite">
+      <div className="mt-5 min-h-18">
         <p className="flex items-baseline gap-1.5">
-          <span className="text-4xl font-semibold tracking-tight tabular-nums">{formatUsd(monthlyPrice(offer, period))}</span>
-          <span className="text-sm text-muted-foreground">{tr("/ mois", "/ month")}</span>
+          <span className="text-4xl font-semibold tracking-tight tabular-nums">{formatUsd(offer.price)}</span>
+          {offer.per ? <span className="text-sm text-muted-foreground">{offer.per}</span> : null}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          {offer.monthly === 0
-            ? tr("Sans carte bancaire", "No card needed")
-            : period === "annual"
-              ? tr(`${formatUsd(offer.annual)} payés une fois par an`, `${formatUsd(offer.annual)} paid once a year`)
-              : tr(`ou ${formatUsd(offer.annual)} par an`, `or ${formatUsd(offer.annual)} per year`)}
+          {offer.note}
         </p>
       </div>
 

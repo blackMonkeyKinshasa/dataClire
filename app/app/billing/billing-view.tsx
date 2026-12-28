@@ -38,7 +38,7 @@ export function BillingView() {
         {(Object.keys(PLAN_LIMITS) as Array<keyof typeof PLAN_LIMITS>).map((id) => (
           <Card key={id} className="p-5">
             <h3 className="font-semibold">{PLAN_LIMITS[id].label}</h3>
-            <p className="mt-1 text-2xl font-semibold">{PLAN_LIMITS[id].priceMonthly} $ / mois</p>
+            <p className="mt-1 text-2xl font-semibold">{PLAN_LIMITS[id].price} ${PLAN_LIMITS[id].months ? ` / ${PLAN_LIMITS[id].months} mois` : ""}</p>
             <Button
               className="mt-4 w-full"
               variant={id === subscription.plan ? "outline" : "default"}

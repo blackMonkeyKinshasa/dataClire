@@ -3,7 +3,7 @@ import { PricingView } from "./pricing-view";
 
 export const metadata: Metadata = {
   title: "Tarifs — Moko",
-  description: "Les offres Moko : Gratuit, Chercheur Pro et Équipe. Aucun paiement demandé pendant la période de lancement.",
+  description: "Les offres Moko : Gratuit, Étude et Organisation, ou un paiement personnalisé. Aucun paiement demandé pendant la période de lancement.",
 };
 
 /**

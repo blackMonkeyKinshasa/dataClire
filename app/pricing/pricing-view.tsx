@@ -11,6 +11,10 @@ function questions() {
       tr("Non. Aucun paiement n'est demandé pendant la période de lancement et aucune carte n'est à donner.", "No. No payment is requested during the launch period and no card is needed."),
     ],
     [
+      tr("Et si mon étude dure plus de 6 mois ?", "What if my study lasts more than 6 months?"),
+      tr("Demandez un paiement personnalisé : nous fixons ensemble la durée et le prix. Le paiement en plusieurs fois et la facture sont possibles.", "Ask for a custom payment: we agree on the duration and the price together. Instalments and invoices are possible."),
+    ],
+    [
       tr("Qu'est-ce qu'une « fiche de terrain » ?", "What is a “field record”?"),
       tr("Un questionnaire rempli sur le téléphone d'un enquêteur et reçu dans votre espace. Les lignes d'un fichier CSV ou Excel importé ne sont pas comptées.", "One questionnaire filled in on an enumerator's phone and received in your space. Rows of an imported CSV or Excel file are not counted."),
     ],

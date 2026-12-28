@@ -2,15 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { PLAN_LIMITS } from "@/lib/plans";
-import { formatUsd, freeMonths, monthlyPrice, offers } from "@/lib/saas/offers";
+import { formatUsd, offers } from "@/lib/saas/offers";
 
 test("offres : une seule « plus populaire », prix identiques à ceux des plans", () => {
   const list = offers();
   assert.deepEqual(list.map((offer) => offer.id), ["free", "pro", "team"]);
   assert.equal(list.filter((offer) => offer.popular).length, 1);
   for (const offer of list) {
-    assert.equal(offer.monthly, PLAN_LIMITS[offer.id].priceMonthly);
-    assert.equal(offer.annual, PLAN_LIMITS[offer.id].priceAnnual);
+    assert.equal(offer.price, PLAN_LIMITS[offer.id].price);
   }
 });
 
@@ -34,10 +33,7 @@ test("offres : les volumes annoncés sont ceux de plan_limits en base", () => {
   }
 });
 
-test("prix : annuel ramené au mois et mois offerts", () => {
-  const pro = { monthly: 29, annual: 290 };
-  assert.equal(formatUsd(monthlyPrice(pro, "monthly")), "29 $");
-  assert.equal(formatUsd(monthlyPrice(pro, "annual")), "24,17 $");
-  assert.equal(freeMonths(pro), 2);
-  assert.equal(freeMonths({ monthly: 0, annual: 0 }), 0);
+test("prix : milliers séparés", () => {
+  assert.equal(formatUsd(390), "390 $");
+  assert.equal(formatUsd(1990), "1\u202f990 $");
 });

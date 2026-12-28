@@ -100,7 +100,7 @@ interface AppState {
   signOut: () => void;
   updateProfile: (patch: Partial<UserProfile>) => void;
   deleteAccount: () => void;
-  changePlan: (plan: PlanId, interval?: Subscription["interval"]) => string | null;
+  changePlan: (plan: PlanId) => string | null;
   createProject: (
     input: DatasetInput & {
       name: string;
@@ -273,16 +273,14 @@ export const useAppStore = create<AppState>()(
         // de ce navigateur gardent les leurs.
         for (const id of ids) void deleteTable(id).catch((error) => console.error("Moko: effacement local incomplet", error));
       },
-      changePlan: (plan, interval = "monthly") => {
-        const period = interval === "annual" ? 365 : 30;
-        const amount =
-          interval === "annual"
-            ? `${PLAN_LIMITS[plan].priceAnnual},00 $`
-            : `${PLAN_LIMITS[plan].priceMonthly},00 $`;
+      changePlan: (plan) => {
+        const { price, months } = PLAN_LIMITS[plan];
+        const period = months ? Math.round((months * 365) / 12) : 30;
+        const amount = `${price},00 $`;
         set({
           subscription: {
             plan,
-            interval,
+            interval: plan === "team" ? "annual" : "monthly",
             status: "active",
             currentPeriodEnd: new Date(Date.now() + period * 86400000).toISOString(),
             seats: PLAN_LIMITS[plan].teamSeats,
