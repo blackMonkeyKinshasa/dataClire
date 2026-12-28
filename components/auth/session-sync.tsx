@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import type { User } from "@supabase/supabase-js";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
-import { applyAuthUser } from "@/lib/auth/session";
+import { applyAuthUser, whenLeft } from "@/lib/auth/session";
 import { openWorkspace, useAppStore } from "@/lib/store/app-store";
 import { createClient } from "@/lib/supabase/client";
 
@@ -18,9 +18,11 @@ export function SessionSync() {
     // projets de ce compte, jamais ceux du précédent.
     async function follow(user: User | null) {
       const account = user && !user.is_anonymous ? user : null;
-      await openWorkspace(account?.id ?? null);
-      if (account) await applyAuthUser(account);
-      else if (useAppStore.getState().user) useAppStore.getState().signOut();
+      if (account) return applyAuthUser(account);
+      // Déconnexion depuis le studio : d'abord la page d'arrivée, puis l'espace invité.
+      await whenLeft();
+      await openWorkspace(null);
+      if (useAppStore.getState().user) useAppStore.getState().signOut();
     }
 
     void supabase.auth.getUser().then(({ data }) => {

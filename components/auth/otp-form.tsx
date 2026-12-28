@@ -124,6 +124,7 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
     }
 
     setPending(true);
+    let opened = false;
     try {
       const supabase = createClient();
       const { data, error } = await supabase.auth.verifyOtp({
@@ -147,8 +148,10 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
         router.push(target);
       }
       router.refresh();
+      opened = true;
     } finally {
-      setPending(false);
+      // Réussi : le bouton reste en attente jusqu'à la page suivante.
+      if (!opened) setPending(false);
     }
   }
 

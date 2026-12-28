@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { tr } from "@/lib/i18n";
 import { isSaasEnabled } from "@/lib/saas/mode";
 import { isTrial } from "@/lib/auth/account";
-import { useAppStore } from "@/lib/store/app-store";
+import { useSiteUser } from "@/lib/auth/session";
 
 function siteLinks() {
   return [
@@ -33,7 +33,7 @@ function usePopoverSupport() {
 }
 
 export function MarketingHeader() {
-  const user = useAppStore((state) => state.user);
+  const user = useSiteUser();
   const pathname = usePathname();
   const menuId = useId();
   const menu = useRef<HTMLUListElement>(null);

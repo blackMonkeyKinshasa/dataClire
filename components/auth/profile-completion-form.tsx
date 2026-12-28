@@ -92,6 +92,7 @@ export function ProfileCompletionForm({
     }
 
     setPending(true);
+    let opened = false;
     try {
       const supabase = createClient();
       const phone = values.phone.trim() ? normalizePhone(values.phone) : null;
@@ -131,8 +132,10 @@ export function ProfileCompletionForm({
       toast.success(tr("Profil enregistré. Bienvenue !", "Profile saved. Welcome!"));
       router.replace(next);
       router.refresh();
+      opened = true;
     } finally {
-      setPending(false);
+      // Réussi : le bouton reste en attente jusqu'à la page suivante.
+      if (!opened) setPending(false);
     }
   }
 
@@ -247,7 +250,7 @@ export function ProfileCompletionForm({
           className="min-h-11 text-sm text-muted-foreground underline-offset-2 hover:underline"
           disabled={pending}
           onClick={() => {
-            void signOutWorkbench().then(() => router.replace("/login"));
+            void signOutWorkbench(() => router.replace("/login"));
           }}
         >
           {tr("Se déconnecter", "Sign out")}

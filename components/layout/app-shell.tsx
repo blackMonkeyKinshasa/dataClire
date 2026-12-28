@@ -357,7 +357,7 @@ function SidebarContent({
                 aria-label={tr("Quitter la session locale", "Leave local session")}
                 tip={tr("Fermer la session ; vos projets restent enregistrés sur cet ordinateur", "Close the session; your projects stay saved on this computer")}
                 onClick={() => {
-                  void signOutWorkbench().then(() => router.push("/"));
+                  void signOutWorkbench(() => router.push("/"));
                 }}
               >
                 <LogOut className="size-4" />

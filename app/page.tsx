@@ -18,14 +18,14 @@ import { Card } from "@/components/ui/card";
 import { tr } from "@/lib/i18n";
 import { HomeShowcase } from "@/components/home/showcase";
 import { hasCloudAccount, isTrial } from "@/lib/auth/account";
-import { useAppStore } from "@/lib/store/app-store";
+import { useSiteUser } from "@/lib/auth/session";
 
 /**
  * Actions de l'accueil. Comptes activés : créer un compte ou se connecter d'abord, l'essai
  * sans compte reste proposé en lien. Personne de connecté sans comptes : studio local.
  */
 function HeroActions() {
-  const user = useAppStore((state) => state.user);
+  const user = useSiteUser();
   if (isTrial(user)) {
     return (
       <div className="space-y-3">

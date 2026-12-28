@@ -79,7 +79,10 @@ export default function ProjectsPage() {
         </LinkButton>
       </div>
 
-      <StoragePanel refreshKey={projects.length} />
+      {/* Place réservée : le panneau arrive après la mesure du stockage, la liste ne doit pas sauter. */}
+      <div className="min-h-[8.625rem] sm:min-h-[5.375rem]">
+        <StoragePanel refreshKey={projects.length} />
+      </div>
 
       {projects.length === 0 ? (
         <Card className="px-6">
