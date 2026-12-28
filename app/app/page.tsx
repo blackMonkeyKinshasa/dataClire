@@ -136,7 +136,7 @@ function ProjectCard({ project, cloud, onDelete }: { project: Project; cloud: Cl
       </div>
       {project.description && <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">{project.description}</p>}
 
-      <dl className="mt-4 grid grid-cols-3 divide-x divide-border rounded-lg bg-muted/50 py-3 text-xs [&>div]:px-3">
+      <dl className="mt-4 grid grid-cols-3 divide-x divide-border rounded-lg bg-muted/50 py-3 text-xs [&>div]:flex [&>div]:flex-col [&>div]:justify-between [&>div]:px-3">
         <div>
           <dt className="text-muted-foreground">{tr("Observations", "Records")}</dt>
           <dd className="mt-0.5 text-xl font-semibold tabular-nums">

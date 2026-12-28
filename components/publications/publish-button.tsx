@@ -162,7 +162,7 @@ function PublishDialog({
               <select
                 id={`${ids}-org`}
                 name="org"
-                className="h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm"
                 value={orgId}
                 onChange={(e) => setOrgId(e.target.value)}
               >
@@ -210,7 +210,7 @@ function PublishDialog({
               aria-invalid={fileProblem ? true : undefined}
               aria-describedby={`${ids}-file-hint`}
               onChange={(e) => void pickFile(e.target.files?.[0] ?? null)}
-              className="block w-full min-w-0 rounded-xl border border-input bg-background text-sm file:mr-3 file:border-0 file:border-r file:border-input file:bg-muted file:px-3 file:py-2 file:font-medium"
+              className="block w-full min-w-0 rounded-lg border border-input bg-card text-sm file:mr-3 file:border-0 file:border-r file:border-input file:bg-muted file:px-3 file:py-2 file:font-medium"
             />
             <p id={`${ids}-file-hint`} className={cn("mt-1 text-xs", fileProblem ? "text-rose-700 dark:text-rose-400" : "text-muted-foreground")} aria-live="polite">
               {fileProblem ||

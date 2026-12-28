@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { ReportBlockView } from "@/components/workbench/report-charts";
 import { KpiPicker } from "@/components/workbench/kpi-picker";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
@@ -325,7 +326,7 @@ export function ReportBuilder({
         key={item.kind}
         draggable
         onDragStart={(event) => onPaletteDrag(item.kind, event)}
-        className="flex min-h-11 cursor-grab items-center justify-between gap-1 rounded-xl border border-border bg-background px-3 py-2 text-xs active:cursor-grabbing"
+        className="flex min-h-11 cursor-grab items-center justify-between gap-1 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs hover:border-cyan-600/50 dark:hover:border-cyan-400/50 active:cursor-grabbing"
       >
         <span className="min-w-0">
           <span className="block font-semibold">{item.label}</span>
@@ -427,20 +428,22 @@ export function ReportBuilder({
         <Card
           className={cn(
             "no-print space-y-3 p-4",
-            !writerOpen && "sticky top-16 lg:top-3 z-20 bg-card/95 py-3 shadow-lg backdrop-blur",
+            !writerOpen && "sticky top-16 lg:top-3 z-20 py-3 shadow-lg",
           )}
           data-testid="report-writer-card"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
+            <div className={cn("flex min-w-0 flex-1 basis-64 gap-3", writerOpen ? "items-start" : "items-center")}>
+              <IconTile icon={FileText} />
+              <div className="min-w-0">
               <h2 className="flex items-center gap-2 text-base font-semibold">
-                <FileText className="size-5 text-cyan-500" />
                 {tr("Rédacteur de rapport", "Report writer")}
                 <FieldHelp text={HELP.panels.reportWriter} label={tr("Aide : rédacteur de rapport", "Help: report writer")} />
               </h2>
               <p className={writerOpen ? "text-xs text-muted-foreground" : "sr-only"}>
                 {tr("Rédigez, insérez des graphiques, condensez les dizaines de variables, puis exportez Word, PowerPoint, Excel, HTML ou PDF.", "Write, insert charts, condense dozens of variables, then export to Word, PowerPoint, Excel, HTML or PDF.")}
               </p>
+              </div>
             </div>
             <div className="flex items-center gap-2">
               <Badge tone={project.codebook.length > 12 ? "amber" : "cyan"}>
@@ -457,7 +460,7 @@ export function ReportBuilder({
           </div>
           {!writerOpen && <div className="flex flex-wrap items-center gap-2">{exportButtons("sm")}</div>}
           {writerOpen && (
-          <div id="report-writer-body" className="space-y-3">
+          <div id="report-writer-body" className="space-y-4 border-t border-border pt-4">
           <div className="grid gap-3 md:grid-cols-3">
             <div>
               <LabelWithHelp htmlFor="rep-title" help={HELP.report.title}>
@@ -497,7 +500,7 @@ export function ReportBuilder({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" tip={tr("Regrouper plusieurs variables sous un nom que vous choisissez, pour alléger le rapport", "Group several variables under a name you choose, to keep the report short")} onClick={report.groups.length ? addGroup : inviteCondense}>
+            <Button type="button" variant="outline" tip={tr("Regrouper plusieurs variables sous un nom que vous choisissez, pour alléger le rapport", "Group several variables under a name you choose, to keep the report short")} onClick={report.groups.length ? addGroup : inviteCondense}>
               <Sparkles className="size-4" />
               {report.groups.length ? tr("Ajouter un groupe condensé", "Add a condensed group") : tr("Condenser des variables", "Condense variables")}
             </Button>
@@ -506,10 +509,12 @@ export function ReportBuilder({
               <Type className="size-4" />
               {tr("Générer la synthèse", "Generate the summary")}
             </Button>
-            {exportButtons()}
             <Button type="button" variant="ghost" tip={tr("Remplacer le rapport actuel par le modèle de départ (vos modifications seront perdues)", "Replace the current report with the starting template (your changes will be lost)")} onClick={() => save(defaultReport(project))}>
               {tr("Réinitialiser le modèle", "Reset the template")}
             </Button>
+          </div>
+          <div role="group" aria-label={tr("Aperçu et téléchargement", "Preview and download")} className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/50 p-3">
+            {exportButtons()}
           </div>
           </div>
           )}
@@ -546,7 +551,7 @@ export function ReportBuilder({
                 );
               });
               return (
-                <div key={group.id} className="space-y-3 rounded-xl border border-border bg-background p-4">
+                <div key={group.id} className="space-y-3 rounded-lg bg-muted/50 p-4">
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     <div className="min-w-[12rem] flex-1">
                       <LabelWithHelp

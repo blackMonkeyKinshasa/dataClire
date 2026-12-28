@@ -108,7 +108,7 @@ test("grande enquête : synthèse, fiches par pages, filtres par la base, import
 
   // Liste des enquêtes : le nombre vient de la synthèse.
   await page.reload();
-  await expect(page.getByRole("listitem").filter({ hasText: title }).filter({ hasText: "question(s)" })).toContainText(/6\s?000/);
+  await expect(page.getByRole("listitem").filter({ hasText: title }).filter({ hasText: /\d questions?/ })).toContainText(/6\s?000/);
 
   await page.goto(surveyUrl);
   await page.getByRole("tab", { name: "Données reçues" }).click();

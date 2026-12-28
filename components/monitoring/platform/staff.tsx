@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { UserMinus, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { Input, Label } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { fmt } from "@/components/monitoring/ui";
@@ -115,11 +116,10 @@ export function PlatformStaff({ bundle, onChanged }: { bundle: PlatformBundle; o
 
       {isSuper ? (
         <form onSubmit={submit} className="rounded-xl border border-border bg-card p-4">
-          <h3 className="text-base font-semibold">{tr("Donner accès à la console", "Grant console access")}</h3>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <SectionHeader divider icon={UserPlus} title={<h3 className="text-base font-semibold">{tr("Donner accès à la console", "Grant console access")}</h3>}>
             {tr("Moindre privilège : commencez par « Observateur ».", "Least privilege: start with “Observer”.")}
-          </p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+          </SectionHeader>
+          <div className="mt-4 grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
             <div>
               <Label htmlFor={`${id}-email`}>{tr("Adresse e-mail du compte", "Account email address")}</Label>
               <Input id={`${id}-email`} type="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} required />

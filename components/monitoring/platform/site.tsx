@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { Building2, Link2, Loader2, Plus, Share2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { SiteFooterPreview } from "@/components/layout/site-footer";
@@ -87,7 +88,7 @@ export function PlatformSite({ canEdit }: { canEdit: boolean }) {
 
         <fieldset disabled={!canEdit} className="space-y-6">
           <Card className="space-y-4 p-5">
-            <h3 className="font-semibold">{tr("Présentation et contact", "About and contact")}</h3>
+            <SectionHeader divider icon={Building2} title={<h3 className="text-base font-semibold">{tr("Présentation et contact", "About and contact")}</h3>} />
             <div className={field}>
               <Label htmlFor={`${id}-tagline`}>{tr("Phrase de présentation", "Tagline")}</Label>
               <Input id={`${id}-tagline`} name="tagline" maxLength={200} value={settings.tagline ?? ""} onChange={(e) => set("tagline", e.target.value)} />
@@ -136,8 +137,9 @@ export function PlatformSite({ canEdit }: { canEdit: boolean }) {
           </Card>
 
           <Card className="space-y-4 p-5">
-            <h3 className="font-semibold">{tr("Réseaux sociaux", "Social networks")}</h3>
-            <p className="text-xs text-muted-foreground">{tr("Adresses complètes en https://.", "Full https:// addresses.")}</p>
+            <SectionHeader divider icon={Share2} title={<h3 className="text-base font-semibold">{tr("Réseaux sociaux", "Social networks")}</h3>}>
+              {tr("Adresses complètes en https://.", "Full https:// addresses.")}
+            </SectionHeader>
             <div className="grid gap-4 sm:grid-cols-2">
               {SOCIALS.map((social) => (
                 <div key={social} className={field}>
@@ -159,10 +161,9 @@ export function PlatformSite({ canEdit }: { canEdit: boolean }) {
           </Card>
 
           <Card className="space-y-4 p-5">
-            <h3 className="font-semibold">{tr("Liens libres du pied de page", "Extra footer links")}</h3>
-            <p className="text-xs text-muted-foreground">
+            <SectionHeader divider icon={Link2} title={<h3 className="text-base font-semibold">{tr("Liens libres du pied de page", "Extra footer links")}</h3>}>
               {tr("8 au plus : adresse https:// ou chemin du site (par exemple /app/faq).", "8 at most: https:// address or site path (e.g. /app/faq).")}
-            </p>
+            </SectionHeader>
             {settings.extra_links.map((link, index) => (
               <div key={index} className="grid items-end gap-2 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]">
                 <div className={field}>

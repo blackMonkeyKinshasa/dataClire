@@ -3,10 +3,17 @@ import { cn } from "@/lib/utils";
 
 export type SectionIcon = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
-/** Pictogramme de section dans un carré cyan discret. */
-export function IconTile({ icon: Icon, className }: { icon: SectionIcon; className?: string }) {
+const TILE_TONES = {
+  cyan: "border-cyan-600/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400",
+  amber: "border-amber-600/25 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  emerald: "border-emerald-600/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+  slate: "border-border bg-muted text-muted-foreground",
+};
+
+/** Pictogramme de section dans un carré discret : cyan par défaut, une autre teinte seulement pour un état. */
+export function IconTile({ icon: Icon, tone = "cyan", className }: { icon: SectionIcon; tone?: keyof typeof TILE_TONES; className?: string }) {
   return (
-    <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg border border-cyan-600/20 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400", className)}>
+    <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg border", TILE_TONES[tone], className)}>
       <Icon className="size-5" aria-hidden />
     </span>
   );

@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CloudOff, Loader2, LogOut, RefreshCw, ShieldCheck, Wifi } from "lucide-react";
+import { ClipboardList, CloudOff, Loader2, LogOut, RefreshCw, ShieldCheck, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FieldMissionsPanel } from "@/components/collect/field/field-missions";
@@ -73,11 +74,9 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
       </div>
 
       <Card className="flex items-center gap-3 p-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-cyan-500/12 text-cyan-700 dark:text-cyan-300" aria-hidden>
-          <ShieldCheck className="size-5" />
-        </span>
+        <IconTile icon={ShieldCheck} />
         <div className="min-w-0 flex-1 text-sm">
-          <h1 className="font-semibold">{tr("Mes équipes", "My teams")}</h1>
+          <h1 className="text-base font-semibold">{tr("Mes équipes", "My teams")}</h1>
           <p className="text-xs text-muted-foreground" role="status">
             {state === "error"
               ? tr("Mise à jour impossible : vérifiez le réseau.", "Could not update: check the network.")
@@ -111,7 +110,9 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
         const total = survey.members.reduce((sum, member) => sum + member.submissions, 0);
         return (
           <Card key={survey.surveyId} className="space-y-3 p-4" role="region" aria-label={survey.title} data-testid="supervised-survey">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex items-start gap-3 border-b border-border pb-3">
+              <IconTile icon={ClipboardList} />
+              <div className="min-w-0 flex-1">
               <h2 className="text-base font-semibold">{survey.title}</h2>
               <p className="text-xs text-muted-foreground">
                 {tr(
@@ -120,6 +121,7 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
                 )}
                 {survey.status === "closed" ? tr(" · enquête fermée", " · survey closed") : ""}
               </p>
+              </div>
             </div>
             <QuotaProgress count={total} quota={survey.teamQuota} label={tr("Quota de l'équipe", "Team quota")} />
             {survey.members.length === 0 ? (
@@ -129,7 +131,7 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
                 {survey.members.map((member) => {
                   const quiet = survey.status === "open" && member.active && (!member.lastReceivedAt || now - Date.parse(member.lastReceivedAt) > QUIET_MS);
                   return (
-                    <li key={member.id} className="flex flex-wrap items-start gap-3 py-2.5" data-testid="supervised-member">
+                    <li key={member.id} className="flex flex-wrap items-start gap-3 py-3.5" data-testid="supervised-member">
                       <div className="min-w-0 flex-1">
                         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                           {member.name}
