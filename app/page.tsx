@@ -16,6 +16,7 @@ import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { tr } from "@/lib/i18n";
+import { PricingPlans } from "@/components/pricing/pricing-plans";
 import { HomeShowcase } from "@/components/home/showcase";
 import { hasCloudAccount, isTrial } from "@/lib/auth/account";
 import { useSiteUser } from "@/lib/auth/session";
@@ -223,6 +224,16 @@ export default function HomePage() {
               </div>
             ))}
           </Card>
+        </section>
+
+        <section id="tarifs" aria-labelledby="home-pricing" className="mx-auto max-w-7xl scroll-mt-20 space-y-8 px-4 pb-16 sm:px-6">
+          <div>
+            <h2 id="home-pricing" className="text-3xl font-semibold">{tr("Nos offres", "Our plans")}</h2>
+            <p className="mt-2 max-w-2xl text-muted-foreground">
+              {tr("Commencez gratuitement, puis choisissez selon la taille de votre étude et de votre équipe.", "Start for free, then choose by the size of your study and your team.")}
+            </p>
+          </div>
+          <PricingPlans heading="h3" />
         </section>
 
         <HomeShowcase />

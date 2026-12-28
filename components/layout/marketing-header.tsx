@@ -10,7 +10,6 @@ import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { tr } from "@/lib/i18n";
-import { isSaasEnabled } from "@/lib/saas/mode";
 import { isTrial } from "@/lib/auth/account";
 import { useSiteUser } from "@/lib/auth/session";
 
@@ -18,7 +17,7 @@ function siteLinks() {
   return [
     { href: "/#modules", label: "Modules" },
     { href: "/#workflow", label: tr("Parcours", "How it works") },
-    ...(isSaasEnabled() ? [{ href: "/pricing", label: tr("Tarifs", "Pricing") }] : []),
+    { href: "/pricing", label: tr("Tarifs", "Pricing") },
     { href: "/publications", label: "Publications" },
     { href: "/confidentialite", label: tr("Confidentialité", "Privacy") },
     { href: "/conditions", label: tr("Conditions", "Terms") },
@@ -54,7 +53,7 @@ export function MarketingHeader() {
           {/* Très petit écran : l'icône seule, pour laisser la place au menu. */}
           <Logo className="max-[26rem]:[&>div]:hidden" />
         </Link>
-        <nav aria-label={tr("Navigation principale", "Main navigation")} className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
+        <nav aria-label={tr("Navigation principale", "Main navigation")} className="hidden items-center gap-5 text-sm text-muted-foreground xl:flex">
           {links.map((link) => (
             <Link key={link.href} href={link.href} aria-current={current(link.href)} className="hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground">
               {link.label}
@@ -89,7 +88,7 @@ export function MarketingHeader() {
               </Button>
             </>
           )}
-          <nav aria-label={tr("Navigation principale", "Main navigation")} className="lg:hidden">
+          <nav aria-label={tr("Navigation principale", "Main navigation")} className="xl:hidden">
             <button
               type="button"
               {...({ popovertarget: menuId } as Record<string, string>)}

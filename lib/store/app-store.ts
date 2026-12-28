@@ -233,7 +233,7 @@ export const useAppStore = create<AppState>()(
         {
           id: "inv_demo_001",
           date: "2026-10-01T10:00:00.000Z",
-          amount: "0,00 €",
+          amount: "0,00 $",
           status: "paid",
           plan: "free",
         },
@@ -277,8 +277,8 @@ export const useAppStore = create<AppState>()(
         const period = interval === "annual" ? 365 : 30;
         const amount =
           interval === "annual"
-            ? `${PLAN_LIMITS[plan].priceAnnual},00 €`
-            : `${PLAN_LIMITS[plan].priceMonthly},00 €`;
+            ? `${PLAN_LIMITS[plan].priceAnnual},00 $`
+            : `${PLAN_LIMITS[plan].priceMonthly},00 $`;
         set({
           subscription: {
             plan,
@@ -291,7 +291,7 @@ export const useAppStore = create<AppState>()(
             {
               id: uid("inv"),
               date: nowIso(),
-              amount: plan === "free" ? "0,00 €" : amount,
+              amount: plan === "free" ? "0,00 $" : amount,
               status: "paid",
               plan,
             },

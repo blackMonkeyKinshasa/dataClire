@@ -46,7 +46,7 @@ export const PLAN_LIMITS: Record<
     rows: 2_000_000,
     languages: ["r", "stata", "python", "spss"],
     cloudStorage: true,
-    teamSeats: 10,
+    teamSeats: 50,
     priceMonthly: 99,
     priceAnnual: 990,
     description: "Licences groupées pour laboratoires et universités.",
