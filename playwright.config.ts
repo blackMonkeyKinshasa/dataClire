@@ -32,6 +32,8 @@ export default defineConfig({
     env: {
       DATACLIRA_CONNECTOR_ALLOW_PRIVATE: "1",
       COLLECT_SETUP_CODE: "E2E-SETUP-CODE",
+      // Suivi de patients en pause sur le site ; les tests le gardent actif (e2e/follow-up-local-stack).
+      NEXT_PUBLIC_FOLLOW_UP_ENABLED: process.env.NEXT_PUBLIC_FOLLOW_UP_ENABLED ?? "true",
       COLLECT_DATA_DIR: process.env.COLLECT_DATA_DIR ?? path.join(os.tmpdir(), `dataclira-collect-e2e-${process.pid}`),
     },
     timeout: 300_000,

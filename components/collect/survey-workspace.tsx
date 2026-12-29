@@ -14,6 +14,7 @@ import { TeamsPanel } from "@/components/collect/teams-panel";
 import { ReportsPanel } from "@/components/collect/reports-panel";
 import { ZonesPanel } from "@/components/collect/zones-panel";
 import { FollowUpPanel } from "@/components/collect/follow-up-panel";
+import { isFollowUpEnabled } from "@/lib/collect/follow-up-mode";
 import { FormEditor, problemMessage } from "@/components/collect/form-editor";
 import { ImportQuestionsDialog } from "@/components/collect/import-questions-dialog";
 import { statusLabel, statusTone } from "@/components/collect/surveys-card";
@@ -256,7 +257,7 @@ export function SurveyWorkspace({ surveyId, initialTab = "form" }: { surveyId: s
                 ? [
                     ["teams", tr("Équipes", "Teams")],
                     ["zones", tr("Zones", "Areas")],
-                    ["follow", tr("Suivi", "Follow-up")],
+                    ...(isFollowUpEnabled() ? [["follow", tr("Suivi", "Follow-up")]] : []),
                     ["reports", tr("Signalements", "Reports")],
                   ]
                 : []),

@@ -1,4 +1,5 @@
 import { getLocale } from "@/lib/i18n";
+import { isFollowUpEnabled } from "@/lib/collect/follow-up-mode";
 
 /**
  * FAQ « Comment faire… » : une recette par besoin, avec le chemin exact dans
@@ -1106,7 +1107,7 @@ const SOURCES: FaqSource[] = [
 
 export function faqEntries(): FaqEntry[] {
   const locale = getLocale() === "en" ? "en" : "fr";
-  return SOURCES.map(({ id, category, keywords, ...text }) => ({ id, category, keywords, ...text[locale] }));
+  return SOURCES.filter((source) => source.id !== "patient-follow-up" || isFollowUpEnabled()).map(({ id, category, keywords, ...text }) => ({ id, category, keywords, ...text[locale] }));
 }
 
 export function normalizeSearch(text: string) {

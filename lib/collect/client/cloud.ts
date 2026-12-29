@@ -9,6 +9,7 @@
  * teste l'application sur son ordinateur ne perd pas sa propre connexion.
  */
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isFollowUpEnabled } from "@/lib/collect/follow-up-mode";
 import { submissionElement } from "@/lib/collect/cloud/payload";
 import type { Answers, Question, SurveyForm } from "@/lib/collect/form";
 import type { AssignedForm, OutgoingSubmission, SubmissionAck, SurveyStatus } from "@/lib/collect/types";
@@ -76,8 +77,9 @@ export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]
   const [{ data, error }, zonesResult, followResult, casesResult] = await Promise.all([
     supabase.rpc("field_assigned_surveys"),
     supabase.rpc("field_my_zones"),
-    supabase.rpc("field_follow_up_surveys"),
-    supabase.rpc("field_my_cases"),
+    // Suivi en pause : ni liste de patients ni choix du patient sur le téléphone.
+    isFollowUpEnabled() ? supabase.rpc("field_follow_up_surveys") : Promise.resolve({ data: [], error: null }),
+    isFollowUpEnabled() ? supabase.rpc("field_my_cases") : Promise.resolve({ data: [], error: null }),
   ]);
   if (error) failure(error);
   // Zones (ADR 0032) : absentes tant que la base ne les connaît pas.

@@ -109,3 +109,7 @@ Sécurité :
   rappel des visites passées, aucune vérification par la base.
 - **Une table par visite et par variable** : trop rigide ; les visites gardent la forme
   des fiches (réponses JSON), donc le questionnaire peut évoluer.
+
+## En pause (29/12)
+
+Fonction masquée tant que `NEXT_PUBLIC_FOLLOW_UP_ENABLED` n'est pas `true` : onglet « Suivi », choix du patient sur le téléphone, fiche FAQ. La migration reste appliquée ; aucune enquête ne peut être passée en suivi depuis l'interface pendant la pause.
