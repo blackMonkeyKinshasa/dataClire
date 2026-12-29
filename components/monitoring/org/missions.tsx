@@ -807,7 +807,7 @@ function ReceiptPhoto({ path, label }: { path: string; label: string }) {
       href={url ?? undefined}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-11 items-center gap-3 rounded-lg border border-border bg-card p-1.5 pr-3 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex min-h-11 items-center gap-3 rounded-lg border border-border bg-soft p-1.5 pr-3 text-sm font-semibold hover:bg-soft-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       data-testid="mission-expense-receipt"
     >
       {url ? (
