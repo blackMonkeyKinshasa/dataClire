@@ -10,7 +10,8 @@ import { useAppStore } from "@/lib/store/app-store";
 export default function CollectSurveyPage({ params, searchParams }: PageProps<"/app/collect/[id]">) {
   const { id } = use(params);
   // « ?vue=donnees » : ouvre directement les fiches reçues (lien du tableau de bord).
-  const initialTab = use(searchParams).vue === "donnees" ? "data" : "form";
+  const vue = use(searchParams).vue;
+  const initialTab = vue === "donnees" ? "data" : vue === "suivi" ? "follow" : "form";
   const cloud = useAppStore((state) => hasCloudAccount(state.user));
   return (
     <div className="mx-auto max-w-6xl">

@@ -33,10 +33,17 @@ export function apiErrorMessage(error: unknown): string {
   // Quotas : le message de la base dit déjà ce qui reste à répartir.
   if (code === "quota" && error instanceof ApiError && typeof error.details === "string") return `${error.details}.`;
   if (code === "zones_invalid" && error instanceof ApiError && typeof error.details === "string") return `${error.details}.`;
+  if (code === "follow_up_invalid" && error instanceof ApiError && typeof error.details === "string") return `${error.details}.`;
   const messages: Record<string, () => string> = {
     census_unavailable: () =>
       tr("Les zones de recensement ne sont pas encore activées sur ce serveur (migration à appliquer).", "Census areas are not enabled on this server yet (migration pending)."),
     census_zone_required: () => tr("Enquête trop grande : choisissez d'abord une zone.", "Survey too large: choose an area first."),
+    follow_up_unavailable: () =>
+      tr(
+        "Le suivi de patients n'est pas encore installé sur cette base (migration 20270113090000).",
+        "Patient follow-up is not installed on this database yet (migration 20270113090000).",
+      ),
+    case_in_use: () => tr("Ce dossier a déjà des visites reçues : clôturez-le plutôt que de le supprimer.", "This record already has visits received: close it instead of deleting it."),
     zones_in_use: () => tr("Des fiches sont déjà rangées dans ces zones : impossible de les effacer.", "Records are already filed in these areas: they cannot be cleared."),
     network: () => tr("Serveur injoignable. Vérifiez que l'application tourne et votre connexion.", "Server unreachable. Check the app is running and your connection."),
     unauthorized: () => tr("Session expirée : reconnectez-vous.", "Session expired: sign in again."),

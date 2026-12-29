@@ -153,7 +153,7 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
         discipline: tr("Collecte terrain", "Field collection"),
         description: survey.description || tr(`Fiches de l'enquête « ${survey.title} ».`, `Records of the “${survey.title}” survey.`),
         table,
-        codebook: formCodebook(questions, Boolean(data.supervisorOf)),
+        codebook: formCodebook(questions, Boolean(data.supervisorOf), collected.some((item) => item.caseCode)),
         trustedCodebook: true,
         source: "collect",
         filename: `${survey.title}.collect`,

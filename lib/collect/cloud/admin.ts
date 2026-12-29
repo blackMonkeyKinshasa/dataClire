@@ -18,6 +18,8 @@ import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 import { parseRecordsQuery, toSummary, type RecordsPage } from "@/lib/collect/large";
 import { toCoverage, ZONES_BATCH, type ZoneRow } from "@/lib/collect/census";
+import { FOLLOW_UP_BATCH, type CaseRow, type VisitRow } from "@/lib/collect/follow-up";
+import type { FollowUpCase, FollowUpData, FollowUpVisit } from "@/lib/collect/types";
 
 export type AdminInit = { method?: string; body?: unknown };
 
@@ -58,7 +60,9 @@ const MAX_BATCH = 50;
 const BASE_COLUMNS = "id, survey_id, version, agent_id, source, answers, started_at, completed_at, received_at, checksum, status, server_issues, revision, revised_at";
 /** Avec la zone (ADR 0032) ; sans, tant que la base ne la connaît pas (colonne absente). */
 const SUBMISSION_COLUMNS = `${BASE_COLUMNS}, zone_path`;
-const missingColumn = (error: { code?: string } | null) => error?.code === "42703" || error?.code === "PGRST204";
+/** Avec le dossier suivi (ADR 0035) : code du patient de la visite. */
+const CASE_COLUMNS = `${SUBMISSION_COLUMNS}, follow_up_case:follow_up_cases(code)`;
+const missingColumn = (error: { code?: string } | null) => error?.code === "42703" || error?.code === "PGRST204" || error?.code === "PGRST200";
 type SubmissionRow = {
   id: string;
   survey_id: string;
@@ -75,6 +79,7 @@ type SubmissionRow = {
   revision?: number | null;
   revised_at?: string | null;
   zone_path?: string | null;
+  follow_up_case?: { code: string } | null;
 };
 
 function toSubmission(row: SubmissionRow): Submission {
@@ -92,6 +97,7 @@ function toSubmission(row: SubmissionRow): Submission {
     ...(row.server_issues?.length ? { issues: row.server_issues } : {}),
     ...(row.revision && row.revision > 1 ? { revision: row.revision, revisedAt: row.revised_at ?? undefined } : {}),
     ...(row.zone_path ? { zonePath: row.zone_path } : {}),
+    ...(row.follow_up_case?.code ? { caseCode: row.follow_up_case.code } : {}),
   };
 }
 
@@ -342,12 +348,13 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
           ((teams.data ?? []) as Array<{ agent_id: string; supervisor_id: string }>).map((row) => [row.agent_id, pseudonyms[row.supervisor_id] ?? row.supervisor_id]),
         );
     const rows: SubmissionRow[] = [];
-    let columns = SUBMISSION_COLUMNS;
+    let columns = CASE_COLUMNS;
     for (let from = 0; ; from += PAGE) {
       const read = () => supabase.from("submissions").select(columns).eq("survey_id", id).order("seq", { ascending: true }).range(from, from + PAGE - 1).returns<SubmissionRow[]>();
       let result = await read();
-      if (missingColumn(result.error)) {
-        columns = BASE_COLUMNS;
+      // Base plus ancienne : sans dossier (ADR 0035), puis sans zone (ADR 0032).
+      while (missingColumn(result.error) && columns !== BASE_COLUMNS) {
+        columns = columns === CASE_COLUMNS ? SUBMISSION_COLUMNS : BASE_COLUMNS;
         result = await read();
       }
       const page = check(result);
@@ -884,6 +891,137 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
     return result;
   }
 
+  // ---------------------------------------------------------------- suivi de patients (ADR 0035)
+  const followUpMissing = (error: { code?: string } | null) =>
+    error?.code === "PGRST202" || error?.code === "42883" || error?.code === "42703" || error?.code === "PGRST204" || error?.code === "PGRST205" || error?.code === "42P01";
+
+  async function followUpAgents(surveyId: string) {
+    const members = await supabase
+      .from("survey_assignments")
+      .select("agent_id, field_agents!inner(display_name, revoked_at)")
+      .eq("survey_id", surveyId)
+      .returns<Array<{ agent_id: string; field_agents: { display_name: string; revoked_at: string | null } }>>();
+    return check(members)
+      .filter((row) => !row.field_agents.revoked_at)
+      .map((row) => ({ id: row.agent_id, name: row.field_agents.display_name }))
+      .toSorted((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Réglages, dossiers (avec première et dernière valeur suivie) et personnes de terrain. */
+  async function followUp(surveyId: string): Promise<FollowUpData> {
+    await survey(surveyId);
+    const settings = await supabase.from("surveys").select("follow_up, follow_up_days, follow_up_keys").eq("id", surveyId).single();
+    if (followUpMissing(settings.error)) throw new ApiError("follow_up_unavailable", 501);
+    const row = check(settings) as { follow_up: boolean; follow_up_days: number | null; follow_up_keys: string[] };
+    type Row = {
+      case_id: string;
+      code: string;
+      label: string;
+      attributes: Record<string, string>;
+      agent_id: string | null;
+      status: "active" | "closed";
+      enrolled_on: string | null;
+      created_at: string;
+      visits: number;
+      last_visit: string | null;
+      first_values: Record<string, unknown>;
+      last_values: Record<string, unknown>;
+    };
+    const [overview, agents] = await Promise.all([supabase.rpc("follow_up_overview", { p_survey: surveyId }), followUpAgents(surveyId)]);
+    if (followUpMissing(overview.error)) throw new ApiError("follow_up_unavailable", 501);
+    const cases = (check(overview) as Row[]).map(
+      (item): FollowUpCase => ({
+        id: item.case_id,
+        code: item.code,
+        label: item.label,
+        attributes: item.attributes ?? {},
+        agentId: item.agent_id,
+        status: item.status,
+        enrolledOn: item.enrolled_on,
+        createdAt: item.created_at,
+        visits: item.visits,
+        lastVisit: item.last_visit,
+        firstValues: item.first_values ?? {},
+        lastValues: item.last_values ?? {},
+      }),
+    );
+    return { settings: { enabled: row.follow_up, days: row.follow_up_days, keys: row.follow_up_keys ?? [] }, cases, agents };
+  }
+
+  async function followUpSeries(surveyId: string) {
+    await survey(surveyId);
+    const result = await supabase.rpc("follow_up_series", { p_survey: surveyId });
+    if (followUpMissing(result.error)) throw new ApiError("follow_up_unavailable", 501);
+    const rows = check(result) as Array<{ case_id: string; visit_date: string; values: Record<string, unknown> }>;
+    return { points: rows.map((item) => ({ caseId: item.case_id, date: item.visit_date, values: item.values ?? {} })) };
+  }
+
+  async function caseTimeline(caseId: string): Promise<{ visits: FollowUpVisit[] }> {
+    const result = await supabase.rpc("case_timeline", { p_case: caseId });
+    if (followUpMissing(result.error)) throw new ApiError("follow_up_unavailable", 501);
+    type Row = { visit_date: string; source: "import" | "field"; submission_id: string | null; agent_id: string | null; status: string | null; values: Record<string, unknown> };
+    return {
+      visits: (check(result) as Row[]).map((item) => ({
+        date: item.visit_date,
+        source: item.source,
+        submissionId: item.submission_id,
+        agentId: item.agent_id,
+        review: item.status === "review",
+        values: item.values ?? {},
+      })),
+    };
+  }
+
+  type FollowUpBody = {
+    action?: "settings" | "import" | "agent" | "status" | "delete";
+    enabled?: boolean;
+    days?: number | null;
+    keys?: string[];
+    cases?: CaseRow[];
+    visits?: VisitRow[];
+    caseId?: string;
+    agentId?: string | null;
+    status?: "active" | "closed";
+  };
+
+  async function updateFollowUp(surveyId: string, body: FollowUpBody) {
+    await survey(surveyId);
+    const run = async (result: { data: unknown; error: PostgrestError | null }) => {
+      if (followUpMissing(result.error)) throw new ApiError("follow_up_unavailable", 501);
+      if (result.error?.code === "55000") throw new ApiError("case_in_use", 409);
+      if (result.error?.code === "22023" || result.error?.code === "P0002" || result.error?.code === "23514" || result.error?.code === "22007" || result.error?.code === "22008")
+        throw new ApiError("follow_up_invalid", 422, result.error.message);
+      return check(result);
+    };
+    if (body.action === "settings") {
+      await run(await supabase.rpc("set_follow_up", { p_survey: surveyId, p_enabled: body.enabled !== false, p_days: body.days || null, p_keys: body.keys ?? [] }));
+    } else if (body.action === "import") {
+      const cases = body.cases ?? [];
+      const visits = body.visits ?? [];
+      const outcome = { created: 0, updated: 0, visitsAdded: 0, unknown: [] as string[] };
+      for (let start = 0; start < cases.length; start += FOLLOW_UP_BATCH) {
+        const done = (await run(await supabase.rpc("import_follow_up_cases", { p_survey: surveyId, p_rows: cases.slice(start, start + FOLLOW_UP_BATCH) }))) as { created: number; updated: number };
+        outcome.created += Number(done.created);
+        outcome.updated += Number(done.updated);
+      }
+      for (let start = 0; start < visits.length; start += FOLLOW_UP_BATCH) {
+        const done = (await run(await supabase.rpc("import_case_visits", { p_survey: surveyId, p_rows: visits.slice(start, start + FOLLOW_UP_BATCH) }))) as { added: number; unknown: string[] };
+        outcome.visitsAdded += Number(done.added);
+        outcome.unknown.push(...(done.unknown ?? []));
+      }
+      return { ...(await followUp(surveyId)), outcome };
+    } else if (body.action === "agent") {
+      await run(await supabase.rpc("set_case_agent", { p_case: body.caseId, p_agent: body.agentId || null }));
+    } else if (body.action === "status") {
+      await run(await supabase.rpc("set_case_status", { p_case: body.caseId, p_status: body.status }));
+    } else if (body.action === "delete") {
+      await run(await supabase.rpc("delete_follow_up_case", { p_case: body.caseId }));
+    } else {
+      throw new ApiError("not_found", 404);
+    }
+    return followUp(surveyId);
+  }
+
   /** Même contrat que `adminApi` (serveur local). */
   return async function call<T>(path: string, init: AdminInit = {}): Promise<T> {
     const method = (init.method ?? (init.body ? "POST" : "GET")).toUpperCase();
@@ -921,6 +1059,12 @@ export function createCloudAdmin(projectId: string, client?: SupabaseClient) {
         result = await householdDuplicates(parts[1], query);
       } else if (parts[0] === "surveys" && parts[2] === "zones") {
         result = method === "GET" ? await zoneCoverage(parts[1], query) : method === "DELETE" ? await clearZones(parts[1]) : await importZones(parts[1], body);
+      } else if (parts[0] === "surveys" && parts[2] === "follow-up" && parts[3] === "series") {
+        result = await followUpSeries(parts[1]);
+      } else if (parts[0] === "surveys" && parts[2] === "follow-up" && parts[3] === "cases" && parts[4]) {
+        result = await caseTimeline(parts[4]);
+      } else if (parts[0] === "surveys" && parts[2] === "follow-up") {
+        result = method === "GET" ? await followUp(parts[1]) : await updateFollowUp(parts[1], body as FollowUpBody);
       } else if (parts[0] === "enumerators" && parts.length === 1) {
         result = method === "GET" ? await listEnumerators() : await createEnumerator(body);
       } else if (parts[0] === "enumerators" && parts.length === 2) {

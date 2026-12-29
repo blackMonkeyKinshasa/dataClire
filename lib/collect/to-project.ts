@@ -43,9 +43,11 @@ export function mergedQuestions(versions: SurveyVersion[]): Question[] {
   return ordered.map((name) => byName.get(name)!);
 }
 
-export function formCodebook(questions: Question[], withSupervisor = false): CodebookVariable[] {
+export function formCodebook(questions: Question[], withSupervisor = false, withCase = false): CodebookVariable[] {
   const meta: CodebookVariable[] = [
     { name: "_submission_id", label: "Identifiant de la fiche", type: "id", role: "ID", missingValues: [] },
+    // Suivi (ADR 0035) : regroupe les visites d'un même patient (analyse longitudinale).
+    ...(withCase ? [{ name: "_patient", label: "Patient suivi (code)", type: "id", role: "ID", missingValues: [] } satisfies CodebookVariable] : []),
     { name: "_enumerator", label: "Enquêteur (pseudonyme)", type: "categorical", role: "Other", missingValues: [] },
     ...(withSupervisor
       ? [{ name: "_supervisor", label: "Équipe : superviseur (pseudonyme)", type: "categorical", role: "Other", missingValues: [] } satisfies CodebookVariable]
@@ -97,6 +99,7 @@ export function submissionsTable(
       } else row[question.name] = value;
     }
     row._submission_id = submission.id;
+    if (submission.caseCode) row._patient = submission.caseCode;
     row._enumerator = enumeratorNames[submission.enumeratorId] ?? submission.enumeratorId;
     if (supervisorOf) row._supervisor = supervisorOf[submission.enumeratorId] ?? null;
     row._submitted_at = submission.completedAt.slice(0, 10);

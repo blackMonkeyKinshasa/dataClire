@@ -290,6 +290,16 @@ Guide d'exploitation (dimensionnement, PITR, réplica, vagues, test de charge) :
 | `media_extension_allowed(type, ext)` | immuable | Extensions admises par type de question (miroir de `MEDIA_RULES`). |
 | `can_access_survey_media(name, mode)` | `write` : la personne de terrain de la fiche, si la fiche désigne le fichier pour une question à fichier du bon type ; `read` : qui lit les fiches (analyste et plus) ou la personne de terrain ; `delete` : researcher | Pas de règle de mise à jour : un fichier n'est jamais remplacé. |
 
+### 3.22 Suivi de patients — `20270113090000_follow_up.sql` (ADR 0035)
+
+| Objet | Colonnes / règles | Notes |
+| --- | --- | --- |
+| `surveys.follow_up`, `follow_up_days`, `follow_up_keys` | suivi actif, rythme (1 à 366 jours), 6 variables suivies au plus | Lecture par colonne (grant) ; écriture par `set_follow_up` (researcher). |
+| `follow_up_cases` | code unique par enquête, nom, `attributes` (données de départ), `agent_id` responsable, `status` active/closed | RLS : `can_read_submissions`. Import `import_follow_up_cases` ; `set_case_agent`, `set_case_status`, `delete_follow_up_case` (refusé s'il y a des visites reçues). |
+| `case_visits` | visites passées importées (date, valeurs) ; unique (dossier, date, valeurs) | `import_case_visits` ; codes inconnus renvoyés. |
+| `submissions.case_id` | dossier de la visite | Fixé par `submission_case` à la réception (clés `_case`, `_case_code`, `_case_label`) ; « à vérifier » si inconnu, clos ou d'une autre infirmière. |
+| Lecture | `follow_up_overview`, `case_timeline`, `follow_up_series` (analyste et plus) ; téléphone : `field_follow_up_surveys`, `field_my_cases` | |
+
 ## 4. Fonctions appelables (RPC)
 
 | Domaine | Fonction | Rôle minimal |

@@ -346,7 +346,7 @@ export function checkSubmission(form: SurveyForm, answers: Answers): SubmissionI
   const issues: SubmissionIssue[] = [];
   const known = new Set(form.questions.map((question) => question.name));
   for (const name of Object.keys(answers)) {
-    if (!known.has(name) && name !== ZONE_KEY) issues.push({ question: name, issue: "unknown_question" });
+    if (!known.has(name) && !isReservedKey(name)) issues.push({ question: name, issue: "unknown_question" });
   }
   for (const question of form.questions) {
     if (!isRelevant(form, question, answers)) continue;
@@ -362,11 +362,17 @@ export function checkSubmission(form: SurveyForm, answers: Answers): SubmissionI
  * l'empreinte. La base la vérifie à la réception.
  */
 export const ZONE_KEY = "_zone";
+/**
+ * Clés réservées de la fiche : zone (ADR 0032), patient suivi et nouveau patient
+ * (ADR 0035). Jamais des questions ; gardées telles quelles, vérifiées par la base.
+ */
+export const RESERVED_KEYS = [ZONE_KEY, "_case", "_case_code", "_case_label"] as const;
+export const isReservedKey = (name: string) => (RESERVED_KEYS as readonly string[]).includes(name);
 
 /** Ne garde que les réponses des questions affichées (une réponse devenue cachée est effacée). */
 export function cleanAnswers(form: SurveyForm, answers: Answers): Answers {
   const out: Answers = {};
-  if (typeof answers[ZONE_KEY] === "string" && answers[ZONE_KEY]) out[ZONE_KEY] = answers[ZONE_KEY];
+  for (const key of RESERVED_KEYS) if (typeof answers[key] === "string" && answers[key]) out[key] = answers[key];
   for (const question of visibleQuestions(form, answers)) {
     if (question.type === "note") continue;
     const value = answers[question.name];

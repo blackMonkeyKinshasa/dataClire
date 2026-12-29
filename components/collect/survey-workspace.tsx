@@ -13,6 +13,7 @@ import { useAdminApi, useCollectMode } from "@/components/collect/collect-api";
 import { TeamsPanel } from "@/components/collect/teams-panel";
 import { ReportsPanel } from "@/components/collect/reports-panel";
 import { ZonesPanel } from "@/components/collect/zones-panel";
+import { FollowUpPanel } from "@/components/collect/follow-up-panel";
 import { FormEditor, problemMessage } from "@/components/collect/form-editor";
 import { ImportQuestionsDialog } from "@/components/collect/import-questions-dialog";
 import { statusLabel, statusTone } from "@/components/collect/surveys-card";
@@ -22,7 +23,7 @@ import type { Survey, SurveyStatus } from "@/lib/collect/types";
 import { tr } from "@/lib/i18n";
 import { cn, formatDateTime } from "@/lib/utils";
 
-type Tab = "form" | "data" | "teams" | "zones" | "reports";
+type Tab = "form" | "data" | "teams" | "zones" | "follow" | "reports";
 
 export function SurveyWorkspace({ surveyId, initialTab = "form" }: { surveyId: string; initialTab?: Tab }) {
   const adminApi = useAdminApi();
@@ -246,7 +247,7 @@ export function SurveyWorkspace({ surveyId, initialTab = "form" }: { surveyId: s
       </Card>
 
       <div className="flex flex-wrap items-end justify-between gap-2 border-b border-border">
-        <div role="tablist" aria-label={tr("Sections de l'enquête", "Survey sections")} className="flex gap-1">
+        <div role="tablist" aria-label={tr("Sections de l'enquête", "Survey sections")} className="flex max-w-full gap-1 overflow-x-auto">
           {(
             [
               ["form", tr(`Questionnaire (${draft.questions.length})`, `Questionnaire (${draft.questions.length})`)],
@@ -255,6 +256,7 @@ export function SurveyWorkspace({ surveyId, initialTab = "form" }: { surveyId: s
                 ? [
                     ["teams", tr("Équipes", "Teams")],
                     ["zones", tr("Zones", "Areas")],
+                    ["follow", tr("Suivi", "Follow-up")],
                     ["reports", tr("Signalements", "Reports")],
                   ]
                 : []),
@@ -270,7 +272,7 @@ export function SurveyWorkspace({ surveyId, initialTab = "form" }: { surveyId: s
                 setTab(id);
               }}
               className={cn(
-                "-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold",
+                "-mb-px min-h-11 shrink-0 border-b-2 px-4 text-sm font-semibold whitespace-nowrap",
                 tab === id ? "border-cyan-600 text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
@@ -292,6 +294,8 @@ export function SurveyWorkspace({ surveyId, initialTab = "form" }: { surveyId: s
         <TeamsPanel surveyId={surveyId} />
       ) : tab === "zones" ? (
         <ZonesPanel surveyId={surveyId} questions={draft.questions} />
+      ) : tab === "follow" ? (
+        <FollowUpPanel surveyId={surveyId} questions={draft.questions} />
       ) : tab === "reports" ? (
         <ReportsPanel surveyId={surveyId} />
       ) : (

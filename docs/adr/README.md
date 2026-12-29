@@ -40,5 +40,6 @@ ils ne passent en **Accepté** qu'après accord explicite du CTO.
 | [0032](0032-recensement-zones.md) | Recensement : zones, couverture, doublons de ménages, export par zone | Proposé |
 | [0033](0033-conduite-de-campagne.md) | Conduite de campagne : limite par enquêteur, envoi étalé, photos compressées, guide de dimensionnement et test de charge | Proposé |
 | [0034](0034-fichiers-joints.md) | Questions à fichier joint (photo, signature, dessin, photo annotée, son, vidéo, fichier) : envoi après la fiche, espace privé, import XLSForm | Proposé |
+| [0035](0035-suivi-de-patients.md) | Suivi de patients et de cohortes : dossiers importés avec leurs visites passées, patient choisi ou inscrit sur le téléphone, retards, évolution | Proposé |
 
 Modèle : [template.md](template.md).

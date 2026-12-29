@@ -138,7 +138,7 @@ export function SubmissionsPanel({ surveyId }: { surveyId: string }) {
       discipline: tr("Collecte terrain", "Field collection"),
       description: data.survey.description || tr(`Fiches de l'enquête « ${data.survey.title} ».`, `Records of the “${data.survey.title}” survey.`),
       table,
-      codebook: formCodebook(questions, Boolean(data.supervisorOf)),
+      codebook: formCodebook(questions, Boolean(data.supervisorOf), data.submissions.some((item) => item.caseCode)),
       trustedCodebook: true,
       source: "collect",
       filename: `${data.survey.title}.collect`,

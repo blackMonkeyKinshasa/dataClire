@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, FilePenLine, ListChecks, Lock, RotateCcw, Send, Undo2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FilePenLine, HeartPulse, ListChecks, Lock, RotateCcw, Send, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/card";
 import {
@@ -21,6 +21,7 @@ import type { AssignedForm } from "@/lib/collect/types";
 import { getLocale, tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { QuestionInput } from "@/components/collect/field/question-input";
+import { lastValuesText } from "@/components/collect/field/case-picker";
 
 /**
  * Saisie d'une fiche, une question par écran. Chaque réponse est écrite sur le
@@ -164,6 +165,7 @@ export function RecordFiller({
           )}
           {saveError && <span className="ml-2 font-semibold text-rose-700 dark:text-rose-400">{tr("Écriture impossible sur le téléphone !", "Cannot write on the phone!")}</span>}
         </p>
+        {typeof record.answers._case === "string" && <PatientBanner form={form} answers={record.answers} />}
         {record.sentVersion && !readOnly && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs" data-testid="correction-banner">
             <FilePenLine className="size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
@@ -358,5 +360,29 @@ export function QuestionBadges({ question }: { question: Question }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Suivi de patients (ADR 0035) : le patient de la visite et ses dernières valeurs connues. */
+function PatientBanner({ form, answers }: { form: AssignedForm; answers: LocalRecord["answers"] }) {
+  const known = form.followUp?.cases.find((item) => item.id === answers._case);
+  const name = typeof answers._case_code === "string" ? [answers._case_code, answers._case_label].filter(Boolean).join(" · ") : String(answers._case_label ?? "");
+  const last = known ? lastValuesText(form, known.lastValues) : "";
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-cyan-600/30 bg-cyan-600/5 px-3 py-2 text-xs" data-testid="patient-banner">
+      <HeartPulse className="mt-0.5 size-4 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden />
+      <span className="min-w-0">
+        <span className="block font-semibold">
+          {tr("Patient :", "Patient:")} {name || "—"}
+          {typeof answers._case_code === "string" && !known && ` (${tr("nouveau", "new")})`}
+        </span>
+        {known?.lastVisit && (
+          <span className="block text-muted-foreground">
+            {tr(`Dernière visite le ${new Date(`${known.lastVisit}T12:00:00Z`).toLocaleDateString()}`, `Last visit on ${new Date(`${known.lastVisit}T12:00:00Z`).toLocaleDateString()}`)}
+            {last && ` : ${last}`}
+          </span>
+        )}
+      </span>
+    </div>
   );
 }

@@ -24,8 +24,10 @@ import { FieldReportsPanel } from "@/components/collect/field/field-reports";
 import { cleanAccessCode, codeFromHash } from "@/lib/collect/access-link";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { FieldHelp } from "@/components/ui/field-help";
-import { newSubmissionId, ZONE_KEY } from "@/lib/collect/form";
+import { isReservedKey, newSubmissionId, ZONE_KEY } from "@/lib/collect/form";
 import { ZonePicker } from "@/components/collect/field/zone-picker";
+import { CasePicker, type PickedCase } from "@/components/collect/field/case-picker";
+import type { FieldCase } from "@/lib/collect/types";
 import {
   allQueries,
   allRecords,
@@ -56,7 +58,8 @@ type Screen =
   | { kind: "home" }
   | { kind: "fill"; form: AssignedForm; record: LocalRecord }
   | { kind: "correct"; query: LocalQuery }
-  | { kind: "zone"; form: AssignedForm };
+  | { kind: "zone"; form: AssignedForm }
+  | { kind: "case"; form: AssignedForm; zoneId?: string };
 
 
 function useOnline() {
@@ -245,11 +248,16 @@ export function FieldApp() {
     void reload();
   }, [reload]);
 
-  async function startRecord(form: AssignedForm, zoneId?: string) {
+  async function startRecord(form: AssignedForm, zoneId?: string, picked?: PickedCase) {
     if (!session) return;
     // Recensement (ADR 0032) : la zone se choisit avant la première question.
     if (form.zones?.length && !zoneId) {
       setScreen({ kind: "zone", form });
+      return;
+    }
+    // Suivi de patients (ADR 0035) : puis le patient de la visite.
+    if (form.followUp && !picked) {
+      setScreen({ kind: "case", form, zoneId });
       return;
     }
     // Quota (ADR 0030) : fiches reçues + celles du téléphone pas encore confirmées.
@@ -273,7 +281,16 @@ export function FieldApp() {
       id: newSubmissionId(),
       surveyId: form.surveyId,
       version: form.version,
-      answers: zoneId ? { [ZONE_KEY]: zoneId } : {},
+      answers: {
+        ...(zoneId ? { [ZONE_KEY]: zoneId } : {}),
+        ...(picked
+          ? picked.isNew
+            ? // Nouveau patient : la base crée le dossier avec ce code et ce nom.
+              { _case: picked.id, _case_code: picked.code, ...(picked.label ? { _case_label: picked.label } : {}) }
+            : // Patient connu : le libellé ne sert qu'à l'affichage sur le téléphone.
+              { _case: picked.id, _case_label: [picked.code, picked.label].filter(Boolean).join(" · ") }
+          : {}),
+      },
       startedAt: now,
       updatedAt: now,
       status: "draft",
@@ -434,6 +451,29 @@ export function FieldApp() {
 
   if (screen.kind === "zone") {
     return <ZonePicker form={screen.form} onBack={() => setScreen({ kind: "home" })} onPick={(zoneId) => void startRecord(screen.form, zoneId)} />;
+  }
+
+  if (screen.kind === "case") {
+    // Patients inscrits sur ce téléphone et pas encore connus de la base : proposés aussi.
+    const enrolledHere: FieldCase[] = records
+      .filter((record) => record.surveyId === screen.form.surveyId && typeof record.answers._case_code === "string" && typeof record.answers._case === "string")
+      .map((record) => ({
+        id: record.answers._case as string,
+        code: record.answers._case_code as string,
+        label: typeof record.answers._case_label === "string" ? record.answers._case_label : "",
+        visits: 1,
+        lastVisit: record.updatedAt.slice(0, 10),
+        lastValues: {},
+      }));
+    return (
+      <CasePicker
+        form={screen.form}
+        enrolledHere={enrolledHere}
+        agentName={session?.enumerator.name ?? ""}
+        onBack={() => setScreen({ kind: "home" })}
+        onPick={(picked) => void startRecord(screen.form, screen.zoneId, picked)}
+      />
+    );
   }
 
   if (screen.kind === "correct") {
@@ -821,8 +861,9 @@ function RecordGroup({
 }
 
 function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, renderNote }: RecordRowOptions & { record: LocalRecord; surveyTitle?: string }) {
+  const patient = [record.answers._case_code, record.answers._case_label].filter((value) => typeof value === "string" && value).join(" · ");
   const preview = Object.entries(record.answers)
-    .filter(([key]) => key !== ZONE_KEY)
+    .filter(([key]) => !isReservedKey(key))
     .map(([, value]) => value)
     .filter((value) => typeof value === "string" || typeof value === "number")
     .slice(0, 2)
@@ -830,7 +871,7 @@ function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, rend
   return (
     <li className="flex items-center gap-2 pr-2">
       <button type="button" onClick={() => onOpen(record)} className="min-h-14 min-w-0 flex-1 px-4 py-2 text-left">
-        <span className="block truncate text-sm font-semibold">{preview || tr("(fiche vide)", "(empty record)")}</span>
+        <span className="block truncate text-sm font-semibold">{[patient, preview].filter(Boolean).join(" · ") || tr("(fiche vide)", "(empty record)")}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {surveyTitle ? `${surveyTitle} · ` : ""}
           {formatDateTime(record.updatedAt)}
@@ -846,7 +887,7 @@ function RecordRow({ record, surveyTitle, onOpen, onDiscard, onRetry, tone, rend
           {tr("Réessayer", "Retry")}
         </Button>
       )}
-      {onDiscard && !Object.keys(record.answers).some((key) => key !== ZONE_KEY) && (
+      {onDiscard && !Object.keys(record.answers).some((key) => !isReservedKey(key)) && (
         <Button type="button" variant="ghost" size="sm" aria-label={tr("Abandonner ce brouillon vide", "Discard this empty draft")} onClick={() => onDiscard(record)}>
           <Trash2 className="size-4" />
         </Button>

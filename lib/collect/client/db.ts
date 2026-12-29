@@ -9,7 +9,7 @@
  * - le navigateur est prié de rendre le stockage « persistant » (pas de nettoyage
  *   automatique quand le téléphone manque de place).
  */
-import { ZONE_KEY } from "@/lib/collect/form";
+import { isReservedKey } from "@/lib/collect/form";
 import type { Answers, Question } from "@/lib/collect/form";
 import type { AssignedForm } from "@/lib/collect/types";
 
@@ -284,7 +284,7 @@ export async function deleteSentRecords(ids: string[]) {
 export async function discardEmptyDraft(id: string) {
   const record = await getRecord(id);
   // La zone choisie en ouvrant la fiche ne compte pas comme une réponse.
-  if (!record || record.status !== "draft" || Object.keys(record.answers).some((key) => key !== ZONE_KEY)) return false;
+  if (!record || record.status !== "draft" || Object.keys(record.answers).some((key) => !isReservedKey(key))) return false;
   await run("records", "readwrite", (s) => s.delete(id));
   const media = await recordMedia(id);
   if (media.length) await deleteMedia(media.map((item) => item.key));

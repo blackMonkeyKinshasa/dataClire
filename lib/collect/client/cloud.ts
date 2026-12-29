@@ -73,7 +73,12 @@ export async function cloudSessionValid(agentId: string) {
 /** Questionnaires attribués ; les définitions déjà sur le téléphone ne sont pas relues. */
 export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]> {
   const supabase = fieldClient();
-  const [{ data, error }, zonesResult] = await Promise.all([supabase.rpc("field_assigned_surveys"), supabase.rpc("field_my_zones")]);
+  const [{ data, error }, zonesResult, followResult, casesResult] = await Promise.all([
+    supabase.rpc("field_assigned_surveys"),
+    supabase.rpc("field_my_zones"),
+    supabase.rpc("field_follow_up_surveys"),
+    supabase.rpc("field_my_cases"),
+  ]);
   if (error) failure(error);
   // Zones (ADR 0032) : absentes tant que la base ne les connaît pas.
   if (zonesResult.error && zonesResult.error.code !== "PGRST202" && zonesResult.error.code !== "42883") failure(zonesResult.error);
@@ -82,6 +87,25 @@ export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]
     const list = zonesBySurvey.get(zone.survey_id) ?? [];
     list.push({ id: zone.zone_id, path: zone.path, label: zone.label ?? zone.path });
     zonesBySurvey.set(zone.survey_id, list);
+  }
+  // Suivi de patients (ADR 0035) : absent tant que la base ne le connaît pas.
+  const followMissing = (result: { error: { code?: string } | null }) => result.error?.code === "PGRST202" || result.error?.code === "42883";
+  if (followResult.error && !followMissing(followResult)) failure(followResult.error);
+  if (casesResult.error && !followMissing(casesResult)) failure(casesResult.error);
+  const followBySurvey = new Map<string, NonNullable<AssignedForm["followUp"]>>();
+  for (const row of (followResult.data ?? []) as Array<{ survey_id: string; days: number | null; keys: string[] | null }>) {
+    followBySurvey.set(row.survey_id, { days: row.days, keys: row.keys ?? [], cases: [] });
+  }
+  type CaseRow = { survey_id: string; case_id: string; code: string; label: string; visits: number; last_visit: string | null; last_values: Record<string, unknown> | null };
+  for (const row of (casesResult.data ?? []) as CaseRow[]) {
+    followBySurvey.get(row.survey_id)?.cases.push({
+      id: row.case_id,
+      code: row.code,
+      label: row.label,
+      visits: Number(row.visits),
+      lastVisit: row.last_visit,
+      lastValues: row.last_values ?? {},
+    });
   }
   type Row = {
     survey_id: string;
@@ -121,6 +145,7 @@ export async function cloudForms(cached: AssignedForm[]): Promise<AssignedForm[]
       ...(row.quota ? { quota: row.quota } : {}),
       ...(row.received !== undefined && row.received !== null ? { received: Number(row.received) } : {}),
       ...(zonesBySurvey.has(row.survey_id) ? { zones: zonesBySurvey.get(row.survey_id)!.toSorted((a, b) => a.label.localeCompare(b.label)) } : {}),
+      ...(followBySurvey.has(row.survey_id) ? { followUp: followBySurvey.get(row.survey_id)! } : {}),
     };
   });
 }

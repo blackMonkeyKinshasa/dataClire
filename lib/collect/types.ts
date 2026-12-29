@@ -69,6 +69,8 @@ export interface Submission {
   revisedAt?: string;
   /** Zone de la fiche (recensement, ADR 0032) : chemin de codes, ex. « KN/LIM/03 ». */
   zonePath?: string;
+  /** Dossier suivi (ADR 0035) : code du patient (ou du participant) de la visite. */
+  caseCode?: string;
 }
 
 export type QueryStatus = "open" | "answered" | "accepted" | "cancelled";
@@ -112,6 +114,21 @@ export interface AssignedForm {
    * qui lui sont confiées. Absent ou vide : la fiche n'a pas de zone.
    */
   zones?: Array<{ id: string; path: string; label: string }>;
+  /**
+   * Suivi de patients (ADR 0035) : rythme des visites, variables suivies et dossiers que
+   * la personne peut voir (les siens et ceux sans responsable). Absent : enquête simple.
+   */
+  followUp?: { days: number | null; keys: string[]; cases: FieldCase[] };
+}
+
+/** Patient vu sur le téléphone : de quoi le retrouver et rappeler sa dernière visite. */
+export interface FieldCase {
+  id: string;
+  code: string;
+  label: string;
+  visits: number;
+  lastVisit: string | null;
+  lastValues: Record<string, unknown>;
 }
 
 /** Fiche envoyée par le téléphone. */
@@ -148,4 +165,47 @@ export interface SurveyFieldReport {
   agentPseudonym?: string;
   supervisorName?: string;
   handledBySupervisor?: string;
+}
+
+/** Dossier suivi (ADR 0035) : un patient, un ménage ou un participant revu à chaque visite. */
+export interface FollowUpCase {
+  id: string;
+  code: string;
+  label: string;
+  /** Données de départ importées (sexe, âge, type de diabète…). */
+  attributes: Record<string, string>;
+  /** Infirmière (ou enquêteur) responsable ; null : toute l'équipe de l'enquête. */
+  agentId: string | null;
+  status: "active" | "closed";
+  enrolledOn: string | null;
+  createdAt: string;
+  visits: number;
+  lastVisit: string | null;
+  /** Première et dernière valeur de chaque variable suivie. */
+  firstValues: Record<string, unknown>;
+  lastValues: Record<string, unknown>;
+}
+
+export interface FollowUpSettings {
+  enabled: boolean;
+  /** Rythme des visites, en jours (null : pas d'échéance). */
+  days: number | null;
+  /** Variables suivies (noms de questions), 6 au plus. */
+  keys: string[];
+}
+
+export interface FollowUpData {
+  settings: FollowUpSettings;
+  cases: FollowUpCase[];
+  agents: Array<{ id: string; name: string }>;
+}
+
+export interface FollowUpVisit {
+  date: string;
+  /** « import » : visite d'avant Moko ; « field » : fiche reçue du téléphone. */
+  source: "import" | "field";
+  submissionId: string | null;
+  agentId: string | null;
+  review: boolean;
+  values: Record<string, unknown>;
 }
