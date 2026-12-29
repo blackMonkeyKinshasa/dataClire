@@ -31,6 +31,7 @@ import { Badge } from "@/components/ui/card";
 import { usePersistentOpen } from "@/components/ui/collapsible";
 import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench-tabs";
 import { signOutWorkbench } from "@/lib/auth/session";
+import { InstallAppButton } from "@/components/layout/install-app-button";
 import { tr } from "@/lib/i18n";
 import type { WorkbenchTab } from "@/types";
 import { SIDEBAR_STORAGE_KEY } from "@/lib/brand";
@@ -346,6 +347,7 @@ function SidebarContent({
             </span>
           )}
         </Link>
+        <InstallAppButton compact={collapsed} />
         <div className={cn("flex items-center gap-2 px-1", collapsed ? "flex-col" : "justify-between")}>
           <LanguageSwitch className={cn(collapsed && "flex-col")} />
           <div className={cn("flex items-center gap-1", collapsed && "flex-col")}>

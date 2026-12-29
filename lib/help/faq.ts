@@ -47,6 +47,58 @@ const SOURCES: FaqSource[] = [
     },
   },
   {
+    id: "patient-follow-up",
+    category: "import",
+    keywords: "suivi patient patients cohorte longitudinal visite visites diabète infirmière retard évolution courbe dossier",
+    fr: {
+      q: "Suivre des patients dans le temps (visites répétées)",
+      steps: [
+        "Collecte terrain → ouvrez l'enquête de visite → onglet « Suivi ».",
+        "« Réglages du suivi » : cochez « Suivi de patients activé », indiquez le rythme (ex. 30 jours) et les variables suivies (glycémie, poids…).",
+        "« Importer les patients et leurs visites passées » : déposez votre fichier Excel ou CSV (colonne « code » obligatoire), vérifiez l'aperçu, puis importez.",
+        "Sur la tablette, l'infirmière touche « Nouvelle fiche », choisit le patient (ou « Inscrire un nouveau patient ») et voit ses dernières valeurs.",
+        "Dans l'onglet « Suivi » : patients en retard, évolution de la cohorte, fiche de chaque patient avec ses courbes.",
+      ],
+      tip: "Réimporter le même fichier met à jour sans doublon. Une visite d'un patient inconnu ou clos est reçue « à vérifier », jamais perdue.",
+    },
+    en: {
+      q: "Follow patients over time (repeated visits)",
+      steps: [
+        "Field collection → open the visit survey → “Follow-up” tab.",
+        "“Follow-up settings”: tick “Patient follow-up enabled”, set the interval (e.g. 30 days) and the tracked variables (blood sugar, weight…).",
+        "“Import patients and their past visits”: drop your Excel or CSV file (“code” column required), check the preview, then import.",
+        "On the tablet, the nurse taps “New record”, picks the patient (or “Enrol a new patient”) and sees the latest values.",
+        "In the “Follow-up” tab: overdue patients, cohort progress, each patient's record with curves.",
+      ],
+      tip: "Re-importing the same file updates without duplicates. A visit for an unknown or closed patient is received “to review”, never lost.",
+    },
+  },
+  {
+    id: "install-app",
+    category: "interface",
+    keywords: "installer application ordinateur bureau pc mac windows téléphone tablette icône dock appli télécharger",
+    fr: {
+      q: "Installer Moko comme une application (ordinateur, tablette, téléphone)",
+      steps: [
+        "Ordinateur, Chrome ou Edge : bouton « Installer l'application » en bas du menu de gauche, ou icône d'installation au bout de la barre d'adresse.",
+        "Mac, Safari : menu Fichier → « Ajouter au Dock ».",
+        "Android : menu ⋮ de Chrome → « Installer l'application ». iPhone, iPad : bouton Partager de Safari → « Sur l'écran d'accueil ».",
+        "Moko s'ouvre ensuite dans sa propre fenêtre, depuis le bureau, la barre des tâches ou l'écran d'accueil.",
+      ],
+      tip: "Les enquêteurs installent l'application terrain depuis l'adresse …/collect : elle fonctionne sans réseau.",
+    },
+    en: {
+      q: "Install Moko as an app (computer, tablet, phone)",
+      steps: [
+        "Computer, Chrome or Edge: “Install the app” button at the bottom of the left menu, or the install icon at the end of the address bar.",
+        "Mac, Safari: File menu → “Add to Dock”.",
+        "Android: Chrome ⋮ menu → “Install app”. iPhone, iPad: Safari Share button → “Add to Home Screen”.",
+        "Moko then opens in its own window, from the desktop, taskbar or home screen.",
+      ],
+      tip: "Enumerators install the field app from the …/collect address: it works offline.",
+    },
+  },
+  {
     id: "field-collection",
     category: "import",
     keywords: "collecte terrain enquete enqueteur telephone mobile hors ligne pwa questionnaire kobo odk code acces synchroniser sauvegarde",
