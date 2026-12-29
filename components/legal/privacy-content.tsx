@@ -13,7 +13,7 @@ export function PrivacyContent() {
   return (
     <LegalPage
       title={tr("Règles de confidentialité", "Privacy policy")}
-      updated={tr("15 décembre 2026", "December 15, 2026")}
+      updated={tr("29 décembre 2026", "December 29, 2026")}
       intro={
         <p>
           {tr(
@@ -86,11 +86,31 @@ export function PrivacyContent() {
               </p>
               <p>
                 {tr(
-                  "Ces données sont accessibles seulement aux membres de votre organisation, selon leur rôle (contrôle d’accès appliqué par la base de données). L’équipe Moko ne consulte pas le contenu de vos projets ; ses outils de supervision ne voient que des compteurs et des informations techniques.",
-                  "This data is accessible only to members of your organization, according to their role (access control enforced by the database). The Moko team does not look at the content of your projects; its monitoring tools only see counts and technical information.",
+                  "Ces données sont accessibles seulement aux membres de votre organisation, selon leur rôle (contrôle d’accès appliqué par la base de données). Les outils de supervision de l’équipe Moko ne voient que des compteurs et des informations techniques ; le contenu des projets sert à faire fonctionner le service et à entraîner nos modèles d’intelligence artificielle (voir plus bas).",
+                  "This data is accessible only to members of your organization, according to their role (access control enforced by the database). The Moko team’s monitoring tools only see counts and technical information; project content is used to run the service and to train our artificial intelligence models (see below).",
                 )}
               </p>
               <p>{tr("Vous restez responsable des données de recherche que vous importez (voir les conditions d’utilisation).", "You remain responsible for the research data you import (see the terms of service).")}</p>
+            </>
+          ),
+        },
+        {
+          title: tr("Entraînement de nos modèles d’IA", "Training our AI models"),
+          body: (
+            <>
+              <p>
+                {tr(
+                  "Les données enregistrées dans le cloud peuvent servir à entraîner et améliorer les modèles d’intelligence artificielle de Moko : projets et leurs fichiers, dictionnaires de variables, corrections, questionnaires, fiches de terrain et fichiers joints (photos, signatures, sons, vidéos), rapports. Cet entraînement est fait par l’équipe Moko et ses prestataires techniques ; les données ne sont ni vendues ni cédées à des tiers.",
+                  "Data stored in the cloud may be used to train and improve Moko’s artificial intelligence models: projects and their files, codebooks, corrections, questionnaires, field records and attached files (photos, signatures, audio, video), reports. This training is done by the Moko team and its technical providers; the data is never sold or transferred to third parties.",
+                )}
+              </p>
+              <p>
+                {tr(
+                  "Ne servent jamais à cet entraînement : les projets gardés en mode local, qui ne quittent pas votre appareil, et les informations reçues de Google lors de la connexion (adresse e-mail, nom, photo de profil).",
+                  "Never used for this training: projects kept in local mode, which never leave your device, and the information received from Google at sign-in (email address, name, profile picture).",
+                )}
+              </p>
+              <p>{tr("L’organisation qui mène une enquête doit informer les personnes interrogées de cette utilisation et recueillir leur consentement lorsque la loi l’exige. Vous pouvez vous opposer à ce traitement comme indiqué dans « Vos droits ».", "The organization running a survey must inform respondents of this use and obtain their consent where the law requires it. You can object to this processing as explained in “Your rights”.")}</p>
             </>
           ),
         },

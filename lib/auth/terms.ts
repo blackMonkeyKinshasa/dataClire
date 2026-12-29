@@ -1,7 +1,7 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 /** Date de la version des conditions acceptée : à changer avec le texte de /conditions. */
-export const TERMS_VERSION = "2026-12-15";
+export const TERMS_VERSION = "2026-12-29";
 
 /** Trace d'acceptation, rangée dans les métadonnées du compte. */
 export function termsMetadata(now = new Date()) {

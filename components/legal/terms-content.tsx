@@ -8,7 +8,7 @@ export function TermsContent() {
   return (
     <LegalPage
       title={tr("Conditions d’utilisation", "Terms of service")}
-      updated={tr("15 décembre 2026", "December 15, 2026")}
+      updated={tr("29 décembre 2026", "December 29, 2026")}
       intro={
         <p>
           {tr(
@@ -41,18 +41,26 @@ export function TermsContent() {
           ),
         },
         {
-          title: tr("Vos données restent les vôtres", "Your data remains yours"),
+          title: tr("Vos données et l’entraînement de nos modèles d’IA", "Your data and the training of our AI models"),
           body: (
-            <p>
-              {tr(
-                "Vous conservez tous les droits sur les données que vous importez ou collectez. Nous ne les utilisons que pour faire fonctionner le service pour vous, comme décrit dans les ",
-                "You keep all rights to the data you import or collect. We use it only to run the service for you, as described in the ",
-              )}
-              <Link className="text-cyan-700 underline underline-offset-2 dark:text-cyan-400" href="/confidentialite">
-                {tr("règles de confidentialité", "privacy policy")}
-              </Link>
-              .
-            </p>
+            <>
+              <p>
+                {tr(
+                  "Vous conservez tous les droits sur les données que vous importez ou collectez. En utilisant le service, vous autorisez Moko à utiliser les données enregistrées dans le cloud (projets, fiches de terrain, fichiers joints, rapports) pour faire fonctionner le service et pour entraîner et améliorer ses propres modèles d’intelligence artificielle. Ces données ne sont ni vendues ni cédées à des tiers.",
+                  "You keep all rights to the data you import or collect. By using the service, you allow Moko to use the data stored in the cloud (projects, field records, attached files, reports) to run the service and to train and improve its own artificial intelligence models. This data is never sold or transferred to third parties.",
+                )}
+              </p>
+              <p>
+                {tr(
+                  "Les projets gardés en mode local, qui ne quittent pas votre appareil, et les informations reçues de Google à la connexion ne servent jamais à cet entraînement. Le détail figure dans les ",
+                  "Projects kept in local mode, which never leave your device, and the information received from Google at sign-in are never used for this training. Details are in the ",
+                )}
+                <Link className="text-cyan-700 underline underline-offset-2 dark:text-cyan-400" href="/confidentialite">
+                  {tr("règles de confidentialité", "privacy policy")}
+                </Link>
+                .
+              </p>
+            </>
           ),
         },
         {
@@ -60,6 +68,7 @@ export function TermsContent() {
           body: (
             <ul>
               <li>{tr("Disposer du droit d’utiliser les données que vous importez, et des autorisations nécessaires (comité d’éthique, consentement des participants).", "Have the right to use the data you import, and the necessary approvals (ethics committee, participant consent).")}</li>
+              <li>{tr("Informer les participants que leurs réponses peuvent servir à entraîner des modèles d’intelligence artificielle, et recueillir leur consentement lorsque la loi l’exige (données de santé, données d’enfants).", "Inform participants that their answers may be used to train artificial intelligence models, and obtain their consent where the law requires it (health data, children’s data).")}</li>
               <li>{tr("Protéger les données personnelles des participants : pseudonymiser quand c’est possible et ne partager l’accès qu’aux personnes qui en ont besoin.", "Protect participants’ personal data: pseudonymize when possible and give access only to those who need it.")}</li>
               <li>{tr("Ne pas utiliser le service pour des activités illégales, ni tenter d’en contourner la sécurité, d’accéder aux données d’autres organisations ou de le surcharger.", "Not use the service for illegal activities, nor try to bypass its security, access other organizations’ data or overload it.")}</li>
               <li>{tr("Vérifier les résultats avant de les publier : les calculs et contrôles automatiques aident, mais ne remplacent pas votre jugement scientifique.", "Check results before publishing them: automatic calculations and checks help, but do not replace your scientific judgement.")}</li>

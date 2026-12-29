@@ -62,7 +62,7 @@ test("conditions : aucun compte créé sans la case cochée", async () => {
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
   await page.waitForURL(/\/bienvenue/);
-  expect(sql(`select (raw_user_meta_data ->> 'terms_version') || '|' || (raw_user_meta_data ? 'terms_accepted_at') from auth.users where email = '${email}'`)).toBe("2026-12-15|true");
+  expect(sql(`select (raw_user_meta_data ->> 'terms_version') || '|' || (raw_user_meta_data ? 'terms_accepted_at') from auth.users where email = '${email}'`)).toBe("2026-12-29|true");
 });
 
 test("module sans projet : nouveau projet ; avec projet : ce module du projet courant", async () => {
