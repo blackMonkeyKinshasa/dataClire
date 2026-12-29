@@ -224,9 +224,9 @@ function NewBudgetProject({ onCreate, onCancel }: { onCreate: (project: { name: 
   return (
     <form onSubmit={submit} aria-labelledby={`${id}-title`} className="space-y-3 rounded-xl border border-border bg-card p-5">
       <h3 id={`${id}-title`} className="text-base font-semibold">{tr("Nouveau projet avec budget", "New project with a budget")}</h3>
-      <p className="text-sm text-muted-foreground">
+      <DismissibleHint id="budget-any-study" variant="inline">
         {tr("Pour toute étude, avec ou sans collecte de terrain : ni fichier ni enquête à fournir.", "For any study, with or without field collection: no file or survey needed.")}
-      </p>
+      </DismissibleHint>
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-64">
           <Label htmlFor={`${id}-name`}>{tr("Nom du projet", "Project name")}</Label>
@@ -367,12 +367,12 @@ function OpenBudget({ note, surveys = [], onOpen }: { note?: string; surveys?: P
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-card p-5">
       <h3 className="text-base font-semibold">{tr("Ouvrir le budget de ce projet", "Open this project's budget")}</h3>
-      <p className="text-sm text-muted-foreground">
+      <DismissibleHint id="budget-open" variant="inline">
         {tr(
           "Prévoyez les postes (salaires, per diem, transport…), puis enregistrez chaque dépense : le récapitulatif compare le prévu et le dépensé, par catégorie et par mois.",
           "Plan the items (salaries, per diem, transport…), then record each expense: the summary compares planned and spent, per category and per month.",
         )}
-      </p>
+      </DismissibleHint>
       {note ? <p className="text-sm font-medium">{note}</p> : null}
       <div className="flex flex-wrap items-end gap-3">
         <div>

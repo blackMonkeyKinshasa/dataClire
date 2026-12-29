@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench-tabs";
 import { useWorkbenchNav } from "@/lib/store/workbench-nav";
 import { AlertTriangle, CheckCircle2, Compass, Loader2, ShieldCheck, Wallet } from "lucide-react";
@@ -197,12 +198,12 @@ export function Workbench({ projectId }: { projectId: string }) {
             {project.dataset.source} · {tr(`${formatNumber(project.raw.rowCount)} lignes brutes.`, `${formatNumber(project.raw.rowCount)} raw rows.`)}
           </p>
           <SyncCard project={project} />
-          <p className="mt-4 text-sm text-muted-foreground">
+          <DismissibleHint id="workbench-new-source" variant="inline" className="mt-4">
             {tr(
               "Pour travailler sur un autre fichier, ou récupérer directement les réponses d'un formulaire KoboToolbox ou ODK Central, créez un nouveau projet et choisissez la source.",
               "To work on another file, or to fetch the responses of a KoboToolbox or ODK Central form directly, create a new project and choose the source.",
             )}
-          </p>
+          </DismissibleHint>
           <a
             className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-cyan-500 px-4 text-sm font-semibold text-slate-950"
             href="/app/onboarding"

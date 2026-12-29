@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { CheckCircle2, ClipboardCheck, Eye, Loader2, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -124,12 +125,12 @@ export function FieldReportsPanel({
           <p className="font-semibold">
             {supervisor ? tr("Signaler aux chercheurs", "Report to the researchers") : tr("Signaler au superviseur", "Report to the supervisor")}
           </p>
-          <p className="text-xs text-muted-foreground">
+          <DismissibleHint id="field-reports-intro" variant="inline">
             {tr(
               "Refus, absence, accès impossible, problème de questionnaire ou de matériel : prévenez sans attendre.",
               "Refusal, absence, no access, questionnaire or equipment problem: let them know right away.",
             )}
-          </p>
+          </DismissibleHint>
         </div>
       </div>
 

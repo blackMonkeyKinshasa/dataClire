@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import Link from "next/link";
 import { BarChart3, Bug, CircleHelp, LifeBuoy, Lightbulb, MessagesSquare, UserCog, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -88,12 +89,12 @@ export default function AssistancePage() {
     <div className="mx-auto max-w-4xl space-y-8">
       <header>
         <h1 className="text-2xl font-semibold">{tr("Assistance", "Support")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <DismissibleHint id="assistance-intro" variant="inline" className="mt-1">
           {tr(
             "Un problème, une idée, un graphique qui vous manque : écrivez à l'équipe Moko. Vous suivez la réponse ici.",
             "A problem, an idea, a missing chart: write to the Moko team. You follow the answer here.",
           )}
-        </p>
+        </DismissibleHint>
       </header>
 
       <NewTicketForm orgs={orgs} onCreated={refresh} />

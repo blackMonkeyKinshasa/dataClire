@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { ClipboardList, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -97,12 +98,12 @@ function FieldReportBody({ project, onExported }: { project: Project; onExported
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
+      <DismissibleHint id="field-report" variant="inline">
         {tr(
           "Une ligne par problème : identifiant de la fiche, enquêteur, date, valeur saisie et quoi vérifier. Dans Excel, une feuille par enquêteur pour lui renvoyer ses fiches à corriger dans la base. Les contrôles déjà réglés sur « Exclure » ou « Mettre en manquant » y figurent aussi : la valeur reste à corriger sur le terrain.",
           "One row per issue: form ID, enumerator, date, value entered and what to check. In Excel, one sheet per enumerator so you can send back the forms to fix in the database. Checks already set to “Exclude” or “Set to missing” are included too: the value still needs fixing in the field.",
         )}
-      </p>
+      </DismissibleHint>
       <div className="grid gap-3 sm:grid-cols-3">
         <FieldSelect id="field-agent" label={tr("Colonne enquêteur", "Enumerator column")} value={agentVar} onChange={setAgentVar} options={columns} />
         <FieldSelect id="field-id" label={tr("Colonne identifiant", "ID column")} value={idVar} onChange={setIdVar} options={columns} />

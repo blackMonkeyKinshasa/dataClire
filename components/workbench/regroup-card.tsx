@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Merge, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -88,12 +89,12 @@ export function RegroupCard({ project, onChange }: { project: Project; onChange:
         </HeadingWithHelp>
       }
     >
-      <p className="text-xs text-muted-foreground">
+      <DismissibleHint id="regroup-answers" variant="inline">
         {tr(
           "Plusieurs façons d'écrire la même réponse (« Feminin », « F », « femme ») deviennent une seule réponse (« Féminin »), sur toutes les lignes d'un coup.",
           "Several ways of writing the same answer (“Feminin”, “F”, “femme”) become a single answer (“Féminin”), on every row at once.",
         )}
-      </p>
+      </DismissibleHint>
       {!candidates.length ? (
         <p className="text-xs text-muted-foreground">{tr("Aucune variable dans ce projet.", "No variable in this project.")}</p>
       ) : (

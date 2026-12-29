@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Smartphone } from "lucide-react";
 import { QrCode } from "@/components/ui/qr-code";
 import { useCollectMode } from "@/components/collect/collect-api";
@@ -46,19 +47,19 @@ export function FieldLinkCard() {
           </figcaption>
         </figure>
       )}
-      <p className="text-muted-foreground">
+      <DismissibleHint id="collect-field-install" variant="inline">
         {tr(
           "Puis « Ajouter à l'écran d'accueil » : l'application s'installe comme une appli (PWA) et fonctionne sans réseau. L'enquêteur se connecte avec son code d'accès.",
           "Then “Add to home screen”: it installs like an app (PWA) and works without network. The enumerator signs in with their access code.",
         )}
-      </p>
+      </DismissibleHint>
       {cloud && (
-        <p className="text-muted-foreground">
+        <DismissibleHint id="collect-field-cloud" variant="inline">
           {tr(
             "Les fiches arrivent directement sur le cloud du projet, depuis n'importe quel réseau (données mobiles ou Wi-Fi).",
             "Records go straight to the project's cloud, from any network (mobile data or Wi-Fi).",
           )}
-        </p>
+        </DismissibleHint>
       )}
       {local && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs">

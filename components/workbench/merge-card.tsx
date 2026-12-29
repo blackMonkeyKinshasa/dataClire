@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { GitMerge, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -147,13 +148,13 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
         </HeadingWithHelp>
       }
     >
-      <p className="text-xs text-muted-foreground">
+      <DismissibleHint id="merge-file" variant="inline">
         {tr(
           "Ajoute des colonnes d'un autre fichier (CSV ou Excel) en retrouvant chaque ligne par une clé : identifiant de l'enfant, code du site… Équivalent de",
           "Adds columns from another file (CSV or Excel) by finding each row through a key: child ID, site code… Equivalent of",
         )}{" "}
         <span className="font-mono">merge m:1</span> (Stata) / <span className="font-mono">left_join</span> (R).
-      </p>
+      </DismissibleHint>
 
       {!loaded && (
         <label

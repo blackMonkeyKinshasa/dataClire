@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useRef, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, FileSpreadsheet, Loader2, ShieldCheck, Upload } from "lucide-react";
@@ -381,12 +382,12 @@ export function ImportForm({ target }: { target?: Project }) {
             {tr("Importer un jeu de données", "Import a dataset")}
             <FieldHelp text={HELP.panels.importTitle} label={tr("Aide : créer un projet", "Help: create a project")} />
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <DismissibleHint id="import-intro" variant="inline" className="mt-2">
             {tr(
               "Déposez un fichier CSV ou Excel (export de questionnaire, registre, résultats de laboratoire…), ou connectez KoboToolbox ou ODK Central. Pas encore de données ? Créez le projet vide et importez-les plus tard. Moko reconnaît les colonnes et prépare les contrôles adaptés à votre type de recherche.",
               "Drop a CSV or Excel file (questionnaire export, register, laboratory results…), or connect KoboToolbox or ODK Central. No data yet? Create the project empty and import later. Moko recognises the columns and prepares the checks that fit your type of research.",
             )}
-          </p>
+          </DismissibleHint>
         </div>
       )}
 

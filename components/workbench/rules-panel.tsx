@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -131,12 +132,12 @@ export function RulesPanel({
             >
               {tr("Moteur de règles de nettoyage", "Cleaning rules engine")}
             </HeadingWithHelp>
-            <p className="text-xs text-muted-foreground">
+            <DismissibleHint id="rules-engines-search" variant="inline">
               {tr(
                 "Cherchez un moteur (tension, dates, skip, OMS…), appliquez-le, puis ajustez l'action.",
                 "Search for an engine (blood pressure, dates, skips, WHO…), apply it, then adjust the action.",
               )}
-            </p>
+            </DismissibleHint>
           </div>
           <Button tip={tr("Ouvrir le formulaire pour écrire votre propre règle de contrôle", "Open the form to write your own check rule")} onClick={() => setOpen(true)}>
             <Plus className="size-4" />

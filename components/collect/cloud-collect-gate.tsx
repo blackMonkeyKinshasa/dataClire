@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { FolderPlus, Loader2, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -265,12 +266,12 @@ function ProjectPicker({
           <FolderPlus className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
           {tr("Nouveau projet de collecte", "New collection project")}
         </h2>
-        <p className="text-sm text-muted-foreground">
+        <DismissibleHint id="collect-new-project" variant="inline">
           {tr(
             "Les questionnaires, les enquêteurs et les fiches reçues seront rangés dans ce projet, sur le cloud de l'organisation.",
             "Questionnaires, enumerators and incoming records are kept in this project, in the organisation's cloud.",
           )}
-        </p>
+        </DismissibleHint>
         <form onSubmit={create} className="space-y-3">
           <div>
             <Label htmlFor="collect-project-name">{tr("Nom du projet", "Project name")}</Label>

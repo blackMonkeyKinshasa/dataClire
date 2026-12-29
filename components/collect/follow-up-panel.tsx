@@ -433,12 +433,12 @@ export function FollowUpPanel({ surveyId, questions }: { surveyId: string; quest
     <Card className="space-y-3 p-4" data-testid="follow-up-settings">
       <div>
         <h2 className="text-base font-semibold">{tr("Réglages du suivi", "Follow-up settings")}</h2>
-        <p className="text-sm text-muted-foreground">
+        <DismissibleHint id="follow-up-settings" variant="inline">
           {tr(
             "Chaque fiche de cette enquête devient une visite d'un patient : l'infirmière choisit le patient sur le téléphone avant la première question.",
             "Each record of this survey becomes a patient visit: the nurse picks the patient on the phone before the first question.",
           )}
-        </p>
+        </DismissibleHint>
       </div>
       <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
         <input
@@ -665,12 +665,12 @@ export function FollowUpPanel({ surveyId, questions }: { surveyId: string; quest
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold">{tr("Évolution des patients", "Patient progress")}</h2>
-              <p className="text-sm text-muted-foreground">
+              <DismissibleHint id="follow-up-evolution" variant="inline">
                 {tr(
                   "Moyenne de la cohorte par mois de suivi (mois 0 = première visite de chaque patient), visites passées importées comprises. Un mois suivi par moins de 3 patients n'est pas tracé.",
                   "Cohort mean by month of follow-up (month 0 = each patient's first visit), imported past visits included. A month with fewer than 3 patients is not plotted.",
                 )}
-              </p>
+              </DismissibleHint>
             </div>
             <div className="w-56 space-y-1">
               <Label htmlFor={`${ids}-metric`}>{tr("Variable", "Variable")}</Label>

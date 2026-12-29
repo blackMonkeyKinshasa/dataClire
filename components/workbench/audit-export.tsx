@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { ChevronDown, Download, FileCheck2, History, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -362,9 +363,9 @@ export function ExportPanel({
             {remaining ? tr("Traitement conseillé", "Treatment advised") : tr("Prêt", "Ready")}
           </Badge>
         } />
-        <p className="text-xs text-muted-foreground">
+        <DismissibleHint id="export-codebook-only" variant="inline">
           {tr("Le CSV/Excel exporté ne contient que les variables du codebook (sans colonnes internes). Les sentinelles déjà recodées apparaissent en cellules vides (NA).", "The exported CSV/Excel only holds the codebook variables (no internal columns). Sentinel codes already recoded appear as empty cells (NA).")}
-        </p>
+        </DismissibleHint>
         {computing && (
           <p role="status" className="text-xs font-medium text-cyan-600 dark:text-cyan-400">
             {tr("Nettoyage en cours de recalcul… les exports se débloquent dès qu'il est terminé.", "Cleaning is being recalculated… exports unlock as soon as it is done.")}

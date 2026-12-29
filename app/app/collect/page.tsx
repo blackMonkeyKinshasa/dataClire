@@ -60,7 +60,7 @@ export default function CollectPage() {
                   <FolderOpen className="size-5 shrink-0 text-primary" aria-hidden />
                   <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">{tr("Projet en cours", "Current project")}</p>
-                    <p className="truncate text-base font-semibold text-foreground">
+                    <p className="truncate text-base font-semibold text-foreground" data-testid="current-project">
                       {project.name}
                       {project.orgName ? <span className="font-normal text-muted-foreground"> · {project.orgName}</span> : null}
                     </p>

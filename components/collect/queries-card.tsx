@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Check, Flag, Loader2, RotateCcw, UserRoundCog, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -191,12 +192,12 @@ export function FlagSubmissionModal({
               ) : (
                 <p className="text-sm text-muted-foreground">{tr("Aucun enquêteur actif dans ce projet.", "No active enumerator in this project.")}</p>
               )}
-              <p className="text-xs text-muted-foreground">
+              <DismissibleHint id="collect-query-reassign" variant="inline">
                 {tr(
                   "Si l'enquêteur de la fiche est indisponible, confiez la correction à un autre : il reçoit la fiche et votre message sur son téléphone.",
                   "If the record's enumerator is unavailable, give the correction to someone else: they get the record and your message on their phone.",
                 )}
-              </p>
+              </DismissibleHint>
             </div>
           </div>
           <div className="flex shrink-0 justify-end gap-2 border-t border-border px-5 py-3">

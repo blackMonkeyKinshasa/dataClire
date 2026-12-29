@@ -58,3 +58,8 @@ Tu conçois l’interface de **Moko** : un atelier de données pour chercheur·s
 1. Même style que le workbench voisin (pas un îlot de design)
 2. 375px et desktop : rien ne casse, CTAs encore cliquables
 3. Un flux réel dans le navigateur (clic, saisie, onglet lié) — un screenshot ne suffit pas
+
+## Explications des fonctionnalités
+
+- Un texte qui explique à quoi sert une fonctionnalité passe par `DismissibleHint` (`components/ui/dismissible-hint.tsx`) : même encadré cyan partout, icône « i » par défaut, bouton « J'ai compris » qui le ferme pour de bon dans ce navigateur (FAQ → « Réafficher les messages d'aide »). `variant="inline"` dans une carte, `card` en tête de page.
+- Ne passent pas par là : un état (vide, erreur, retard), un avertissement de sécurité, un format de fichier attendu à l'import — ils restent affichés.

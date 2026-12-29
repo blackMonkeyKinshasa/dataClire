@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import {
@@ -392,9 +393,9 @@ export function ReportBuilder({
       <aside className="no-print space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-y-auto">
         <Card className="p-4">
           <HeadingWithHelp help={HELP.report.blocks}>{tr("Blocs à glisser", "Blocks to drag")}</HeadingWithHelp>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <DismissibleHint id="report-drag" variant="inline" className="mt-1">
             {tr("Glissez un graphique ou un paragraphe dans le rapport, ou utilisez Ajouter.", "Drag a chart or a paragraph into the report, or use Add.")}
-          </p>
+          </DismissibleHint>
           <div className="mt-3 space-y-2">{blockPalette().map((item) => paletteRow(item))}</div>
           <section className="mt-4 border-t border-border pt-3" aria-labelledby="report-charts-heading" data-testid="report-charts-menu">
             <div className="flex items-center justify-between gap-2">
@@ -524,9 +525,9 @@ export function ReportBuilder({
           <Card className="no-print space-y-4 p-4">
             <div>
               <HeadingWithHelp help={HELP.report.groups}>{tr("Groupes condensés", "Condensed groups")}</HeadingWithHelp>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <DismissibleHint id="report-groups" variant="inline" className="mt-1">
                 {tr("Donnez un nom à chaque groupe, puis cochez les variables qu'il représente. Les variables non cochées restent listées une à une dans le rapport.", "Name each group, then tick the variables it stands for. Unticked variables stay listed one by one in the report.")}
-              </p>
+              </DismissibleHint>
             </div>
             <div>
               <LabelWithHelp

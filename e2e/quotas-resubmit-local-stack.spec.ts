@@ -76,7 +76,7 @@ test("quotas d'équipe et d'enquêteur, renvoi d'une fiche telle quelle puis cor
   await page.goto("/app/collect");
   await page.getByLabel("Nom du projet").fill(projectName);
   await page.getByRole("button", { name: "Créer le projet" }).click();
-  await expect(page.getByText(`Projet : ${projectName}`, { exact: false })).toBeVisible();
+  await expect(page.getByTestId("current-project")).toContainText(projectName);
   await page.getByLabel("Nouvelle enquête").fill(title);
   await page.getByRole("button", { name: "Créer", exact: true }).click();
   await page.waitForURL(/\/app\/collect\/[0-9a-f-]{36}$/);

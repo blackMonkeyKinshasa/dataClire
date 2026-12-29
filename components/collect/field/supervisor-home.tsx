@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { ClipboardList, CloudOff, Loader2, LogOut, RefreshCw, ShieldCheck, Wifi } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTile } from "@/components/ui/section-header";
@@ -191,12 +192,12 @@ export function SupervisorHome({ session, online, onSignOut, header }: { session
         />
       )}
 
-      <p className="text-xs text-muted-foreground">
+      <DismissibleHint id="field-supervisor-scope" variant="inline">
         {tr(
           "Vous voyez le nombre de fiches, les signalements et les demandes de correction de votre équipe, jamais les réponses. Vous répartissez le quota de l'équipe entre vos enquêteurs ; les corrections passent par le chercheur.",
           "You see your team's record counts, reports and correction requests, never the answers. You share the team quota among your enumerators; corrections go through the researcher.",
         )}
-      </p>
+      </DismissibleHint>
       <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
         <LogOut className="size-4" aria-hidden />
         {tr("Se déconnecter", "Sign out")}

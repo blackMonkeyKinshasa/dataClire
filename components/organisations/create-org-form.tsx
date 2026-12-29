@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Building2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -77,12 +78,12 @@ export function CreateOrgForm({ onCreated, onCancel }: { onCreated: (id: string)
           <h2 id={`${id}-title`} className="flex items-center gap-2 text-base font-semibold">
             {tr("Nouvelle organisation", "New organisation")}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <DismissibleHint id="org-create-why" variant="inline" className="mt-1">
             {tr(
               "Pour travailler à plusieurs : membres, collecte terrain, publications au nom de votre structure.",
               "To work together: members, field collection, publications in your institution's name.",
             )}
-          </p>
+          </DismissibleHint>
           </div>
         </div>
         <div className="space-y-1">

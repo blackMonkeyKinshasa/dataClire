@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
-import { Check, RotateCcw } from "lucide-react";
+import { Check, Info, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { tr } from "@/lib/i18n";
@@ -69,9 +69,14 @@ export function restoreHints() {
   window.dispatchEvent(new Event(EVENT));
 }
 
+/**
+ * Explication d'une fonctionnalité, même dessin partout : encadré cyan discret,
+ * pictogramme, texte, « J'ai compris » (couleur primaire). `inline` : version serrée
+ * pour l'intérieur d'une carte ; `card` : encadré de page, avec titre possible.
+ */
 export function DismissibleHint({
   id,
-  icon: Icon,
+  icon: Icon = Info,
   title,
   children,
   action,
@@ -81,47 +86,42 @@ export function DismissibleHint({
 }: {
   /** Clé stable et unique du message (« organisation-solo »). */
   id: string;
-  icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  /** Pictogramme du message ; par défaut « i » d'information. */
+  icon?: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   title?: ReactNode;
   children: ReactNode;
   /** Bouton d'action placé avant « J'ai compris ». */
   action?: ReactNode;
-  /** `card` : encadré de page ; `inline` : note discrète en bas d'une carte. */
+  /** `card` : encadré de page ; `inline` : encadré serré dans une carte. */
   variant?: "card" | "inline";
   className?: string;
   testId?: string;
 }) {
   const [dismissed, dismiss] = useHintDismissed(id);
   if (dismissed) return null;
-  const understood = (
-    <Button type="button" size="sm" className={variant === "inline" ? "h-8 px-3 text-xs" : undefined} onClick={dismiss}>
-      <Check aria-hidden />
-      {tr("J'ai compris", "Got it")}
-    </Button>
-  );
-  if (variant === "inline")
-    return (
-      <div role="note" data-hint={id} data-testid={testId} className={cn("flex w-full flex-wrap items-start gap-2 text-xs text-muted-foreground", className)}>
-        <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        <p className="min-w-0 flex-1">{children}</p>
-        {understood}
-      </div>
-    );
+  const inline = variant === "inline";
   return (
     <div
       role="note"
       data-hint={id}
       data-testid={testId}
-      className={cn("flex flex-wrap items-start gap-3 rounded-xl border border-border bg-card p-4 text-sm shadow-sm", className)}
+      className={cn(
+        "flex flex-wrap items-start rounded-lg border border-cyan-600/25 bg-cyan-500/[0.06] text-sm dark:border-cyan-400/25 dark:bg-cyan-400/[0.07]",
+        inline ? "gap-x-2.5 gap-y-2 px-3 py-2.5" : "gap-3 rounded-xl p-4",
+        className,
+      )}
     >
-      <Icon className="mt-0.5 size-5 shrink-0 text-cyan-700 dark:text-cyan-400" aria-hidden />
-      <div className="min-w-0 flex-1">
-        {title ? <p className="font-semibold">{title}</p> : null}
+      <Icon className={cn("shrink-0 text-cyan-700 dark:text-cyan-400", inline ? "mt-0.5 size-4" : "mt-0.5 size-5")} aria-hidden />
+      <div className="min-w-0 flex-1 basis-48">
+        {title ? <p className="font-semibold text-foreground">{title}</p> : null}
         <div className={cn("text-muted-foreground", title ? "mt-0.5" : undefined)}>{children}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {action}
-        {understood}
+        <Button type="button" size="sm" className={inline ? "h-8 px-3 text-xs" : undefined} onClick={dismiss}>
+          <Check aria-hidden />
+          {tr("J'ai compris", "Got it")}
+        </Button>
       </div>
     </div>
   );

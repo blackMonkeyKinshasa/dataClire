@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { AlertTriangle, ChevronDown, Copy, KeyRound, Loader2, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -166,20 +167,20 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
       summary={list ? tr(`${activeCount} actif${activeCount > 1 ? "s" : ""} sur ${list.length}`, `${activeCount} active of ${list.length}`) : null}
     >
       {supervisors && (
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <DismissibleHint id="collect-supervisors" variant="inline" className="max-w-prose">
           {tr(
             "Ils appartiennent à l'organisation. Choisissez le superviseur de chaque enquêteur dans la liste des enquêteurs : l'enquêteur le suit dans les enquêtes que ce superviseur encadre. Une enquête peut avoir plusieurs superviseurs (onglet « Équipes » de l'enquête). Sur son téléphone, le superviseur suit les envois de son équipe.",
             "They belong to the organisation. Choose each enumerator's supervisor in the enumerators list: the enumerator follows them in the surveys that supervisor leads. A survey can have several supervisors (the survey's “Teams” tab). On their phone, the supervisor follows their team's submissions.",
           )}
-        </p>
+        </DismissibleHint>
       )}
       {!supervisors && cloud && (
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <DismissibleHint id="collect-enumerators-org" variant="inline" className="max-w-prose">
           {tr(
             "Les enquêteurs appartiennent à l'organisation : ils peuvent travailler sur tous ses projets. Ici, cochez les enquêtes de ce projet.",
             "Enumerators belong to the organisation: they can work on all its projects. Here, tick this project's surveys.",
           )}
-        </p>
+        </DismissibleHint>
       )}
       <form onSubmit={create} className="grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end sm:gap-2">
         <div>

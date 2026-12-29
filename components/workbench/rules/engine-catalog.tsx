@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { LibraryBig, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/card";
@@ -57,12 +58,12 @@ export function EngineCatalog({
         <HeadingWithHelp help={HELP.engines.catalog}>{tr("Catalogue de moteurs", "Engine catalogue")}</HeadingWithHelp>
       }
     >
-      <p className="mt-1 text-xs text-muted-foreground">
+      <DismissibleHint id="rule-engines" variant="inline" className="mt-1">
         {tr(
           "Un moteur ajoute d'un coup plusieurs contrôles prêts à l'emploi. Ceux qui conviennent à votre type de recherche sont en premier. En cliquant sur « Ajouter », vous vérifiez quelles colonnes utiliser (elles sont déjà proposées).",
           "An engine adds several ready-made checks at once. Those that suit your type of research come first. When you click “Add”, you confirm which columns to use (they are already suggested).",
         )}
-      </p>
+      </DismissibleHint>
       <FieldSelect
         id="research-type"
         label={tr("Type de recherche", "Type of research")}

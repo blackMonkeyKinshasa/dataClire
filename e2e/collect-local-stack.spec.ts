@@ -69,7 +69,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   await expect(page.getByLabel("Espace").locator("option:checked")).toHaveText(`Créer l'organisation « ${institution} » (travail en groupe)`);
   await page.getByLabel("Nom du projet").fill(projectName);
   await page.getByRole("button", { name: "Créer le projet" }).click();
-  await expect(page.getByText(`Projet : ${projectName} · ${institution}`)).toBeVisible();
+  await expect(page.getByTestId("current-project")).toHaveText(`${projectName} · ${institution}`);
   expect(sql(`select o.kind || '|' || m.role from public.research_projects p join public.organizations o on o.id = p.org_id
               join public.organization_members m on m.org_id = o.id where p.name = '${projectName}'`)).toBe("team|owner");
 
@@ -239,7 +239,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   const [download] = await Promise.all([phone.waitForEvent("download"), phone.getByRole("button", { name: "Sauvegarder", exact: true }).click()]);
   const backupPath = await download.path();
   await page.goto("/app/collect");
-  await expect(page.getByText(`Projet : ${projectName}`)).toBeVisible();
+  await expect(page.getByTestId("current-project")).toContainText(projectName);
   await page.getByLabel("Fichier de sauvegarde").setInputFiles(backupPath);
   await expect(page.getByTestId("backup-result")).toContainText("0 nouvelle(s) fiche(s) · 1 déjà reçue(s)");
 

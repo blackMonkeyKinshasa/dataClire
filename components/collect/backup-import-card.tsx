@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { HardDriveUpload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -72,12 +73,12 @@ export function BackupImportCard({ onImported }: { onImported?: () => void }) {
       summary={tr("Dernier recours si un téléphone ne peut pas envoyer", "Last resort when a phone cannot send")}
       className="text-sm"
     >
-      <p className="text-muted-foreground">
+      <DismissibleHint id="collect-backup" variant="inline">
         {tr(
           "Si un téléphone ne peut pas envoyer (pas de réseau, panne), l'enquêteur appuie sur « Sauvegarder » et vous transmet le fichier. Les fiches déjà reçues ne sont pas doublées ; une fiche modifiée après coup est refusée.",
           "If a phone cannot send (no network, failure), the enumerator taps “Back up” and gives you the file. Records already received are not duplicated; a record changed afterwards is refused.",
         )}
-      </p>
+      </DismissibleHint>
       <input
         ref={input}
         type="file"

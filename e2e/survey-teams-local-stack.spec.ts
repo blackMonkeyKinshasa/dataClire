@@ -75,7 +75,7 @@ test("deux superviseurs sur une enquête, chacun avec son équipe, suivie sur so
   await page.goto("/app/collect");
   await page.getByLabel("Nom du projet").fill(projectName);
   await page.getByRole("button", { name: "Créer le projet" }).click();
-  await expect(page.getByText(`Projet : ${projectName}`, { exact: false })).toBeVisible();
+  await expect(page.getByTestId("current-project")).toContainText(projectName);
 
   // Enquête publiée.
   await page.getByLabel("Nouvelle enquête").fill(title);

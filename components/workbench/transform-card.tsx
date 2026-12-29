@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Calculator, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -108,12 +109,12 @@ export function TransformCard({ project, onChange }: { project: Project; onChang
         </HeadingWithHelp>
       }
     >
-      <p className="text-xs text-muted-foreground">
+      <DismissibleHint id="transform-column" variant="inline">
         {tr(
           "Change toutes les valeurs d'une colonne d'un coup, par exemple des poids saisis en grammes remis en kg. Votre fichier d'origine ne change pas, et c'est annulable.",
           "Changes every value of a column at once, e.g. weights entered in grams put back in kg. Your original file does not change, and it can be undone.",
         )}
-      </p>
+      </DismissibleHint>
 
       {suggestions.length > 0 && (
         <div className="space-y-1.5 rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-3">

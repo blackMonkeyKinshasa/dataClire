@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { CheckCircle2, Eye, Megaphone, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -75,12 +76,12 @@ export function ReportsPanel({ surveyId, canManage = true }: { surveyId: string;
   return (
     <div className="space-y-3" data-testid="reports-panel">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
+        <DismissibleHint id="collect-reports" variant="inline">
           {tr(
             "Remarques envoyées du terrain : refus, absences, accès, sécurité, problèmes de questionnaire ou de matériel. Le superviseur de l'équipe les reçoit aussi.",
             "Remarks sent from the field: refusals, absences, access, safety, questionnaire or equipment problems. The team supervisor gets them too.",
           )}
-        </p>
+        </DismissibleHint>
         <div role="radiogroup" aria-label={tr("Afficher", "Show")} className="flex rounded-lg border border-border p-0.5">
           {(
             [

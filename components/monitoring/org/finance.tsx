@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CheckCircle2, Download, FileSpreadsheet, FileText, ImagePlus, Plus, Printer, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -830,12 +831,12 @@ export function PlanningPanel({
         <h3 id={`${id}-plan`} className="text-base font-semibold">
           {tr("Plan de trésorerie mensuel", "Monthly cash flow plan")}
         </h3>
-        <p className="text-sm text-muted-foreground">
+        <DismissibleHint id="finance-cash-plan" variant="inline">
           {tr(
             "Chaque prévision est répartie à parts égales sur ses mois (sa période, sinon celle du projet). Les mois passés montrent le réel ; les mois à venir, la projection.",
             "Each planned item is spread evenly over its months (its own period, else the project's). Past months show actuals; future months, the projection.",
           )}
-        </p>
+        </DismissibleHint>
         {a.cashflow.length ? (
           <div
             className="overflow-x-auto rounded-xl border border-border bg-card"

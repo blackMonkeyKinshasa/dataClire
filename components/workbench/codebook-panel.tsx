@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { BookOpenText, Download, Loader2, RefreshCw, Replace, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -241,9 +242,9 @@ export function CodebookPanel({
           <HeadingWithHelp as="h3" className="text-base" help={HELP.codebook.section}>
             {tr("Dictionnaire des variables", "Variable dictionary")}
           </HeadingWithHelp>
-          <p className="text-xs text-muted-foreground">
+          <DismissibleHint id="codebook-sync" variant="inline">
             {tr("Éditez librement : les données et le pipeline ne bougent qu’au clic sur Synchroniser.", "Edit freely: the data and the pipeline only change when you click Synchronise.")}
-          </p>
+          </DismissibleHint>
           <p className="mt-1 text-xs text-muted-foreground">
             {tr(
               `${draft.filter((variable) => variable.exported !== false).length} / ${draft.length} colonnes dans la base propre et le rapport.`,
@@ -303,12 +304,12 @@ export function CodebookPanel({
             </HeadingWithHelp>
           }
         >
-          <p className="text-xs text-muted-foreground">
+          <DismissibleHint id="codebook-rename" variant="inline">
             {tr(
               "Pour remplacer d'un coup les noms longs de Kobo par des noms courts. Téléchargez le modèle, écrivez le nouveau nom dans la colonne « nouveau », puis importez-le : les colonnes sont renommées tout de suite.",
               "To replace long Kobo names with short ones in one go. Download the template, write the new name in the “nouveau” column, then import it: the columns are renamed right away.",
             )}
-          </p>
+          </DismissibleHint>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"

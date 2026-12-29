@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import Link from "next/link";
 import { ArrowRight, BookOpen, FileText, Globe2, Lock, Search, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -162,12 +163,12 @@ export function PublicationsList() {
           <IconTile icon={BookOpen} className="size-12 max-sm:hidden" />
           <div className="min-w-0">
           <h1 className="text-3xl font-semibold">Publications</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <DismissibleHint id="publications-intro" variant="inline" className="mt-1 max-w-2xl">
             {tr(
               "Rapports de recherche finaux (PDF), publiés par les membres de Moko. Les données brutes ne sont jamais publiées. Connectez-vous pour commenter un rapport.",
               "Final research reports (PDF), published by Moko members. Raw data is never published. Sign in to comment on a report.",
             )}
-          </p>
+          </DismissibleHint>
           </div>
         </div>
         {member && (

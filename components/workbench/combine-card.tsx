@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Combine } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -118,12 +119,12 @@ export function CombineCard({ project, onChange }: { project: Project; onChange:
         </HeadingWithHelp>
       }
     >
-      <p className="text-xs text-muted-foreground">
+      <DismissibleHint id="combine-columns" variant="inline">
         {tr(
           "Exemple : le poids est dans « poids_kg » pour certains enfants et dans « poids_2 » pour d'autres. Cochez-les dans l'ordre de préférence : pour chaque ligne, la première valeur remplie est gardée.",
           "Example: weight is in “poids_kg” for some children and in “poids_2” for others. Tick them in order of preference: for each row, the first filled value is kept.",
         )}
-      </p>
+      </DismissibleHint>
       {names.length > 10 && (
         <Input
           aria-label={tr("Filtrer les colonnes", "Filter the columns")}

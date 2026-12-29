@@ -1,6 +1,7 @@
 "use client";
 
 import { Ban, Check, CheckCircle2, Gauge, Minus } from "lucide-react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { hasPrivilege, privileges, roleGuides, roleLabel, type OrgRoleKey, type RoleGuide, type RoleKey } from "@/lib/monitoring/roles";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -19,12 +20,12 @@ export function RoleGuidePanel({ groups, current }: { groups: Array<RoleGuide["g
   const roles = roleGuides().filter((role) => groups.includes(role.group));
   return (
     <div className="space-y-8">
-      <p className="max-w-3xl text-sm text-muted-foreground">
+      <DismissibleHint id="role-guide" variant="inline" className="max-w-3xl">
         {tr(
           "Chaque rôle voit les mesures utiles à ses décisions, et rien de plus. Les droits sont appliqués par la base de données elle-même : cette page les décrit, elle ne les accorde pas.",
           "Each role sees the measures that matter for its decisions, and nothing more. Rights are enforced by the database itself: this page describes them, it does not grant them.",
         )}
-      </p>
+      </DismissibleHint>
       {groups.includes("organisation") ? <PrivilegeMatrix current={current} /> : null}
       {groups.map((group) => (
         <section key={group} className="space-y-3">

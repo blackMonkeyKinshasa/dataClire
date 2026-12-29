@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { AlertTriangle, ShieldCheck, UserMinus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -214,12 +215,12 @@ export function TeamsPanel({ surveyId }: { surveyId: string }) {
   return (
     <div className="space-y-5" data-testid="teams-panel">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="max-w-2xl text-sm text-muted-foreground">
+        <DismissibleHint id="collect-teams" variant="inline" className="max-w-2xl">
           {tr(
             "Plusieurs superviseurs peuvent encadrer cette enquête, chacun avec son équipe. Un enquêteur appartient à une seule équipe dans l'enquête. Sur son téléphone, chaque superviseur voit les envois de son équipe, pas ceux des autres. Les quotas sont facultatifs : celui d'une équipe couvre les fiches de tous ses enquêteurs, et leurs quotas ne peuvent pas le dépasser. Au-delà d'un quota, les fiches sont reçues mais marquées « à vérifier ».",
             "Several supervisors can lead this survey, each with their own team. An enumerator belongs to one team in the survey. On their phone, each supervisor sees their team's submissions, not the others'. Quotas are optional: a team quota covers all its enumerators' records, and their quotas cannot exceed it. Beyond a quota, records are received but marked “to review”.",
           )}
-        </p>
+        </DismissibleHint>
         {available.length > 0 && (
           <div className="w-full sm:w-72">
             <label htmlFor={addId} className="mb-1 block text-xs font-semibold text-muted-foreground">

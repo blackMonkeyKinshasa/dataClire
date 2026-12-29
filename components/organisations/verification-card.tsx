@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { BadgeCheck, Clock3, Loader2, ShieldQuestion } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -142,12 +143,12 @@ export function VerificationCard({ org, onLogoChange }: { org: CloudOrg; onLogoC
               {tr("Renommer l'organisation retire le badge : il faudra le redemander.", "Renaming the organisation removes the badge: you'll need to request it again.")}
             </p>
           ) : (
-            <p className="mt-1 text-sm text-muted-foreground">
+            <DismissibleHint id="org-verification" variant="inline" className="mt-1">
               {tr(
                 "Faites vérifier votre organisation par l'équipe Moko : vos lecteurs savent que vos rapports viennent bien de votre structure.",
                 "Have your organisation verified by the Moko team: readers know your reports really come from your institution.",
               )}
-            </p>
+            </DismissibleHint>
           )}
         </div>
         {!verified && !pending && !formOpen && requests !== null && org.logoPath ? (

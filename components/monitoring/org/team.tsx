@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { Check, MailPlus, Minus, UserMinus, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -348,12 +349,12 @@ function InviteForm({ orgId, me, onInvited }: { orgId: string; me: OrgRole; onIn
   return (
     <form onSubmit={submit} className="rounded-xl border border-border bg-card p-4">
       <h3 className="text-base font-semibold">{tr("Inviter une personne", "Invite someone")}</h3>
-      <p className="mt-0.5 text-sm text-muted-foreground">
+      <DismissibleHint id="org-invite" variant="inline" className="mt-0.5">
         {tr(
           "Saisissez son adresse e-mail. Si la personne a déjà un compte Moko, elle reçoit une notification à accepter ou refuser ; sinon, un lien d'inscription lui est envoyé par e-mail. Une personne peut faire partie de plusieurs organisations. Seul un propriétaire peut inviter un administrateur.",
           "Enter their email address. If they already have a Moko account, they get a notification to accept or decline; otherwise a sign-up link is emailed to them. A person can belong to several organisations. Only an owner can invite an admin.",
         )}
-      </p>
+      </DismissibleHint>
       <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
         <div>
           <Label htmlFor={`${id}-email`}>{tr("Adresse e-mail", "Email address")}</Label>

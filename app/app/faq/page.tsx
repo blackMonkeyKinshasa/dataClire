@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Baby,
@@ -207,12 +208,12 @@ export default function FaqPage() {
         <div className="space-y-1.5">
           <p className="text-xs font-semibold text-cyan-700 dark:text-cyan-400">{tr("FAQ · Aide", "FAQ · Help")}</p>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{tr("Comment faire…", "How do I…")}</h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <DismissibleHint id="faq-intro" variant="inline" className="max-w-2xl">
             {tr(
               "Chaque réponse donne le chemin exact dans l'application : onglet → bloc → bouton.",
               "Each answer gives the exact path in the app: tab → block → button.",
             )}
-          </p>
+          </DismissibleHint>
         </div>
         <div className="relative max-w-2xl">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />

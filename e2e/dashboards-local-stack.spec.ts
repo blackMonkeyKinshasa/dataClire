@@ -234,7 +234,7 @@ test("fiches pas encore importées : le lien ouvre l'enquête du bon projet", as
   await expect(page.getByLabel("Titre de l'enquête")).toHaveValue("Dépistage des ménages");
   // Retour à la liste : le projet de l'enquête, sans le redemander.
   await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
-  await expect(page.getByText("Projet : Nutrition Kwilu")).toBeVisible();
+  await expect(page.getByTestId("current-project")).toContainText("Nutrition Kwilu");
   await page.goto("/app/organisation");
   await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
 });

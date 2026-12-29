@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { DismissibleHint } from "@/components/ui/dismissible-hint";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpenText, Building2, CheckCheck, ClipboardList, LifeBuoy, Settings2, Trash2, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -427,12 +428,12 @@ export function NotificationSettings({ compact = false }: { compact?: boolean })
     <div className={cn("space-y-4", compact && "px-3 py-4")}>
       <div>
         <p className="text-sm font-semibold">{tr("Me prévenir quand…", "Notify me when…")}</p>
-        <p className="text-sm text-muted-foreground">
+        <DismissibleHint id="notification-prefs" variant="inline">
           {tr(
             "Décochez ce qui ne vous intéresse pas. Rien ne part par e-mail pour l'instant.",
             "Untick what you don't need. Nothing is sent by email for now.",
           )}
-        </p>
+        </DismissibleHint>
       </div>
       <div className={cn("grid gap-4", compact ? "grid-cols-1" : "rounded-xl border border-border bg-card p-5 sm:grid-cols-2")}>
         {GROUPS.map((group) => {
