@@ -1254,7 +1254,7 @@ function ReportLogoPicker({
           {custom ? tr(`Ajouter ce logo (${custom})`, `Add this logo (${custom})`) : tr("Ajouter le logo de l'organisation", "Add the organisation's logo")}
         </label>
       ) : null}
-      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+      <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-soft px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-soft-hover">
         <ImagePlus className="size-4" aria-hidden />
         {logo ? tr("Choisir une autre image", "Choose another image") : tr("Choisir un logo", "Choose a logo")}
         <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={onChoose} />

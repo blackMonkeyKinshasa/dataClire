@@ -275,7 +275,7 @@ export function ZonesPanel({ surveyId, questions }: { surveyId: string; question
         </Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${ids}-file`} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card/60 px-4 text-sm font-semibold hover:bg-muted">
+        <label htmlFor={`${ids}-file`} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-soft px-4 text-sm font-semibold hover:bg-soft-hover">
           <FileUp className="size-4" aria-hidden />
           {tr("Choisir le fichier", "Choose the file")}
         </label>

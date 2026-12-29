@@ -105,7 +105,7 @@ export function MediaCell({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-card px-1.5 text-xs font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-soft px-1.5 text-xs font-semibold hover:bg-soft-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`${word} : ${question.label}`}
         data-testid="media-cell"
       >

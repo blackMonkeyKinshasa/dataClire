@@ -13,7 +13,8 @@ export const buttonVariants = cva(
         // Ancien dégradé (interdit par la règle UI) : même aplat que l'action principale.
         accent: "bg-primary text-primary-foreground hover:bg-primary/85",
         secondary: "bg-secondary text-secondary-foreground hover:opacity-90",
-        outline: "border border-border bg-card/60 text-foreground hover:bg-muted",
+        // Bouton secondaire : gris plein (jamais blanc sur une carte blanche).
+        outline: "border border-border bg-soft text-foreground hover:bg-soft-hover",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
         destructive: "bg-destructive/15 text-destructive hover:bg-destructive/25",
       },

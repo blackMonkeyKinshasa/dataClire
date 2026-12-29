@@ -220,7 +220,7 @@ function PickButton({
     <label
       className={cn(
         "flex min-h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold focus-within:ring-2 focus-within:ring-ring",
-        outline ? "border border-input bg-card hover:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/85",
+        outline ? "border border-border bg-soft hover:bg-soft-hover" : "bg-primary text-primary-foreground hover:bg-primary/85",
         busy && "pointer-events-none opacity-60",
       )}
     >

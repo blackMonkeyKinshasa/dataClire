@@ -687,7 +687,7 @@ function PhotoButton({ label, onPhoto }: { label: string; onPhoto: (photo: Blob)
   }
 
   return (
-    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-muted">
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-soft px-3 text-sm font-semibold focus-within:ring-2 focus-within:ring-ring hover:bg-soft-hover">
       {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Camera className="size-4" aria-hidden />}
       {label}
       <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(event) => void choose(event)} />

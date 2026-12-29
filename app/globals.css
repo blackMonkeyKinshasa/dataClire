@@ -26,6 +26,9 @@
   --secondary: #dfe5f7;
   --secondary-foreground: #312e81;
   --muted: #e1e6ed;
+  /* Boutons secondaires : gris plein, visibles sur les cartes blanches (13:1 avec le texte). */
+  --soft: #e1e6ed;
+  --soft-hover: #d1d8e2;
   /* 6.9:1 sur les cartes, 6.2:1 sur le fond. */
   --muted-foreground: #465163;
   --accent: #4f46e5;
@@ -65,6 +68,8 @@
   --secondary: #1e1b4b;
   --secondary-foreground: #c7d2fe;
   --muted: #1e293b;
+  --soft: #1e293b;
+  --soft-hover: #2a3850;
   --muted-foreground: #94a3b8;
   --accent: #6366f1;
   --accent-foreground: #eef2ff;
@@ -99,6 +104,8 @@
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
+  --color-soft: var(--soft);
+  --color-soft-hover: var(--soft-hover);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
