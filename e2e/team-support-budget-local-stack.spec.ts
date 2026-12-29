@@ -218,7 +218,7 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   await expect(page.getByRole("row").filter({ hasText: "Salaire semaine 1" }).getByText("Patrick Lokwa")).toHaveCount(0);
   await page.screenshot({ path: "test-results/budget.png", fullPage: true });
 
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exporter (CSV)" }).click()]);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exporter les dépenses (CSV)" }).click()]);
   const csv = readFileSync((await download.path())!, "utf8");
   expect(csv).toContain(pseudonym);
   expect(csv).not.toContain("Patrick");

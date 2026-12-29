@@ -150,7 +150,7 @@ export function OrgBudget({ orgId, orgName = "", isAdmin = false, initialProject
                 </optgroup>
               ) : null}
             </select>
-            <Button type="button" variant="outline" aria-expanded={creating} onClick={() => setCreating((open) => !open)}>
+            <Button type="button" variant="outline" tip={tr("Créer un projet pour en suivre le budget, avec ou sans collecte de terrain", "Create a project to track its budget, with or without field collection")} aria-expanded={creating} onClick={() => setCreating((open) => !open)}>
               <Plus aria-hidden />
               {tr("Nouveau projet", "New project")}
             </Button>
@@ -389,7 +389,7 @@ function OpenBudget({ note, surveys = [], onOpen }: { note?: string; surveys?: P
             </div>
           </div>
         ) : null}
-        <Button type="submit" disabled={pending}>{tr("Ouvrir le budget", "Open the budget")}</Button>
+        <Button type="submit" disabled={pending} tip={tr("Commencer le suivi : prévisions, dépenses, rapports", "Start tracking: planned items, expenses, reports")}>{tr("Ouvrir le budget", "Open the budget")}</Button>
       </div>
       {surveys.length ? (
         <p id={`${id}-survey-hint`} className="text-xs text-muted-foreground">
@@ -635,7 +635,7 @@ function BudgetView({
                     <td className="px-3 py-2 text-right tabular-nums">{quantityLabel(line)} × {money(line.unit_cost)}</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums">{money(line.amount)}</td>
                     <td className="px-4 py-2 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => void remove("line", line.id, line.label)} aria-label={tr(`Supprimer ${line.label}`, `Delete ${line.label}`)}>
+                      <Button size="sm" variant="ghost" tip={tr("Supprimer cette prévision, après confirmation", "Delete this planned item, after confirmation")} onClick={() => void remove("line", line.id, line.label)} aria-label={tr(`Supprimer ${line.label}`, `Delete ${line.label}`)}>
                         <Trash2 aria-hidden />
                       </Button>
                     </td>
@@ -656,9 +656,24 @@ function BudgetView({
           <div className="flex items-end gap-2">
             <Label htmlFor={`${id}-cur`} className="pb-3 text-xs text-muted-foreground">{tr("Devise", "Currency")}</Label>
             <CurrencySelect id={`${id}-cur`} value={currency} onChange={(next) => void changeCurrency(next)} />
-            <Button variant="outline" disabled={!data.expenses.length} onClick={download}>
+            <Button
+              variant="outline"
+              disabled={!data.expenses.length}
+              onClick={download}
+              tip={
+                data.expenses.length
+                  ? tr(
+                      "Télécharger toutes les dépenses du projet (date, montant, enquête, bénéficiaire…) dans un fichier CSV, à ouvrir avec Excel",
+                      "Download all the project's expenses (date, amount, survey, payee…) as a CSV file, to open in Excel",
+                    )
+                  : tr(
+                      "Télécharge la liste des dépenses pour Excel. Disponible dès la première dépense enregistrée.",
+                      "Downloads the list of expenses for Excel. Available once the first expense is recorded.",
+                    )
+              }
+            >
               <Download aria-hidden />
-              {tr("Exporter (CSV)", "Export (CSV)")}
+              {tr("Exporter les dépenses (CSV)", "Export expenses (CSV)")}
             </Button>
           </div>
         </div>
@@ -717,7 +732,7 @@ function BudgetView({
                       />
                     </td>
                     <td className="px-4 py-2 text-right">
-                      <Button size="sm" variant="ghost" onClick={() => void remove("expense", expense.id, expense.label)} aria-label={tr(`Supprimer ${expense.label}`, `Delete ${expense.label}`)}>
+                      <Button size="sm" variant="ghost" tip={tr("Supprimer cette dépense et ses justificatifs, après confirmation", "Delete this expense and its receipts, after confirmation")} onClick={() => void remove("expense", expense.id, expense.label)} aria-label={tr(`Supprimer ${expense.label}`, `Delete ${expense.label}`)}>
                         <Trash2 aria-hidden />
                       </Button>
                     </td>
@@ -769,7 +784,7 @@ function ExpenseStatusCell({
       {committed ? (
         <>
           <StatusPill status="info" label={tr("Engagée", "Committed")} />
-          <Button size="sm" variant="outline" onClick={onPaid} aria-label={tr(`Marquer payée : ${expense.label}`, `Mark paid: ${expense.label}`)}>
+          <Button size="sm" variant="outline" tip={tr("Indiquer que cette dépense a été réglée : elle sort de la trésorerie", "Record that this expense has been settled: it leaves the cash balance")} onClick={onPaid} aria-label={tr(`Marquer payée : ${expense.label}`, `Mark paid: ${expense.label}`)}>
             <CheckCircle2 aria-hidden />
             {tr("Payée", "Paid")}
           </Button>
@@ -781,7 +796,7 @@ function ExpenseStatusCell({
         <StatusPill status="ok" label={tr("Approuvée", "Approved")} />
       ) : needsApproval ? (
         canApprove ? (
-          <Button size="sm" variant="outline" onClick={onApprove} aria-label={tr(`Approuver : ${expense.label}`, `Approve: ${expense.label}`)}>
+          <Button size="sm" variant="outline" tip={tr("Attester que la dépense et ses justificatifs ont été vérifiés", "Confirm that the expense and its receipts have been checked")} onClick={onApprove} aria-label={tr(`Approuver : ${expense.label}`, `Approve: ${expense.label}`)}>
             <BadgeCheck aria-hidden />
             {tr("Approuver", "Approve")}
           </Button>
@@ -972,7 +987,7 @@ function LineForm({ orgId, projectId, data, money, onAdded }: { orgId: string; p
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {q != null && cost != null ? tr(`${planned} Coût total : ${money(lineAmount(q, cost))}`, `${planned} Total cost: ${money(lineAmount(q, cost))}`) : null}
         </p>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} tip={tr("Ajouter ce poste au budget prévu", "Add this item to the planned budget")}>
           <Plus aria-hidden />
           {tr("Ajouter la prévision", "Add planned item")}
         </Button>
@@ -1143,7 +1158,7 @@ function ExpenseForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
         </div>
       </div>
       <div className="flex justify-end">
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} tip={tr("Enregistrer cette dépense et la déduire du budget", "Record this expense and deduct it from the budget")}>
           <Plus aria-hidden />
           {tr("Enregistrer la dépense", "Record expense")}
         </Button>

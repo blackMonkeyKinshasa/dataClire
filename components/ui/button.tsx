@@ -48,7 +48,8 @@ export function Button({
   const Comp = asChild ? Slot : "button";
   return (
     <Comp
-      className={cn(buttonVariants({ variant, size, className }))}
+      // Bouton grisé avec une bulle : le survol reste actif, pour lire pourquoi il est indisponible.
+      className={cn(buttonVariants({ variant, size, className }), tip && "disabled:pointer-events-auto disabled:cursor-not-allowed")}
       data-tip={tip}
       aria-description={tip}
       {...props}

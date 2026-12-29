@@ -486,7 +486,7 @@ export function FundingPanel({
                                   <Undo2 aria-hidden />
                                 </Button>
                               ) : receiving !== tranche.id ? (
-                                <Button size="sm" variant="outline" onClick={() => setReceiving(tranche.id)}>
+                                <Button size="sm" variant="outline" tip={tr("Saisir la date et le montant réellement reçus du bailleur", "Enter the date and amount actually received from the funder")} onClick={() => setReceiving(tranche.id)}>
                                   {tr("Marquer reçu", "Mark received")}
                                 </Button>
                               ) : null}
@@ -599,7 +599,7 @@ function SourceForm({ orgId, projectId, onAdded }: { orgId: string; projectId: s
             "Overhead is a percentage of direct costs; the ceiling is checked against the “Admin fees” category.",
           )}
         </p>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} tip={tr("Ajouter ce bailleur ou ces fonds au projet", "Add this funder or these funds to the project")}>
           <Plus aria-hidden />
           {tr("Ajouter la source", "Add source")}
         </Button>
@@ -683,7 +683,7 @@ function TrancheForm({ orgId, projectId, data, onAdded }: { orgId: string; proje
           <input type="checkbox" className="size-4" checked={already} onChange={(event) => setAlready(event.target.checked)} />
           {tr("Déjà reçu à cette date", "Already received on that date")}
         </label>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} tip={tr("Ajouter ce versement attendu au plan de trésorerie", "Add this expected payment to the cash plan")}>
           <Plus aria-hidden />
           {tr("Ajouter le versement", "Add payment")}
         </Button>
@@ -1176,15 +1176,15 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
               : tr(`Cumul au ${formatDate(range.to)}.`, `Cumulative to ${formatDate(range.to)}.`)}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => exportAs("pdf", model, fileBase)}>
+          <Button tip={tr("Ouvrir le rapport prêt à imprimer ou à enregistrer en PDF", "Open the report, ready to print or save as PDF")} onClick={() => exportAs("pdf", model, fileBase)}>
             <Printer aria-hidden />
             {tr("PDF (imprimer)", "PDF (print)")}
           </Button>
-          <Button variant="outline" onClick={() => exportAs("docx", model, fileBase)}>
+          <Button variant="outline" tip={tr("Télécharger le rapport dans un document Word modifiable", "Download the report as an editable Word document")} onClick={() => exportAs("docx", model, fileBase)}>
             <FileText aria-hidden />
             {tr("Word", "Word")}
           </Button>
-          <Button variant="outline" onClick={() => exportAs("xlsx", model, fileBase)}>
+          <Button variant="outline" tip={tr("Télécharger les tableaux du rapport dans un classeur Excel", "Download the report tables as an Excel workbook")} onClick={() => exportAs("xlsx", model, fileBase)}>
             <FileSpreadsheet aria-hidden />
             {tr("Excel", "Excel")}
           </Button>
@@ -1197,11 +1197,11 @@ export function ReportsPanel({ orgId, orgName, projectName, data }: { orgId: str
         </h3>
         <p className="text-sm text-muted-foreground">{reportKindHint("portfolio")}</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy} onClick={() => void exportPortfolio("pdf")}>
+          <Button variant="outline" disabled={busy} tip={tr("Ouvrir la synthèse de tous les projets, à imprimer ou enregistrer en PDF", "Open the summary of all projects, to print or save as PDF")} onClick={() => void exportPortfolio("pdf")}>
             <Printer aria-hidden />
             {tr("PDF", "PDF")}
           </Button>
-          <Button variant="outline" disabled={busy} onClick={() => void exportPortfolio("xlsx")}>
+          <Button variant="outline" disabled={busy} tip={tr("Télécharger la synthèse de tous les projets dans un classeur Excel", "Download the summary of all projects as an Excel workbook")} onClick={() => void exportPortfolio("xlsx")}>
             <Download aria-hidden />
             {tr("Excel", "Excel")}
           </Button>

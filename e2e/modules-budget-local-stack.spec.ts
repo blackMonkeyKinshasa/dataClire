@@ -118,6 +118,16 @@ test("budget : projet resté sur l'appareil, sans enquête ni données envoyées
   const expense = page.getByRole("form", { name: "Enregistrer une dépense" });
   await expense.getByLabel("Prévision (facultatif)").selectOption({ label: "Scanner" });
   await expect(expense.getByLabel("Catégorie").locator("option:checked")).toHaveText("Pièce");
+  // Export grisé : la bulle s'affiche sur le bouton, pas sur la zone qui l'entoure.
+  const exportCsv = page.getByRole("button", { name: "Exporter les dépenses (CSV)" });
+  await expect(exportCsv).toBeDisabled();
+  await exportCsv.scrollIntoViewIfNeeded();
+  const box = (await exportCsv.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole("tooltip")).toContainText("Disponible dès la première dépense enregistrée");
+  await page.screenshot({ path: "test-results/budget-export-tip.png" });
+  await page.mouse.move(box.x - 400, box.y + box.height / 2);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 800 });
   await plan.screenshot({ path: "test-results/budget-form-phone.png" });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
