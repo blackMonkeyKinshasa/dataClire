@@ -21,7 +21,8 @@ function Workspace() {
       <SurveysCard />
       <EnumeratorsCard />
       {cloud && <EnumeratorsCard kind="supervisors" />}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* items-start : un bloc ouvert n'étire pas son voisin replié (il paraissait ouvert et vide). */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
         <FieldLinkCard />
         <BackupImportCard />
       </div>
