@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import { PricingView } from "./pricing-view";
 
 export const metadata: Metadata = {
@@ -7,9 +9,10 @@ export const metadata: Metadata = {
 };
 
 /**
- * Tarifs : toujours visibles, pour information. L'offre SaaS reste en pause
- * (NEXT_PUBLIC_SAAS_ENABLED) : ni paiement, ni plafond appliqué dans le studio.
+ * Tarifs : retirés du site tant que l'offre SaaS est en pause (NEXT_PUBLIC_SAAS_ENABLED) :
+ * la page renvoie à l'accueil. Le code des offres est conservé.
  */
 export default function PricingPage() {
+  if (!isSaasEnabled()) redirect("/");
   return <PricingView />;
 }

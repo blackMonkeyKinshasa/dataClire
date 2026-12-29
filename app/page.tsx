@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import {
   BarChart3,
   Code2,
@@ -244,6 +245,8 @@ export default function HomePage() {
           </Card>
         </section>
 
+        {/* Tarifs : masqués tant que l'offre SaaS est en pause (NEXT_PUBLIC_SAAS_ENABLED). */}
+        {isSaasEnabled() && (
         <section id="tarifs" aria-labelledby="home-pricing" className="mx-auto max-w-7xl scroll-mt-20 space-y-8 px-4 pb-16 sm:px-6">
           <div>
             <h2 id="home-pricing" className="text-3xl font-semibold">{tr("Nos offres", "Our plans")}</h2>
@@ -253,6 +256,7 @@ export default function HomePage() {
           </div>
           <PricingPlans heading="h3" />
         </section>
+        )}
 
         <HomeShowcase />
       </main>

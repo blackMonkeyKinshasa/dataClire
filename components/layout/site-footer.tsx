@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ComponentType } from "react";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import Link from "next/link";
 import { Facebook, Github, Globe, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone, Twitter, Youtube } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
@@ -97,7 +98,7 @@ export function SiteFooterPreview({ settings }: { settings: SiteSettings }) {
             <FooterLinkItem href="/app">{tr("Ouvrir le studio", "Open the studio")}</FooterLinkItem>
             <FooterLinkItem href="/publications">Publications</FooterLinkItem>
             <FooterLinkItem href="/app/faq">{tr("Questions fréquentes", "FAQ")}</FooterLinkItem>
-            <FooterLinkItem href="/pricing">{tr("Tarifs", "Pricing")}</FooterLinkItem>
+            {isSaasEnabled() && <FooterLinkItem href="/pricing">{tr("Tarifs", "Pricing")}</FooterLinkItem>}
             <FooterLinkItem href="/login">{tr("Se connecter", "Sign in")}</FooterLinkItem>
           </ul>
         </nav>

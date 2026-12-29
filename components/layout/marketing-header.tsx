@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { isSaasEnabled } from "@/lib/saas/mode";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogIn, Menu } from "lucide-react";
@@ -17,7 +18,7 @@ function siteLinks() {
   return [
     { href: "/#modules", label: "Modules" },
     { href: "/#workflow", label: tr("Parcours", "How it works") },
-    { href: "/pricing", label: tr("Tarifs", "Pricing") },
+    ...(isSaasEnabled() ? [{ href: "/pricing", label: tr("Tarifs", "Pricing") }] : []),
     { href: "/publications", label: "Publications" },
     { href: "/confidentialite", label: tr("Confidentialité", "Privacy") },
     { href: "/conditions", label: tr("Conditions", "Terms") },
