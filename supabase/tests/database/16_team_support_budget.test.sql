@@ -238,5 +238,19 @@ delete from public.field_agents where id = '40000000-0000-4000-8000-000000000040
 select is((select count(*)::int from public.project_expenses where field_agent_id is null and project_id = '20000000-0000-4000-8000-000000000020'), 1,
   'enquêteur supprimé : la dépense reste, projet conservé');
 
+-- ---------------------------------------------------------------- enquête du budget
+reset role;
+insert into public.surveys (id, org_id, project_id, title) values
+  ('32000000-0000-4000-8000-000000000032', '10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'Suivi');
+insert into public.project_budgets (org_id, project_id, currency) values
+  ('10000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000020', 'CDF') on conflict (project_id) do nothing;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "c0000000-0000-4000-8000-000000000003", "role": "authenticated"}';
+select lives_ok($$ update public.project_budgets set default_survey_id = '32000000-0000-4000-8000-000000000032'
+  where project_id = '20000000-0000-4000-8000-000000000020' $$, 'chercheur : enquête du budget');
+select throws_ok($$ update public.project_budgets set default_survey_id = '31000000-0000-4000-8000-000000000031'
+  where project_id = '20000000-0000-4000-8000-000000000020' $$, '22023', null, 'enquête d''un autre projet : refusée');
+reset role;
+
 select * from finish();
 rollback;

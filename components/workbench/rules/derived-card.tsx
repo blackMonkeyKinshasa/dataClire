@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useDeferredValue, useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { CalendarClock, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
@@ -199,6 +199,7 @@ export function DerivedCard({
   return (
     <CollapsibleCard
       storageKey="rules-derived"
+      icon={CalendarClock}
       name={tr("les variables de suivi", "the follow-up variables")}
       title={
         <HeadingWithHelp help={HELP.derived.section}>

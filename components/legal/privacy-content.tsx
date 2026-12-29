@@ -1,5 +1,6 @@
 "use client";
 
+import { captchaSiteKey } from "@/lib/auth/captcha";
 import { ContactLink, LegalPage } from "@/components/legal/legal-page";
 import { tr } from "@/lib/i18n";
 
@@ -16,8 +17,8 @@ export function PrivacyContent() {
       intro={
         <p>
           {tr(
-            "DataClira est un outil de préparation et d’analyse de données de recherche. Par défaut, il fonctionne entièrement dans votre navigateur : vos données de recherche restent sur votre appareil. Cette page explique ce que nous recevons lorsque vous créez un compte ou choisissez d’envoyer un projet dans le cloud, pourquoi, et quels sont vos droits.",
-            "DataClira is a tool to prepare and analyse research data. By default it runs entirely in your browser: your research data stays on your device. This page explains what we receive when you create an account or choose to send a project to the cloud, why, and what your rights are.",
+            "Moko est un outil de préparation et d’analyse de données de recherche. Par défaut, il fonctionne entièrement dans votre navigateur : vos données de recherche restent sur votre appareil. Cette page explique ce que nous recevons lorsque vous créez un compte ou choisissez d’envoyer un projet dans le cloud, pourquoi, et quels sont vos droits.",
+            "Moko is a tool to prepare and analyse research data. By default it runs entirely in your browser: your research data stays on your device. This page explains what we receive when you create an account or choose to send a project to the cloud, why, and what your rights are.",
           )}
         </p>
       }
@@ -43,7 +44,7 @@ export function PrivacyContent() {
                 <li>{tr("votre nom et, si vous les indiquez, votre institution et votre numéro de téléphone (facultatif) ;", "your name and, if you provide them, your institution and phone number (optional);")}</li>
                 <li>{tr("votre pays et, si vous les indiquez, votre province et votre ville. À la première connexion, ils sont proposés d’après votre adresse IP (localisation approximative, lue par notre hébergeur) ; vous les corrigez librement. Nous ne gardons ni l’adresse IP ni de coordonnées GPS, et cette localisation n’est visible que de vous ;", "your country and, if you provide them, your province and city. On first sign-in they are suggested from your IP address (approximate location, read by our host); you can freely correct them. We keep neither the IP address nor GPS coordinates, and this location is visible only to you;")}</li>
                 <li>{tr("votre rôle dans les organisations dont vous êtes membre, et vos préférences (stockage local ou cloud) ;", "your role in the organizations you belong to, and your preferences (local or cloud storage);")}</li>
-                <li>{tr("les dates de connexion et un journal des actions importantes (création de projet, invitation, changement de rôle), pour la sécurité de votre compte et de votre organisation.", "sign-in dates and a log of important actions (project creation, invitations, role changes), for the security of your account and organization.")}</li>
+                <li>{tr("la date et la version des conditions d’utilisation acceptées, les dates de connexion et un journal des actions importantes (création de projet, invitation, changement de rôle), pour la sécurité de votre compte et de votre organisation.", "the date and version of the terms of service you accepted, sign-in dates and a log of important actions (project creation, invitations, role changes), for the security of your account and organization.")}</li>
               </ul>
               <p>{tr("Ces données servent uniquement à vous identifier, à faire fonctionner le service et à vous contacter au sujet de votre compte. Elles ne sont ni vendues, ni louées, ni utilisées pour de la publicité.", "This data is used only to identify you, run the service and contact you about your account. It is never sold, rented or used for advertising.")}</p>
             </>
@@ -61,8 +62,8 @@ export function PrivacyContent() {
               </p>
               <p>
                 {tr(
-                  "Ces informations servent uniquement à créer et ouvrir votre compte DataClira. Elles ne sont pas partagées avec des tiers, sauf les prestataires techniques listés plus bas qui hébergent le service. L’utilisation des informations reçues des API Google respecte la ",
-                  "This information is used only to create and open your DataClira account. It is not shared with third parties, except the technical providers listed below that host the service. Use of information received from Google APIs adheres to the ",
+                  "Ces informations servent uniquement à créer et ouvrir votre compte Moko. Elles ne sont pas partagées avec des tiers, sauf les prestataires techniques listés plus bas qui hébergent le service. L’utilisation des informations reçues des API Google respecte la ",
+                  "This information is used only to create and open your Moko account. It is not shared with third parties, except the technical providers listed below that host the service. Use of information received from Google APIs adheres to the ",
                 )}
                 <a className="text-cyan-700 underline underline-offset-2 dark:text-cyan-400" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">
                   Google API Services User Data Policy
@@ -85,8 +86,8 @@ export function PrivacyContent() {
               </p>
               <p>
                 {tr(
-                  "Ces données sont accessibles seulement aux membres de votre organisation, selon leur rôle (contrôle d’accès appliqué par la base de données). L’équipe DataClira ne consulte pas le contenu de vos projets ; ses outils de supervision ne voient que des compteurs et des informations techniques.",
-                  "This data is accessible only to members of your organization, according to their role (access control enforced by the database). The DataClira team does not look at the content of your projects; its monitoring tools only see counts and technical information.",
+                  "Ces données sont accessibles seulement aux membres de votre organisation, selon leur rôle (contrôle d’accès appliqué par la base de données). L’équipe Moko ne consulte pas le contenu de vos projets ; ses outils de supervision ne voient que des compteurs et des informations techniques.",
+                  "This data is accessible only to members of your organization, according to their role (access control enforced by the database). The Moko team does not look at the content of your projects; its monitoring tools only see counts and technical information.",
                 )}
               </p>
               <p>{tr("Vous restez responsable des données de recherche que vous importez (voir les conditions d’utilisation).", "You remain responsible for the research data you import (see the terms of service).")}</p>
@@ -123,7 +124,7 @@ export function PrivacyContent() {
               <ul>
                 <li>{tr("Supabase : base de données, authentification et stockage des fichiers, hébergés dans l’Union européenne (Irlande).", "Supabase: database, authentication and file storage, hosted in the European Union (Ireland).")}</li>
                 <li>{tr("Vercel : hébergement du site et mesure d’audience anonyme (Vercel Web Analytics, sans cookie ni identifiant personnel).", "Vercel: website hosting and anonymous audience measurement (Vercel Web Analytics, no cookies or personal identifiers).")}</li>
-                <li>{tr("hCaptcha (Intuition Machines) : protection anti-robot de l’envoi du code de connexion.", "hCaptcha (Intuition Machines): bot protection for sending the sign-in code.")}</li>
+                {captchaSiteKey() ? <li>{tr("hCaptcha (Intuition Machines) : protection anti-robot de l’envoi du code de connexion.", "hCaptcha (Intuition Machines): bot protection for sending the sign-in code.")}</li> : null}
                 <li>{tr("Google : seulement si vous choisissez la connexion avec Google.", "Google: only if you choose to sign in with Google.")}</li>
                 <li>{tr("Un prestataire d’envoi d’e-mails, pour les codes de connexion et les invitations.", "An email delivery provider, for sign-in codes and invitations.")}</li>
               </ul>

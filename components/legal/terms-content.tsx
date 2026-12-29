@@ -12,8 +12,8 @@ export function TermsContent() {
       intro={
         <p>
           {tr(
-            "Ces conditions s’appliquent à l’utilisation de DataClira, avec ou sans compte. En utilisant le service, vous les acceptez.",
-            "These terms apply to the use of DataClira, with or without an account. By using the service, you accept them.",
+            "Ces conditions s’appliquent à l’utilisation de Moko, avec ou sans compte. En utilisant le service, vous les acceptez.",
+            "These terms apply to the use of Moko, with or without an account. By using the service, you accept them.",
           )}
         </p>
       }
@@ -23,8 +23,8 @@ export function TermsContent() {
           body: (
             <p>
               {tr(
-                "DataClira aide à importer, contrôler, nettoyer, analyser et exporter des données de recherche, et à organiser une collecte sur le terrain. Pendant la phase actuelle, le service est fourni gratuitement et peut évoluer, être interrompu ou modifié.",
-                "DataClira helps import, check, clean, analyse and export research data, and organize field data collection. During the current phase the service is provided free of charge and may change, be interrupted or modified.",
+                "Moko aide à importer, contrôler, nettoyer, analyser et exporter des données de recherche, et à organiser une collecte sur le terrain. Pendant la phase actuelle, le service est fourni gratuitement et peut évoluer, être interrompu ou modifié.",
+                "Moko helps import, check, clean, analyse and export research data, and organize field data collection. During the current phase the service is provided free of charge and may change, be interrupted or modified.",
               )}
             </p>
           ),

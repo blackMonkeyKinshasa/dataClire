@@ -49,6 +49,7 @@ function totp(secret: string) {
 async function signIn(page: Page, email: string, name: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -81,6 +82,8 @@ function seed(owner: string) {
     update public.profiles set full_name = initcap(split_part(email, '.', 1)) where email like '%.${run}@example.org' and full_name is null;
   `);
   const project = sql(`insert into public.research_projects (org_id, name) values ('${orgId}', 'Nutrition Kwilu') returning id`).split("\n")[0];
+  // Second projet : la collecte ne peut plus deviner lequel ouvrir.
+  sql(`insert into public.research_projects (org_id, name) values ('${orgId}', 'Autre étude')`);
   const survey = sql(`insert into public.surveys (org_id, project_id, title, status) values ('${orgId}', '${project}', 'Dépistage des ménages', 'open') returning id`).split("\n")[0];
   const survey2 = sql(`insert into public.surveys (org_id, project_id, title, status, public_enabled, public_token, public_max_submissions)
     values ('${orgId}', '${project}', 'Satisfaction des centres', 'open', true, md5('${run}'), 300) returning id`).split("\n")[0];
@@ -158,9 +161,37 @@ test("propriétaire : vue d'ensemble, terrain, consommation", async () => {
   }
   await expect(page.getByRole("region", { name: "Chiffres clés de la collecte" }).getByText("Fiches reçues")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fiches reçues par jour" })).toBeVisible();
-  await expect(page.getByText("Dépistage des ménages", { exact: true })).toBeVisible();
+  await expect(page.getByRole("table").getByText("Dépistage des ménages", { exact: true })).toBeVisible();
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await page.screenshot({ path: "test-results/dash-org-overview.png", fullPage: true });
+
+  // Survol d'un onglet : ce qu'il contient et ce que compte son chiffre.
+  const overview = tabs.getByRole("tab", { name: /^Vue d'ensemble/ });
+  const alerts = page.getByRole("region", { name: "Alertes" });
+  const count = await alerts.getByRole("button", { name: /^Fermer l'alerte/ }).count();
+  expect(count).toBeGreaterThan(1);
+  await overview.hover();
+  await expect(page.getByRole("tooltip")).toContainText(`Le chiffre ${count} : nombre d'alertes`);
+  await tabs.getByRole("tab", { name: /^Budget/ }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("L'argent des projets");
+  await page.getByRole("button", { name: "Aide : Fiches à vérifier" }).hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "contrôle automatique" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Quitter", exact: true }).hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Quitter l'organisation" })).toBeVisible();
+
+  // Alertes : fermées une à une ou toutes, le chiffre suit, le choix est gardé.
+  await alerts.getByRole("button", { name: /^Fermer l'alerte/ }).first().click();
+  await expect(alerts.getByRole("button", { name: /^Fermer l'alerte/ })).toHaveCount(count - 1);
+  await expect(overview).toHaveText(`Vue d'ensemble${count - 1}`);
+  if (count > 2) await page.getByRole("button", { name: "Tout fermer" }).click();
+  else await alerts.getByRole("button", { name: /^Fermer l'alerte/ }).click();
+  await expect(alerts).toHaveCount(0);
+  await expect(overview).toHaveText("Vue d'ensemble");
+  await page.reload();
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
+  await page.getByRole("button", { name: `Réafficher les alertes fermées (${count})` }).click();
+  await expect(alerts.getByRole("button", { name: /^Fermer l'alerte/ })).toHaveCount(count);
 
   // Période : 7 jours → la comparaison suit.
   await page.getByText("7 j", { exact: true }).click();
@@ -181,6 +212,31 @@ test("propriétaire : vue d'ensemble, terrain, consommation", async () => {
   await expect(page.getByText("Fiches reçues ce mois")).toBeVisible();
   await expect(page.getByText(/Fin de mois au rythme actuel/).first()).toBeVisible();
   await page.screenshot({ path: "test-results/dash-org-usage.png", fullPage: true });
+});
+
+test("fiches pas encore importées : le lien ouvre l'enquête du bon projet", async () => {
+  await page.goto("/app/organisation");
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
+  await page.getByRole("link", { name: /^Satisfaction des centres/ }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/dash-org-import.png" });
+  await page.getByRole("link", { name: /^Satisfaction des centres/ }).click();
+  await expect(page.getByLabel("Titre de l'enquête")).toHaveValue("Satisfaction des centres");
+  await expect(page.getByRole("tab", { name: "Données reçues" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByTestId("submission-count")).toHaveText("120");
+  // Import : l'enquête quitte la liste « pas encore importées ».
+  await page.getByRole("button", { name: "Importer dans un projet" }).click();
+  await page.waitForURL(/\/app\/projects\//);
+  await page.goto("/app/organisation");
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
+  await expect(page.getByRole("link", { name: /^Dépistage des ménages/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Satisfaction des centres/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /^Dépistage des ménages/ }).click();
+  await expect(page.getByLabel("Titre de l'enquête")).toHaveValue("Dépistage des ménages");
+  // Retour à la liste : le projet de l'enquête, sans le redemander.
+  await page.getByRole("link", { name: "Toutes les enquêtes" }).click();
+  await expect(page.getByText("Projet : Nutrition Kwilu")).toBeVisible();
+  await page.goto("/app/organisation");
+  await page.getByLabel("Espace", { exact: true }).selectOption({ label: `${ORG} · Propriétaire` });
 });
 
 test("propriétaire : équipe, invitation, changement de rôle", async () => {
@@ -220,7 +276,10 @@ test("analyste invitée : rejoint l'espace et ne voit que sa part", async ({ bro
   await expect(tabs.getByRole("tab", { name: /^Terrain/ })).toHaveCount(0);
   await expect(tabs.getByRole("tab", { name: /^Équipe/ })).toHaveCount(0);
   await expect(other.getByText("Votre rôle : Analyste")).toBeVisible();
-  await expect(other.getByText("Dépistage des ménages", { exact: true })).toBeVisible();
+  await expect(other.getByRole("table").getByText("Dépistage des ménages", { exact: true })).toBeVisible();
+  // Pas de lien vers la collecte : ce rôle ne peut pas l'ouvrir.
+  await expect(other.getByRole("heading", { name: "Fiches pas encore importées" })).toBeVisible();
+  await expect(other.getByRole("link", { name: /^Satisfaction des centres/ })).toHaveCount(0);
   await other.close();
 });
 
@@ -241,7 +300,7 @@ test("nouvelle organisation : nom et logo facultatif dès la création", async (
   await expect(page.getByTestId("org-verification").getByRole("button", { name: "Demander la vérification" })).toBeVisible();
 });
 
-test("console /admin : signaux d'or, croissance, équipe DataClira", async () => {
+test("console /admin : signaux d'or, croissance, équipe Moko", async () => {
   sql(`insert into public.platform_admins (user_id, role) select id, 'superadmin' from public.profiles where email = '${email}'`);
   await page.goto("/admin");
   await page.getByRole("button", { name: "Commencer" }).click();
@@ -263,7 +322,7 @@ test("console /admin : signaux d'or, croissance, équipe DataClira", async () =>
   await page.getByLabel("Rechercher une organisation").fill(ORG);
   await expect(page.getByRole("region", { name: /Organisations \(1\)/ }).getByText(ORG)).toBeVisible();
 
-  await tabs.getByRole("tab", { name: /^Équipe DataClira/ }).click();
+  await tabs.getByRole("tab", { name: /^Équipe Moko/ }).click();
   await expect(page.getByText(email).first()).toBeVisible();
   await page.getByLabel("Adresse e-mail du compte").fill(`remi.${run}@example.org`);
   await page.getByRole("button", { name: "Donner l'accès" }).click();

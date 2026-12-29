@@ -1,11 +1,13 @@
 /**
  * hCaptcha devant Supabase Auth (envoi du code par e-mail, puis sessions anonymes de la
- * collecte). Sans clé de site, aucun CAPTCHA : développement local, ou protection
- * désactivée dans Supabase (Authentication → Attack Protection).
+ * collecte). Éteint par défaut : il faut `NEXT_PUBLIC_HCAPTCHA_ENABLED=true` et la clé de site.
+ * À allumer en même temps que dans Supabase (Authentication → Attack Protection), sinon les
+ * connexions sont refusées.
  *
  * La clé de site est publique ; la clé secrète se règle seulement dans Supabase.
  */
 export function captchaSiteKey(): string | null {
+  if (process.env.NEXT_PUBLIC_HCAPTCHA_ENABLED !== "true") return null;
   return process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim() || null;
 }
 

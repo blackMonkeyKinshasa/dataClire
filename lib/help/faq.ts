@@ -1021,11 +1021,11 @@ const SOURCES: FaqSource[] = [
     category: "interface",
     keywords: "logo telecharger image marque svg png",
     fr: {
-      q: "Télécharger le logo DataClira",
+      q: "Télécharger le logo Moko",
       steps: ["Menu « Compte & RGPD » → bloc du logo → SVG, PNG ou logo + nom (fond clair / sombre)."],
     },
     en: {
-      q: "Download the DataClira logo",
+      q: "Download the Moko logo",
       steps: ["“Account & GDPR” menu → logo block → SVG, PNG or logo + name (light / dark background)."],
     },
   },

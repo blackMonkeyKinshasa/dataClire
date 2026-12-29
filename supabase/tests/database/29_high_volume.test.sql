@@ -131,6 +131,27 @@ reset role;
 
 -- Après un import : seules les fiches suivantes restent à importer.
 select is(public.survey_not_imported('40000000-0000-4000-8000-000000000040', null), 3::bigint, 'jamais importée : toutes');
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "e0000000-0000-4000-8000-000000000005", "role": "authenticated"}';
+select throws_ok($$ select public.mark_survey_imported('40000000-0000-4000-8000-000000000040', '50000000-0000-4000-8000-000000000003') $$, '42501', null, 'analyste : ne marque pas un import');
+select is((select count(*)::int from public.org_surveys_to_import('10000000-0000-4000-8000-000000000010')), 0, 'analyste : pas de liste à importer');
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "c0000000-0000-4000-8000-000000000009", "role": "authenticated"}';
+select throws_ok($$ select public.mark_survey_imported('40000000-0000-4000-8000-000000000040', '50000000-0000-4000-8000-000000000003') $$, '42501', null, 'autre organisation : refus');
+select is((select count(*)::int from public.org_surveys_to_import('10000000-0000-4000-8000-000000000010')), 0, 'autre organisation : liste vide');
+select throws_ok($$ select * from public.survey_import_marks $$, '42501', null, 'repères : table fermée');
+reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub": "b0000000-0000-4000-8000-000000000002", "role": "authenticated"}';
+select results_eq($$ select title, project, not_imported::int from public.org_surveys_to_import('10000000-0000-4000-8000-000000000010') $$, $$ values ('Ménages', 'Recensement', 3) $$, 'à importer : 3 fiches');
+select lives_ok($$ select public.mark_survey_imported('40000000-0000-4000-8000-000000000040', (select id from public.submissions where survey_id = '40000000-0000-4000-8000-000000000040' order by seq offset 1 limit 1)) $$, 'import jusqu''à la 2e fiche');
+select is(public.org_dashboard('10000000-0000-4000-8000-000000000010') -> 'quality' -> 'not_imported', '1'::jsonb, 'fiche arrivée après l''import : à importer');
+select lives_ok($$ select public.mark_survey_imported('40000000-0000-4000-8000-000000000040', (select id from public.submissions where survey_id = '40000000-0000-4000-8000-000000000040' order by seq desc limit 1)) $$, 'import complet');
+select lives_ok($$ select public.mark_survey_imported('40000000-0000-4000-8000-000000000040', (select id from public.submissions where survey_id = '40000000-0000-4000-8000-000000000040' order by seq limit 1)) $$, 'repère plus ancien : ignoré');
+select is(public.org_dashboard('10000000-0000-4000-8000-000000000010') -> 'quality' -> 'not_imported', '0'::jsonb, 'tout importé : compteur à zéro');
+select is((select count(*)::int from public.org_surveys_to_import('10000000-0000-4000-8000-000000000010')), 0, 'tout importé : liste vide');
+reset role;
 
 -- ---------------------------------------------------------------- signal regroupé
 select ok(public.collect_signal_due('20000000-0000-4000-8000-000000000099'), '1er signal du projet : envoyé');

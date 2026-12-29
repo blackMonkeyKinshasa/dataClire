@@ -1,4 +1,4 @@
-import { numberLocale, tr } from "@/lib/i18n";
+import { formatNumber, numberLocale, tr } from "@/lib/i18n";
 
 /**
  * Budget par projet (ADR 0017) : prévisions (lignes « quantité × coût unitaire ») et
@@ -18,7 +18,12 @@ export type BudgetCategory =
   | "training"
   | "incentives"
   | "fees"
-  | "other";
+  | "other"
+  | BudgetUnit;
+
+/** Unité 1 : ce que l'on compte, au même endroit que la catégorie (migration 20270112090000). */
+export type BudgetUnit = "person" | "lump_sum" | "litre" | "piece";
+export const BUDGET_UNITS: BudgetUnit[] = ["person", "lump_sum", "litre", "piece"];
 
 export const BUDGET_CATEGORIES: BudgetCategory[] = [
   "salary",
@@ -32,7 +37,10 @@ export const BUDGET_CATEGORIES: BudgetCategory[] = [
   "incentives",
   "fees",
   "other",
+  ...BUDGET_UNITS,
 ];
+
+const isUnit = (category?: BudgetCategory): category is BudgetUnit => BUDGET_UNITS.includes(category as BudgetUnit);
 
 /** Devises proposées d'abord (la base accepte tout code ISO 4217). */
 export const COMMON_CURRENCIES = ["CDF", "USD", "EUR", "XAF", "XOF", "RWF", "BIF", "UGX", "KES", "TZS", "GBP", "CHF", "CAD"];
@@ -59,6 +67,14 @@ export function categoryLabel(category: BudgetCategory): string {
       return tr("Compensations des participants", "Participant compensation");
     case "fees":
       return tr("Frais administratifs et autorisations", "Admin fees and permits");
+    case "person":
+      return tr("Personne", "Person");
+    case "lump_sum":
+      return tr("Forfait", "Lump sum");
+    case "litre":
+      return tr("Litre", "Litre");
+    case "piece":
+      return tr("Pièce", "Piece");
     default:
       return tr("Autres", "Other");
   }
@@ -69,7 +85,12 @@ export type BudgetLine = {
   survey_id: string | null;
   category: BudgetCategory;
   label: string;
+  /** Total qui multiplie le coût unitaire : nombre × durée, ou nombre seul. */
   quantity: number;
+  /** Détail nombre × durée ; absent ou nul sans durée. */
+  units?: number | null;
+  duration?: number | null;
+  duration_unit?: DurationUnit | null;
   unit_cost: number;
   amount: number;
   notes: string;
@@ -106,6 +127,42 @@ export type Part = { key: string; label: string; planned: number; spent: number 
 /** Somme en centimes pour éviter les erreurs d'arrondi des flottants. */
 function sum(values: number[]): number {
   return values.reduce((acc, value) => acc + Math.round(Number(value) * 100), 0) / 100;
+}
+
+export type DurationUnit = "day" | "week" | "month" | "piece" | "lump_sum";
+/** Unités de temps seules : serveur sans la migration 20270112090000. */
+export const TIME_UNITS: DurationUnit[] = ["day", "week", "month"];
+export const DURATION_UNITS: DurationUnit[] = [...TIME_UNITS, "piece", "lump_sum"];
+
+/** « personnes », « litres »… : Unité 1 dans le détail d'une prévision. */
+export function unitLabel(unit: BudgetUnit, count = 2): string {
+  const many = Math.abs(count) >= 2;
+  if (unit === "person") return tr(many ? "personnes" : "personne", count === 1 ? "person" : "people");
+  if (unit === "litre") return tr(many ? "litres" : "litre", count === 1 ? "litre" : "litres");
+  return durationLabel(unit, count);
+}
+
+/** « jours », « semaines », « mois », « pièces », « forfaits » : liste de choix et détail d'une prévision. */
+export function durationLabel(unit: DurationUnit, count = 2): string {
+  const many = Math.abs(count) >= 2;
+  if (unit === "day") return tr(many ? "jours" : "jour", count === 1 ? "day" : "days");
+  if (unit === "week") return tr(many ? "semaines" : "semaine", count === 1 ? "week" : "weeks");
+  if (unit === "piece") return tr(many ? "pièces" : "pièce", count === 1 ? "piece" : "pieces");
+  if (unit === "lump_sum") return tr(many ? "forfaits" : "forfait", count === 1 ? "lump sum" : "lump sums");
+  return tr("mois", count === 1 ? "month" : "months");
+}
+
+/** Total à multiplier par le coût unitaire, arrondi comme la base (deux décimales). */
+export function lineQuantity(units: number, duration: number | null): number {
+  return duration == null ? units : Math.round(units * duration * 100) / 100;
+}
+
+/** « 12 personnes × 20 jours », « 12 × 20 jours » (catégorie simple), ou « 240 » sans Fréquence 2. */
+export function quantityLabel(line: Pick<BudgetLine, "quantity" | "units" | "duration" | "duration_unit"> & { category?: BudgetCategory }): string {
+  const number = (value: number) => formatNumber(value, { maximumFractionDigits: 2 });
+  const first = (value: number) => (isUnit(line.category) ? `${number(value)} ${unitLabel(line.category, value)}` : number(value));
+  if (line.units == null || line.duration == null || !line.duration_unit) return first(line.quantity);
+  return `${first(line.units)} × ${number(line.duration)} ${durationLabel(line.duration_unit, line.duration)}`;
 }
 
 export function lineAmount(quantity: number, unitCost: number): number {

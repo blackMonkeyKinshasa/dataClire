@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Globe2, Lock, Search, Users } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, Globe2, Lock, Search, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
 import { useAppStore } from "@/lib/store/app-store";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { isCloudAuthEnabled } from "@/lib/auth/mode";
@@ -157,14 +158,17 @@ export function PublicationsList() {
   return (
     <PublicationsShell>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="flex min-w-0 flex-1 basis-80 items-start gap-4">
+          <IconTile icon={BookOpen} className="size-12 max-sm:hidden" />
+          <div className="min-w-0">
           <h1 className="text-3xl font-semibold">Publications</h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {tr(
-              "Rapports de recherche finaux (PDF), publiés par les membres de DataClira. Les données brutes ne sont jamais publiées. Connectez-vous pour commenter un rapport.",
-              "Final research reports (PDF), published by DataClira members. Raw data is never published. Sign in to comment on a report.",
+              "Rapports de recherche finaux (PDF), publiés par les membres de Moko. Les données brutes ne sont jamais publiées. Connectez-vous pour commenter un rapport.",
+              "Final research reports (PDF), published by Moko members. Raw data is never published. Sign in to comment on a report.",
             )}
           </p>
+          </div>
         </div>
         {member && (
           <Button asChild size="sm" variant="outline" tip={tr("Ouvrez un projet puis « Publier »", "Open a project, then “Publish”")}>
@@ -180,7 +184,7 @@ export function PublicationsList() {
       ) : (
         <>
           {tabs.length > 1 && (
-            <div role="group" aria-label={tr("Catégories de publications", "Publication categories")} className="mt-8 flex flex-wrap gap-2">
+            <div role="group" aria-label={tr("Catégories de publications", "Publication categories")} className="mt-8 flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-border bg-muted/50 p-1">
               {tabs.map((item) => (
                 <button
                   key={item.id}
@@ -190,8 +194,8 @@ export function PublicationsList() {
                   onClick={() => setTab(item.id)}
                   className={
                     tab === item.id
-                      ? "min-h-10 rounded-xl bg-cyan-600 px-3 text-sm font-semibold text-white dark:bg-cyan-500 dark:text-slate-950"
-                      : "min-h-10 rounded-xl border border-border px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "min-h-10 rounded-md border border-border bg-card px-3 text-sm font-semibold text-cyan-800 dark:text-cyan-300"
+                      : "min-h-10 rounded-md border border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
                   }
                 >
                   {item.label} <span className="font-mono text-xs">({item.count})</span>
@@ -210,7 +214,7 @@ export function PublicationsList() {
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={tr("Titre, auteur, organisation, discipline…", "Title, author, organisation, discipline…")}
                 enterKeyHint="search"
-                className="min-h-10 w-full rounded-xl border border-input bg-card pr-3 pl-9 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
+                className="min-h-11 w-full rounded-lg border border-input bg-card pr-3 pl-9 text-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
               />
             </label>
             {tab !== "mine" && (
@@ -312,7 +316,7 @@ function PublicationCard({
 }) {
   const live = publication.status === "published";
   return (
-    <Card className="flex h-full flex-col gap-3 p-5">
+    <Card className="flex h-full flex-col gap-4 p-5 transition-colors hover:border-cyan-600/50 dark:hover:border-cyan-400/50">
       <div className="flex flex-wrap gap-1.5">
         {live ? (
           <PublicationBadges publication={publication} />
@@ -325,7 +329,7 @@ function PublicationCard({
         {publication.discipline && <Badge>{publication.discipline}</Badge>}
       </div>
       <div className="min-w-0">
-        <h2 className="text-lg font-semibold leading-snug">
+        <h2 id={`pub-${publication.id}`} className="text-lg font-semibold leading-snug">
           {live ? (
             <Link href={`/publications/${publication.id}`} className="hover:underline">
               {publication.title}
@@ -344,22 +348,22 @@ function PublicationCard({
         </p>
       </div>
       {publication.summary && <p className="line-clamp-3 text-sm text-foreground/90">{publication.summary}</p>}
-      <dl className="mt-auto flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <dl className="mt-auto grid grid-cols-3 divide-x divide-border rounded-lg bg-muted/50 py-3 text-xs text-muted-foreground [&>div]:flex [&>div]:flex-col [&>div]:justify-between [&>div]:px-3">
         <div>
-          <dt className="inline">{tr("Lignes analysées", "Rows analysed")} : </dt>
-          <dd className="inline font-mono">{formatNumber(publication.row_count ?? 0)}</dd>
+          <dt>{tr("Lignes analysées", "Rows analysed")}</dt>
+          <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground">{formatNumber(publication.row_count ?? 0)}</dd>
         </div>
         <div>
-          <dt className="inline">{tr("Variables", "Variables")} : </dt>
-          <dd className="inline font-mono">{publication.column_count ?? 0}</dd>
+          <dt>{tr("Variables", "Variables")}</dt>
+          <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground">{publication.column_count ?? 0}</dd>
         </div>
         <div>
-          <dt className="inline">{tr("Complétude", "Completeness")} : </dt>
-          <dd className="inline font-mono">{publication.completeness ?? 0} %</dd>
+          <dt>{tr("Complétude", "Completeness")}</dt>
+          <dd className="mt-0.5 text-base font-semibold tabular-nums text-foreground">{publication.completeness ?? 0} %</dd>
         </div>
       </dl>
       {live && (
-        <div className="border-t border-border pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <PublicationActions
             compact
             publication={publication}
@@ -368,6 +372,12 @@ function PublicationCard({
             onChange={onSocial}
             commentsHref={`/publications/${publication.id}#comments`}
           />
+          <Button asChild size="sm" variant="outline">
+            <Link href={`/publications/${publication.id}`} aria-describedby={`pub-${publication.id}`}>
+              {tr("Lire le rapport", "Read the report")}
+              <ArrowRight aria-hidden />
+            </Link>
+          </Button>
         </div>
       )}
       {onWithdraw && (

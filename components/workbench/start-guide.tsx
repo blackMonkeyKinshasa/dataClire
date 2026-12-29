@@ -24,8 +24,8 @@ function steps(project: Project): Step[] {
       tab: "codebook",
       title: tr("Vérifier le dictionnaire", "Check the dictionary"),
       text: tr(
-        "DataClira a deviné le nom, le type et les limites de chaque colonne. Vérifiez surtout les unités : âge en mois, PB en mm, poids en kg.",
-        "DataClira guessed the name, type and limits of each column. Check the units first: age in months, MUAC in mm, weight in kg.",
+        "Moko a deviné le nom, le type et les limites de chaque colonne. Vérifiez surtout les unités : âge en mois, PB en mm, poids en kg.",
+        "Moko guessed the name, type and limits of each column. Check the units first: age in months, MUAC in mm, weight in kg.",
       ),
       action: tr("Ouvrir le dictionnaire", "Open the dictionary"),
     },
@@ -151,7 +151,7 @@ export function StartGuide({
             <li
               key={step.tab}
               className={cn(
-                "flex flex-col gap-2 rounded-xl border bg-background/70 p-3",
+                "flex flex-col gap-2 rounded-xl border bg-card p-3",
                 isNext ? "border-cyan-500/60 shadow-sm" : "border-border",
               )}
             >

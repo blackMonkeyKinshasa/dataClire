@@ -2,24 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import HCaptcha from "@hcaptcha/react-hcaptcha";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  CloudOff,
-  Download,
-  FilePlus2,
-  FileText,
-  KeyRound,
-  Loader2,
-  LogOut,
-  RefreshCw,
-  ScanLine,
-  Trash2,
-  Wifi,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, CloudOff, CloudUpload, Download, FilePlus2, FileText, KeyRound, Loader2, LogOut, RefreshCw, ScanLine, ShieldCheck, Trash2, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -354,7 +340,7 @@ export function FieldApp() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `dataclira-sauvegarde-${session?.enumerator.name.replace(/\W+/g, "_") ?? "telephone"}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+    link.download = `moko-sauvegarde-${session?.enumerator.name.replace(/\W+/g, "_") ?? "telephone"}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 5000);
     toast.success(tr("Sauvegarde enregistrée dans les téléchargements.", "Backup saved to downloads."));
@@ -471,6 +457,8 @@ export function FieldApp() {
   const ready = mine.filter((record) => record.status === "ready");
   const rejected = mine.filter((record) => record.status === "rejected");
   const sent = mine.filter((record) => record.status === "sent");
+  // Quelque chose à envoyer : « Envoyer » est alors l'action principale de l'écran, sinon c'est la saisie.
+  const waiting = ready.length > 0 || readyQueries.length > 0 || Boolean(pendingMedia);
 
   return (
     <div className="mx-auto max-w-xl space-y-4 p-4 md:max-w-3xl md:p-6">
@@ -488,8 +476,9 @@ export function FieldApp() {
 
       <Card className="space-y-3 p-4" data-testid="sync-card">
         <div className="flex items-center gap-3">
+          <IconTile icon={waiting ? CloudUpload : CheckCircle2} tone={waiting ? "amber" : "emerald"} />
           <div className="min-w-0 flex-1 text-sm">
-            {ready.length || readyQueries.length || pendingMedia ? (
+            {waiting ? (
               <>
                 <p className="flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
                   {[
@@ -510,8 +499,7 @@ export function FieldApp() {
                 </p>
               </>
             ) : (
-              <p className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="size-4" aria-hidden />
+              <p className="font-semibold text-emerald-700 dark:text-emerald-400">
                 {tr("Aucune fiche en attente", "No record waiting")}
               </p>
             )}
@@ -529,7 +517,7 @@ export function FieldApp() {
                 : tr("Pas encore synchronisé", "Not synced yet")}
             </p>
           </div>
-          <Button type="button" variant="accent" className="h-12" onClick={() => void sync(true)} disabled={syncing}>
+          <Button type="button" variant={waiting ? "accent" : "outline"} className="h-12" onClick={() => void sync(true)} disabled={syncing}>
             <RefreshCw className={cn("size-4", syncing && "animate-spin")} />
             {tr("Envoyer", "Send")}
           </Button>
@@ -583,8 +571,9 @@ export function FieldApp() {
           </Card>
         ) : (
           forms.map((form) => (
-            <Card key={form.surveyId} className="space-y-2 p-4">
-              <div className="flex items-start gap-2">
+            <Card key={form.surveyId} className="space-y-3 p-4">
+              <div className="flex items-start gap-3">
+                <IconTile icon={FileText} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{form.title}</p>
                   <p className="text-xs text-muted-foreground">
@@ -595,7 +584,7 @@ export function FieldApp() {
               </div>
               {form.description && <p className="text-sm text-muted-foreground">{form.description}</p>}
               <QuotaProgress count={form.received ?? 0} quota={form.quota} label={tr("Mon quota (fiches reçues)", "My quota (records received)")} />
-              <Button type="button" variant="outline" className="h-12 w-full text-base" disabled={form.status !== "open"} onClick={() => void startRecord(form)} aria-label={`${tr("Nouvelle fiche", "New record")} : ${form.title}`}>
+              <Button type="button" variant={waiting ? "outline" : "accent"} className="h-12 w-full text-base" disabled={form.status !== "open"} onClick={() => void startRecord(form)} aria-label={`${tr("Nouvelle fiche", "New record")} : ${form.title}`}>
                 <FilePlus2 className="size-5" />
                 {tr("Nouvelle fiche", "New record")}
               </Button>
@@ -639,8 +628,10 @@ export function FieldApp() {
         }
       />
 
-      <Card className="space-y-2 p-4 text-sm">
-        <h2 className="flex items-center gap-1 font-semibold">
+      <Card className="space-y-3 p-4 text-sm">
+        <div className="flex items-center gap-3 border-b border-border pb-3">
+        <IconTile icon={ShieldCheck} />
+        <h2 className="flex items-center gap-1 text-base font-semibold">
           {tr("Sécurité des données", "Data safety")}
           <FieldHelp
             label={tr("Aide : sécurité des données", "Help: data safety")}
@@ -650,6 +641,7 @@ export function FieldApp() {
             )}
           />
         </h2>
+        </div>
         {/* Sur une ligne ; l'un sous l'autre seulement si l'écran est trop étroit. */}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => void backup()} tip={tr("Enregistrer un fichier de sauvegarde des fiches", "Save a backup file of the records")}>
@@ -674,7 +666,7 @@ function DisplayControls() {
       <div className="flex min-w-0 items-center gap-2">
         <LogoMark className="rounded-[10px]" />
         <span className="truncate text-sm font-semibold">
-          Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
+          Moko
         </span>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -709,7 +701,7 @@ function PhoneSection({
       <h2>
         <button
           type="button"
-          className="flex min-h-11 w-full items-center gap-2 text-left text-sm font-semibold text-muted-foreground"
+          className="flex min-h-11 w-full items-center gap-2 border-b border-border text-left text-sm font-semibold"
           aria-expanded={open}
           aria-controls={bodyId}
           onClick={() => setOpen(!open)}
@@ -717,7 +709,7 @@ function PhoneSection({
           <span className="min-w-0 flex-1 truncate">
             {title} ({count})
           </span>
-          <ChevronDown className={cn("size-4 shrink-0 motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
+          <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground motion-safe:transition-transform", open && "rotate-180")} aria-hidden />
         </button>
       </h2>
       <div id={bodyId} hidden={!open} className="space-y-2">
@@ -927,7 +919,7 @@ function SignIn({ onDone, pendingOnPhone, linkCode }: { onDone: () => Promise<vo
       <div className="flex items-center gap-3 pt-2">
         <LogoMark className="size-12 rounded-xl" />
         <div>
-          <h1 className="text-xl font-semibold">{tr("Collecte DataClira", "DataClira collection")}</h1>
+          <h1 className="text-xl font-semibold">{tr("Collecte Moko", "Moko collection")}</h1>
           <p className="text-sm text-muted-foreground">{tr("Application des enquêteurs", "Enumerator app")}</p>
         </div>
       </div>

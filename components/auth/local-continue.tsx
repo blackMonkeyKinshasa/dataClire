@@ -17,8 +17,8 @@ export function LocalContinue({
 }) {
   title ??= tr("Continuer sans compte", "Continue without an account");
   description ??= tr(
-    "Vos projets restent dans ce navigateur (sauvegarde locale). Aucun email ni code requis pour explorer DataClira.",
-    "Your projects stay in this browser (local save). No email or code needed to explore DataClira.",
+    "Vos projets restent dans ce navigateur (sauvegarde locale). Aucun email ni code requis pour explorer Moko.",
+    "Your projects stay in this browser (local save). No email or code needed to explore Moko.",
   );
   const router = useRouter();
   const user = useAppStore((state) => state.user);

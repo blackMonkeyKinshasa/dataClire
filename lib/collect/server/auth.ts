@@ -224,11 +224,11 @@ export async function announceSetupCode() {
   if (setupAnnounced) return;
   setupAnnounced = true;
   if (envSetupCode()) {
-    console.warn("DataClira collecte : organisation à configurer. Code d'installation : valeur de COLLECT_SETUP_CODE.");
+    console.warn("Moko collecte : organisation à configurer. Code d'installation : valeur de COLLECT_SETUP_CODE.");
     return;
   }
   const code = await setupCode();
-  console.warn(`DataClira collecte : organisation à configurer. Code d'installation : ${code}`);
+  console.warn(`Moko collecte : organisation à configurer. Code d'installation : ${code}`);
 }
 
 /** Comparaison à temps constant, sans tenir compte des tirets ni de la casse. */

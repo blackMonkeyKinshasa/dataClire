@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { CheckCircle2, ClipboardCheck, Eye, Loader2, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import {
   cloudHandleReport,
@@ -118,9 +119,7 @@ export function FieldReportsPanel({
   return (
     <Card className="space-y-3 p-4" data-testid="field-reports">
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300" aria-hidden>
-          <Megaphone className="size-5" />
-        </span>
+        <IconTile icon={Megaphone} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">
             {supervisor ? tr("Signaler aux chercheurs", "Report to the researchers") : tr("Signaler au superviseur", "Report to the supervisor")}
@@ -283,9 +282,7 @@ export function TeamActivityPanel({ refreshKey }: { refreshKey: string | null })
       data-testid="team-activity"
     >
       <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-amber-500/12 text-amber-700 dark:text-amber-300" aria-hidden>
-          <Megaphone className="size-5" />
-        </span>
+        <IconTile icon={Megaphone} />
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">{tr("Signalements et corrections de l'équipe", "Team reports and corrections")}</h2>
           <p className="text-xs text-muted-foreground">
@@ -299,7 +296,7 @@ export function TeamActivityPanel({ refreshKey }: { refreshKey: string | null })
           <h3 className="text-sm font-semibold">{tr("Signalements du terrain", "Field reports")}</h3>
           <ul className="space-y-2">
             {activity.reports.map((report) => (
-              <li key={report.id} className="space-y-2 rounded-lg border border-border bg-background/60 p-3 text-sm" data-testid="team-report">
+              <li key={report.id} className="space-y-2 rounded-lg bg-muted/50 p-3 text-sm" data-testid="team-report">
                 <p className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{reportKindLabel(report.kind)}</span>
                   <Badge tone={reportStatusTone(report.status)}>{reportStatusLabel(report.status)}</Badge>
@@ -367,7 +364,7 @@ export function TeamActivityPanel({ refreshKey }: { refreshKey: string | null })
             {activity.queries.map((query) => {
               const status = queryStatus(query.status);
               return (
-                <li key={query.id} className="space-y-1 rounded-lg border border-border bg-background/60 p-3 text-sm" data-testid="team-query">
+                <li key={query.id} className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm" data-testid="team-query">
                   <p className="flex flex-wrap items-center gap-2">
                     <ClipboardCheck className="size-4 text-muted-foreground" aria-hidden />
                     <span className="font-semibold">{query.agentName ?? tr("Enquêteur", "Enumerator")}</span>

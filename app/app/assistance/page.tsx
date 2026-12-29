@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { BarChart3, Bug, CircleHelp, Lightbulb, MessagesSquare, UserCog, type LucideIcon } from "lucide-react";
+import { BarChart3, Bug, CircleHelp, LifeBuoy, Lightbulb, MessagesSquare, UserCog, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -61,11 +62,11 @@ export default function AssistancePage() {
   if (state === "signed-out") {
     return (
       <Card className="mx-auto max-w-xl space-y-3 p-6">
-        <h1 className="text-xl font-semibold">{tr("Assistance", "Support")}</h1>
+        <SectionHeader icon={LifeBuoy} title={<h1 className="text-xl font-semibold">{tr("Assistance", "Support")}</h1>} />
         <p className="text-sm text-muted-foreground">
           {tr(
-            "Connectez-vous avec votre compte pour signaler un problème, demander une fonctionnalité ou un graphique, et suivre la réponse de l'équipe DataClira.",
-            "Sign in with your account to report a problem, request a feature or a chart, and follow the DataClira team's answer.",
+            "Connectez-vous avec votre compte pour signaler un problème, demander une fonctionnalité ou un graphique, et suivre la réponse de l'équipe Moko.",
+            "Sign in with your account to report a problem, request a feature or a chart, and follow the Moko team's answer.",
           )}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -89,8 +90,8 @@ export default function AssistancePage() {
         <h1 className="text-2xl font-semibold">{tr("Assistance", "Support")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {tr(
-            "Un problème, une idée, un graphique qui vous manque : écrivez à l'équipe DataClira. Vous suivez la réponse ici.",
-            "A problem, an idea, a missing chart: write to the DataClira team. You follow the answer here.",
+            "Un problème, une idée, un graphique qui vous manque : écrivez à l'équipe Moko. Vous suivez la réponse ici.",
+            "A problem, an idea, a missing chart: write to the Moko team. You follow the answer here.",
           )}
         </p>
       </header>
@@ -148,7 +149,7 @@ function NewTicketForm({ orgs, onCreated }: { orgs: CloudOrg[]; onCreated: () =>
       toast.error(supportError(error));
       return;
     }
-    toast.success(tr("Demande envoyée à l'équipe DataClira.", "Request sent to the DataClira team."));
+    toast.success(tr("Demande envoyée à l'équipe Moko.", "Request sent to the Moko team."));
     void data;
     setTitle("");
     setBody("");

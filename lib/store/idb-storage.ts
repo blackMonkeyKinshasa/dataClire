@@ -193,7 +193,7 @@ export function createIdbStorage<S>(): PersistStorage<S> & { flush: () => Promis
       // `savedAt` départage IndexedDB et la copie de secours au chargement suivant.
       serialized = JSON.stringify({ ...value, savedAt: Date.now() });
     } catch (error) {
-      console.error("DataClira: sérialisation du workbench impossible", error);
+      console.error("Moko: sérialisation du workbench impossible", error);
       return chain;
     }
     if (closing && hasIdb()) {
@@ -213,7 +213,7 @@ export function createIdbStorage<S>(): PersistStorage<S> & { flush: () => Promis
         }
       })
       .catch((error) => {
-        console.error("DataClira: échec de sauvegarde locale", error);
+        console.error("Moko: échec de sauvegarde locale", error);
       });
     return chain;
   }

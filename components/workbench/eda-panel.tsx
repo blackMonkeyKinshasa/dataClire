@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { BarChart3, ChevronDown } from "lucide-react";
+import { ChartBar, ChartColumn, ChevronDown, Grid3x3, Table2 } from "lucide-react";
 import { CollapsibleCard } from "@/components/ui/collapsible";
 import { HeadingWithHelp } from "@/components/ui/field-help";
 import { completeness, crosstab, describeNumeric, frequencyTable, histogramBins } from "@/lib/engine/stats";
@@ -45,6 +45,7 @@ export function EdaPanel({ project }: { project: Project }) {
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <CollapsibleCard
           storageKey="eda-numeric"
+      icon={ChartColumn}
           name={tr("la distribution", "the distribution")}
           className="p-6"
           title={
@@ -101,6 +102,7 @@ export function EdaPanel({ project }: { project: Project }) {
         </CollapsibleCard>
         <CollapsibleCard
           storageKey="eda-frequencies"
+      icon={ChartBar}
           name={tr("les fréquences", "the frequencies")}
           className="p-6"
           title={
@@ -140,6 +142,7 @@ export function EdaPanel({ project }: { project: Project }) {
       {table && (
         <CollapsibleCard
           storageKey="eda-crosstab"
+      icon={Table2}
           name={tr("le tableau croisé", "the pivot table")}
           className="p-6 overflow-x-auto"
           title={
@@ -235,15 +238,13 @@ function CompletenessMatrix({ project }: { project: Project }) {
   return (
     <CollapsibleCard
       storageKey="eda-completeness"
+      icon={Grid3x3}
       name={tr("la matrice", "the matrix")}
       className="p-6"
       title={
-        <span className="flex items-center gap-2">
-          <BarChart3 className="size-5 shrink-0 text-cyan-500" aria-hidden />
-          <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.completeness}>
-            {tr("Matrice de complétude des variables", "Variable completeness matrix")}
-          </HeadingWithHelp>
-        </span>
+        <HeadingWithHelp as="h3" className="text-sm" help={HELP.eda.completeness}>
+          {tr("Matrice de complétude des variables", "Variable completeness matrix")}
+        </HeadingWithHelp>
       }
       summary={
         <>

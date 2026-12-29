@@ -82,6 +82,7 @@ test("inscription, localisation proposée d'après l'IP (en-têtes de l'héberge
   await page.setExtraHTTPHeaders({ "x-vercel-ip-country": "CD", "x-vercel-ip-city": "Kinshasa" });
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -206,6 +207,7 @@ test("au-dessus de 90 % : publication publique, rapport téléchargeable", async
 async function signUp(target: Page, address: string, name: string) {
   await target.goto("/login");
   await target.getByLabel("Email").fill(address);
+  await target.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await target.getByRole("button", { name: "Recevoir un code" }).click();
   await target.getByLabel("Code à 6 chiffres").fill(await emailCode(address));
   await target.getByRole("button", { name: "Valider le code" }).click();

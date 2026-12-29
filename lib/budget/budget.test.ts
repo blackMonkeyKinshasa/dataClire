@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { budgetSummary, expensesCsv, expensesWithoutReceipt, formatBytes, lineAmount, parseAmount, receiptProblem, type BudgetLine, type Expense, type Receipt } from "./budget";
+import { budgetSummary, expensesCsv, expensesWithoutReceipt, formatBytes, lineAmount, lineQuantity, parseAmount, quantityLabel, receiptProblem, type BudgetLine, type Expense, type Receipt } from "./budget";
 
 const line = (patch: Partial<BudgetLine>): BudgetLine => ({
   id: "l",
@@ -31,6 +31,14 @@ const expense = (patch: Partial<Expense>): Expense => ({
 test("prévision : quantité × coût unitaire, au centime", () => {
   assert.equal(lineAmount(240, 25000), 6_000_000);
   assert.equal(lineAmount(3, 0.1), 0.3);
+  assert.equal(lineAmount(lineQuantity(12, 20), 15), 3600);
+  assert.equal(lineQuantity(3, null), 3);
+  assert.equal(quantityLabel({ quantity: 240, units: 12, duration: 20, duration_unit: "day" }), "12 × 20 jours");
+  assert.equal(quantityLabel({ quantity: 3, units: 3, duration: 1, duration_unit: "month" }), "3 × 1 mois");
+  assert.equal(quantityLabel({ quantity: 5 }), "5");
+  assert.equal(quantityLabel({ category: "person", quantity: 240, units: 12, duration: 20, duration_unit: "day" }), "12 personnes × 20 jours");
+  assert.equal(quantityLabel({ category: "litre", quantity: 1 }), "1 litre");
+  assert.equal(quantityLabel({ category: "salary", quantity: 6, units: 2, duration: 3, duration_unit: "piece" }), "2 × 3 pièces");
 });
 
 test("récapitulatif : totaux, reste, part des salaires", () => {

@@ -93,22 +93,26 @@ export type OrgDashboard = {
 export type OrgAlert = { severity: string; code: string; message: string; entity_id: string | null };
 export type OrgError = { at: string; level: string; source: string; code: string; message: string };
 
-export type OrgBundle = { dashboard: OrgDashboard; alerts: OrgAlert[]; errors: OrgError[] };
+export type SurveyToImport = { id: string; title: string; project: string; not_imported: number };
+
+export type OrgBundle = { dashboard: OrgDashboard; alerts: OrgAlert[]; errors: OrgError[]; toImport: SurveyToImport[] };
 
 const isAdmin = (role: string) => role === "owner" || role === "admin";
 
 export async function fetchOrgBundle(org: string, days: number, role: string): Promise<OrgBundle | null> {
   const supabase = createClient();
-  const [dashboard, alerts, errors] = await Promise.all([
+  const [dashboard, alerts, errors, toImport] = await Promise.all([
     supabase.rpc("org_dashboard", { p_org: org, p_days: days }),
     isAdmin(role) ? supabase.rpc("org_alerts", { p_org: org }) : Promise.resolve({ data: [], error: null }),
     isAdmin(role) ? supabase.rpc("org_recent_errors", { p_org: org, p_days: Math.min(days, 90) }) : Promise.resolve({ data: [], error: null }),
+    supabase.rpc("org_surveys_to_import", { p_org: org }),
   ]);
   if (dashboard.error || !dashboard.data) return null;
   return {
     dashboard: dashboard.data as OrgDashboard,
     alerts: (alerts.data ?? []) as OrgAlert[],
     errors: (errors.data ?? []) as OrgError[],
+    toImport: (toImport.data ?? []) as SurveyToImport[],
   };
 }
 

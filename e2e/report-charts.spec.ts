@@ -29,6 +29,8 @@ async function openWriter(page: Page, csv?: string) {
   if (csv) {
     await page.locator("#name").fill("Étude graphiques");
     await page.locator("#file").setInputFiles({ name: "etude.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  } else {
+    await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   }
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 60_000 });

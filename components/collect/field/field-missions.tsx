@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { Camera, CircleCheck, Clock, FilePenLine, FileText, Loader2, Plus, Receipt, Send, Trash2, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import {
   cloudMissionExpense,
@@ -179,8 +180,8 @@ export function FieldMissionsPanel({ agentId, online, refreshKey }: { agentId: s
 
   return (
     <section className="space-y-3" aria-labelledby="field-missions-title" data-testid="field-missions">
-      <h2 id="field-missions-title" className="flex items-center gap-2 text-lg font-semibold">
-        <Wallet className="size-5 text-cyan-700 dark:text-cyan-300" aria-hidden />
+      <h2 id="field-missions-title" className="flex items-center gap-3 text-lg font-semibold">
+        <IconTile icon={Wallet} />
         {tr("Mes missions", "My missions")}
       </h2>
       {pending.length > 0 && (
@@ -261,7 +262,7 @@ function MissionCard({
             [totals.inHand >= 0 ? tr("Argent en main", "Cash in hand") : tr("Avancé de votre poche", "Paid from your pocket"), money(Math.abs(totals.inHand))],
           ] as Array<[string, string]>
         ).map(([label, value]) => (
-          <div key={label} className="rounded-lg border border-border bg-background/60 px-3 py-2">
+          <div key={label} className="rounded-lg bg-muted/50 px-3 py-2.5">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="font-semibold tabular-nums">{value}</dd>
           </div>

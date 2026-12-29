@@ -48,6 +48,7 @@ test("chercheur cloud → enquêteur (code) → fiche hors ligne → reçue dans
   // 1. Compte chercheur (code e-mail + fiche de bienvenue).
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();

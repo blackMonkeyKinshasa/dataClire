@@ -7,15 +7,17 @@ import { SurveyWorkspace } from "@/components/collect/survey-workspace";
 import { hasCloudAccount } from "@/lib/auth/account";
 import { useAppStore } from "@/lib/store/app-store";
 
-export default function CollectSurveyPage({ params }: { params: Promise<{ id: string }> }) {
+export default function CollectSurveyPage({ params, searchParams }: PageProps<"/app/collect/[id]">) {
   const { id } = use(params);
+  // « ?vue=donnees » : ouvre directement les fiches reçues (lien du tableau de bord).
+  const initialTab = use(searchParams).vue === "donnees" ? "data" : "form";
   const cloud = useAppStore((state) => hasCloudAccount(state.user));
   return (
     <div className="mx-auto max-w-6xl">
       {cloud ? (
-        <CloudCollectGate surveyId={id}>{() => <SurveyWorkspace surveyId={id} />}</CloudCollectGate>
+        <CloudCollectGate surveyId={id}>{() => <SurveyWorkspace surveyId={id} initialTab={initialTab} />}</CloudCollectGate>
       ) : (
-        <SupervisorGate>{() => <SurveyWorkspace surveyId={id} />}</SupervisorGate>
+        <SupervisorGate>{() => <SurveyWorkspace surveyId={id} initialTab={initialTab} />}</SupervisorGate>
       )}
     </div>
   );

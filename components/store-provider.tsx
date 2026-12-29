@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { SessionSync } from "@/components/auth/session-sync";
 import { LogoMark } from "@/components/brand/logo";
 import { tr } from "@/lib/i18n";
 import { isCloudAuthEnabled, isLocalOnlyMode } from "@/lib/auth/mode";
+import { finishLeaving } from "@/lib/auth/session";
 import { loadWasmKernels } from "@/lib/engine/kernels";
 import { openWorkspace, useAppStore } from "@/lib/store/app-store";
 import { createClient } from "@/lib/supabase/client";
@@ -27,6 +29,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Faux pendant un changement de compte : ne jamais montrer les projets d'un autre compte.
   const hydrated = useAppStore((state) => state.hydrated);
   const [failed, setFailed] = useState(false);
+  // Seul le studio affiche des projets : ailleurs (connexion, accueil…), la page reste en
+  // place pendant le changement de compte au lieu d'être démontée puis remontée.
+  const pathname = usePathname();
+  const inStudio = pathname === "/app" || pathname.startsWith("/app/");
+
+  // Déconnexion : le profil disparaît avec le studio, avant la première image de la page d'arrivée.
+  useLayoutEffect(() => finishLeaving(), [pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,7 +49,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // Projets cloud : enregistrement automatique du travail (ADR 0028).
         if (isCloudAuthEnabled()) installCloudAutosync();
       } catch (error) {
-        console.error("DataClira: restauration locale impossible", error);
+        console.error("Moko: restauration locale impossible", error);
         if (!cancelled) setFailed(true);
       }
       const state = useAppStore.getState();
@@ -58,7 +67,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (!ready || !hydrated) {
+  if (!ready || (!hydrated && inStudio)) {
     return (
       <div
         role="status"
@@ -66,7 +75,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       >
         <LogoMark className="size-16 animate-pulse rounded-xl" />
         <p className="text-xl font-semibold text-foreground">
-          Data<span className="text-cyan-600 dark:text-cyan-400">Clira</span>
+          Moko
         </p>
         <p>{tr("Chargement de vos projets…", "Loading your projects…")}</p>
       </div>

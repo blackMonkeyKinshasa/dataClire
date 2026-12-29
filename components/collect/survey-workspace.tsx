@@ -24,14 +24,14 @@ import { cn, formatDateTime } from "@/lib/utils";
 
 type Tab = "form" | "data" | "teams" | "zones" | "reports";
 
-export function SurveyWorkspace({ surveyId }: { surveyId: string }) {
+export function SurveyWorkspace({ surveyId, initialTab = "form" }: { surveyId: string; initialTab?: Tab }) {
   const adminApi = useAdminApi();
   // Équipes (plusieurs superviseurs par enquête) : comptes cloud seulement (ADR 0019).
   const cloud = useCollectMode() === "cloud";
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [draft, setDraft] = useState<SurveyForm | null>(null);
   const [saving, setSaving] = useState<"idle" | "pending" | "saving" | "error">("idle");
-  const [tab, setTab] = useState<Tab>("form");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [confirmDialog, confirm] = useConfirm();

@@ -1,4 +1,4 @@
-# DataClira — base Supabase
+# Moko — base Supabase
 
 Source unique du schéma : les migrations SQL de `supabase/migrations/`
 ([ADR 0006](adr/0006-migrations-supabase-source-unique.md)). Pas d'ORM : le web utilise

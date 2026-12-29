@@ -97,6 +97,7 @@ export function TransformCard({ project, onChange }: { project: Project; onChang
   return (
     <CollapsibleCard
       storageKey="codebook-transform"
+      icon={Calculator}
       name={tr("la transformation de colonnes", "column transforms")}
       className="p-4"
       bodyClassName="space-y-3"

@@ -142,7 +142,7 @@ export function QrScanner({ onCode, onClose }: { onCode: (code: string) => void;
             </div>
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {wrongCode
-                ? tr("Ce QR code n'est pas un code d'accès DataClira. Visez celui donné par votre superviseur.", "This QR code isn't a DataClira access code. Aim at the one from your supervisor.")
+                ? tr("Ce QR code n'est pas un code d'accès Moko. Visez celui donné par votre superviseur.", "This QR code isn't a Moko access code. Aim at the one from your supervisor.")
                 : state === "starting"
                   ? tr("Ouverture de l'appareil photo…", "Opening the camera…")
                   : tr("Placez le QR code donné par votre superviseur dans le cadre.", "Place the QR code from your supervisor inside the frame.")}

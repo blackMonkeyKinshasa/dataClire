@@ -9,6 +9,7 @@ import { PublicationBadges, PublicationsShell } from "@/components/publications/
 import { PublicationActions } from "@/components/publications/publication-actions";
 import { publicationSocial, type PublicationSocial } from "@/lib/publications/social";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { Label, Textarea } from "@/components/ui/input";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -98,8 +99,8 @@ export function PublicationViewer({ id }: { id: string }) {
               <BadgeCheck className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden />
               <span>
                 {tr(
-                  `Publié par une organisation vérifiée : l'équipe DataClira a contrôlé l'identité de « ${publication.publisher} » (nom légal, enregistrement, site officiel).`,
-                  `Published by a verified organisation: the DataClira team checked the identity of “${publication.publisher}” (legal name, registration, official website).`,
+                  `Publié par une organisation vérifiée : l'équipe Moko a contrôlé l'identité de « ${publication.publisher} » (nom légal, enregistrement, site officiel).`,
+                  `Published by a verified organisation: the Moko team checked the identity of “${publication.publisher}” (legal name, registration, official website).`,
                 )}
               </span>
             </p>
@@ -111,18 +112,18 @@ export function PublicationViewer({ id }: { id: string }) {
         </header>
 
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+          <dl className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-card py-3 text-sm [&>div]:flex [&>div]:flex-col [&>div]:justify-between [&>div]:px-4">
             <div>
               <dt className="text-xs text-muted-foreground">{tr("Lignes analysées", "Rows analysed")}</dt>
-              <dd className="font-mono font-semibold">{formatNumber(publication.row_count ?? 0)}</dd>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums">{formatNumber(publication.row_count ?? 0)}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">{tr("Variables", "Variables")}</dt>
-              <dd className="font-mono font-semibold">{publication.column_count ?? 0}</dd>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums">{publication.column_count ?? 0}</dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">{tr("Cellules remplies", "Filled cells")}</dt>
-              <dd className="font-mono font-semibold">{publication.completeness ?? 0} %</dd>
+              <dd className="mt-0.5 text-lg font-semibold tabular-nums">{publication.completeness ?? 0} %</dd>
             </div>
           </dl>
           <div className="flex flex-wrap gap-2">
@@ -325,8 +326,8 @@ function Comments({ publication, userId }: { publication: PublicationDetail; use
 
   return (
     <section id="comments" aria-labelledby={`${ids}-title`} className="max-w-3xl scroll-mt-6 space-y-4" data-testid="publication-comments">
-      <h2 id={`${ids}-title`} className="flex items-center gap-2 text-lg font-semibold">
-        <MessageSquare className="size-5" aria-hidden />
+      <h2 id={`${ids}-title`} className="flex items-center gap-3 text-lg font-semibold">
+        <IconTile icon={MessageSquare} />
         {tr("Commentaires", "Comments")}
         {count > 0 && <span className="font-mono text-sm font-normal text-muted-foreground">({count})</span>}
       </h2>

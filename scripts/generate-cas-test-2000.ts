@@ -1,6 +1,6 @@
 /**
  * Cas d'exemple « 2000 enfants » : données SYNTHÉTIQUES (aucun enfant réel) pour tester
- * DataClira de A à Z. Toujours le même fichier : générateur à graine fixe.
+ * Moko de A à Z. Toujours le même fichier : générateur à graine fixe.
  *
  *   npx tsx scripts/generate-cas-test-2000.ts
  *

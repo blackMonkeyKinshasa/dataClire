@@ -72,6 +72,7 @@ test("une seule page : /signup mène à /login, /bienvenue exige une session", a
 test("nouveau compte : code e-mail, puis fiche /bienvenue (téléphone facultatif, localisation)", async () => {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -107,6 +108,7 @@ test("projet cloud : données brutes envoyées dans l'espace personnel", async (
   await expect(choice.getByRole("radio", { name: /Seulement sur cet appareil/ })).toBeChecked();
   await choice.getByRole("radio", { name: /Dans le cloud/ }).check();
   await page.getByRole("textbox", { name: "Nom du projet" }).fill(CLOUD);
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await expect(page.getByText("Projet enregistré dans le cloud.")).toBeVisible();
@@ -119,9 +121,23 @@ test("projet cloud : données brutes envoyées dans l'espace personnel", async (
               where p.name = '${CLOUD}'`)).toBe("1");
 });
 
+test("projet cloud créé vide : envoyé au premier import", async () => {
+  const name = `Cloud vide ${Date.now()}`;
+  await page.goto("/app/onboarding");
+  await page.getByRole("group", { name: "Où garder ce projet ?" }).getByRole("radio", { name: /Dans le cloud/ }).check();
+  await page.getByRole("textbox", { name: "Nom du projet" }).fill(name);
+  await page.getByRole("button", { name: "Créer un projet vide" }).click();
+  await page.waitForURL(/\/app\/projects\/[^/]+$/);
+  await expect(page.getByText(/dès le premier import/)).toBeVisible();
+  await page.locator("#file").setInputFiles({ name: "mesures.csv", mimeType: "text/csv", buffer: Buffer.from("id,poids\nA1,10\nA2,11") });
+  await page.getByRole("button", { name: "Importer les données" }).click();
+  await expect(page.getByText(/Enregistré dans le cloud/).first()).toBeVisible();
+});
+
 test("projet local : rien n'est envoyé ; badges dans la liste", async () => {
   await page.goto("/app/onboarding");
   await page.getByRole("textbox", { name: "Nom du projet" }).fill(LOCAL);
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   expect(sql(`select count(*) from public.research_projects where name = '${LOCAL}'`)).toBe("0");
@@ -157,7 +173,7 @@ test("supervision de l'espace (propriétaire)", async () => {
 });
 
 test("console /admin : refus sans rôle, puis TOTP et incident", async () => {
-  // Pas encore membre de l'équipe DataClira : la double authentification passe, l'accès non.
+  // Pas encore membre de l'équipe Moko : la double authentification passe, l'accès non.
   await page.goto("/admin");
   await page.getByRole("button", { name: "Commencer" }).click();
   const secret = (await page.getByTestId("totp-secret").textContent())!.trim();
@@ -196,6 +212,7 @@ test("second appareil : connexion par code, projet cloud ouvert localement", asy
   await expect(other.getByRole("link", { name: "Entrez votre code d’accès" })).toBeVisible();
   const before = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`).then((r) => r.json());
   await other.getByLabel("Email").fill(email);
+  await other.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await other.getByRole("button", { name: "Recevoir un code" }).click();
   await expect.poll(async () => (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`).then((r) => r.json())).messages_count)
     .toBeGreaterThan(before.messages_count);

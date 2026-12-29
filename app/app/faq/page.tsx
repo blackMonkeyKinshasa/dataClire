@@ -27,6 +27,7 @@ import { isCloudAuthEnabled } from "@/lib/auth/mode";
 import { FAQ_CATEGORIES, faqEntries, searchFaq, type FaqCategory, type FaqEntry } from "@/lib/help/faq";
 import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { IconTile } from "@/components/ui/section-header";
 
 const ICONS: Record<FaqCategory, LucideIcon> = {
   import: Upload,
@@ -221,7 +222,7 @@ export default function FaqPage() {
             onChange={(event) => setQuery(event.target.value)}
             placeholder={tr("Chercher : fusionner, supprimer, indicateurs, zscore06…", "Search: merge, delete, indicators, zscore06…")}
             aria-label={tr("Chercher dans la FAQ", "Search the FAQ")}
-            className="h-12 bg-background pl-10 pr-10 text-base sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+            className="h-12 bg-card pl-10 pr-10 text-base sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
           />
           {query && (
             <button
@@ -251,8 +252,8 @@ export default function FaqPage() {
         )}
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <nav aria-label={tr("Thèmes", "Topics")} className="lg:sticky lg:top-4 lg:self-start">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <nav aria-label={tr("Thèmes", "Topics")} className="min-w-0 lg:sticky lg:top-4 lg:self-start">
           <p className="mb-2 hidden px-3 text-xs font-semibold text-muted-foreground lg:block">{tr("Thèmes", "Topics")}</p>
           <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
             {(["all", ...categories] as const).map(topicButton)}
@@ -287,9 +288,7 @@ export default function FaqPage() {
                 return (
                   <section key={key} className="space-y-2.5" aria-labelledby={`faq-${key}`}>
                     <div className="flex items-center gap-2.5">
-                      <span className="grid size-8 place-items-center rounded-lg bg-cyan-500/10 text-cyan-700 dark:text-cyan-400" aria-hidden>
-                        <Icon className="size-4" />
-                      </span>
+                      <IconTile icon={Icon} />
                       <h2 id={`faq-${key}`} className="text-base font-semibold">
                         {name(key)}
                       </h2>
@@ -306,16 +305,14 @@ export default function FaqPage() {
           )}
 
           <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center">
-            <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground" aria-hidden>
-              <MessagesSquare className="size-5" />
-            </span>
+            <IconTile icon={MessagesSquare} />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">{tr("Vous n'avez pas trouvé ?", "Didn't find it?")}</p>
               <p className="text-sm text-muted-foreground">
                 {isCloudAuthEnabled()
                   ? tr(
-                      "Posez votre question à l'équipe DataClira : la réponse arrive dans « Assistance ».",
-                      "Ask the DataClira team: the answer arrives in “Support”.",
+                      "Posez votre question à l'équipe Moko : la réponse arrive dans « Assistance ».",
+                      "Ask the Moko team: the answer arrives in “Support”.",
                     )
                   : tr(
                       "Les (?) à côté des champs expliquent chaque réglage, et « Revoir le guide pas à pas » reprend la visite.",

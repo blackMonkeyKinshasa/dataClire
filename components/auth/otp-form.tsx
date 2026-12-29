@@ -11,8 +11,12 @@ import { applyAuthUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { needsOnboarding, onboardingUrl, safeNext } from "@/lib/auth/onboarding";
+import { recordTerms, termsMetadata } from "@/lib/auth/terms";
 import { captchaSiteKey, isCaptchaCancelled } from "@/lib/auth/captcha";
 import { getLocale, tr } from "@/lib/i18n";
+
+/** Identifiant du formulaire d'e-mail : la case des conditions s'y rattache (`form`). */
+export const OTP_EMAIL_FORM = "otp-email-form";
 
 const RESEND_SECONDS = 60;
 const SITE_KEY = captchaSiteKey();
@@ -83,6 +87,8 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
       options: {
         captchaToken,
         shouldCreateUser: true,
+        // Écrit seulement si l'e-mail crée un compte ; sinon, voir recordTerms.
+        data: termsMetadata(),
       },
     });
     captcha.current?.resetCaptcha();
@@ -124,6 +130,7 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
     }
 
     setPending(true);
+    let opened = false;
     try {
       const supabase = createClient();
       const { data, error } = await supabase.auth.verifyOtp({
@@ -137,6 +144,7 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
         );
         return;
       }
+      await recordTerms(supabase, data.user);
       await applyAuthUser(data.user);
       const target = safeNext(next ?? linkNext);
       if (await needsOnboarding(supabase, data.user.id)) {
@@ -147,8 +155,10 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
         router.push(target);
       }
       router.refresh();
+      opened = true;
     } finally {
-      setPending(false);
+      // Réussi : le bouton reste en attente jusqu'à la page suivante.
+      if (!opened) setPending(false);
     }
   }
 
@@ -234,7 +244,7 @@ export function OtpForm({ submitLabel, next }: OtpFormProps) {
   }
 
   return (
-    <form className="space-y-4" onSubmit={onEmailSubmit}>
+    <form id={OTP_EMAIL_FORM} className="space-y-4" onSubmit={onEmailSubmit}>
       <div>
         <Label htmlFor="email">Email</Label>
         <Input

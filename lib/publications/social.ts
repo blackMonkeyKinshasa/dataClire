@@ -61,7 +61,7 @@ export function shareTargets(url: string, title: string): ShareTarget[] {
     {
       id: "email",
       label: tr("E-mail", "Email"),
-      href: `mailto:?subject=${t}&body=${encodeURIComponent(tr(`À lire sur DataClira : ${title}\n${url}`, `Worth reading on DataClira: ${title}\n${url}`))}`,
+      href: `mailto:?subject=${t}&body=${encodeURIComponent(tr(`À lire sur Moko : ${title}\n${url}`, `Worth reading on Moko: ${title}\n${url}`))}`,
     },
   ];
 }

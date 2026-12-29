@@ -3,9 +3,11 @@
 import { useEffect, useMemo } from "react";
 import { workbenchGroups, workbenchTabs } from "@/components/workbench/workbench-tabs";
 import { useWorkbenchNav } from "@/lib/store/workbench-nav";
-import { AlertTriangle, CheckCircle2, Compass, Loader2, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Compass, Loader2, ShieldCheck, Wallet } from "lucide-react";
 import { StartGuide, useGuideHidden } from "@/components/workbench/start-guide";
 import { Button } from "@/components/ui/button";
+import { LinkButton } from "@/components/ui/link-button";
+import { DEMO_PROJECT_ID, hasCloudAccount } from "@/lib/auth/account";
 import { AuditPanel, ExportPanel } from "@/components/workbench/audit-export";
 import { ReportBuilder } from "@/components/workbench/report-builder";
 import { CodebookPanel } from "@/components/workbench/codebook-panel";
@@ -22,13 +24,28 @@ import { researchTypeMeta } from "@/lib/engine/research-types";
 import { Badge } from "@/components/ui/card";
 import { FieldHelp } from "@/components/ui/field-help";
 import { HELP } from "@/lib/help/copy";
-import { useAppStore } from "@/lib/store/app-store";
+import { isEmptyProject, useAppStore } from "@/lib/store/app-store";
+import { ImportForm } from "@/components/onboarding/import-form";
 import { tableBytes } from "@/lib/engine/table";
 import { usePipelineStatus } from "@/lib/store/app-store";
 import { tipProps } from "@/components/ui/action-tip";
 import { cn, formatBytes } from "@/lib/utils";
 import type { Project, WorkbenchTab } from "@/types";
 import { formatNumber, tr } from "@/lib/i18n";
+
+/** Budget du projet, avec ou sans collecte de terrain (compte requis). */
+function BudgetLink({ project }: { project: Project }) {
+  const user = useAppStore((state) => state.user);
+  if (!hasCloudAccount(user) || project.id === DEMO_PROJECT_ID) return null;
+  const link = project.cloud ?? project.budget;
+  const query = new URLSearchParams({ tab: "budget", project: link?.projectId ?? `local:${project.id}`, ...(link ? { space: link.orgId } : {}) });
+  return (
+    <LinkButton href={`/app/organisation?${query}`} size="sm" variant="outline" tip={tr("Prévoir et suivre l'argent de ce projet : postes, dépenses, justificatifs", "Plan and follow this project's money: items, expenses, receipts")}>
+      <Wallet className="size-4" aria-hidden />
+      {tr("Budget", "Budget")}
+    </LinkButton>
+  );
+}
 
 export function Workbench({ projectId }: { projectId: string }) {
   const project = useAppStore((state) => state.projects.find((item) => item.id === projectId));
@@ -45,10 +62,13 @@ export function Workbench({ projectId }: { projectId: string }) {
   const rawBytes = useMemo(() => (raw ? tableBytes(raw) : 0), [raw]);
   useRemoteAutoSync(project);
 
+  const empty = project ? isEmptyProject(project) : false;
+
   // Le menu latéral affiche les étapes de ce projet tant que la page est ouverte.
   useEffect(() => {
-    if (projectName !== undefined) openNav({ id: projectId, name: projectName, rows: rowCount });
-  }, [openNav, projectId, projectName, rowCount]);
+    // Projet vide : pas d'étapes à proposer avant le premier import.
+    if (projectName !== undefined && !empty) openNav({ id: projectId, name: projectName, rows: rowCount });
+  }, [openNav, projectId, projectName, rowCount, empty]);
   useEffect(() => () => closeNav(projectId), [closeNav, projectId]);
 
   if (!project) {
@@ -57,6 +77,24 @@ export function Workbench({ projectId }: { projectId: string }) {
 
   function save(next: Project) {
     updateProject(projectId, () => next);
+  }
+
+  if (empty) {
+    return (
+      <div className="min-w-0 max-w-full space-y-6">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold">{project.name}</h1>
+            {project.discipline && <Badge>{project.discipline}</Badge>}
+            <Badge tone="indigo">{researchTypeMeta(project.researchType).label}</Badge>
+            <EditProjectButton project={project} />
+            <BudgetLink project={project} />
+          </div>
+          {project.description && <p className="mt-1 text-sm text-muted-foreground">{project.description}</p>}
+        </div>
+        <ImportForm target={project} />
+      </div>
+    );
   }
 
   return (
@@ -92,6 +130,7 @@ export function Workbench({ projectId }: { projectId: string }) {
               Guide
             </Button>
           )}
+          <BudgetLink project={project} />
           <PublishButton project={project} />
           <PipelineIndicator projectId={project.id} />
         </div>

@@ -2,11 +2,12 @@
 
 import { FormEvent, useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { KeyRound, LayoutDashboard, Lock, LogIn, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Logo } from "@/components/brand/logo";
 import { BackButton } from "@/components/layout/back-bar";
 import { Button } from "@/components/ui/button";
+import { IconTile, SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { StatusPill, fmt } from "@/components/monitoring/ui";
@@ -31,7 +32,7 @@ import { tr } from "@/lib/i18n";
 type Gate = "loading" | "signed-out" | "enroll" | "verify" | "ready" | "forbidden";
 
 /**
- * Console de l'équipe DataClira (ADR 0011) : agrégats seulement, jamais de données de recherche.
+ * Console de l'équipe Moko (ADR 0011) : agrégats seulement, jamais de données de recherche.
  * Double authentification (TOTP, niveau aal2) exigée par la base elle-même.
  */
 export default function AdminPage() {
@@ -55,7 +56,7 @@ export default function AdminPage() {
     for (const factor of factors?.all ?? []) {
       if (factor.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: factor.id });
     }
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `DataClira ${new Date().toISOString().slice(0, 10)}` });
+    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Moko ${new Date().toISOString().slice(0, 10)}` });
     if (error || !data) return toast.error(tr("Activation impossible. Réessayez.", "Could not start enrolment. Try again."));
     setEnroll({ factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
     setFactorId(data.id);
@@ -74,7 +75,7 @@ export default function AdminPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <BackButton fallback="/app" />
-          <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
+          <Link href="/" aria-label={tr("Accueil Moko", "Moko home")}>
             <Logo />
           </Link>
         </div>
@@ -86,8 +87,8 @@ export default function AdminPage() {
       {gate === "loading" ? <p className="text-sm text-muted-foreground">{tr("Vérification…", "Checking…")}</p> : null}
       {gate === "signed-out" ? (
         <Card className="mx-auto max-w-md p-6 text-sm">
-          <h1 className="text-xl font-semibold">{tr("Connexion requise", "Sign-in required")}</h1>
-          <p className="mt-2 text-muted-foreground">{tr("Réservé à l’équipe DataClira.", "DataClira team only.")}</p>
+          <SectionHeader icon={LogIn} title={<h1 className="text-xl font-semibold">{tr("Connexion requise", "Sign-in required")}</h1>} />
+          <p className="mt-2 text-muted-foreground">{tr("Réservé à l’équipe Moko.", "Moko team only.")}</p>
           <Link href="/login" className="mt-4 inline-block text-cyan-700 underline dark:text-cyan-400">
             {tr("Se connecter", "Sign in")}
           </Link>
@@ -95,7 +96,7 @@ export default function AdminPage() {
       ) : null}
       {gate === "enroll" ? (
         <Card className="mx-auto max-w-md space-y-4 p-6">
-          <h1 className="text-xl font-semibold">{tr("Activer la double authentification", "Turn on two-factor authentication")}</h1>
+          <SectionHeader icon={KeyRound} title={<h1 className="text-xl font-semibold">{tr("Activer la double authentification", "Turn on two-factor authentication")}</h1>} />
           {enroll ? (
             <>
               <p className="text-sm text-muted-foreground">
@@ -130,16 +131,16 @@ export default function AdminPage() {
       ) : null}
       {gate === "verify" ? (
         <Card className="mx-auto max-w-md space-y-4 p-6">
-          <h1 className="text-xl font-semibold">{tr("Code de l’application d’authentification", "Authenticator app code")}</h1>
+          <SectionHeader icon={KeyRound} title={<h1 className="text-xl font-semibold">{tr("Code de l’application d’authentification", "Authenticator app code")}</h1>} />
           <CodeForm onSubmit={verify} />
         </Card>
       ) : null}
       {gate === "ready" ? <Console onForbidden={forbid} /> : null}
       {gate === "forbidden" ? (
         <Card className="mx-auto max-w-md p-6 text-sm">
-          <h1 className="text-xl font-semibold">{tr("Accès refusé", "Access denied")}</h1>
+          <SectionHeader icon={Lock} title={<h1 className="text-xl font-semibold">{tr("Accès refusé", "Access denied")}</h1>} />
           <p className="mt-2 text-muted-foreground">
-            {tr("Ce compte ne fait pas partie de l’équipe DataClira.", "This account is not part of the DataClira team.")}
+            {tr("Ce compte ne fait pas partie de l’équipe Moko.", "This account is not part of the Moko team.")}
           </p>
         </Card>
       ) : null}
@@ -233,14 +234,16 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
     { key: "verifications" as const, label: tr("Vérifications", "Verifications"), badge: d.verifications_pending || undefined },
     { key: "support" as const, label: tr("Assistance", "Support"), badge: supportWaiting || undefined },
     { key: "site" as const, label: tr("Site public", "Public site") },
-    { key: "staff" as const, label: tr("Équipe DataClira", "DataClira team") },
+    { key: "staff" as const, label: tr("Équipe Moko", "Moko team") },
     { key: "roles" as const, label: tr("Rôles et droits", "Roles and rights") },
   ];
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="flex min-w-0 items-start gap-4">
+          <IconTile icon={LayoutDashboard} className="size-12 max-sm:hidden" />
+          <div className="min-w-0">
           <h1 className="text-2xl font-semibold">{tr("Console de la plateforme", "Platform console")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {tr(
@@ -248,6 +251,7 @@ function Console({ onForbidden }: { onForbidden: () => void }) {
               `Your role: ${roleLabel(d.role)} · aggregates only, no research data.`,
             )}
           </p>
+          </div>
         </div>
         <div className="flex items-end gap-2">
           <PeriodPicker value={period} onChange={setPeriod} />
@@ -325,11 +329,11 @@ function Incidents({ incidents, onChange, canAct }: { incidents: Incident[]; onC
 
   return (
     <Card className="space-y-4 p-4">
-      <h2 className="text-base font-semibold">{tr("Incidents en cours", "Ongoing incidents")}</h2>
+      <SectionHeader divider icon={TriangleAlert} title={<h2 className="text-base font-semibold">{tr("Incidents en cours", "Ongoing incidents")}</h2>} />
       {incidents.length ? (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border rounded-lg border border-border">
           {incidents.map((incident) => (
-            <li key={incident.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+            <li key={incident.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
               <span>
                 <StatusPill status={incident.severity === "minor" ? "warning" : "critical"} label={incident.severity} />{" "}
                 <span className="font-semibold">{incident.title}</span> · {incident.status} · {fmt.date(incident.started_at)}
@@ -366,7 +370,7 @@ function Incidents({ incidents, onChange, canAct }: { incidents: Incident[]; onC
           {tr("Publier ou clore un incident demande le rôle « support ».", "Publishing or closing an incident requires the support role.")}
         </p>
       ) : (
-        <form onSubmit={create} className="grid gap-3 md:grid-cols-[2fr_1fr_auto] md:items-end">
+        <form onSubmit={create} className="grid gap-3 rounded-lg bg-muted/50 p-4 md:grid-cols-[2fr_1fr_auto] md:items-end">
           <div>
             <Label htmlFor={`${id}-title`}>{tr("Nouvel incident", "New incident")}</Label>
             <Input

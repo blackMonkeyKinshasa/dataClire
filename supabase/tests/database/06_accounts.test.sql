@@ -2,6 +2,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select * from no_plan();
+-- La tâche pg_cron « dataclira-db-health » ajoute ses propres contrôles toutes les 5 minutes :
+-- table verrouillée et vidée le temps du test (tout est annulé à la fin).
+lock table public.health_checks in share row exclusive mode;
+delete from public.health_checks;
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('a0000000-0000-4000-8000-000000000001', 'alice@example.org', '{"full_name": "Alice", "phone": "+243 81 234 5678"}'),

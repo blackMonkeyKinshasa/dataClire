@@ -1,7 +1,7 @@
 import os from "os";
 import path from "path";
 import type { NextConfig } from "next";
-import { HCAPTCHA_ORIGINS } from "./lib/auth/captcha";
+import { captchaSiteKey, HCAPTCHA_ORIGINS } from "./lib/auth/captcha";
 import { GOOGLE_GSI_ORIGINS } from "./lib/auth/google";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -27,8 +27,8 @@ function supabaseOrigins() {
  *   de next-themes ; `'unsafe-eval'` uniquement en développement (HMR).
  */
 function contentSecurityPolicy() {
-  // hCaptcha (connexion par code e-mail) : seulement si une clé de site est configurée.
-  const captcha = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY?.trim() ? HCAPTCHA_ORIGINS : [];
+  // hCaptcha (connexion par code e-mail) : seulement si la protection est allumée.
+  const captcha = captchaSiteKey() ? HCAPTCHA_ORIGINS : [];
   // Bouton Google officiel : seulement si un ID client est configuré.
   const google = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ? GOOGLE_GSI_ORIGINS : [];
   const scriptSrc = ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", ...captcha, ...google];
@@ -78,7 +78,11 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(self), microphone=(), geolocation=(self), payment=(), usb=(), interest-cohort=()",
   },
-  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  // Bouton Google (mode fenêtre) : accounts.google.com doit pouvoir renvoyer le jeton à la page
+  // qui l'a ouverte. Avec « same-origin », la fenêtre reste blanche sur /gsi/transform.
+  // Sur tout le site, pas seulement /login : après un lien interne (<Link>), le navigateur
+  // garde l'en-tête du premier document chargé (accueil, /app…).
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
 ];
 
@@ -100,14 +104,6 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },
-      {
-        // Bouton Google (mode fenêtre) : la fenêtre accounts.google.com doit pouvoir
-        // renvoyer le jeton à la page qui l'a ouverte. Avec « same-origin », le lien est
-        // coupé et la fenêtre reste blanche sur /gsi/transform. Valeur demandée par la doc
-        // Google, limitée à la page de connexion (la règle ci-dessus est remplacée ici).
-        source: "/login",
-        headers: [{ key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" }],
-      },
       {
         // Rapport PDF d'une publication : affiché dans un cadre de la page de lecture
         // (même origine seulement). Le PDF n'exécute aucun script de l'application.

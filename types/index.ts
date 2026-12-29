@@ -48,7 +48,9 @@ export type DataSource =
   | "redcap"
   | "qualtrics"
   | "collect"
-  | "sample";
+  | "sample"
+  /** Projet créé sans données : l'import se fait plus tard, depuis le projet. */
+  | "empty";
 
 export type CellValue = string | number | boolean | null;
 
@@ -451,6 +453,10 @@ export interface Project {
    */
   storage?: StorageMode;
   cloud?: CloudLink;
+  /** Budget suivi sans envoyer les données : projet cloud qui ne contient que l'argent. */
+  budget?: { orgId: string; projectId: string };
+  /** Projet vide créé « dans le cloud » : espace où l'envoyer dès le premier import. */
+  cloudTarget?: { id: string; name: string };
   imputations?: CellImputation[];
   auditLog: AuditEntry[];
   /** Détail des modifications des entrées récentes du journal (annulation). */

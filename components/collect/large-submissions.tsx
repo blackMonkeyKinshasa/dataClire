@@ -163,6 +163,12 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
         return;
       }
       toast.success(tr(`${formatNumber(table.rowCount)} fiche(s) importées dans un nouveau projet.`, `${formatNumber(table.rowCount)} record(s) imported into a new project.`));
+      // Import de toute l'enquête (sans filtre, sans coupure) : plus rien « à importer » jusqu'ici.
+      if (before === undefined && !filter.agent && !filter.status && !approximate && collected.length) {
+        await adminApi(`surveys/${surveyId}/imported`, { body: { submissionId: collected.at(-1)!.id } }).catch(() =>
+          toast.warning(tr("Import réussi, mais le compteur « pas encore importées » n'a pas pu être mis à jour.", "Import done, but the “not yet imported” counter could not be updated.")),
+        );
+      }
       router.push(`/app/projects/${result.project.id}`);
     } catch (error) {
       toast.error(apiErrorMessage(error));
@@ -348,7 +354,7 @@ export function LargeSubmissions({ surveyId, data, onReload }: { surveyId: strin
               className="min-h-11"
               onClick={() => void importIntoProject()}
               disabled={!approximate && !expected}
-              tip={tr("Créer un projet DataClira avec les fiches de ce filtre et le dictionnaire du questionnaire", "Create a DataClira project with the records of this filter and the questionnaire dictionary")}
+              tip={tr("Créer un projet Moko avec les fiches de ce filtre et le dictionnaire du questionnaire", "Create a Moko project with the records of this filter and the questionnaire dictionary")}
             >
               <DatabaseZap className="size-4" />
               {approximate

@@ -11,7 +11,7 @@ import { locationFromHeaders } from "@/lib/geo";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-export const metadata = { title: "Bienvenue — DataClira" };
+export const metadata = { title: "Bienvenue — Moko" };
 
 /**
  * Première connexion : l'utilisateur complète sa fiche (`profiles`, par son id) et sa

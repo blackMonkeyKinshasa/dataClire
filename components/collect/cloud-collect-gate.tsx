@@ -83,7 +83,10 @@ export function CloudCollectGate({
         const survey = await supabase.from("surveys").select("project_id").eq("id", surveyId).maybeSingle<{ project_id: string }>();
         if (survey.data) wanted = survey.data.project_id;
       }
-      setSelected(projects.some((project) => project.id === wanted) ? wanted : projects.length === 1 ? projects[0].id : null);
+      const found = projects.some((project) => project.id === wanted);
+      // Enquête ouverte par un lien : « Toutes les enquêtes » revient ensuite à son projet.
+      if (surveyId && found) rememberProject(wanted);
+      setSelected(found ? wanted : projects.length === 1 ? projects[0].id : null);
       setState({ phase: "ready", orgs, projects, institution: profile.data?.institution?.trim() ?? "" });
     } catch (error) {
       setState({

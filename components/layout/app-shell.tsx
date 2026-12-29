@@ -280,7 +280,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col gap-3 px-2 py-3">
       <div className={cn("flex items-center gap-2 px-1", collapsed ? "flex-col" : "justify-between")}>
-        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className={cn("min-w-0 overflow-hidden", !collapsed && "flex-1")} onClick={onNavigate}>
+        <Link href="/" aria-label={tr("Accueil Moko", "Moko home")} className={cn("min-w-0 overflow-hidden", !collapsed && "flex-1")} onClick={onNavigate}>
           <Logo compact={collapsed} badge={false} />
         </Link>
         <NotificationBell onNavigate={onNavigate} className={cn(!onToggleCollapse && "mr-10")} />
@@ -357,7 +357,7 @@ function SidebarContent({
                 aria-label={tr("Quitter la session locale", "Leave local session")}
                 tip={tr("Fermer la session ; vos projets restent enregistrés sur cet ordinateur", "Close the session; your projects stay saved on this computer")}
                 onClick={() => {
-                  void signOutWorkbench().then(() => router.push("/"));
+                  void signOutWorkbench(() => router.push("/"));
                 }}
               >
                 <LogOut className="size-4" />
@@ -418,7 +418,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Button type="button" variant="ghost" size="icon" aria-label={tr("Ouvrir le menu", "Open the menu")} aria-expanded={drawer} aria-controls={drawerId} onClick={() => setDrawer(true)}>
           <Menu className="size-5" />
         </Button>
-        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")}>
+        <Link href="/" aria-label={tr("Accueil Moko", "Moko home")}>
           <Logo compact />
         </Link>
         {step && <span className="ml-1 min-w-0 truncate text-sm font-semibold">{step}</span>}

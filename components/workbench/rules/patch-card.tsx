@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Trash2, Upload } from "lucide-react";
+import { PencilLine, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { FieldHelp, HeadingWithHelp, LabelWithHelp } from "@/components/ui/field-help";
@@ -102,6 +102,7 @@ export function PatchCard({
   return (
     <CollapsibleCard
       storageKey="rules-patches"
+      icon={PencilLine}
       name={tr("les corrections", "the corrections")}
       title={
         <HeadingWithHelp help={HELP.patches.section}>{tr("Corrections ligne par ligne", "Row-by-row corrections")}</HeadingWithHelp>

@@ -1,5 +1,6 @@
 "use client";
 
+import { FieldHelp } from "@/components/ui/field-help";
 import { useId, type ReactNode } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Info } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -74,6 +75,7 @@ export function Kpi({
   spark,
   status,
   periodLabel,
+  help,
 }: {
   label: string;
   value: ReactNode;
@@ -84,10 +86,15 @@ export function Kpi({
   spark?: number[];
   status?: Status;
   periodLabel?: string;
+  /** Ce que signifie le chiffre, dans une bulle « ? ». */
+  help?: string;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
+      <div className="flex items-center gap-1 text-sm text-muted-foreground">
+        <p>{label}</p>
+        {help ? <FieldHelp text={help} label={tr(`Aide : ${label}`, `Help: ${label}`)} /> : null}
+      </div>
       <div className="flex items-end justify-between gap-3">
         <p className="text-2xl font-semibold tabular-nums">{value}</p>
         {spark && spark.length > 1 ? <Sparkline values={spark} /> : null}

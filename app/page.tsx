@@ -11,21 +11,25 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Upload,
+  ArrowRight,
+  type LucideIcon,
 } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { tr } from "@/lib/i18n";
+import { PricingPlans } from "@/components/pricing/pricing-plans";
 import { HomeShowcase } from "@/components/home/showcase";
 import { hasCloudAccount, isTrial } from "@/lib/auth/account";
-import { useAppStore } from "@/lib/store/app-store";
+import { useSiteUser } from "@/lib/auth/session";
+import { moduleHref, type ModuleKey } from "@/lib/modules";
 
 /**
  * Actions de l'accueil. Comptes activés : créer un compte ou se connecter d'abord, l'essai
  * sans compte reste proposé en lien. Personne de connecté sans comptes : studio local.
  */
 function HeroActions() {
-  const user = useAppStore((state) => state.user);
+  const user = useSiteUser();
   if (isTrial(user)) {
     return (
       <div className="space-y-3">
@@ -62,9 +66,10 @@ function HeroActions() {
   );
 }
 
-function modules() {
+function modules(): Array<{ key: ModuleKey; icon: LucideIcon; title: string; text: string }> {
   return [
     {
+      key: "import",
       icon: Upload,
       title: tr("Import et collecte", "Import and collection"),
       text: tr(
@@ -73,6 +78,7 @@ function modules() {
       ),
     },
     {
+      key: "dictionnaire",
       icon: Database,
       title: tr("Dictionnaire et contrôles", "Codebook and checks"),
       text: tr(
@@ -81,6 +87,7 @@ function modules() {
       ),
     },
     {
+      key: "calculs",
       icon: SlidersHorizontal,
       title: tr("Calculs par domaine", "Domain calculations"),
       text: tr(
@@ -89,6 +96,7 @@ function modules() {
       ),
     },
     {
+      key: "exploration",
       icon: BarChart3,
       title: tr("Exploration des données", "Data exploration"),
       text: tr(
@@ -97,6 +105,7 @@ function modules() {
       ),
     },
     {
+      key: "scripts",
       icon: Code2,
       title: "Open Science",
       text: tr(
@@ -105,6 +114,7 @@ function modules() {
       ),
     },
     {
+      key: "rapports",
       icon: FileCheck2,
       title: tr("Rapports & exports", "Reports & exports"),
       text: tr(
@@ -116,6 +126,7 @@ function modules() {
 }
 
 export default function HomePage() {
+  const signedOut = isTrial(useSiteUser());
   const steps = [
     ["1", tr("Importer", "Import"), tr("Déposez un fichier, connectez KoboToolbox / ODK, ou partez du projet démo.", "Upload a file, connect KoboToolbox / ODK, or start from the demo project.")],
     ["2", tr("Vérifier", "Check"), tr("Types, unités, codes manquants, valeurs hors plage et doublons sont détectés.", "Types, units, missing-value codes, out-of-range values and duplicates are detected.")],
@@ -140,8 +151,8 @@ export default function HomePage() {
               </h1>
               <p className="max-w-xl text-lg leading-8 text-muted-foreground">
                 {tr(
-                  "DataClira collecte ou importe les données de votre étude, repère les erreurs de saisie, applique les contrôles et calculs propres à votre domaine, puis génère le rapport et le script reproductible. Avec un compte, travaillez en équipe, collectez sur le terrain et publiez vos rapports.",
-                  "DataClira collects or imports your study data, spots data-entry errors, applies the checks and calculations of your field, then produces the report and a reproducible script. With an account, work as a team, collect in the field and publish your reports.",
+                  "Moko collecte ou importe les données de votre étude, repère les erreurs de saisie, applique les contrôles et calculs propres à votre domaine, puis génère le rapport et le script reproductible. Avec un compte, travaillez en équipe, collectez sur le terrain et publiez vos rapports.",
+                  "Moko collects or imports your study data, spots data-entry errors, applies the checks and calculations of your field, then produces the report and a reproducible script. With an account, work as a team, collect in the field and publish your reports.",
                 )}
               </p>
               <HeroActions />
@@ -204,9 +215,17 @@ export default function HomePage() {
           </h2>
           <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {modules().map((module) => (
-              <Card key={module.title} className="p-5">
-                <module.icon className="mb-3 size-5 text-cyan-700 dark:text-cyan-400" aria-hidden />
-                <h3 className="font-semibold">{module.title}</h3>
+              <Card key={module.key} className="group relative p-5 transition-colors hover:border-cyan-600/50 has-focus-visible:ring-2 has-focus-visible:ring-ring dark:hover:border-cyan-400/50">
+                <div className="mb-3 flex items-start justify-between">
+                  <module.icon className="size-5 text-cyan-700 dark:text-cyan-400" aria-hidden />
+                  <ArrowRight className="size-4 text-muted-foreground motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </div>
+                <h3 className="font-semibold">
+                  {/* Lien étendu à toute la carte. */}
+                  <Link href={moduleHref(module.key, signedOut)} prefetch={false} className="after:absolute after:inset-0 focus-visible:outline-none">
+                    {module.title}
+                  </Link>
+                </h3>
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">{module.text}</p>
               </Card>
             ))}
@@ -223,6 +242,16 @@ export default function HomePage() {
               </div>
             ))}
           </Card>
+        </section>
+
+        <section id="tarifs" aria-labelledby="home-pricing" className="mx-auto max-w-7xl scroll-mt-20 space-y-8 px-4 pb-16 sm:px-6">
+          <div>
+            <h2 id="home-pricing" className="text-3xl font-semibold">{tr("Nos offres", "Our plans")}</h2>
+            <p className="mt-2 max-w-2xl text-muted-foreground">
+              {tr("Commencez gratuitement, puis choisissez selon la taille de votre étude et de votre équipe.", "Start for free, then choose by the size of your study and your team.")}
+            </p>
+          </div>
+          <PricingPlans heading="h3" />
         </section>
 
         <HomeShowcase />

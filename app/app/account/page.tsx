@@ -2,8 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { useAppStore } from "@/lib/store/app-store";
@@ -39,11 +41,15 @@ export default function AccountPage() {
       <p className="text-sm text-muted-foreground">
         {tr("Pas de compte cloud pour l'instant : le profil et les projets sont stockés dans ce navigateur. Vous pouvez les exporter ou les effacer à tout moment.", "No cloud account for now: the profile and projects are stored in this browser. You can export or erase them at any time.")}
       </p>
-      <Card className="p-6">
+      <Card className="space-y-5 p-6">
+        <SectionHeader divider icon={UserRound} title={<h2 className="text-base font-semibold">{tr("Votre profil", "Your profile")}</h2>}>
+          {tr("Nom, institution et pays, gardés sur cet appareil.", "Name, institution and country, kept on this device.")}
+        </SectionHeader>
         <form className="grid gap-4 md:grid-cols-2" onSubmit={onSubmit}>
           <div className="md:col-span-2">
             <Label htmlFor="email">{tr("Identifiant local", "Local ID")}</Label>
-            <Input id="email" value={user?.email ?? LOCAL_TRIAL_EMAIL} disabled />
+            {/* L'adresse technique du mode local ne change pas (elle repère les données déjà gardées) : on ne l'affiche pas. */}
+            <Input id="email" value={user?.email && user.email !== LOCAL_TRIAL_EMAIL ? user.email : tr("Ce navigateur, sans compte", "This browser, no account")} disabled />
           </div>
           <div>
             <Label htmlFor="fullName">{tr("Nom", "Name")}</Label>
@@ -59,7 +65,7 @@ export default function AccountPage() {
               id="country"
               name="country"
               autoComplete="country"
-              className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
+              className="h-11 w-full rounded-lg border border-input bg-card px-3 text-sm"
               value={country}
               onChange={(e) => setCountry(e.target.value)}
             >
@@ -83,16 +89,15 @@ export default function AccountPage() {
       </Card>
       <AccountCloudSettings />
       <Card className="space-y-4 p-6">
-        <h2 className="font-semibold">{tr("Portabilité et oubli", "Portability and erasure")}</h2>
-        <p className="text-sm text-muted-foreground">
+        <SectionHeader divider icon={ShieldCheck} title={<h2 className="text-base font-semibold">{tr("Portabilité et oubli", "Portability and erasure")}</h2>}>
           {tr("Exportez une copie JSON de vos projets, ou supprimez définitivement toutes les données locales (droit à l'effacement).", "Export a JSON copy of your projects, or permanently delete all local data (right to erasure).")}
-        </p>
+        </SectionHeader>
         <div className="flex flex-wrap gap-2">
           <Button
             tip={tr("Télécharger une copie de votre profil et de tous vos projets (fichier JSON)", "Download a copy of your profile and all your projects (JSON file)")} variant="outline"
             onClick={() =>
               downloadText(
-                "dataclira-export.json",
+                "moko-export.json",
                 JSON.stringify({ user, projects }, null, 2),
                 "application/json",
               )

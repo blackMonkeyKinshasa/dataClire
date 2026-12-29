@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import { Download, Loader2, RefreshCw, Trash2, Upload } from "lucide-react";
+import { BookOpenText, Download, Loader2, RefreshCw, Replace, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { FieldHelp, HeadingWithHelp } from "@/components/ui/field-help";
 import { generateCodebookMarkdown } from "@/lib/engine/codegen";
@@ -235,7 +236,8 @@ export function CodebookPanel({
   return (
     <div className="space-y-4 animate-fade-in">
       <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+        <IconTile icon={BookOpenText} />
+        <div className="min-w-0 flex-1 basis-64">
           <HeadingWithHelp as="h3" className="text-base" help={HELP.codebook.section}>
             {tr("Dictionnaire des variables", "Variable dictionary")}
           </HeadingWithHelp>
@@ -291,6 +293,7 @@ export function CodebookPanel({
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <CollapsibleCard
           storageKey="codebook-rename"
+      icon={Replace}
           name={tr("le renommage en lot", "bulk renaming")}
           className="p-4"
           bodyClassName="space-y-3"

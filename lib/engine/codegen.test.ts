@@ -81,7 +81,7 @@ describe("codegen ↔ moteur (parité logique)", () => {
 
   it("génère un script non vide avec header Open Science", () => {
     const script = generateScript([sentinelRule], codebook, "r", [], []);
-    assert.match(script, /DataClira|Open Science|tidyverse/i);
+    assert.match(script, /Moko|Open Science|tidyverse/i);
     assert.match(script, /data_cleaned/);
   });
 });

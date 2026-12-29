@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 type Filter = "todo" | "all" | TicketStatus;
 
 /**
- * File des tickets d'assistance (ADR 0017). Lecture : toute l'équipe DataClira ; réponse,
+ * File des tickets d'assistance (ADR 0017). Lecture : toute l'équipe Moko ; réponse,
  * statut, priorité : support et superadmin. Les tickets qui attendent l'équipe passent en tête.
  */
 export function PlatformSupport({ canAct, onCount }: { canAct: boolean; onCount?: (waiting: number) => void }) {

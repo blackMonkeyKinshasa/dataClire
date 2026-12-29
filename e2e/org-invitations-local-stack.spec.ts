@@ -45,6 +45,7 @@ async function emailCode(to: string) {
 async function signUp(page: Page, email: string, name: string, institution = "") {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -165,6 +166,7 @@ test("sans compte : lien par e-mail, inscription, refus ; l'autrice est prévenu
   const newcomer = await openPage(browser);
   await newcomer.goto(link);
   await expect(newcomer.getByLabel("Email")).toHaveValue(stranger);
+  await newcomer.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await newcomer.getByRole("button", { name: "Recevoir un code" }).click();
   await newcomer.getByLabel("Code à 6 chiffres").fill(await emailCode(stranger));
   await newcomer.getByRole("button", { name: "Valider le code" }).click();

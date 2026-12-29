@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const GROUP_TITLE: Record<RoleGuide["group"], () => string> = {
   organisation: () => tr("Membres de l'organisation", "Organisation members"),
   field: () => tr("Équipe de terrain (téléphone, code d'accès)", "Field team (phone, access code)"),
-  platform: () => tr("Équipe DataClira", "DataClira team"),
+  platform: () => tr("Équipe Moko", "Moko team"),
 };
 
 /**

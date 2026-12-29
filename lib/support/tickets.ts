@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { tr } from "@/lib/i18n";
 
 /**
- * Tickets d'assistance (ADR 0017) : tout compte écrit à l'équipe DataClira pour signaler
+ * Tickets d'assistance (ADR 0017) : tout compte écrit à l'équipe Moko pour signaler
  * un problème, demander une fonctionnalité ou un graphique ; l'équipe répond dans /admin.
  * Tables et fonctions : supabase/migrations/20261222090000_team_support_budget.sql.
  */

@@ -23,7 +23,7 @@ jobs:
       - name: Appeler /api/health
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
-          HEALTH_URL: https://dataclera.vercel.app/api/health
+          HEALTH_URL: https://mokoplatform.vercel.app/api/health
         run: |
           code=$(curl -sS -o body.json -w '%{http_code}' --max-time 30 \
             -H "Authorization: Bearer $CRON_SECRET" "$HEALTH_URL")

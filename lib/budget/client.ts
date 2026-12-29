@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
-import { RECEIPT_TYPES, type BudgetCategory, type BudgetLine, type Expense, type ExpenseStatus, type Receipt } from "@/lib/budget/budget";
+import { RECEIPT_TYPES, type BudgetCategory, type BudgetLine, type DurationUnit, type Expense, type ExpenseStatus, type Receipt } from "@/lib/budget/budget";
 import type { FundingKind, FundingSource, Tranche } from "@/lib/budget/finance";
 import { tr } from "@/lib/i18n";
 import { compressReceiptPhoto, RECEIPT_TARGET_BYTES } from "@/lib/budget/receipt-photo";
@@ -12,9 +12,13 @@ import { compressReceiptPhoto, RECEIPT_TARGET_BYTES } from "@/lib/budget/receipt
 export type BudgetProject = { id: string; name: string };
 export type BudgetAgent = { id: string; name: string; pseudonym: string | null; role: "enumerator" | "supervisor" };
 export type ProjectBudget = {
-  budget: { currency: string; notes: string; starts_on: string | null; ends_on: string | null; approval_threshold: number | null } | null;
+  budget: { currency: string; notes: string; starts_on: string | null; ends_on: string | null; approval_threshold: number | null; /** Enquête reprise par les nouvelles lignes ; nulle = commun au projet. */ default_survey_id: string | null } | null;
   /** Gestion financière disponible sur ce serveur (migration 20261227090000). */
   finance: boolean;
+  /** Prévisions en nombre × durée (migration 20270111090000). */
+  durations: boolean;
+  /** Unités 1 et 2 étendues, enquête choisie une fois (migration 20270112090000). */
+  units: boolean;
   sources: FundingSource[];
   tranches: Tranche[];
   lines: BudgetLine[];
@@ -37,6 +41,16 @@ export async function budgetProjects(org: string): Promise<BudgetProject[]> {
   return (data ?? []) as BudgetProject[];
 }
 
+/** Projet cloud sans données : assez pour tenir un budget, avec ou sans collecte. */
+export async function createBudgetProject(org: string, project: { name: string; discipline?: string }): Promise<Result & { id?: string }> {
+  const { data, error } = await createClient()
+    .from("research_projects")
+    .insert({ org_id: org, name: project.name.trim().slice(0, 200), discipline: project.discipline?.slice(0, 100) || null })
+    .select("id")
+    .single<{ id: string }>();
+  return { error, id: data?.id };
+}
+
 const num = (value: unknown) => Number(value ?? 0);
 
 export async function loadProjectBudget(project: string): Promise<ProjectBudget | null> {
@@ -53,9 +67,22 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
       supabase.from("project_expenses").select(expenseCols).eq("project_id", project).order("spent_on", { ascending: false }).limit(10000),
     ]);
   let finance = true;
-  let [budget, lines, expenses] = await read(FIN_BUDGET, FIN_LINE, FIN_EXPENSE);
+  let durations = true;
+  let units = true;
+  let [budget, lines, expenses] = await read(`${FIN_BUDGET}, default_survey_id`, `${FIN_LINE}, units, duration, duration_unit`, FIN_EXPENSE);
+  const outdated = () => [budget.error, lines.error, expenses.error].some((error) => error?.code === "42703" || error?.code === "PGRST204");
+  // Serveur sans la migration des unités : enquête choisie ligne par ligne.
+  if (outdated()) {
+    units = false;
+    [budget, lines, expenses] = await read(FIN_BUDGET, `${FIN_LINE}, units, duration, duration_unit`, FIN_EXPENSE);
+  }
+  // Serveur sans la migration des durées : quantité seule.
+  if (outdated()) {
+    durations = false;
+    [budget, lines, expenses] = await read(FIN_BUDGET, FIN_LINE, FIN_EXPENSE);
+  }
   // Serveur sans la migration financière : budget de l'ADR 0017 seul.
-  if ([budget.error, lines.error, expenses.error].some((error) => error?.code === "42703" || error?.code === "PGRST204")) {
+  if (outdated()) {
     finance = false;
     [budget, lines, expenses] = await read(
       "currency, notes",
@@ -98,12 +125,15 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
           starts_on: (b.starts_on as string | null) ?? null,
           ends_on: (b.ends_on as string | null) ?? null,
           approval_threshold: b.approval_threshold == null ? null : num(b.approval_threshold),
+          default_survey_id: (b.default_survey_id as string | null) ?? null,
         }
       : null,
     finance,
+    durations,
+    units,
     sources: ((sources.data ?? []) as FundingSource[]).map((row) => ({ ...row, amount: num(row.amount), indirect_rate: num(row.indirect_rate) })),
     tranches: ((tranches.data ?? []) as Tranche[]).map((row) => ({ ...row, amount: num(row.amount), received_amount: row.received_amount == null ? null : num(row.received_amount) })),
-    lines: ((lines.data ?? []) as unknown as BudgetLine[]).map((row) => ({ ...row, quantity: num(row.quantity), unit_cost: num(row.unit_cost), amount: num(row.amount) })),
+    lines: ((lines.data ?? []) as unknown as BudgetLine[]).map((row) => ({ ...row, quantity: num(row.quantity), units: row.units == null ? null : num(row.units), duration: row.duration == null ? null : num(row.duration), unit_cost: num(row.unit_cost), amount: num(row.amount) })),
     expenses: ((expenses.data ?? []) as unknown as Expense[]).map((row) => ({ ...row, amount: num(row.amount) })),
     // Serveur sans la migration des pièces : liste vide, le reste du budget fonctionne.
     receipts: receipts.error ? [] : ((receipts.data ?? []) as Receipt[]).map((row) => ({ ...row, size_bytes: num(row.size_bytes) })),
@@ -117,8 +147,15 @@ export async function loadProjectBudget(project: string): Promise<ProjectBudget 
   };
 }
 
-export async function openBudget(org: string, project: string, currency: string): Promise<Result> {
-  return createClient().from("project_budgets").insert({ org_id: org, project_id: project, currency });
+export async function openBudget(org: string, project: string, currency: string, survey?: string): Promise<Result> {
+  return createClient()
+    .from("project_budgets")
+    .insert({ org_id: org, project_id: project, currency, ...(survey ? { default_survey_id: survey } : {}) });
+}
+
+/** Enquête des prochaines prévisions et dépenses ; les lignes déjà saisies ne changent pas. */
+export async function setBudgetSurvey(project: string, survey: string | null): Promise<Result> {
+  return createClient().from("project_budgets").update({ default_survey_id: survey }).eq("project_id", project);
 }
 
 export async function setBudgetSettings(
@@ -199,6 +236,9 @@ export async function addBudgetLine(
     category: BudgetCategory;
     label: string;
     quantity: number;
+    units?: number | null;
+    duration?: number | null;
+    duration_unit?: DurationUnit | null;
     unit_cost: number;
     survey_id: string | null;
     notes?: string;

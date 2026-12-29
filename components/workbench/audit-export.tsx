@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDown, Download, FileCheck2, History, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { SectionHeader } from "@/components/ui/section-header";
 import { Badge, Card } from "@/components/ui/card";
 import { downloadDataset, rowsForExport } from "@/lib/engine/dataset-export";
 import { qualityReportMarkdown } from "@/lib/engine/report";
@@ -72,19 +73,23 @@ export function AuditPanel({ project, onChange }: { project: Project; onChange: 
   return (
     <div className="space-y-4 animate-fade-in">
       <Card className="space-y-3 p-5">
-        <div>
+        <SectionHeader
+          divider
+          icon={History}
+          title={
           <h3 className="flex items-center gap-2 text-base font-semibold">
-            <History className="size-5 text-cyan-500" />
             {tr("Journal de traçabilité (provenance Open Science)", "Audit log (Open Science provenance)")}
             <FieldHelp text={HELP.panels.audit} label={tr("Aide : journal de traçabilité", "Help: audit log")} />
           </h3>
-          <p className="text-xs text-muted-foreground">
+          }
+        >
+          <p>
             {tr(
               `Historique des imports, règles, traitements et exports de ce projet · ${project.auditLog.length} entrée(s). Cliquez une entrée pour voir ce qu'elle a modifié et, si besoin, l'annuler.`,
               `History of this project's imports, rules, treatments and exports · ${project.auditLog.length} entr(ies). Click an entry to see what it changed and undo it if needed.`,
             )}
           </p>
-        </div>
+        </SectionHeader>
         <ul className="space-y-2">
           {entries.map((entry) => (
             <AuditRow
@@ -300,11 +305,12 @@ export function ExportPanel({
   return (
     <div className="grid gap-6 md:grid-cols-2 animate-fade-in">
       <Card className="space-y-4 p-6">
+        <SectionHeader divider icon={FileCheck2} title={
         <h3 className="flex items-center gap-2 text-base font-semibold">
-          <FileCheck2 className="size-5 text-emerald-500" />
           {tr("Qualité avant extraction", "Quality before extraction")}
           <FieldHelp text={HELP.panels.exportQuality} label={tr("Aide : qualité avant extraction", "Help: quality before extraction")} />
         </h3>
+        } />
         <div className="space-y-2 rounded-xl border border-border bg-background p-4 text-xs">
           <Row label={tr("Lignes après pipeline", "Rows after the pipeline")} value={String(treatedCount)} tone="text-cyan-500" />
           <Row label={tr("Lignes sans anomalie restante", "Rows with no remaining issue")} value={String(compliantCount)} tone="text-emerald-500" />
@@ -346,16 +352,16 @@ export function ExportPanel({
         </Button>
       </Card>
       <Card className="space-y-4 p-6">
-        <div className="flex items-center justify-between gap-2">
+        <SectionHeader divider icon={Download} title={
           <h3 className="flex items-center gap-2 text-base font-semibold">
-            <Download className="size-5 text-cyan-500" />
             {tr("Extraire le fichier nettoyé", "Extract the cleaned file")}
             <FieldHelp text={HELP.panels.exportFile} label={tr("Aide : extraire le fichier nettoyé", "Help: extract the cleaned file")} />
           </h3>
+        } actions={
           <Badge tone={remaining ? "amber" : "emerald"}>
             {remaining ? tr("Traitement conseillé", "Treatment advised") : tr("Prêt", "Ready")}
           </Badge>
-        </div>
+        } />
         <p className="text-xs text-muted-foreground">
           {tr("Le CSV/Excel exporté ne contient que les variables du codebook (sans colonnes internes). Les sentinelles déjà recodées apparaissent en cellules vides (NA).", "The exported CSV/Excel only holds the codebook variables (no internal columns). Sentinel codes already recoded appear as empty cells (NA).")}
         </p>

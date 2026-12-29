@@ -135,6 +135,7 @@ export function MergeCard({ project, onChange }: { project: Project; onChange: (
   return (
     <CollapsibleCard
       storageKey="codebook-merge"
+      icon={GitMerge}
       name={tr("la fusion", "merging")}
       // Pendant une fusion, la carte prend toute la largeur pour l'aperçu.
       className={cn("p-4", loaded && "lg:col-span-2")}

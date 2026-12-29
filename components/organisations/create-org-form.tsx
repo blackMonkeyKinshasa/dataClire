@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import { Building2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { IconTile } from "@/components/ui/section-header";
 import { Card } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { checkLogoFile, uploadOrgLogo } from "@/lib/organisations/logo";
@@ -70,9 +71,10 @@ export function CreateOrgForm({ onCreated, onCancel }: { onCreated: (id: string)
   return (
     <Card className="p-5">
       <form onSubmit={(event) => void submit(event)} aria-labelledby={`${id}-title`} className="space-y-4">
-        <div>
+        <div className="flex items-start gap-3 border-b border-border pb-4">
+          <IconTile icon={Building2} />
+          <div className="min-w-0 flex-1">
           <h2 id={`${id}-title`} className="flex items-center gap-2 text-base font-semibold">
-            <Building2 className="size-4 text-cyan-700 dark:text-cyan-400" aria-hidden />
             {tr("Nouvelle organisation", "New organisation")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -81,6 +83,7 @@ export function CreateOrgForm({ onCreated, onCancel }: { onCreated: (id: string)
               "To work together: members, field collection, publications in your institution's name.",
             )}
           </p>
+          </div>
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${id}-name`}>{tr("Nom de l'organisation", "Organisation name")}</Label>

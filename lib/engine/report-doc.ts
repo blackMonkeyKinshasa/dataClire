@@ -107,21 +107,24 @@ function prevalenceSentence(project: Project) {
   if (!prevalence) return "";
   const fr = (value: number) => formatNumber(value);
   return tr(
-    ` Parmi les ${prevalence.classified} enfants classés (seuils OMS / CMAM), ${prevalence.mas} présentent une malnutrition aiguë sévère (MAS, ${fr(prevalence.masPct)} %) et ${prevalence.mam} une malnutrition aiguë modérée (MAM, ${fr(prevalence.mamPct)} %), soit une malnutrition aiguë globale de ${fr(prevalence.gamPct)} % — avant exclusion des lignes encore signalées.`,
-    ` Of the ${prevalence.classified} children classified (WHO / CMAM cut-offs), ${prevalence.mas} have severe acute malnutrition (SAM, ${fr(prevalence.masPct)}%) and ${prevalence.mam} moderate acute malnutrition (MAM, ${fr(prevalence.mamPct)}%), i.e. global acute malnutrition of ${fr(prevalence.gamPct)}% — before excluding rows still flagged.`,
+    ` Parmi les ${fr(prevalence.classified)} enfants classés (seuils OMS / CMAM), ${fr(prevalence.mas)} présentent une malnutrition aiguë sévère (MAS, ${fr(prevalence.masPct)} %) et ${fr(prevalence.mam)} une malnutrition aiguë modérée (MAM, ${fr(prevalence.mamPct)} %), soit une malnutrition aiguë globale de ${fr(prevalence.gamPct)} % — avant exclusion des lignes encore signalées.`,
+    ` Of the ${fr(prevalence.classified)} children classified (WHO / CMAM cut-offs), ${fr(prevalence.mas)} have severe acute malnutrition (SAM, ${fr(prevalence.masPct)}%) and ${fr(prevalence.mam)} moderate acute malnutrition (MAM, ${fr(prevalence.mamPct)}%), i.e. global acute malnutrition of ${fr(prevalence.gamPct)}% — before excluding rows still flagged.`,
   );
 }
 
 export function draftNarrative(project: Project) {
   const valid = cleanRowCount(project.clean);
-  const rate = project.clean.table.rowCount ? ((valid / project.clean.table.rowCount) * 100).toFixed(1) : "0.0";
+  const rows = project.clean.table.rowCount;
+  // Nombres écrits selon la langue (2 000 et 96,7 en français ; 2,000 et 96.7 en anglais).
+  const n = (value: number) => formatNumber(value);
+  const rate = formatNumber(rows ? (valid / rows) * 100 : 0, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const { summaries } = summarizeGroups(project, project.report?.groups);
   const weakest = summaries.toSorted((a, b) => a.avgCompleteness - b.avgCompleteness)[0];
   const groupNames = summaries.map((group) => group.name).join(", ");
   const plural = summaries.length > 1 ? "s" : "";
   return `${tr(
-    `L'étude « ${project.name} » (${project.discipline}) porte sur ${project.clean.table.rowCount} observations et ${project.codebook.length} variables. ${valid} lignes (${rate} %) ne présentent plus d'anomalie ouverte après le pipeline de nettoyage.`,
-    `The study “${project.name}” (${project.discipline}) covers ${project.clean.table.rowCount} records and ${project.codebook.length} variables. ${valid} rows (${rate}%) have no open issue left after the cleaning pipeline.`,
+    `L'étude « ${project.name} » (${project.discipline}) porte sur ${n(rows)} observations et ${n(project.codebook.length)} variables. ${n(valid)} lignes (${rate} %) ne présentent plus d'anomalie ouverte après le pipeline de nettoyage.`,
+    `The study “${project.name}” (${project.discipline}) covers ${n(rows)} records and ${n(project.codebook.length)} variables. ${n(valid)} rows (${rate}%) have no open issue left after the cleaning pipeline.`,
   )}${
     summaries.length
       ? tr(
@@ -132,8 +135,8 @@ export function draftNarrative(project: Project) {
   }${
     weakest
       ? tr(
-          ` Le groupe le moins complet est « ${weakest.name} » (${weakest.avgCompleteness} % en moyenne).`,
-          ` The least complete group is “${weakest.name}” (${weakest.avgCompleteness}% on average).`,
+          ` Le groupe le moins complet est « ${weakest.name} » (${n(weakest.avgCompleteness)} % en moyenne).`,
+          ` The least complete group is “${weakest.name}” (${n(weakest.avgCompleteness)}% on average).`,
         )
       : ""
   }${prevalenceSentence(project)}`;

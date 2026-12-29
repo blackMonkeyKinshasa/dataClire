@@ -1,9 +1,15 @@
-import { notFound } from "next/navigation";
-import { isSaasEnabled } from "@/lib/saas/mode";
+import type { Metadata } from "next";
 import { PricingView } from "./pricing-view";
 
-/** Tarifs : masqués tant que l'offre SaaS est en pause (NEXT_PUBLIC_SAAS_ENABLED). */
+export const metadata: Metadata = {
+  title: "Tarifs — Moko",
+  description: "Les offres Moko : Gratuit, Étude et Organisation, ou un paiement personnalisé. Aucun paiement demandé pendant la période de lancement.",
+};
+
+/**
+ * Tarifs : toujours visibles, pour information. L'offre SaaS reste en pause
+ * (NEXT_PUBLIC_SAAS_ENABLED) : ni paiement, ni plafond appliqué dans le studio.
+ */
 export default function PricingPage() {
-  if (!isSaasEnabled()) notFound();
   return <PricingView />;
 }

@@ -13,43 +13,45 @@ export const PLAN_LIMITS: Record<
     languages: CodeLang[];
     cloudStorage: boolean;
     teamSeats: number;
-    priceMonthly: number;
-    priceAnnual: number;
+    /** Dollars américains, pour toute la durée `months`. */
+    price: number;
+    /** Durée couverte par le prix ; null = sans fin. */
+    months: number | null;
     description: string;
   }
 > = {
   free: {
     label: "Gratuit",
-    projects: 3,
+    projects: 1,
     rows: 25_000,
     languages: ["r"],
     cloudStorage: false,
     teamSeats: 1,
-    priceMonthly: 0,
-    priceAnnual: 0,
+    price: 0,
+    months: null,
     description: "Découvrir le workbench en local (gros CSV/Excel de terrain).",
   },
   pro: {
-    label: "Chercheur Pro",
-    projects: 50,
+    label: "Étude",
+    projects: 1,
     rows: 250_000,
     languages: ["r", "stata", "python", "spss"],
     cloudStorage: true,
-    teamSeats: 1,
-    priceMonthly: 29,
-    priceAnnual: 290,
-    description: "Pour les chercheurs indépendants et les post-docs.",
+    teamSeats: 10,
+    price: 390,
+    months: 6,
+    description: "Une enquête, une thèse financée ou un consultant.",
   },
   team: {
-    label: "Équipe / Institution",
+    label: "Organisation",
     projects: 500,
     rows: 2_000_000,
     languages: ["r", "stata", "python", "spss"],
     cloudStorage: true,
-    teamSeats: 10,
-    priceMonthly: 99,
-    priceAnnual: 990,
-    description: "Licences groupées pour laboratoires et universités.",
+    teamSeats: 50,
+    price: 1990,
+    months: 12,
+    description: "ONG, laboratoires et universités.",
   },
 };
 

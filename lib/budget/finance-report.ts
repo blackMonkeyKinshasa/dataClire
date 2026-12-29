@@ -1,6 +1,6 @@
 import { APP_NAME } from "@/lib/brand";
 import { formatNumber, tr } from "@/lib/i18n";
-import { BUDGET_CATEGORIES, categoryLabel, type BudgetLine, type Expense } from "@/lib/budget/budget";
+import { BUDGET_CATEGORIES, categoryLabel, quantityLabel, type BudgetLine, type Expense } from "@/lib/budget/budget";
 import {
   formatDate,
   formatPercent,
@@ -708,7 +708,7 @@ function forecastSections(ctx: FinanceReportContext): ReportSection[] {
     id: "forecast-lines",
     title: tr("Détail des postes", "Budget items"),
     paragraphs: [
-      tr("Montant = quantité × coût unitaire. Un sous-total suit chaque catégorie.", "Amount = quantity × unit cost. A subtotal follows each category."),
+      tr("Coût total = quantité (fréquence 1 × fréquence 2) × coût unitaire. Un sous-total suit chaque catégorie.", "Total cost = quantity (frequency 1 × frequency 2) × unit cost. A subtotal follows each category."),
     ],
     table: categories.length
       ? {
@@ -718,7 +718,7 @@ function forecastSections(ctx: FinanceReportContext): ReportSection[] {
             tr("Enquête", "Survey"),
             tr("Quantité", "Quantity"),
             tr(`Coût unitaire (${c})`, `Unit cost (${c})`),
-            tr(`Montant (${c})`, `Amount (${c})`),
+            tr(`Coût total (${c})`, `Total cost (${c})`),
             tr("Source de financement", "Funding source"),
             tr("Période", "Period"),
           ],
@@ -728,7 +728,7 @@ function forecastSections(ctx: FinanceReportContext): ReportSection[] {
                 categoryLabel(line.category),
                 line.notes ? `${line.label} (${line.notes})` : line.label,
                 surveyName(line),
-                formatNumber(line.quantity, { maximumFractionDigits: 2 }),
+                quantityLabel(line),
                 num(line.unit_cost),
                 num(line.amount),
                 line.funding_id ? (sourceNames.get(line.funding_id) ?? "—") : "—",

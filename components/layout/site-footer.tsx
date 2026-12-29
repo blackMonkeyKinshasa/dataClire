@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Facebook, Github, Globe, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone, Twitter, Youtube } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { tr } from "@/lib/i18n";
-import { isSaasEnabled } from "@/lib/saas/mode";
 import { EMPTY_SITE, fetchSiteSettings, safeFooterHref, SOCIALS, telHref, type SiteSettings, type Social } from "@/lib/site/settings";
 
 const SOCIAL_META: Record<Social, { label: string; icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }> }> = {
@@ -98,7 +97,7 @@ export function SiteFooterPreview({ settings }: { settings: SiteSettings }) {
             <FooterLinkItem href="/app">{tr("Ouvrir le studio", "Open the studio")}</FooterLinkItem>
             <FooterLinkItem href="/publications">Publications</FooterLinkItem>
             <FooterLinkItem href="/app/faq">{tr("Questions fréquentes", "FAQ")}</FooterLinkItem>
-            {isSaasEnabled() ? <FooterLinkItem href="/pricing">{tr("Tarifs", "Pricing")}</FooterLinkItem> : null}
+            <FooterLinkItem href="/pricing">{tr("Tarifs", "Pricing")}</FooterLinkItem>
             <FooterLinkItem href="/login">{tr("Se connecter", "Sign in")}</FooterLinkItem>
           </ul>
         </nav>
@@ -146,7 +145,7 @@ export function SiteFooterPreview({ settings }: { settings: SiteSettings }) {
       </div>
       <div className="border-t border-border">
         <p className="mx-auto max-w-7xl px-4 py-4 text-xs sm:px-6">
-          © {new Date().getFullYear()} DataClira · {tr("science ouverte, données maîtrisées.", "open science, data under your control.")}
+          © {new Date().getFullYear()} Moko · {tr("science ouverte, données maîtrisées.", "open science, data under your control.")}
         </p>
       </div>
     </footer>

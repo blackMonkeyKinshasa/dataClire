@@ -82,3 +82,15 @@
   budget du projet.
 - Migration `20261224090000_budget_receipts.sql` (20 tests pgTAP), appliquée sur
   clera_prod le 20/12, après les deux précédentes.
+
+## Complément (28 décembre 2026)
+
+- **Sans collecte** : un budget s'ouvre pour tout projet. Un projet resté sur l'appareil
+  reçoit un projet cloud qui ne contient que son nom et son budget (`Project.budget`) ;
+  ses données ne partent pas. Envoyé plus tard dans le cloud, il rejoint ce même projet.
+- **Nombre × durée** : une prévision peut détailler `units` × `duration` (jours, semaines,
+  mois) ; `quantity` reste le total qui multiplie le coût unitaire.
+- **Unités** : le formulaire parle de Poste, Unité 1, Fréquence 1, Unité 2, Fréquence 2, Coût unitaire, Coût total. Unité 1
+  est la colonne `category`, élargie à personne, forfait, litre et pièce.
+- **Enquête une seule fois** : choisie à l'ouverture du budget (`default_survey_id`), reprise par
+  chaque prévision ; une dépense suit l'enquête et la catégorie de sa prévision.

@@ -18,7 +18,7 @@ export type CloudOrg = {
   kind: "personal" | "team";
   role: "owner" | "admin" | "researcher" | "analyst" | "viewer";
   defaultStorage: StorageMode;
-  /** Organisation vérifiée par l'équipe DataClira (badge), sinon null. */
+  /** Organisation vérifiée par l'équipe Moko (badge), sinon null. */
   verifiedAt: string | null;
   /** Logo (bucket public « org-logos »), exigé pour demander la vérification. */
   logoPath: string | null;
@@ -95,18 +95,25 @@ export function rawCsv(project: Pick<Project, "raw">) {
 }
 
 /** Envoie la version RAW d'un projet local dans l'organisation choisie. */
-export async function uploadProjectToCloud(project: Project, org: CloudOrg): Promise<CloudLink> {
+export async function uploadProjectToCloud(project: Project, org: Pick<CloudOrg, "id" | "name">): Promise<CloudLink> {
   const supabase = createClient();
-  const { data: created, error: projectError } = await supabase
-    .from("research_projects")
-    .insert({
-      org_id: org.id,
-      name: project.name.slice(0, 200),
-      discipline: project.discipline.slice(0, 100) || null,
-      description: project.description.slice(0, 5000) || null,
-    })
-    .select("id")
-    .single();
+  // Budget déjà ouvert pour ce projet : les données rejoignent ce même projet cloud.
+  const kept =
+    project.budget?.orgId === org.id
+      ? (await supabase.from("research_projects").select("id").eq("id", project.budget.projectId).is("archived_at", null).maybeSingle<{ id: string }>()).data
+      : null;
+  const { data: created, error: projectError } = kept
+    ? { data: kept, error: null }
+    : await supabase
+        .from("research_projects")
+        .insert({
+          org_id: org.id,
+          name: project.name.slice(0, 200),
+          discipline: project.discipline.slice(0, 100) || null,
+          description: project.description.slice(0, 5000) || null,
+        })
+        .select("id")
+        .single();
   if (projectError || !created) throw projectError ?? new Error("project");
 
   const datasetId = crypto.randomUUID();
@@ -232,11 +239,11 @@ export async function setOrgDefaultStorage(orgId: string, mode: StorageMode) {
 }
 
 /** Envoie un projet du magasin local dans le cloud et mémorise le lien. */
-export async function sendProjectToCloud(projectId: string, org: CloudOrg) {
+export async function sendProjectToCloud(projectId: string, org: Pick<CloudOrg, "id" | "name">) {
   const { useAppStore } = await import("@/lib/store/app-store");
   const project = useAppStore.getState().projects.find((item) => item.id === projectId);
   if (!project) throw new Error("project");
   const link = await uploadProjectToCloud(project, org);
-  useAppStore.getState().updateProject(projectId, (current) => ({ ...current, storage: "cloud", cloud: link }));
+  useAppStore.getState().updateProject(projectId, (current) => ({ ...current, storage: "cloud", cloud: link, cloudTarget: undefined }));
   return link;
 }

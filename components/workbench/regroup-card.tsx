@@ -77,6 +77,7 @@ export function RegroupCard({ project, onChange }: { project: Project; onChange:
   return (
     <CollapsibleCard
       storageKey="codebook-regroup"
+      icon={Merge}
       name={tr("le regroupement des réponses", "answer regrouping")}
       className="p-4"
       bodyClassName="space-y-3"

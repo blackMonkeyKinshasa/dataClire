@@ -21,7 +21,7 @@ export function OrgUsage({ bundle }: { bundle: OrgBundle }) {
   const month = usage.month_fraction;
   const { current } = splitPeriod(d.series, d.days);
   const rows: Array<{ key: string; label: string; counter: { used: number; limit: number | null }; monthly: boolean; format?: (v: number) => string; why: string }> = [
-    { key: "submissions", label: tr("Fiches reçues ce mois", "Submissions this month"), counter: usage.submissions_month, monthly: true, why: tr("Au-delà, les nouvelles fiches sont refusées.", "Beyond it, new submissions are refused.") },
+    { key: "submissions", label: tr("Fiches reçues ce mois", "Submissions this month"), counter: usage.submissions_month, monthly: true, why: tr("Repère de votre offre : aucune fiche n'est refusée au-delà.", "Your plan's reference volume: no submission is refused beyond it.") },
     { key: "storage", label: tr("Stockage", "Storage"), counter: usage.storage_bytes, monthly: false, format: (v) => fmt.bytes(v), why: tr("Fichiers bruts et versions des jeux de données.", "Raw files and dataset versions.") },
     { key: "rows", label: tr("Lignes de données", "Data rows"), counter: usage.rows, monthly: false, why: tr("Version courante de chaque jeu de données.", "Current version of each dataset.") },
     { key: "projects", label: tr("Projets", "Projects"), counter: usage.projects, monthly: false, why: tr("Projets non archivés.", "Non-archived projects.") },

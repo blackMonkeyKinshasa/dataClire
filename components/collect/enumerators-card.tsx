@@ -13,13 +13,19 @@ import { useLiveReload } from "@/components/collect/use-live-reload";
 import { useSurveys } from "@/components/collect/surveys-card";
 import { CollapsibleCard } from "@/components/ui/collapsible";
 import { tr } from "@/lib/i18n";
-import { formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime } from "@/lib/utils";
 import type { EnumeratorInfo } from "@/lib/collect/types";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QrCode } from "@/components/ui/qr-code";
 import { accessLink } from "@/lib/collect/access-link";
 
 const noop = () => () => undefined;
+
+/** « Awa Diallo » → « AD ». */
+const initials = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? words.at(-1)![0] : "")).toUpperCase();
+};
 
 type Kind = "enumerators" | "supervisors";
 
@@ -149,24 +155,18 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
     void patch(enumerator, { surveyIds });
   }
 
+  const activeCount = list?.filter((item) => item.active).length ?? 0;
+
   return (
     <CollapsibleCard
       storageKey={`collect:${kind}`}
       name={supervisors ? tr("les superviseurs", "the supervisors") : tr("les enquêteurs", "the enumerators")}
-            title={
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          {supervisors ? (
-            <ShieldCheck className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
-          ) : (
-            <Users className="size-5 text-cyan-600 dark:text-cyan-400" aria-hidden />
-          )}
-          {supervisors ? tr("Superviseurs de terrain", "Field supervisors") : tr("Enquêteurs", "Enumerators")}
-        </h2>
-      }
-      summary={list ? tr(`${list.filter((item) => item.active).length} actif(s) sur ${list.length}`, `${list.filter((item) => item.active).length} active of ${list.length}`) : null}
+      icon={supervisors ? ShieldCheck : Users}
+      title={<h2 className="text-base font-semibold">{supervisors ? tr("Superviseurs de terrain", "Field supervisors") : tr("Enquêteurs", "Enumerators")}</h2>}
+      summary={list ? tr(`${activeCount} actif${activeCount > 1 ? "s" : ""} sur ${list.length}`, `${activeCount} active of ${list.length}`) : null}
     >
       {supervisors && (
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-prose text-sm text-muted-foreground">
           {tr(
             "Ils appartiennent à l'organisation. Choisissez le superviseur de chaque enquêteur dans la liste des enquêteurs : l'enquêteur le suit dans les enquêtes que ce superviseur encadre. Une enquête peut avoir plusieurs superviseurs (onglet « Équipes » de l'enquête). Sur son téléphone, le superviseur suit les envois de son équipe.",
             "They belong to the organisation. Choose each enumerator's supervisor in the enumerators list: the enumerator follows them in the surveys that supervisor leads. A survey can have several supervisors (the survey's “Teams” tab). On their phone, the supervisor follows their team's submissions.",
@@ -174,25 +174,25 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
         </p>
       )}
       {!supervisors && cloud && (
-        <p className="text-sm text-muted-foreground">
+        <p className="max-w-prose text-sm text-muted-foreground">
           {tr(
             "Les enquêteurs appartiennent à l'organisation : ils peuvent travailler sur tous ses projets. Ici, cochez les enquêtes de ce projet.",
             "Enumerators belong to the organisation: they can work on all its projects. Here, tick this project's surveys.",
           )}
         </p>
       )}
-      <form onSubmit={create} className="grid gap-2 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+      <form onSubmit={create} className="grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end sm:gap-2">
         <div>
           <Label htmlFor={`${kind}-name`}>{supervisors ? tr("Nom du superviseur", "Supervisor name") : tr("Nom de l'enquêteur", "Enumerator name")}</Label>
-          <Input id={`${kind}-name`} required value={name} onChange={(e) => setName(e.target.value)} />
+          <Input id={`${kind}-name`} className="h-11" required value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div>
           <Label htmlFor={`${kind}-phone`}>{tr("Téléphone (facultatif)", "Phone (optional)")}</Label>
-          <Input id={`${kind}-phone`} value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
+          <Input id={`${kind}-phone`} className="h-11" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
         </div>
         <Button
           type="submit"
-          variant="accent"
+          variant={name.trim() ? "accent" : "outline"}
           disabled={busy || !name.trim()}
           aria-label={supervisors ? tr("Ajouter le superviseur", "Add the supervisor") : undefined}
         >
@@ -264,98 +264,124 @@ export function EnumeratorsCard({ kind = "enumerators" }: { kind?: Kind }) {
           description={tr(`Ajoutez ${one} : un code d'accès pour son téléphone lui sera remis.`, `Add ${one}: they get an access code for their phone.`)}
         />
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-border rounded-xl border border-border">
           {list.map((enumerator) => (
-            <li key={enumerator.id} className="space-y-2 rounded-xl border border-border p-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold">{enumerator.name}</span>
-                {enumerator.pseudonym ? (
-                  <span
-                    className="rounded-md border border-border px-1.5 py-0.5 font-mono text-xs"
-                    title={tr("Pseudonyme repris dans les données à la place du nom", "Pseudonym used in the data instead of the name")}
-                  >
-                    <span className="sr-only">{tr("Pseudonyme : ", "Pseudonym: ")}</span>
-                    {enumerator.pseudonym}
-                  </span>
-                ) : null}
-                {enumerator.phone && <span className="text-xs text-muted-foreground">{enumerator.phone}</span>}
-                <Badge tone={enumerator.active ? "emerald" : "slate"}>
-                  {enumerator.active ? tr("Actif", "Active") : tr("Accès retiré", "Access removed")}
-                </Badge>
-                {supervisors && (
-                  <span className="text-xs text-muted-foreground">
-                    {tr(`Encadre ${enumerator.surveyIds.length} enquête(s)`, `Leads ${enumerator.surveyIds.length} survey(s)`)}
-                  </span>
-                )}
-                {!supervisors && enumerator.active && enumerator.surveyIds.length === 0 && (
-                  <Badge tone="amber" className="gap-1">
-                    <AlertTriangle className="size-3" aria-hidden />
-                    {tr("Aucune enquête : son téléphone restera vide", "No survey: their phone will stay empty")}
-                  </Badge>
-                )}
-                <span className="text-xs text-muted-foreground">
-                  {tr("code …", "code …")}
-                  {enumerator.codeHint}
-                  {enumerator.lastSeenAt ? ` · ${tr("vu", "seen")} ${formatDateTime(enumerator.lastSeenAt)}` : ` · ${tr("jamais connecté", "never signed in")}`}
+            <li key={enumerator.id} className="space-y-3 p-4 text-sm">
+              <div className="flex flex-wrap items-center gap-3">
+                <span
+                  className={cn(
+                    "grid size-10 shrink-0 place-items-center rounded-lg text-sm font-semibold",
+                    enumerator.active ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                  aria-hidden
+                >
+                  {initials(enumerator.name)}
                 </span>
-                <span className="ml-auto flex gap-1">
-                  <Button type="button" size="sm" variant="ghost" onClick={() => void renewCode(enumerator)} tip={tr("Créer un nouveau code d'accès (l'ancien cesse de fonctionner)", "Create a new access code (the old one stops working)")}>
-                    <KeyRound className="size-4" />
+                <div className="min-w-0 flex-1 basis-56">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-base font-semibold">{enumerator.name}</span>
+                    {enumerator.pseudonym ? (
+                      <span
+                        className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
+                        title={tr("Pseudonyme repris dans les données à la place du nom", "Pseudonym used in the data instead of the name")}
+                      >
+                        <span className="sr-only">{tr("Pseudonyme : ", "Pseudonym: ")}</span>
+                        {enumerator.pseudonym}
+                      </span>
+                    ) : null}
+                    <Badge tone={enumerator.active ? "emerald" : "slate"} className="gap-1.5">
+                      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                      {enumerator.active ? tr("Actif", "Active") : tr("Accès retiré", "Access removed")}
+                    </Badge>
+                    {!supervisors && enumerator.active && enumerator.surveyIds.length === 0 && (
+                      <Badge tone="amber" className="gap-1">
+                        <AlertTriangle className="size-3" aria-hidden />
+                        {tr("Aucune enquête : son téléphone restera vide", "No survey: their phone will stay empty")}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {[
+                      supervisors
+                        ? tr(`Encadre ${enumerator.surveyIds.length} enquête(s)`, `Leads ${enumerator.surveyIds.length} survey(s)`)
+                        : null,
+                      enumerator.lastSeenAt ? tr(`Vu le ${formatDateTime(enumerator.lastSeenAt)}`, `Seen ${formatDateTime(enumerator.lastSeenAt)}`) : tr("Jamais connecté", "Never signed in"),
+                      tr(`code …${enumerator.codeHint}`, `code …${enumerator.codeHint}`),
+                      enumerator.phone,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => void renewCode(enumerator)} tip={tr("Créer un nouveau code d'accès (l'ancien cesse de fonctionner)", "Create a new access code (the old one stops working)")}>
+                    <KeyRound className="size-4" aria-hidden />
                     {tr("Nouveau code", "New code")}
                   </Button>
-                  <Button type="button" size="sm" variant={enumerator.active ? "ghost" : "outline"} onClick={() => void toggleActive(enumerator)}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={enumerator.active ? "ghost" : "outline"}
+                    className={enumerator.active ? "hover:bg-rose-500/10 hover:text-rose-700 dark:hover:text-rose-400" : undefined}
+                    onClick={() => void toggleActive(enumerator)}
+                  >
                     {enumerator.active ? tr("Retirer l'accès", "Remove access") : tr("Rendre l'accès", "Restore access")}
                   </Button>
-                </span>
-              </div>
-              {!supervisors && cloud && enumerator.supervisorId !== undefined && (leads.length > 0 || enumerator.supervisorId) && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <label htmlFor={`lead-${enumerator.id}`} className="text-xs font-semibold text-muted-foreground">
-                    {tr(`Superviseur de ${enumerator.name}`, `${enumerator.name}'s supervisor`)}
-                  </label>
-                  <select
-                    id={`lead-${enumerator.id}`}
-                    value={enumerator.supervisorId ?? ""}
-                    onChange={(event) => void chooseSupervisor(enumerator, event.target.value)}
-                    disabled={!enumerator.active}
-                    className="h-9 min-w-48 rounded-lg border border-input bg-card px-2 text-sm pointer-coarse:h-11"
-                  >
-                    <option value="">{tr("Aucun superviseur", "No supervisor")}</option>
-                    {leads
-                      .filter((lead) => lead.active || lead.id === enumerator.supervisorId)
-                      .map((lead) => (
-                        <option key={lead.id} value={lead.id}>
-                          {lead.name}
-                          {lead.pseudonym ? ` · ${lead.pseudonym}` : ""}
-                        </option>
-                      ))}
-                  </select>
                 </div>
-              )}
-              {!supervisors && surveys && surveys.length > 0 && (
-                <details className="group">
-                  <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1 text-xs font-semibold text-muted-foreground [&::-webkit-details-marker]:hidden">
-                    <ChevronDown className="size-3.5 motion-safe:transition-transform group-open:rotate-180" aria-hidden />
-                    {tr(
-                      `Enquêtes attribuées : ${surveys.filter((survey) => enumerator.surveyIds.includes(survey.id)).length} sur ${surveys.length}`,
-                      `Assigned surveys: ${surveys.filter((survey) => enumerator.surveyIds.includes(survey.id)).length} of ${surveys.length}`,
-                    )}
-                  </summary>
-                  <fieldset className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
-                    <legend className="sr-only">{tr(`Enquêtes de ${enumerator.name}`, `${enumerator.name}'s surveys`)}</legend>
-                    {surveys.map((survey) => (
-                      <label key={survey.id} className="inline-flex min-h-9 items-center gap-2 text-xs">
-                        <input
-                          type="checkbox"
-                          className="size-4 accent-cyan-600"
-                          checked={enumerator.surveyIds.includes(survey.id)}
-                          onChange={() => toggleSurvey(enumerator, survey.id)}
-                        />
-                        {survey.title}
-                      </label>
-                    ))}
-                  </fieldset>
-                </details>
+              </div>
+              {/* Superviseur et enquêtes sur une ligne ; la liste ouverte prend toute la largeur. */}
+              {!supervisors && (
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-1 sm:pl-13">
+                {cloud && enumerator.supervisorId !== undefined && (leads.length > 0 || enumerator.supervisorId) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor={`lead-${enumerator.id}`} className="text-xs font-semibold text-muted-foreground">
+                      {tr(`Superviseur de ${enumerator.name}`, `${enumerator.name}'s supervisor`)}
+                    </label>
+                    <select
+                      id={`lead-${enumerator.id}`}
+                      value={enumerator.supervisorId ?? ""}
+                      onChange={(event) => void chooseSupervisor(enumerator, event.target.value)}
+                      disabled={!enumerator.active}
+                      className="h-9 min-w-48 rounded-lg border border-input bg-card px-2 text-sm pointer-coarse:h-11"
+                    >
+                      <option value="">{tr("Aucun superviseur", "No supervisor")}</option>
+                      {leads
+                        .filter((lead) => lead.active || lead.id === enumerator.supervisorId)
+                        .map((lead) => (
+                          <option key={lead.id} value={lead.id}>
+                            {lead.name}
+                            {lead.pseudonym ? ` · ${lead.pseudonym}` : ""}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
+                {surveys && surveys.length > 0 && (
+                  <details className="group open:basis-full">
+                    <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-md text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                      <ChevronDown className="size-3.5 motion-safe:transition-transform group-open:rotate-180" aria-hidden />
+                      {tr(
+                        `Enquêtes attribuées : ${surveys.filter((survey) => enumerator.surveyIds.includes(survey.id)).length} sur ${surveys.length}`,
+                        `Assigned surveys: ${surveys.filter((survey) => enumerator.surveyIds.includes(survey.id)).length} of ${surveys.length}`,
+                      )}
+                    </summary>
+                    <fieldset className="mt-1 flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-muted/50 px-3 py-2">
+                      <legend className="sr-only">{tr(`Enquêtes de ${enumerator.name}`, `${enumerator.name}'s surveys`)}</legend>
+                      {surveys.map((survey) => (
+                        <label key={survey.id} className="inline-flex min-h-9 items-center gap-2 text-xs">
+                          <input
+                            type="checkbox"
+                            className="size-4 accent-cyan-600"
+                            checked={enumerator.surveyIds.includes(survey.id)}
+                            onChange={() => toggleSurvey(enumerator, survey.id)}
+                          />
+                          {survey.title}
+                        </label>
+                      ))}
+                    </fieldset>
+                  </details>
+                )}
+                </div>
               )}
             </li>
           ))}

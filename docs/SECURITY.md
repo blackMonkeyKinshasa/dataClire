@@ -42,7 +42,12 @@
 - Google : bouton officiel (Google Identity Services, `signInWithIdToken` avec nonce
   SHA-256) si `NEXT_PUBLIC_GOOGLE_CLIENT_ID` est défini (ID client public, type
   « Application Web ») ; la CSP n'ouvre alors que `https://accounts.google.com/gsi/`.
+  `Cross-Origin-Opener-Policy: same-origin-allow-popups` vaut pour tout le site : limité à
+  `/login`, il serait ignoré après un lien interne et la fenêtre Google resterait blanche.
   Sans lui : redirection OAuth de Supabase. Laisser « Skip nonce check » désactivé.
+- hCaptcha **désactivé depuis le 28/12/2026** (Supabase et site). Pour le rallumer : Attack Protection
+  dans Supabase **et** `NEXT_PUBLIC_HCAPTCHA_ENABLED=true` dans Vercel, puis redéployer. À faire avant
+  une large ouverture au public.
 - hCaptcha : clé de site publique `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` (Vercel) ; la clé
   secrète n'existe que dans Supabase (Attack Protection), qui vérifie le jeton. La CSP
   n'autorise `hcaptcha.com` que si la clé de site est définie.

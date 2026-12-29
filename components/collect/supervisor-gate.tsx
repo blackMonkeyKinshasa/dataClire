@@ -110,8 +110,8 @@ function SetupForm({ onDone }: { onDone: () => Promise<void> }) {
           <Label htmlFor="org-setup-code">{tr("Code d'installation", "Setup code")}</Label>
           <p id="org-setup-code-help" className="mb-1 text-xs text-muted-foreground">
             {tr(
-              "Affiché dans le terminal où le serveur DataClira a été lancé (ou valeur de COLLECT_SETUP_CODE). Il empêche une autre personne du réseau de prendre la place du superviseur.",
-              "Shown in the terminal where the DataClira server was started (or the COLLECT_SETUP_CODE value). It stops someone else on the network from taking the supervisor's place.",
+              "Affiché dans le terminal où le serveur Moko a été lancé (ou valeur de COLLECT_SETUP_CODE). Il empêche une autre personne du réseau de prendre la place du superviseur.",
+              "Shown in the terminal where the Moko server was started (or the COLLECT_SETUP_CODE value). It stops someone else on the network from taking the supervisor's place.",
             )}
           </p>
           <Input

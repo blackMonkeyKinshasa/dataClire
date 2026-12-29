@@ -4,14 +4,14 @@ import { tr } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * Badge « Organisation vérifiée » : identité contrôlée par l'équipe DataClira
+ * Badge « Organisation vérifiée » : identité contrôlée par l'équipe Moko
  * (nom légal, enregistrement, site officiel). `compact` : icône seule, avec nom accessible.
  */
 export function VerifiedBadge({ compact = false, className }: { compact?: boolean; className?: string }) {
   const label = tr("Organisation vérifiée", "Verified organisation");
   const tip = tr(
-    "Identité de l'organisation contrôlée par l'équipe DataClira (nom légal, enregistrement, site officiel).",
-    "Organisation identity checked by the DataClira team (legal name, registration, official website).",
+    "Identité de l'organisation contrôlée par l'équipe Moko (nom légal, enregistrement, site officiel).",
+    "Organisation identity checked by the Moko team (legal name, registration, official website).",
   );
   if (compact) {
     return (

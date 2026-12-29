@@ -3,7 +3,7 @@ import { PublicationViewer } from "@/components/publications/publication-viewer"
 import { isSupabaseConfigured, supabasePublicEnv } from "@/lib/supabase/env";
 
 const BASE: Metadata = {
-  title: "Publication — DataClira",
+  title: "Publication — Moko",
   // Les données d'une publication ne sont pas faites pour être indexées.
   robots: { index: false, follow: false },
 };
@@ -34,12 +34,12 @@ export async function generateMetadata({ params }: PageProps<"/publications/[id]
     if (!response.ok) return BASE;
     const [row] = (await response.json()) as { title: string; summary: string; publisher: string }[];
     if (!row) return BASE;
-    const description = (row.summary || `Rapport de recherche publié par ${row.publisher} sur DataClira.`).slice(0, 200);
+    const description = (row.summary || `Rapport de recherche publié par ${row.publisher} sur Moko.`).slice(0, 200);
     return {
       ...BASE,
       title: `${row.title} — ${row.publisher}`,
       description,
-      openGraph: { type: "article", siteName: "DataClira", title: row.title, description },
+      openGraph: { type: "article", siteName: "Moko", title: row.title, description },
       twitter: { card: "summary", title: row.title, description },
     };
   } catch {

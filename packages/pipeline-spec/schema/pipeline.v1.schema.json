@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://dataclira.app/schemas/pipeline/v1.schema.json",
-  "title": "DataClira — pipeline de nettoyage v1",
-  "description": "Document complet exécuté par un moteur DataClira (navigateur ou serveur). Sémantique : SEMANTICS.md.",
+  "title": "Moko — pipeline de nettoyage v1",
+  "description": "Document complet exécuté par un moteur Moko (navigateur ou serveur). Sémantique : SEMANTICS.md.",
   "type": "object",
   "required": ["dsl_version", "codebook", "rules"],
   "additionalProperties": false,

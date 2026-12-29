@@ -10,15 +10,14 @@ import { LanguageSwitch } from "@/components/i18n/locale-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { tr } from "@/lib/i18n";
-import { isSaasEnabled } from "@/lib/saas/mode";
 import { isTrial } from "@/lib/auth/account";
-import { useAppStore } from "@/lib/store/app-store";
+import { useSiteUser } from "@/lib/auth/session";
 
 function siteLinks() {
   return [
     { href: "/#modules", label: "Modules" },
     { href: "/#workflow", label: tr("Parcours", "How it works") },
-    ...(isSaasEnabled() ? [{ href: "/pricing", label: tr("Tarifs", "Pricing") }] : []),
+    { href: "/pricing", label: tr("Tarifs", "Pricing") },
     { href: "/publications", label: "Publications" },
     { href: "/confidentialite", label: tr("Confidentialité", "Privacy") },
     { href: "/conditions", label: tr("Conditions", "Terms") },
@@ -33,7 +32,7 @@ function usePopoverSupport() {
 }
 
 export function MarketingHeader() {
-  const user = useAppStore((state) => state.user);
+  const user = useSiteUser();
   const pathname = usePathname();
   const menuId = useId();
   const menu = useRef<HTMLUListElement>(null);
@@ -50,11 +49,11 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-header backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:px-6">
-        <Link href="/" aria-label={tr("Accueil DataClira", "DataClira home")} className="min-w-0 shrink">
+        <Link href="/" aria-label={tr("Accueil Moko", "Moko home")} className="min-w-0 shrink">
           {/* Très petit écran : l'icône seule, pour laisser la place au menu. */}
           <Logo className="max-[26rem]:[&>div]:hidden" />
         </Link>
-        <nav aria-label={tr("Navigation principale", "Main navigation")} className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex">
+        <nav aria-label={tr("Navigation principale", "Main navigation")} className="hidden items-center gap-5 text-sm text-muted-foreground xl:flex">
           {links.map((link) => (
             <Link key={link.href} href={link.href} aria-current={current(link.href)} className="hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground">
               {link.label}
@@ -89,7 +88,7 @@ export function MarketingHeader() {
               </Button>
             </>
           )}
-          <nav aria-label={tr("Navigation principale", "Main navigation")} className="lg:hidden">
+          <nav aria-label={tr("Navigation principale", "Main navigation")} className="xl:hidden">
             <button
               type="button"
               {...({ popovertarget: menuId } as Record<string, string>)}

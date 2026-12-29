@@ -42,7 +42,7 @@ export async function readJson(request: NextRequest, maxBytes = 256 * 1024): Pro
 
 export function handle(error: unknown) {
   if (error instanceof CollectError) return fail(error.code, error.status, error.details);
-  console.error("DataClira collecte :", error);
+  console.error("Moko collecte :", error);
   return fail("server_error", 500);
 }
 

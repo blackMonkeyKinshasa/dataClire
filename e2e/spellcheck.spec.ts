@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 test("le correcteur suit la langue de l'interface et épargne les champs techniques", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/app/onboarding");
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");

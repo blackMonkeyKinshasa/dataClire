@@ -1,79 +1,59 @@
 "use client";
 
-import Link from "next/link";
-import { Check } from "lucide-react";
 import { MarketingFooter, MarketingHeader } from "@/components/layout/marketing-header";
-import { Button } from "@/components/ui/button";
-import { Badge, Card } from "@/components/ui/card";
-import { PLAN_LIMITS } from "@/lib/plans";
-import { useAppStore } from "@/lib/store/app-store";
+import { PricingPlans } from "@/components/pricing/pricing-plans";
+import { tr } from "@/lib/i18n";
+
+function questions() {
+  return [
+    [
+      tr("Dois-je payer maintenant ?", "Do I have to pay now?"),
+      tr("Non. Aucun paiement n'est demandé pendant la période de lancement et aucune carte n'est à donner.", "No. No payment is requested during the launch period and no card is needed."),
+    ],
+    [
+      tr("Et si mon étude dure plus de 6 mois ?", "What if my study lasts more than 6 months?"),
+      tr("Demandez un paiement personnalisé : nous fixons ensemble la durée et le prix. Le paiement en plusieurs fois et la facture sont possibles.", "Ask for a custom payment: we agree on the duration and the price together. Instalments and invoices are possible."),
+    ],
+    [
+      tr("Qu'est-ce qu'une « fiche de terrain » ?", "What is a “field record”?"),
+      tr("Un questionnaire rempli sur le téléphone d'un enquêteur et reçu dans votre espace. Les lignes d'un fichier CSV ou Excel importé ne sont pas comptées.", "One questionnaire filled in on an enumerator's phone and received in your space. Rows of an imported CSV or Excel file are not counted."),
+    ],
+    [
+      tr("Puis-je essayer sans créer de compte ?", "Can I try without an account?"),
+      tr("Oui. Le studio s'ouvre directement et tout reste dans votre navigateur. Un compte sert à garder vos projets dans le cloud, à collecter et à travailler à plusieurs.", "Yes. The studio opens right away and everything stays in your browser. An account lets you keep projects in the cloud, collect data and work together."),
+    ],
+    [
+      tr("Mes données restent-elles à moi ?", "Does my data stay mine?"),
+      tr("Oui, quelle que soit l'offre. Vous pouvez les exporter ou les effacer à tout moment.", "Yes, on every plan. You can export or erase it at any time."),
+    ],
+  ];
+}
 
 export function PricingView() {
-  const changePlan = useAppStore((state) => state.changePlan);
-  const user = useAppStore((state) => state.user);
-
   return (
     <div className="min-h-screen">
       <MarketingHeader />
-      <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6">
-        <p className="text-xs font-semibold text-cyan-500">Tarifs modulaires</p>
-        <h1 className="mt-2 text-4xl font-semibold">Un plan pour chaque laboratoire.</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          Pour l&apos;instant, les plans sont simulés en local afin d&apos;explorer les plafonds
-          (lignes, projets, langages). Aucun paiement ni compte cloud requis.
-        </p>
-        <div className="mt-10 grid gap-5 lg:grid-cols-3">
-          {(Object.keys(PLAN_LIMITS) as Array<keyof typeof PLAN_LIMITS>).map((id) => {
-            const plan = PLAN_LIMITS[id];
-            const featured = id === "pro";
-            return (
-              <Card key={id} className={`p-6 ${featured ? "ring-2 ring-cyan-500" : ""}`}>
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-semibold">{plan.label}</h2>
-                  {featured && <Badge>Recommandé</Badge>}
-                </div>
-                <p className="mt-2 text-sm text-muted-foreground">{plan.description}</p>
-                <p className="mt-6 text-4xl font-semibold">
-                  {plan.priceMonthly === 0 ? "0 €" : `${plan.priceMonthly} €`}
-                  <span className="text-sm font-medium text-muted-foreground"> / mois</span>
-                </p>
-                {plan.priceAnnual > 0 && (
-                  <p className="text-xs text-muted-foreground">{plan.priceAnnual} € / an</p>
-                )}
-                <ul className="mt-6 space-y-2 text-sm">
-                  <li className="flex gap-2">
-                    <Check className="mt-0.5 size-4 text-cyan-500" />
-                    {plan.projects} projet{plan.projects > 1 ? "s" : ""} actif{plan.projects > 1 ? "s" : ""}
-                  </li>
-                  <li className="flex gap-2">
-                    <Check className="mt-0.5 size-4 text-cyan-500" />
-                    {plan.rows.toLocaleString("fr-FR")} lignes / dataset
-                  </li>
-                  <li className="flex gap-2">
-                    <Check className="mt-0.5 size-4 text-cyan-500" />
-                    Scripts : {plan.languages.join(", ").toUpperCase()}
-                  </li>
-                  <li className="flex gap-2">
-                    <Check className="mt-0.5 size-4 text-cyan-500" />
-                    {plan.cloudStorage ? "Stockage cloud sécurisé" : "Stockage local du navigateur"}
-                  </li>
-                </ul>
-                <Button
-                  className="mt-6 w-full"
-                  variant={featured ? "accent" : "outline"}
-                  onClick={() => {
-                    changePlan(id);
-                  }}
-                  asChild
-                >
-                  <Link href="/app">
-                    {user ? `Choisir ${plan.label}` : "Essayer en local"}
-                  </Link>
-                </Button>
-              </Card>
-            );
-          })}
+      <main className="mx-auto max-w-7xl space-y-14 px-4 py-14 sm:px-6">
+        <div className="space-y-8">
+          <div>
+            <h1 className="text-4xl font-semibold">{tr("Des prix simples, du mémoire à la grande enquête.", "Simple pricing, from a thesis to a large survey.")}</h1>
+            <p className="mt-3 max-w-2xl text-muted-foreground">
+              {tr("Commencez gratuitement. Passez à une offre supérieure quand votre étude ou votre équipe grandit.", "Start for free. Move up when your study or your team grows.")}
+            </p>
+          </div>
+          <PricingPlans />
         </div>
+        <section aria-labelledby="pricing-questions">
+          <h2 id="pricing-questions" className="text-2xl font-semibold">{tr("Questions sur les prix", "Pricing questions")}</h2>
+          <dl className="mt-5 grid gap-x-10 gap-y-6 md:grid-cols-2">
+            {questions().map(([question, answer]) => (
+              <div key={question} className="border-t border-border pt-4">
+                <dt className="font-semibold">{question}</dt>
+                <dd className="mt-1.5 text-sm leading-6 text-muted-foreground">{answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </main>
       <MarketingFooter />
     </div>

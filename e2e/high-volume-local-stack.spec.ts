@@ -71,6 +71,7 @@ test("grande enquête : synthèse, fiches par pages, filtres par la base, import
 
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -108,7 +109,7 @@ test("grande enquête : synthèse, fiches par pages, filtres par la base, import
 
   // Liste des enquêtes : le nombre vient de la synthèse.
   await page.reload();
-  await expect(page.getByRole("listitem").filter({ hasText: title }).filter({ hasText: "question(s)" })).toContainText(/6\s?000/);
+  await expect(page.getByRole("listitem").filter({ hasText: title }).filter({ hasText: /\d questions?/ })).toContainText(/6\s?000/);
 
   await page.goto(surveyUrl);
   await page.getByRole("tab", { name: "Données reçues" }).click();

@@ -12,6 +12,7 @@ test("téléphone : aucune page ni étape du projet ne déborde", async ({ page 
     await page.waitForTimeout(300);
     expect(await pageWidth(page), url).toBeLessThanOrEqual(390);
   }
+  await page.getByRole("radio", { name: "Jeu d'exemple" }).check();
   await page.getByRole("button", { name: "Créer et ouvrir le workbench" }).click();
   await page.waitForURL(/\/app\/projects\//, { timeout: 30_000 });
   for (const step of ["eda", "codebook", "rules", "data", "report", "export", "script", "audit", "import"]) {

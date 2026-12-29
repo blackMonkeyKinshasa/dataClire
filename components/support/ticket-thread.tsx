@@ -59,7 +59,7 @@ export function TicketThread({
   return (
     <div className="space-y-3">
       <ol className="space-y-2" aria-label={tr("Échanges", "Messages")}>
-        <li className="rounded-lg border border-border bg-background p-3 text-sm">
+        <li className="rounded-lg border border-transparent bg-muted/50 p-3 text-sm">
           <p className="mb-1 text-xs text-muted-foreground">
             {opening.author ?? tr("Demande", "Request")} · {fmt.date(opening.created_at)}
           </p>
@@ -74,7 +74,7 @@ export function TicketThread({
                 ? "border-dashed border-amber-600/50 bg-amber-500/5"
                 : message.from_staff
                   ? "border-cyan-600/30 bg-cyan-500/5"
-                  : "border-border bg-background",
+                  : "border-transparent bg-muted/50",
             )}
           >
             <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
@@ -83,8 +83,8 @@ export function TicketThread({
                 ? tr("Note interne", "Internal note")
                 : message.from_staff
                   ? message.author_name
-                    ? tr(`${message.author_name}, équipe DataClira`, `${message.author_name}, DataClira team`)
-                    : tr("Équipe DataClira", "DataClira team")
+                    ? tr(`${message.author_name}, équipe Moko`, `${message.author_name}, Moko team`)
+                    : tr("Équipe Moko", "Moko team")
                   : (message.author_name ?? tr("Vous", "You"))}
               {" · "}
               {fmt.date(message.created_at)}

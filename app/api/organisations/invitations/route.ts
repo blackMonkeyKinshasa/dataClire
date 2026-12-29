@@ -6,7 +6,7 @@ import { createServiceClient, serviceEnv } from "@/lib/supabase/service";
  * Invite une personne dans une organisation (ADR 0020). Les droits sont vérifiés par la
  * base, avec la session de l'appelant (`invite_member` : admin, organisation d'équipe).
  *
- * - La personne s'est déjà connectée à DataClira : la base lui a envoyé une notification
+ * - La personne s'est déjà connectée à Moko : la base lui a envoyé une notification
  *   à accepter ou refuser → `{ delivery: "notified" }`.
  * - Pas encore de compte : un lien d'inscription lui est envoyé par e-mail (Supabase Auth,
  *   modèle « invite ») ; l'invitation l'attend à sa première connexion → `{ delivery: "emailed" }`.
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     data: { invited_to: org?.name ?? "", invited_by: me?.full_name || user.email || "" },
   });
   if (error) {
-    console.error("DataClira invitations : e-mail non envoyé", error.status, error.code);
+    console.error("Moko invitations : e-mail non envoyé", error.status, error.code);
     return json({ invitation, delivery: "saved", reason: "email_failed" });
   }
   return json({ invitation, delivery: "emailed" });

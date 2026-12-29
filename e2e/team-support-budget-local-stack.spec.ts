@@ -50,6 +50,7 @@ function totp(secret: string) {
 async function signIn(page: Page, email: string, name: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
+  await page.getByRole("checkbox", { name: /^J.accepte/ }).check();
   await page.getByRole("button", { name: "Recevoir un code" }).click();
   await page.getByLabel("Code à 6 chiffres").fill(await emailCode(email));
   await page.getByRole("button", { name: "Valider le code" }).click();
@@ -143,6 +144,8 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   const tabs = page.getByRole("tablist", { name: "Sections du tableau de bord" });
   await tabs.getByRole("tab", { name: /^Budget/ }).click();
   await page.getByLabel("Devise du projet").selectOption("CDF");
+  // Enquête choisie une seule fois : la seule du projet est déjà proposée.
+  await expect(page.getByLabel("Enquête", { exact: true }).locator("option:checked")).toHaveText("Ménages de Kisangani");
   await page.getByRole("button", { name: "Ouvrir le budget" }).click();
   await expect(page.getByText("Budget ouvert.")).toBeVisible();
   // Gestion financière (ADR 0021) : prévisions et dépenses sont sous « Budget et dépenses ».
@@ -150,24 +153,26 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
 
   const line = page.getByRole("form", { name: "Ajouter une prévision" });
   await line.getByLabel("Poste").fill("Enquêteurs : 2 × 10 jours");
-  await line.getByLabel("Catégorie").selectOption({ label: "Salaires" });
-  await line.getByLabel("Enquête").selectOption({ label: "Ménages de Kisangani" });
-  await line.getByLabel("Quantité").fill("20");
+  await line.getByLabel("Unité 1").selectOption({ label: "Salaires" });
+  await expect(line.getByLabel("Enquête")).toHaveCount(0);
+  await line.getByLabel("Fréquence 1").fill("20");
   await line.getByLabel("Coût unitaire").fill("25 000");
-  await expect(line.getByText(/Montant prévu : 500\s000/)).toBeVisible();
+  await expect(line.getByText(/Coût total : 500\s000/)).toBeVisible();
   await line.getByRole("button", { name: "Ajouter la prévision" }).click();
   await expect(page.getByText("Prévision ajoutée.")).toBeVisible();
 
   const expense = page.getByRole("form", { name: "Enregistrer une dépense" });
   await expense.getByLabel("Libellé").fill("Salaire semaine 1");
   await expense.getByLabel("Montant (CDF)").fill("300000");
-  await expense.getByLabel("Enquête").selectOption({ label: "Ménages de Kisangani" });
+  await expect(expense.getByLabel("Enquête")).toHaveCount(0);
   await expense.getByLabel("Agent de terrain (facultatif)").selectOption({ label: `${pseudonym} · Patrick Lokwa` });
   await expense.getByRole("button", { name: "Enregistrer la dépense" }).click();
   await expect(page.getByText("Dépense enregistrée.")).toBeVisible();
 
   await expect(expense.getByLabel("Libellé")).toHaveValue("");
   await expect(page.getByRole("row").filter({ hasText: "Salaire semaine 1" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Enquêteurs : 2 × 10 jours.*Ménages de Kisangani/ })).toBeVisible();
+  await expect(page.getByLabel("Enquête du budget").locator("option:checked")).toHaveText("Ménages de Kisangani");
   await expense.getByLabel("Libellé").fill("Carburant moto");
   await expense.getByLabel("Montant (CDF)").fill("80 000");
   await expense.getByLabel("Catégorie").selectOption({ label: "Transport et carburant" });
@@ -227,7 +232,7 @@ test("budget : prévision, salaire d'un enquêteur sous pseudonyme, dépassement
   expect(sql(`select count(*) from public.submissions where project_id = '${projectId}'`)).toBe("0");
 });
 
-test("assistance : demande de graphique, traitée par l'équipe DataClira", async ({ browser }) => {
+test("assistance : demande de graphique, traitée par l'équipe Moko", async ({ browser }) => {
   await page.goto("/app/assistance?type=chart&from=/app");
   await expect(page.getByRole("heading", { name: "Assistance", level: 1 })).toBeVisible();
   const form = page.getByRole("form", { name: "Nouvelle demande" });
@@ -236,12 +241,12 @@ test("assistance : demande de graphique, traitée par l'équipe DataClira", asyn
   await form.getByLabel("Description").fill("Pour comparer la population enquêtée à celle du recensement.");
   await form.getByLabel("Organisation concernée (facultatif)").selectOption({ label: ORG });
   await form.getByRole("button", { name: "Envoyer la demande" }).click();
-  await expect(page.getByText("Demande envoyée à l'équipe DataClira.")).toBeVisible();
+  await expect(page.getByText("Demande envoyée à l'équipe Moko.")).toBeVisible();
   const mine = page.getByTestId("my-ticket").filter({ hasText: TICKET });
   await expect(mine.getByText("Ouvert", { exact: true })).toBeVisible();
   expect(sql(`select kind || '|' || coalesce(page, '') from public.support_tickets where title = '${TICKET}'`)).toBe("chart|/app");
 
-  // Équipe DataClira : un autre compte (support), double authentification, onglet Assistance.
+  // Équipe Moko : un autre compte (support), double authentification, onglet Assistance.
   const staff = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const staffEmail = `support.${run}@example.org`;
   await signIn(staff, staffEmail, "Yannick Support");
@@ -279,7 +284,7 @@ test("assistance : demande de graphique, traitée par l'équipe DataClira", asyn
   await expect(back.getByText("Résolu", { exact: true })).toBeVisible();
   await back.getByText(TICKET).click();
   await expect(back.getByText("Bonne idée : elle arrive dans le menu Graphiques.")).toBeVisible();
-  await expect(back.getByText("Équipe DataClira", { exact: false }).first()).toBeVisible();
+  await expect(back.getByText("Équipe Moko", { exact: false }).first()).toBeVisible();
   await expect(back.getByText("Yannick")).toHaveCount(0);
   await expect(back.getByText("À ajouter au lot graphiques de janvier.")).toHaveCount(0);
   await back.getByLabel("Votre réponse").fill("Merci !");

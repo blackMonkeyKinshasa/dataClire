@@ -45,8 +45,8 @@ export function apiErrorMessage(error: unknown): string {
     weak_password: () => tr("Mot de passe trop court (10 caractères au moins).", "Password too short (at least 10 characters)."),
     wrong_setup_code: () =>
       tr(
-        "Code d'installation incorrect. Il est affiché dans le terminal du serveur DataClira.",
-        "Wrong setup code. It is shown in the DataClira server terminal.",
+        "Code d'installation incorrect. Il est affiché dans le terminal du serveur Moko.",
+        "Wrong setup code. It is shown in the Moko server terminal.",
       ),
     already_configured: () => tr("L'organisation est déjà configurée.", "The organisation is already set up."),
     missing_name: () => tr("Le nom est obligatoire.", "The name is required."),

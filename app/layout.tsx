@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DataClira — Données de recherche propres, sans code",
+  title: "Moko — Données de recherche propres, sans code",
   description:
     "Studio no-code local-first pour toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) : collecte terrain, contrôles de saisie, nettoyage, rapport et scripts R, Stata, Python et SPSS.",
 };

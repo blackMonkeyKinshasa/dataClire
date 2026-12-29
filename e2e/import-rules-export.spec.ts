@@ -147,17 +147,16 @@ test("import dépistage → moteurs nutrition → règles → export du tableau 
   expect(errors).toEqual([]);
 });
 
-test("offre SaaS en pause : pas de tarifs ni d'abonnement", async ({ page }) => {
+test("offre SaaS en pause : pas d'abonnement ni de paiement (les tarifs, eux, sont publics)", async ({ page }) => {
   // Page 404 de Next (le rendu statique peut répondre 200 : on vérifie le contenu affiché).
-  for (const url of ["/pricing", "/app/billing"]) {
+  for (const url of ["/app/billing"]) {
     await page.goto(url);
     await expect(page.getByText("This page could not be found.")).toBeVisible();
-    await expect(page.getByText(/€ \/ mois/)).toHaveCount(0);
+    await expect(page.getByText(/[€$] \/ mois/)).toHaveCount(0);
   }
   await page.goto("/app");
   await expect(page.getByRole("link", { name: "Abonnement" })).toHaveCount(0);
   await expect(page.getByText("Plan actuel")).toHaveCount(0);
   await page.goto("/");
-  await expect(page.getByRole("link", { name: "Tarifs" })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Des données de recherche propres, sans écrire de code." })).toBeVisible();
 });

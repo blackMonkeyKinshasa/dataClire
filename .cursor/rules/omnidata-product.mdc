@@ -1,9 +1,9 @@
 ---
-description: Stack, commandes et conventions produit DataClira
+description: Stack, commandes et conventions produit Moko
 alwaysApply: true
 ---
 
-# DataClira
+# Moko
 
 Studio no-code/low-code de collecte et de nettoyage des données pour toutes les recherches scientifiques (enquêtes, essais cliniques, laboratoire, nutrition…) ; la malnutrition infantile (6–59 mois, OMS 2006 / CMAM) est un type de recherche avec ses moteurs dédiés. UI en français. Moteur local-first (Zustand `dataclera-workbench`, `skipHydration`).
 
@@ -14,7 +14,7 @@ Studio no-code/low-code de collecte et de nettoyage des données pour toutes les
 - Données : PapaParse, SheetJS (`xlsx`), Zustand persist
 - Base : Supabase (Postgres + RLS) — migrations SQL `supabase/migrations/` seules sources du schéma (ADR 0006), client `supabase-js` ; pas de Prisma
 - Auth cloud : **désactivée** (`NEXT_PUBLIC_AUTH_ENABLED=false`). Sauvegarde locale Zustand (`dataclera-workbench`), pas de compte requis. Réactiver OTP via `NEXT_PUBLIC_AUTH_ENABLED=true` + clés Supabase
-- Offre SaaS : **en pause** (`NEXT_PUBLIC_SAAS_ENABLED=false`, `lib/saas/mode.ts`) — pas de limites, tous les langages, tarifs/abonnement masqués. Code conservé
+- Offre SaaS : **en pause** (`NEXT_PUBLIC_SAAS_ENABLED=false`, `lib/saas/mode.ts`) — pas de limites, tous les langages, page Tarifs visible pour information (`lib/saas/offers.ts`), abonnement masqué. Code conservé
 - Objectif phase actuelle : mettre en valeur les fonctionnalités (import, règles, EDA, rapport, export)
 - Lire `node_modules/next/dist/docs/` avant d’utiliser une API Next — cette version casse les habitudes
 - `npm run dev` (Turbopack, port 3000) · `npm run build` · `npm run lint`
