@@ -1,5 +1,6 @@
 "use client";
 
+import { FolderOpen } from "lucide-react";
 import { SupervisorGate, SignOutButton } from "@/components/collect/supervisor-gate";
 import { ChangeProjectButton, CloudCollectGate } from "@/components/collect/cloud-collect-gate";
 import { SurveysCard } from "@/components/collect/surveys-card";
@@ -53,11 +54,17 @@ export default function CollectPage() {
         <CloudCollectGate>
           {(project, changeProject) => (
             <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <p className="text-muted-foreground">
-                  {tr("Projet :", "Project:")} <span className="font-semibold text-foreground">{project.name}</span>
-                  {project.orgName ? ` · ${project.orgName}` : ""}
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <FolderOpen className="size-5 shrink-0 text-primary" aria-hidden />
+                  <div className="min-w-0">
+                    <p className="text-xs text-muted-foreground">{tr("Projet en cours", "Current project")}</p>
+                    <p className="truncate text-base font-semibold text-foreground">
+                      {project.name}
+                      {project.orgName ? <span className="font-normal text-muted-foreground"> · {project.orgName}</span> : null}
+                    </p>
+                  </div>
+                </div>
                 <ChangeProjectButton onClick={changeProject} />
               </div>
               <Workspace />

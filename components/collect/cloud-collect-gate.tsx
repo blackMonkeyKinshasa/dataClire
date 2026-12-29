@@ -311,8 +311,8 @@ function ProjectPicker({
 
 export function ChangeProjectButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button type="button" size="sm" variant="ghost" onClick={onClick}>
-      <Repeat className="size-4" aria-hidden />
+    <Button type="button" variant="outline" className="border-primary/60 font-semibold" onClick={onClick}>
+      <Repeat className="size-4 text-primary" aria-hidden />
       {tr("Changer de projet", "Change project")}
     </Button>
   );
